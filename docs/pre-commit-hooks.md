@@ -112,14 +112,8 @@ to detect copy-paste clones in staged files.
 | `threshold_percent` | `5` | Percentage of total code that may be duplicated before triggering. |
 | `checked_extensions` | `[".py", ".ts", ".js", ".tsx", ".jsx", ".sql"]` | File types scanned. |
 
-To enable, edit `scripts/commit_guardian/commit_guardian.json`:
-
-```json
-"duplicate_code": {
-    "enabled": true,
-    "strict": false
-}
-```
+To enable, set `"duplicate_code": {"enabled": true, "strict": false}` in
+`scripts/commit_guardian/commit_guardian.json`.
 
 **Onboarding wizard:** The `/onboard` wizard (Step 11b) detects `jscpd` on
 PATH and offers an interactive yes/no prompt to set `enabled: true` automatically.
@@ -290,3 +284,17 @@ coverage (BP-1100b-5, EPIC-BuildPipelinePhantomRemediation).
 | `enabled` | `true` | Set to `false` to disable the hook entirely. |
 | `scanned_source_globs` | `["templates/workflows-js/*.js", "templates/scripts/commit_guardian/*.py"]` | Glob patterns (matched via `fnmatch`) for source files whose presence-only coverage is rejected. DATA read from this key — never hardcoded in the hook. |
 | `waiver_marker` | `"presence-only"` | The comment marker recognised as `# <marker>: <reason>`. |
+
+## Folder Density Check (check-folder-density)
+
+The hook refuses a commit that takes a folder from at-or-under to over
+`folder_density.max_files_per_folder` (15) countable files; folders already over
+are only reported. `.md`, `__init__.py`, hidden and `excluded_dirs` files do not count.
+
+**Set-aside locations** ([ADR-070](architecture/adrs/ADR-070-set-aside-locations-declared-in-configuration.md)). Folders at or below a `path` in
+`folder_density.set_aside_locations` (`{path, ground}` entries, whole path components)
+are not judged; the run reports each with its ground and counts them apart from the
+judged ones (none judged is said, not passed). Shipped: `docs/acceptance-criteria/`
+(tool-read AC records, flat by design, bounded by the store's tree limits) and
+`docs/decisions/` (kernel decision records, read by the kernel's tools). An absent or
+malformed declaration judges every folder and says so; an empty one sets nothing aside.

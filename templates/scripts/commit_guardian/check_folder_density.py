@@ -33,7 +33,12 @@ from pathlib import Path
 
 from _density_parents import get_merge_parent_files
 from _resolve_root import find_project_root
-from _set_aside_locations import is_set_aside, parse_declaration, print_declaration_status
+from _set_aside_locations import (
+    parse_declaration,
+    partition_folders,
+    print_declaration_status,
+    print_set_aside_report,
+)
 
 project_root = find_project_root()
 
@@ -326,14 +331,14 @@ def main() -> int:
 
     # Get the directories affected by this commit
     decl = parse_declaration(DENSITY_SET_ASIDE_RAW, "folder_density", COMMIT_GUARDIAN_CONFIG_PATH)
-    affected_dirs = set()
-    for filepath in staged_files:
-        if not is_excluded_path(filepath):
-            parent = str(Path(filepath).parent)
-            if parent != "." and not is_set_aside(decl, parent)[0]:
-                affected_dirs.add(parent)
+    parents = {str(Path(f).parent) for f in staged_files if not is_excluded_path(f)}
+    affected_dirs, set_aside = partition_folders(decl, parents)
 
     if not affected_dirs:
+        if set_aside:
+            print(f"\n📁 Folder Density Check (max {MAX_FILES_PER_FOLDER} non-markdown files per folder)\n")
+            print_declaration_status(decl)
+            print_set_aside_report(0, set_aside)
         return 0
 
     # BEFORE = the parent commit's tree (all parents during a merge); AFTER = the index. The two are read
@@ -354,6 +359,7 @@ def main() -> int:
     # Output results
     print(f"\n📁 Folder Density Check (max {MAX_FILES_PER_FOLDER} non-markdown files per folder)\n")
     print_declaration_status(decl)
+    print_set_aside_report(len(affected_dirs), set_aside)
 
     if warnings:
         _print_warnings(warnings)
@@ -391,6 +397,8 @@ DECISION HISTORY
   via _density_parents.py). Previously a merge of main refused every folder that
   crossed the limit on main since the branch point. Only a folder the merge result
   itself pushes over the limit (under it in every parent) is still blocked.
+- 2026-10-12 [AI/python-coder]: GE-133a-2 -- set-aside folders are named with their ground and
+  counted apart from judged ones (print_set_aside_report); zero judged prints no PASSED line.
 - 2026-10-12 [AI/python-coder]: GE-133a-1 -- folders at/below a location declared in
   folder_density.set_aside_locations are not judged (_set_aside_locations.py, ADR-070).
 ====================================================================

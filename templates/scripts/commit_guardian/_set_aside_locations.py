@@ -151,3 +151,43 @@ def print_declaration_status(decl: SetAsideDeclaration) -> None:
         for entry, reason in decl.offenders:
             print(f"   - entry {entry}: {reason}")
         print()
+
+
+def partition_folders(decl: SetAsideDeclaration, folders: set[str]) -> tuple[set[str], dict[str, str]]:
+    """Split touched folders into judged ones and set-aside ones with their ground.
+
+    Args:
+        decl: The parsed declaration.
+        folders: Repo-relative parent folders of the staged files.
+
+    Returns:
+        tuple[set[str], dict[str, str]]: (judged folders, {set-aside folder: ground}).
+        The repository root (".") is neither.
+    """
+    judged: set[str] = set()
+    aside: dict[str, str] = {}
+    for folder in folders:
+        if folder == ".":
+            continue
+        is_aside, ground = is_set_aside(decl, folder)
+        if is_aside:
+            aside[folder] = ground or ""
+        else:
+            judged.add(folder)
+    return judged, aside
+
+
+def print_set_aside_report(judged_count: int, aside: dict[str, str]) -> None:
+    """Print the judged and set-aside counts as two figures, naming each set-aside folder.
+
+    Silent when nothing was set aside, so a run with no declaration reads as before.
+    A run that judged nothing says so; it is never a clean pass.
+    """
+    if not aside:
+        return
+    print(f"   {judged_count} folders judged, {len(aside)} folders set aside (not judged)")
+    for folder in sorted(aside):
+        print(f"   - {folder}/ set aside: {aside[folder]}")
+    if judged_count == 0:
+        print("   0 folders were judged: nothing was checked against the limit.")
+    print()
