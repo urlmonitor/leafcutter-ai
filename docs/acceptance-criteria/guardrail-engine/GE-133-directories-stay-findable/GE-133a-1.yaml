@@ -318,7 +318,8 @@ amended_by:
       their own scratch declarations and none asserts the shipped entry count.
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/TICKET-20261012-GE-133a-1.md
 change_target:
   - code
   - config
