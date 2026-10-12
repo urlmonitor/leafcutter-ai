@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -144,11 +144,14 @@ it_requirements:
     templates/scripts/commit_guardian/commit_guardian.json, beside max_files_per_folder and
     excluded_dirs, under the key set_aside_locations: a list of objects, each with a
     repo-relative directory `path` and a non-blank `ground` string. No new configuration
-    file. Ship exactly one entry: path docs/acceptance-criteria/, ground 'Holds
+    file. Ship exactly two entries: (1) path docs/acceptance-criteria/, ground 'Holds
     acceptance-criteria records that tools read and write and nobody navigates by hand. It
     is flat by design, one folder per feature family, and its folders are bounded by the
-    AC store''s tree limits rather than by a file count.' No size bound on the entry
-    (dropped by BrainCandy, 2026-10-12)."
+    AC store''s tree limits rather than by a file count.'; (2) path docs/decisions/, ground
+    'Holds kernel decision records, one file per decision, written and read by the
+    kernel''s publish, index and precedent tools; people review records in PRs, not by
+    browsing the folder.' No size bound on either entry (dropped by BrainCandy,
+    2026-10-12)."
   - "SHARED WITH GE-127g: SHAPE AND KEY NAME, NOT THE LIST. Use the same key name, entry
     shape and blank-ground rule GE-127g's L1 pins for the doc_length section, so one
     configuration file expresses a set-aside one way. Keep a separate list in
@@ -299,6 +302,20 @@ amended_by:
       BrainCandy slimmed GE-133a to two L2s. This record absorbed the deleted GE-133a-3's
       guarantees (second, third and fourth arms) and dropped its own standalone
       new-folder arm, which now rides in the first arm's commit.
+  - reason: second-shipped-set-aside-entry-and-approval-by-user-decision
+    date: '2026-10-12'
+    by: it-po
+    entry: >-
+      BrainCandy's decision dec-e34583d93c00584f (2026-10-12, "Build GE-133, both
+      stores"). The first it_requirement (WHERE AND WHAT) now ships exactly two
+      set_aside_locations entries instead of one: docs/acceptance-criteria/ with its
+      ground unchanged, and docs/decisions/, the decision kernel's flat record store
+      (published by `python -m kernel decisions publish`, indexed by `decisions index`,
+      read by precedent lookup; it grows by one file per decision and, past the limit of
+      15, now blocks merges).
+      readiness moved draft -> approved by the same decision. criteria, title, req_status,
+      depends_on, work_status and test_spec are unchanged: the criteria arms and tests use
+      their own scratch declarations and none asserts the shipped entry count.
 superseded_by: null
 covered_by: []
 implemented_by: []
