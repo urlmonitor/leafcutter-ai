@@ -13,6 +13,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from _set_aside_locations import ABSENT as _SET_ASIDE_ABSENT
+
 # ---------------------------------------------------------------------------
 # JSON loader (cached at module-import time)
 # ---------------------------------------------------------------------------
@@ -149,6 +151,9 @@ MAX_FILES_PER_FOLDER: int = _get("folder_density", "max_files_per_folder", 15)
 DENSITY_EXCLUDED_DIRS: set[str] = set(_get("folder_density", "excluded_dirs", []))
 DENSITY_EXEMPT_EXTENSIONS: set[str] = set(_get("folder_density", "exempt_extensions", []))
 DENSITY_EXEMPT_FILENAMES: set[str] = set(_get("folder_density", "exempt_filenames", []))
+# GE-133a-1 / ADR-070: raw, NO default -- an absent key must reach the check as ABSENT.
+DENSITY_SET_ASIDE_RAW: Any = _get("folder_density", "set_aside_locations", _SET_ASIDE_ABSENT)
+COMMIT_GUARDIAN_CONFIG_PATH: Path = _CONFIG_PATH
 
 # ---------------------------------------------------------------------------
 # check_debug_scripts

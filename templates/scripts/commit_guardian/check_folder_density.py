@@ -33,6 +33,7 @@ from pathlib import Path
 
 from _density_parents import get_merge_parent_files
 from _resolve_root import find_project_root
+from _set_aside_locations import is_set_aside, parse_declaration, print_declaration_status
 
 project_root = find_project_root()
 
@@ -41,6 +42,8 @@ from config import (
     DENSITY_EXCLUDED_DIRS,
     DENSITY_EXEMPT_EXTENSIONS,
     DENSITY_EXEMPT_FILENAMES,
+    DENSITY_SET_ASIDE_RAW,
+    COMMIT_GUARDIAN_CONFIG_PATH,
 )
 
 # Use config-driven constants with local aliases
@@ -252,7 +255,7 @@ def _print_warnings(warnings: list[tuple[str, int]]) -> None:
     for folder, count in warnings:
         print(f"⚠️  PRE-EXISTING DENSITY: {folder}/")
         print(f"   Non-markdown files: {count} (limit: {MAX_FILES_PER_FOLDER})")
-        print(f"   (Folder was already over the limit — not blocking this commit)\n")
+        print("   (Folder was already over the limit — not blocking this commit)\n")
 
 
 def _print_violations(violations: list[tuple[str, int]], all_files: list[str]) -> None:
@@ -322,11 +325,12 @@ def main() -> int:
         return 0
 
     # Get the directories affected by this commit
+    decl = parse_declaration(DENSITY_SET_ASIDE_RAW, "folder_density", COMMIT_GUARDIAN_CONFIG_PATH)
     affected_dirs = set()
     for filepath in staged_files:
         if not is_excluded_path(filepath):
             parent = str(Path(filepath).parent)
-            if parent != ".":
+            if parent != "." and not is_set_aside(decl, parent)[0]:
                 affected_dirs.add(parent)
 
     if not affected_dirs:
@@ -349,6 +353,7 @@ def main() -> int:
 
     # Output results
     print(f"\n📁 Folder Density Check (max {MAX_FILES_PER_FOLDER} non-markdown files per folder)\n")
+    print_declaration_status(decl)
 
     if warnings:
         _print_warnings(warnings)
@@ -386,5 +391,7 @@ DECISION HISTORY
   via _density_parents.py). Previously a merge of main refused every folder that
   crossed the limit on main since the branch point. Only a folder the merge result
   itself pushes over the limit (under it in every parent) is still blocked.
+- 2026-10-12 [AI/python-coder]: GE-133a-1 -- folders at/below a location declared in
+  folder_density.set_aside_locations are not judged (_set_aside_locations.py, ADR-070).
 ====================================================================
 """

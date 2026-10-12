@@ -136,6 +136,7 @@ task, then pull only those files.
 | ADR 066 kernel resolves named terms and finds its own root | [docs/architecture/adrs/ADR-066-kernel-resolves-named-terms-and-finds-its-own-root.md](architecture/adrs/ADR-066-kernel-resolves-named-terms-and-finds-its-own-root.md) | When a goal or a human answer names something the kernel cannot resolve (such as \"Atlas\"), the kernel researches it before ranking, reports an option with no evidence as unresearched instead of scoring it, finds its own git repository root from the topmost folder, and records every request it cannot serve as a countable request in one central store. On 2026-10-02 a wrong root and a missing term together produced a `completed` run that ranked the owner's option last with no evidence. |
 | ADR 067 kernel splits bundled requests into approved parts | [docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md](architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md) | A request that bundles several questions is split inside the kernel: the host proposes 2 to 5 verbatim-quoted parts through a new host operation, host.decompose_goal, deterministic code converts the proposal, and only a person approves it before the parts run one at a time in dependency order. This replaces the hand split outside the kernel and keeps capability-gap counts honest; the ADR pins the four schema ids (a new leafcutter.split_answer.v1, not an extension of leafcutter.human_answer.v1), the endings by trigger, the bounds and budgets, and the staged rollout of split.enabled. |
 | ADR 068 drift exempt gets its own result column | [docs/architecture/adrs/ADR-068-drift-exempt-gets-its-own-result-column.md](architecture/adrs/ADR-068-drift-exempt-gets-its-own-result-column.md) | check-output-drift must stop counting a drift-exempt recorded output in uncomparable and must report it in a new drift_exempt column appended last, because two live tests already assert population and line-reconciliation identities that the current double-counting silently violates. |
+| ADR 070 set aside locations declared in configuration | [docs/architecture/adrs/ADR-070-set-aside-locations-declared-in-configuration.md](architecture/adrs/ADR-070-set-aside-locations-declared-in-configuration.md) | check-folder-density sets a folder aside only when it lies at or below a location declared in folder_density.set_aside_locations, matched by whole path components, because a name rule, a string prefix, a folder list, or a path built into the check would each excuse the wrong folders or need an edit for every new feature family. |
 
 ## How-To Guides
 
@@ -251,9 +252,9 @@ task, then pull only those files.
 
 | Name | Path | Description |
 |------|------|-------------|
+| adr numbering | [docs/conventions/adr-numbering.md](conventions/adr-numbering.md) | Overview of Convention: ADR Numbering and Collision Prevention. |
 | POL GIT 001 git operations without asking | [docs/conventions/POL-GIT-001-git-operations-without-asking.md](conventions/POL-GIT-001-git-operations-without-asking.md) | Approved repository-scoped policy recorded from BrainCandy's decision of 2026-09-30. In leafcutter-ai, Claude and its agents commit, create branches and worktrees, push non-main branches and open pull requests without asking first; merging to main, force-pushing and pushing to main still need the human's confirmation. It is the first learned human decision for the Leafcutter kernel and the seed example for ADR-054 open item 2, not a decision about where or how policies are stored. |
 | PROJECT CONTEXT injection | [docs/conventions/PROJECT_CONTEXT-injection.md](conventions/PROJECT_CONTEXT-injection.md) | Overview of Convention: PROJECT_CONTEXT Injection for Portable Agents. |
-| adr numbering | [docs/conventions/adr-numbering.md](conventions/adr-numbering.md) | Overview of Convention: ADR Numbering and Collision Prevention. |
 
 ## Retrospectives
 
@@ -261,9 +262,9 @@ task, then pull only those files.
 |------|------|-------------|
 | 2026 05 22 epic antigravity support | [docs/retrospectives/2026-05-22-epic-antigravity-support.md](retrospectives/2026-05-22-epic-antigravity-support.md) | Retrospective: Dual Platform Antigravity Support |
 | EPIC ACDrivenDevelopment | [docs/retrospectives/EPIC-ACDrivenDevelopment.md](retrospectives/EPIC-ACDrivenDevelopment.md) | Date: 2026-06-05 |
-| EPIC ACTraceabilityStore | [docs/retrospectives/EPIC-ACTraceabilityStore.md](retrospectives/EPIC-ACTraceabilityStore.md) | Date: 2026-06-04 |
 | EPIC AcPatternEnforcementIsMechanically | [docs/retrospectives/EPIC-AcPatternEnforcementIsMechanically.md](retrospectives/EPIC-AcPatternEnforcementIsMechanically.md) | Retrospective for EPIC-AcPatternEnforcementIsMechanically (ACS-500f) |
 | EPIC AcPipelineDeployGaps | [docs/retrospectives/EPIC-AcPipelineDeployGaps.md](retrospectives/EPIC-AcPipelineDeployGaps.md) | Post-merge retrospective for EPIC-AcPipelineDeployGaps (PR #88), covering |
+| EPIC ACTraceabilityStore | [docs/retrospectives/EPIC-ACTraceabilityStore.md](retrospectives/EPIC-ACTraceabilityStore.md) | Date: 2026-06-04 |
 | EPIC BOPhantomDoneRemediation | [docs/retrospectives/EPIC-BOPhantomDoneRemediation.md](retrospectives/EPIC-BOPhantomDoneRemediation.md) | Overview of Retrospective: EPIC-BOPhantomDoneRemediation. |
 | EPIC CodeQualityHooks | [docs/retrospectives/EPIC-CodeQualityHooks.md](retrospectives/EPIC-CodeQualityHooks.md) | Epic retrospective for EPIC-CodeQualityHooks — jscpd duplicate-code detection and diff-cover test-coverage enforcement hooks. |
 | EPIC CompletionManifestSignoff | [docs/retrospectives/EPIC-CompletionManifestSignoff.md](retrospectives/EPIC-CompletionManifestSignoff.md) | Date: 2026-05-30 |
