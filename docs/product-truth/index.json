@@ -1301,6 +1301,36 @@
       ]
     },
     {
+      "id": "leafcutter/plan-feature-gate-review",
+      "type": "mockup",
+      "title": "Plan-feature gate review",
+      "summary": "Review of /plan-feature runs as a decision-kernel LangGraph flow: a completed full-set run with Jev's planning-scope decision, tagged stages, a gate edit round and surgical commits; a run paused at gate-ba; a run cancelled at the product-truth gate; and a covered-route run.",
+      "screen": "plan-feature-gate-review",
+      "source": "mock",
+      "component": "ac-driven-dev",
+      "path": "mockups/leafcutter/plan-feature-gate-review.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "Request",
+        "PlanningRun",
+        "PlanningStage",
+        "GateDecision",
+        "Commit"
+      ],
+      "mock_data_ref": "leafcutter/plan-feature-runs",
+      "tags": [
+        "ac-driven-dev",
+        "plan-feature",
+        "langgraph",
+        "decision-kernel",
+        "jev",
+        "gates",
+        "surgical-commit"
+      ]
+    },
+    {
       "id": "leafcutter/atlas-flows",
       "type": "mock_data",
       "title": "Atlas flows view, canonical flow URLs and the flow finder",
@@ -1420,7 +1450,9 @@
       "mock_data": [
         "leafcutter/plan-feature-runs"
       ],
-      "mockups": []
+      "mockups": [
+        "leafcutter/plan-feature-gate-review"
+      ]
     },
     "build-pipeline": {
       "flows": [

@@ -1,0 +1,46 @@
+{
+  "id": "leafcutter/plan-feature-gate-review",
+  "component": "ac-driven-dev",
+  "screen": "plan-feature-gate-review",
+  "title": "Plan-feature gate review",
+  "summary": "Review of /plan-feature runs as a decision-kernel LangGraph flow. Four cards: a completed full-set strategic run (Jev's planning-scope decision with concerns and evidence, the 18 stages tagged deterministic/jev/llm/human, a gate edit round at gate-ba, and the seven surgical commits made by the shared commit step), a run paused at gate-ba with approve / edit / cancel actions, a run cancelled at the product-truth mock-data gate with the human's reason, and a covered-route run that Jev decided needs no planning.",
+  "entities": [
+    "Request",
+    "PlanningRun",
+    "PlanningStage",
+    "GateDecision",
+    "Commit"
+  ],
+  "source": "mock",
+  "realization": "mock",
+  "renders": "plan-feature-gate-review.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 2,
+  "shape_version": 1,
+  "tags": [
+    "ac-driven-dev",
+    "plan-feature",
+    "langgraph",
+    "decision-kernel",
+    "jev",
+    "gates",
+    "surgical-commit"
+  ],
+  "mock_data_ref": "leafcutter/plan-feature-runs",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-10-25",
+      "note": "Drafted from leafcutter/plan-feature-runs records; styled from the Atlas tokens via docs/ui-context.md (globals.css, layout.tsx, kit.tsx). No existing plan-feature screen, so this is a create."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-10-25",
+      "note": "Re-dispatched for the full-set outcome. Re-verified the HTML against the extended plan-feature-runs v2 records (author-mockdata / pt-gate-* node names, 18 stages, 7 commits) and re-read tokens from globals.css and fonts from layout.tsx; no drift. Added the selection legend (deterministic / jev / llm / human)."
+    }
+  ]
+}
