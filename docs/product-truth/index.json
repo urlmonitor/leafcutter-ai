@@ -35,7 +35,10 @@
     "FlowNavigation",
     "Decomposition",
     "FlowNode",
-    "FlowFinderQuery"
+    "FlowFinderQuery",
+    "PlanningRun",
+    "PlanningStage",
+    "GateDecision"
   ],
   "artifacts": [
     {
@@ -1219,6 +1222,33 @@
       ]
     },
     {
+      "id": "leafcutter/plan-feature-runs",
+      "type": "mock_data",
+      "title": "Leafcutter /plan-feature LangGraph runs",
+      "summary": "The canonical ac-driven-dev dataset for /plan-feature run as a decision-kernel LangGraph flow: requests, runs with Jev's planning-scope decision, ordered stages tagged deterministic/jev/llm/human, human gate decisions, and the surgical commits made by the shared framework-neutral commit step.",
+      "component": "ac-driven-dev",
+      "path": "mock-data/leafcutter/plan-feature-runs.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "Request",
+        "PlanningRun",
+        "PlanningStage",
+        "GateDecision",
+        "Commit"
+      ],
+      "tags": [
+        "ac-driven-dev",
+        "plan-feature",
+        "langgraph",
+        "decision-kernel",
+        "jev",
+        "gates",
+        "surgical-commit"
+      ]
+    },
+    {
       "id": "leafcutter/decision-split-approve",
       "type": "mockup",
       "title": "Approve the proposed split",
@@ -1387,7 +1417,9 @@
       "flows": [
         "leafcutter/ac-lifecycle"
       ],
-      "mock_data": [],
+      "mock_data": [
+        "leafcutter/plan-feature-runs"
+      ],
       "mockups": []
     },
     "build-pipeline": {
@@ -1500,7 +1532,9 @@
       }
     },
     "Commit": {
-      "canonical_mock_data": {},
+      "canonical_mock_data": {
+        "ac-driven-dev": "leafcutter/plan-feature-runs"
+      },
       "flows": {
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
@@ -1639,6 +1673,12 @@
       },
       "flows": {}
     },
+    "GateDecision": {
+      "canonical_mock_data": {
+        "ac-driven-dev": "leafcutter/plan-feature-runs"
+      },
+      "flows": {}
+    },
     "GuardrailFinding": {
       "canonical_mock_data": {
         "guardrail-engine": "guardrails/frontend-ac-declarations"
@@ -1693,6 +1733,18 @@
         ]
       }
     },
+    "PlanningRun": {
+      "canonical_mock_data": {
+        "ac-driven-dev": "leafcutter/plan-feature-runs"
+      },
+      "flows": {}
+    },
+    "PlanningStage": {
+      "canonical_mock_data": {
+        "ac-driven-dev": "leafcutter/plan-feature-runs"
+      },
+      "flows": {}
+    },
     "Plant": {
       "canonical_mock_data": {
         "ux-prototyping": "fern-and-fig/catalog"
@@ -1704,7 +1756,9 @@
       }
     },
     "Request": {
-      "canonical_mock_data": {},
+      "canonical_mock_data": {
+        "ac-driven-dev": "leafcutter/plan-feature-runs"
+      },
       "flows": {
         "ac-driven-dev": [
           "leafcutter/ac-lifecycle"

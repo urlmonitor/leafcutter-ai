@@ -1,0 +1,207 @@
+{
+  "id": "leafcutter/plan-feature-runs",
+  "component": "ac-driven-dev",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 2,
+  "shape_version": 2,
+  "reusable": true,
+  "realization": "spec",
+  "tags": ["ac-driven-dev", "plan-feature", "langgraph", "decision-kernel", "jev", "gates", "surgical-commit", "planning"],
+  "invariants": [
+    "Every PlanningRun.request_id resolves to a Request.id, every PlanningStage.run_id / GateDecision.run_id / Commit.run_id resolves to a PlanningRun.id, every GateDecision.stage_id and Commit.after_stage_id resolves to a PlanningStage.id of the same run",
+    "PlanningRun.graph == 'plan_feature' and PlanningRun.thread_id == 'plan-feature:' + PlanningRun.id for every run (one LangGraph checkpoint thread per run; a resume continues the same thread)",
+    "PlanningStage.order is 1..n without gaps within each run, and order 1 is node 'triage-request' and order 2 is node 'decide-planning-scope' with selection 'jev' (ADR-064 s5: Jev decides what needs planning before any authoring)",
+    "Product-truth stages follow the fixed PT_ORDER of plan-feature.js filtered by PlanningRun.pt_outcome: author-mockdata -> pt-gate-mockdata, then author-mockup -> pt-gate-mockup, then author-flow -> pt-gate-flow (full-set = all three, mockup+data = first two, mockup-only = mockup pair, mock-data-only = mockdata pair, none = no product-truth stage); they run after classify-product-truth and before the first AC author stage",
+    "PlanningStage.selection is one of deterministic | jev | llm | human (ADR-053); every gate node (pt-gate-*, gate-*, final-gate, covered-route-gate) has selection 'human' and every other node has a non-human selection",
+    "PlanningStage.capability names a capability, never an agent role (ADR-052); a human stage has capability 'human-gate'",
+    "PlanningRun.planning_needed, PlanningRun.concerns and PlanningRun.evidence_sought are the output of that run's 'decide-planning-scope' stage; planning_needed == false iff PlanningRun.route == 'covered' iff PlanningRun.concerns == []",
+    "PlanningRun.route == 'covered' implies PlanningRun.covering_ac_ids != [] and PlanningRun.ac_ids == [] and no Commit exists for the run; any other route implies covering_ac_ids == []",
+    "PlanningRun.status == 'paused_awaiting_input' iff PlanningRun.paused_at_gate != null iff the run's last PlanningStage has status 'awaiting_human' and node == paused_at_gate; such a run has ended_at == null",
+    "PlanningRun.status == 'cancelled' iff PlanningRun.cancelled_at != null iff the run's last GateDecision has action 'cancel' at gate_id == cancelled_at; a cancelled run's gate stage has status 'cancelled' and no Commit follows it",
+    "Every GateDecision.answered_by matches ^human(:<name>)?$ (human authority at gates, ADR-053); GateDecision.gate_id equals the node of its stage",
+    "A gate stage's effective answer is its LAST GateDecision; an 'edit' decision is followed by a later decision at the same gate, and the author stage before it has attempts == 1 + the number of 'edit' decisions at that gate",
+    "GateDecision.priority != null iff GateDecision.gate_id == 'final-gate' and action == 'approve'; PlanningRun.priority equals that value, else null",
+    "A Commit exists only after an 'approve' GateDecision at Commit.after_stage_id, or after an auto-gated deterministic rule-check stage with status 'done' (rule-check-itpo) or the final 'approve-acs' stage",
+    "Commit.step == 'shared-commit-step' for every commit (BO-4500: the LangGraph flow reuses the one framework-neutral commit step the JS workflow uses); Commit.label == 'commit-stage-output-product-truth' iff after_stage_id's node starts with 'pt-gate-'",
+    "PlanningRun.ac_ids == the ordered union of Commit.ac_ids for that run; a product-truth commit has ac_ids == []",
+    "PlanningRun.status == 'completed' implies ended_at != null and the last stage is 'approve-acs' (authoring routes) or 'covered-route-gate' (covered route)"
+  ],
+  "entities": {
+    "Request": {
+      "fields": {
+        "id": "string — req-<yyyymmdd>-<n>",
+        "text": "string — the feature request as the human typed it to /plan-feature",
+        "component": "string — kebab component the request targets",
+        "submitted_by": "string — human:<name>",
+        "submitted_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        { "id": "req-20261025-1", "text": "Turn the /plan-feature workflow into a LangGraph flow run by the decision kernel, with Jev deciding what needs planning, which concerns apply and what evidence to seek.", "component": "ac-driven-dev", "submitted_by": "human:BrainCandy", "submitted_at": "2026-10-25T09:12:04Z" },
+        { "id": "req-20261025-2", "text": "Show how many it-po hand-back rounds ran in the final-gate summary, so I can see when a finding stayed held.", "component": "ac-driven-dev", "submitted_by": "human:BrainCandy", "submitted_at": "2026-10-25T10:40:31Z" },
+        { "id": "req-20261025-3", "text": "Let me export the Atlas flow finder results as a shareable link with the active filters encoded.", "component": "ux-prototyping", "submitted_by": "human:BrainCandy", "submitted_at": "2026-10-25T11:03:58Z" },
+        { "id": "req-20261025-4", "text": "When I resume a paused plan-feature run, don't re-run the author stage I already approved.", "component": "ac-driven-dev", "submitted_by": "human:BrainCandy", "submitted_at": "2026-10-25T13:27:15Z" }
+      ]
+    },
+    "PlanningRun": {
+      "fields": {
+        "id": "string — run id pf-<yyyymmdd>-<4 hex>",
+        "request_id": "string — FK Request.id",
+        "graph": "string — the kernel's LangGraph graph name (always plan_feature)",
+        "graph_version": "integer — version of the compiled graph the run started on",
+        "thread_id": "string — LangGraph checkpoint thread, plan-feature:<run id>",
+        "route": "enum: strategic | behavioral | technical | covered (from triage-request)",
+        "pt_outcome": "enum: full-set | mockup+data | mockup-only | mock-data-only | none | null (null when the run never reached product-truth classification)",
+        "planning_needed": "boolean — Jev's decision at decide-planning-scope",
+        "concerns": "string[] — concerns Jev decided apply to this request",
+        "evidence_sought": "string[] — evidence Jev decided the authoring stages must seek",
+        "covering_ac_ids": "string[] — existing ACs that already cover the request (covered route only)",
+        "status": "enum: running | paused_awaiting_input | completed | cancelled | failed",
+        "paused_at_gate": "string | null — gate node the run is waiting at",
+        "cancelled_at": "string | null — gate node where the human cancelled",
+        "branch": "string | null — authoring branch the shared commit step writes to",
+        "ac_ids": "string[] — ACs committed by this run",
+        "priority": "enum: critical | high | medium | low | null — set at the final gate",
+        "started_at": "string — ISO-8601",
+        "ended_at": "string | null — ISO-8601; null while running or paused"
+      },
+      "records": [
+        {
+          "id": "pf-20261025-7c1e", "request_id": "req-20261025-1", "graph": "plan_feature", "graph_version": 1, "thread_id": "plan-feature:pf-20261025-7c1e",
+          "route": "strategic", "pt_outcome": "full-set", "planning_needed": true,
+          "concerns": ["Jev owns planning-scope decisions, not a hand-written decision tree (ADR-064 s5)", "human authority at every approve/edit/cancel gate (ADR-053)", "shared commit step stays framework-neutral (BO-4500)", "resume continues from the LangGraph checkpoint without re-running approved stages"],
+          "evidence_sought": ["gate sequence in templates/workflows-js/plan-feature.js", "ADR-064 section 5 and ADR-054", "consumer-role interviews with the PO and BA personas", "existing ACD-2100c resume ACs"],
+          "covering_ac_ids": [], "status": "completed", "paused_at_gate": null, "cancelled_at": null,
+          "branch": "ac/plan-feature-langgraph-flow", "ac_ids": ["ACD-3200", "ACD-3200a", "ACD-3200b", "ACD-3200a-1"], "priority": "high",
+          "started_at": "2026-10-25T09:12:09Z", "ended_at": "2026-10-25T10:31:47Z"
+        },
+        {
+          "id": "pf-20261025-b402", "request_id": "req-20261025-2", "graph": "plan_feature", "graph_version": 1, "thread_id": "plan-feature:pf-20261025-b402",
+          "route": "behavioral", "pt_outcome": "none", "planning_needed": true,
+          "concerns": ["final-gate summary lists held requirements separately from approvable ones"],
+          "evidence_sought": ["hand-back round log written by the it-po findings step", "current final-gate prompt text"],
+          "covering_ac_ids": [], "status": "paused_awaiting_input", "paused_at_gate": "gate-ba", "cancelled_at": null,
+          "branch": "ac/plan-feature-handback-rounds", "ac_ids": [], "priority": null,
+          "started_at": "2026-10-25T10:40:36Z", "ended_at": null
+        },
+        {
+          "id": "pf-20261025-e9a3", "request_id": "req-20261025-3", "graph": "plan_feature", "graph_version": 1, "thread_id": "plan-feature:pf-20261025-e9a3",
+          "route": "strategic", "pt_outcome": "mockup+data", "planning_needed": true,
+          "concerns": ["filter state round-trips through the URL", "shared links stay valid when a flow is renamed"],
+          "evidence_sought": ["leafcutter/atlas-flows FlowFinderQuery records", "atlas-flows-canonical-url mockup"],
+          "covering_ac_ids": [], "status": "cancelled", "paused_at_gate": null, "cancelled_at": "pt-gate-mockdata",
+          "branch": "ac/atlas-finder-share-link", "ac_ids": [], "priority": null,
+          "started_at": "2026-10-25T11:04:02Z", "ended_at": "2026-10-25T11:19:40Z"
+        },
+        {
+          "id": "pf-20261025-31d8", "request_id": "req-20261025-4", "graph": "plan_feature", "graph_version": 1, "thread_id": "plan-feature:pf-20261025-31d8",
+          "route": "covered", "pt_outcome": null, "planning_needed": false,
+          "concerns": [], "evidence_sought": ["ACD-2100c-3 criteria and its covering test"],
+          "covering_ac_ids": ["ACD-2100c-3"], "status": "completed", "paused_at_gate": null, "cancelled_at": null,
+          "branch": null, "ac_ids": [], "priority": null,
+          "started_at": "2026-10-25T13:27:19Z", "ended_at": "2026-10-25T13:29:02Z"
+        }
+      ]
+    },
+    "PlanningStage": {
+      "fields": {
+        "id": "string — <run id>/s<order>",
+        "run_id": "string — FK PlanningRun.id",
+        "order": "integer — 1..n within the run",
+        "node": "string — LangGraph node name",
+        "selection": "enum: deterministic | jev | llm | human (ADR-053 selection of who decides)",
+        "capability": "string — capability the node invokes (ADR-052), human-gate for a gate",
+        "status": "enum: done | awaiting_human | cancelled | failed",
+        "attempts": "integer — times the node ran (an edit at the following gate re-runs the author)",
+        "output_ref": "string | null — where the node's output landed"
+      },
+      "records": [
+        { "id": "pf-20261025-7c1e/s1", "run_id": "pf-20261025-7c1e", "order": 1, "node": "triage-request", "selection": "llm", "capability": "ac-triage", "status": "done", "attempts": 1, "output_ref": "route=strategic" },
+        { "id": "pf-20261025-7c1e/s2", "run_id": "pf-20261025-7c1e", "order": 2, "node": "decide-planning-scope", "selection": "jev", "capability": "jev.planning-scope", "status": "done", "attempts": 1, "output_ref": "planning_needed=true; 4 concerns; 4 evidence targets" },
+        { "id": "pf-20261025-7c1e/s3", "run_id": "pf-20261025-7c1e", "order": 3, "node": "classify-product-truth", "selection": "llm", "capability": "pt-classifier", "status": "done", "attempts": 1, "output_ref": "outcome=full-set" },
+        { "id": "pf-20261025-7c1e/s4", "run_id": "pf-20261025-7c1e", "order": 4, "node": "author-mockdata", "selection": "llm", "capability": "mock-data-author", "status": "done", "attempts": 1, "output_ref": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json" },
+        { "id": "pf-20261025-7c1e/s5", "run_id": "pf-20261025-7c1e", "order": 5, "node": "pt-gate-mockdata", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s6", "run_id": "pf-20261025-7c1e", "order": 6, "node": "author-mockup", "selection": "llm", "capability": "mockup-author", "status": "done", "attempts": 1, "output_ref": "docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json" },
+        { "id": "pf-20261025-7c1e/s7", "run_id": "pf-20261025-7c1e", "order": 7, "node": "pt-gate-mockup", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s8", "run_id": "pf-20261025-7c1e", "order": 8, "node": "author-flow", "selection": "llm", "capability": "flow-author", "status": "done", "attempts": 1, "output_ref": "docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json" },
+        { "id": "pf-20261025-7c1e/s9", "run_id": "pf-20261025-7c1e", "order": 9, "node": "pt-gate-flow", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s10", "run_id": "pf-20261025-7c1e", "order": 10, "node": "author-po", "selection": "llm", "capability": "product-owner", "status": "done", "attempts": 1, "output_ref": "docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml" },
+        { "id": "pf-20261025-7c1e/s11", "run_id": "pf-20261025-7c1e", "order": 11, "node": "gate-po", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s12", "run_id": "pf-20261025-7c1e", "order": 12, "node": "author-ba", "selection": "llm", "capability": "business-analyst", "status": "done", "attempts": 2, "output_ref": "ACD-3200a, ACD-3200b" },
+        { "id": "pf-20261025-7c1e/s13", "run_id": "pf-20261025-7c1e", "order": 13, "node": "gate-ba", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 2, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s14", "run_id": "pf-20261025-7c1e", "order": 14, "node": "author-itpo", "selection": "llm", "capability": "it-po", "status": "done", "attempts": 1, "output_ref": "ACD-3200a-1" },
+        { "id": "pf-20261025-7c1e/s15", "run_id": "pf-20261025-7c1e", "order": 15, "node": "rule-check-itpo", "selection": "deterministic", "capability": "rule-check", "status": "done", "attempts": 1, "output_ref": "passed: 4 records, 0 findings" },
+        { "id": "pf-20261025-7c1e/s16", "run_id": "pf-20261025-7c1e", "order": 16, "node": "design-tests", "selection": "llm", "capability": "test-designer", "status": "done", "attempts": 1, "output_ref": "test_spec on 4 records" },
+        { "id": "pf-20261025-7c1e/s17", "run_id": "pf-20261025-7c1e", "order": 17, "node": "final-gate", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null },
+        { "id": "pf-20261025-7c1e/s18", "run_id": "pf-20261025-7c1e", "order": 18, "node": "approve-acs", "selection": "deterministic", "capability": "approve-acs", "status": "done", "attempts": 1, "output_ref": "approved: 4, held: 0" },
+
+        { "id": "pf-20261025-b402/s1", "run_id": "pf-20261025-b402", "order": 1, "node": "triage-request", "selection": "llm", "capability": "ac-triage", "status": "done", "attempts": 1, "output_ref": "route=behavioral" },
+        { "id": "pf-20261025-b402/s2", "run_id": "pf-20261025-b402", "order": 2, "node": "decide-planning-scope", "selection": "jev", "capability": "jev.planning-scope", "status": "done", "attempts": 1, "output_ref": "planning_needed=true; 1 concern; 2 evidence targets" },
+        { "id": "pf-20261025-b402/s3", "run_id": "pf-20261025-b402", "order": 3, "node": "classify-product-truth", "selection": "llm", "capability": "pt-classifier", "status": "done", "attempts": 1, "output_ref": "outcome=none" },
+        { "id": "pf-20261025-b402/s4", "run_id": "pf-20261025-b402", "order": 4, "node": "author-ba", "selection": "llm", "capability": "business-analyst", "status": "done", "attempts": 1, "output_ref": "ACD-3210a" },
+        { "id": "pf-20261025-b402/s5", "run_id": "pf-20261025-b402", "order": 5, "node": "gate-ba", "selection": "human", "capability": "human-gate", "status": "awaiting_human", "attempts": 1, "output_ref": null },
+
+        { "id": "pf-20261025-e9a3/s1", "run_id": "pf-20261025-e9a3", "order": 1, "node": "triage-request", "selection": "llm", "capability": "ac-triage", "status": "done", "attempts": 1, "output_ref": "route=strategic" },
+        { "id": "pf-20261025-e9a3/s2", "run_id": "pf-20261025-e9a3", "order": 2, "node": "decide-planning-scope", "selection": "jev", "capability": "jev.planning-scope", "status": "done", "attempts": 1, "output_ref": "planning_needed=true; 2 concerns; 2 evidence targets" },
+        { "id": "pf-20261025-e9a3/s3", "run_id": "pf-20261025-e9a3", "order": 3, "node": "classify-product-truth", "selection": "llm", "capability": "pt-classifier", "status": "done", "attempts": 1, "output_ref": "outcome=mockup+data" },
+        { "id": "pf-20261025-e9a3/s4", "run_id": "pf-20261025-e9a3", "order": 4, "node": "author-mockdata", "selection": "llm", "capability": "mock-data-author", "status": "done", "attempts": 1, "output_ref": "docs/product-truth/mock-data/leafcutter/atlas-flows.mock.json (extended, uncommitted)" },
+        { "id": "pf-20261025-e9a3/s5", "run_id": "pf-20261025-e9a3", "order": 5, "node": "pt-gate-mockdata", "selection": "human", "capability": "human-gate", "status": "cancelled", "attempts": 1, "output_ref": null },
+
+        { "id": "pf-20261025-31d8/s1", "run_id": "pf-20261025-31d8", "order": 1, "node": "triage-request", "selection": "llm", "capability": "ac-triage", "status": "done", "attempts": 1, "output_ref": "route=covered; candidate ACD-2100c-3" },
+        { "id": "pf-20261025-31d8/s2", "run_id": "pf-20261025-31d8", "order": 2, "node": "decide-planning-scope", "selection": "jev", "capability": "jev.planning-scope", "status": "done", "attempts": 1, "output_ref": "planning_needed=false; covered by ACD-2100c-3" },
+        { "id": "pf-20261025-31d8/s3", "run_id": "pf-20261025-31d8", "order": 3, "node": "covered-route-gate", "selection": "human", "capability": "human-gate", "status": "done", "attempts": 1, "output_ref": null }
+      ]
+    },
+    "GateDecision": {
+      "fields": {
+        "id": "string — <run id>/g<n>",
+        "run_id": "string — FK PlanningRun.id",
+        "stage_id": "string — FK PlanningStage.id of the gate node",
+        "gate_id": "string — gate node name (equals the stage's node)",
+        "action": "enum: approve | edit | cancel | defer",
+        "answered_by": "string — human:<name>; never an agent",
+        "feedback": "string | null — edit instructions or cancel reason",
+        "priority": "enum: critical | high | medium | low | null — final-gate approve only",
+        "answered_at": "string — ISO-8601"
+      },
+      "records": [
+        { "id": "pf-20261025-7c1e/g1", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s5", "gate_id": "pt-gate-mockdata", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T09:19:51Z" },
+        { "id": "pf-20261025-7c1e/g2", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s7", "gate_id": "pt-gate-mockup", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T09:26:14Z" },
+        { "id": "pf-20261025-7c1e/g3", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s9", "gate_id": "pt-gate-flow", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T09:31:40Z" },
+        { "id": "pf-20261025-7c1e/g4", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s11", "gate_id": "gate-po", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T09:42:12Z" },
+        { "id": "pf-20261025-7c1e/g5", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s13", "gate_id": "gate-ba", "action": "edit", "answered_by": "human:BrainCandy", "feedback": "Add a scenario for resuming at gate-ba after the checkpoint was written but before the answer was applied.", "priority": null, "answered_at": "2026-10-25T09:54:40Z" },
+        { "id": "pf-20261025-7c1e/g6", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s13", "gate_id": "gate-ba", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T10:03:05Z" },
+        { "id": "pf-20261025-7c1e/g7", "run_id": "pf-20261025-7c1e", "stage_id": "pf-20261025-7c1e/s17", "gate_id": "final-gate", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": "high", "answered_at": "2026-10-25T10:30:58Z" },
+        { "id": "pf-20261025-e9a3/g1", "run_id": "pf-20261025-e9a3", "stage_id": "pf-20261025-e9a3/s5", "gate_id": "pt-gate-mockdata", "action": "cancel", "answered_by": "human:BrainCandy", "feedback": "Share links belong to the Atlas site work, not this planning run; I will raise it there.", "priority": null, "answered_at": "2026-10-25T11:19:36Z" },
+        { "id": "pf-20261025-31d8/g1", "run_id": "pf-20261025-31d8", "stage_id": "pf-20261025-31d8/s3", "gate_id": "covered-route-gate", "action": "approve", "answered_by": "human:BrainCandy", "feedback": null, "priority": null, "answered_at": "2026-10-25T13:28:59Z" }
+      ]
+    },
+    "Commit": {
+      "fields": {
+        "id": "string — short commit sha",
+        "run_id": "string — FK PlanningRun.id",
+        "after_stage_id": "string — FK PlanningStage.id whose approval or check released the commit",
+        "step": "string — the shared, framework-neutral commit step (BO-4500)",
+        "label": "enum: commit-stage-output | commit-stage-output-product-truth",
+        "message": "string — first line of the commit message",
+        "paths": "string[] — exactly the files staged (surgical: nothing else)",
+        "ac_ids": "string[] — ACs this commit writes or updates"
+      },
+      "records": [
+        { "id": "4f2a91c", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s5", "step": "shared-commit-step", "label": "commit-stage-output-product-truth", "message": "docs(product-truth): add leafcutter/plan-feature-runs mock data", "paths": ["docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json", "docs/product-truth/index.json"], "ac_ids": [] },
+        { "id": "9b6e3f1", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s7", "step": "shared-commit-step", "label": "commit-stage-output-product-truth", "message": "docs(product-truth): add plan-feature gate review mockup", "paths": ["docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json", "docs/product-truth/mockups/leafcutter/plan-feature-gate-review.html", "docs/product-truth/index.json"], "ac_ids": [] },
+        { "id": "d2c58a4", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s9", "step": "shared-commit-step", "label": "commit-stage-output-product-truth", "message": "docs(product-truth): add plan-a-feature LangGraph flow", "paths": ["docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json", "docs/product-truth/index.json"], "ac_ids": [] },
+        { "id": "a83d07e", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s11", "step": "shared-commit-step", "label": "commit-stage-output", "message": "docs(ac): ACD-3200 plan-feature runs as a kernel LangGraph flow (PO)", "paths": ["docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml"], "ac_ids": ["ACD-3200"] },
+        { "id": "c19be54", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s13", "step": "shared-commit-step", "label": "commit-stage-output", "message": "docs(ac): ACD-3200a/b gate and resume behaviour (BA)", "paths": ["docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200a.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200b.yaml"], "ac_ids": ["ACD-3200a", "ACD-3200b"] },
+        { "id": "07e6d2b", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s15", "step": "shared-commit-step", "label": "commit-stage-output", "message": "docs(ac): ACD-3200a-1 shared commit step stays framework-neutral (IT PO)", "paths": ["docs/acceptance-criteria/ac-driven-dev/ACD-3200a.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200a-1.yaml"], "ac_ids": ["ACD-3200a-1"] },
+        { "id": "e5b4c08", "run_id": "pf-20261025-7c1e", "after_stage_id": "pf-20261025-7c1e/s18", "step": "shared-commit-step", "label": "commit-stage-output", "message": "docs(ac): approve ACD-3200 family at priority high (test design)", "paths": ["docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200a.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200b.yaml", "docs/acceptance-criteria/ac-driven-dev/ACD-3200a-1.yaml"], "ac_ids": ["ACD-3200", "ACD-3200a", "ACD-3200b", "ACD-3200a-1"] }
+      ]
+    }
+  },
+  "used_by": { "mockups": [], "tests": [], "flows": [] },
+  "provenance": [
+    { "action": "authored", "by": "mock-data-author", "date": "2026-10-25", "note": "Created the canonical ac-driven-dev dataset for /plan-feature as a kernel LangGraph flow (ADR-064 s5, ADR-054, ADR-052, ADR-053, BO-4500): four runs covering completed (with an edit round), paused at gate-ba, cancelled at the product-truth gate, and the covered route. realization=spec: the graph is not built yet. No ac-driven-dev mock-data existed, so this is a create, not a duplicate." },
+    { "action": "extended", "by": "mock-data-author", "date": "2026-10-25", "note": "Re-dispatched for the full-set product-truth outcome; extended in place (same id and path, no second dataset). Renamed product-truth nodes to the real plan-feature.js stage names (author-mockdata / pt-gate-mockdata; was pt-gate-mock-data), gave run pf-20261025-7c1e the full-set path (mockdata -> mockup -> flow, each behind its own pt-gate with a product-truth commit) and renumbered its later stages, gates and commits; added the PT_ORDER invariant. No new entity." }
+  ]
+}
