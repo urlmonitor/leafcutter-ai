@@ -7,7 +7,7 @@ status: active
 type: reference
 root: true
 created: 2026-06-08
-last_updated: 2026-10-22
+last_updated: 2026-11-17
 source_ticket: "tickets/00_inbox/epics/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/13_TICKET-20260928-BO-4300-docs-and-diagrams.md"
 components:
   - worktree_manager
@@ -169,6 +169,7 @@ deploy-manifest entry:
 | `worktree_ticket_record.py` | Recording which ticket a `ticket` workspace's line is built for, and the `BUILT_FOR_OTHER_TICKET` refusal |
 | `worktree_readiness.py`, `worktree_canaries.py` | The readiness proof and the per-stage canary commits |
 | `worktree_admin.py`, `worktree_remove.py` | `locate`, `list`, `remove` and the unsent-work check |
+| `worktree_remove_checks.py` | The program check that runs before a clearing (it fails closed) and the half-cleared-folder listing and token |
 | `worktree_migrate.py` | `migrate-legacy` |
 | `worktree_migrate_guards.py` | The cut-over's keep-as-is checks (lock, operation in progress, stash, staged and hidden changes; all fail closed) and the ignored-file listing |
 | `worktree_migrate_carry.py` | The cut-over's clone, carry (changed, ignored, empty folders, symlinks) and prove steps, and the snapshot that shows the old folder unchanged before it is deleted |
@@ -224,6 +225,15 @@ decision: [ADR-069](../adrs/ADR-069-durable-log-root-for-workspaces.md)). The ma
 call (`run_install_build` in `scripts/worktree_readiness.py`) does not pass either flag yet,
 so a maker-made workspace declares its own `debugging/logs`. Porting the behaviour is
 tracked as separate work.
+
+## Where the install build is found (BO-4300b-2-iii, BO-4300b-2-iv)
+
+`scripts/worktree_install.py` decides what the maker runs to build a new workspace's
+install. An adopter's `workspace_install_command` (an argument list in its install config)
+wins. Otherwise the maker runs the package's own `scripts/build.py` from the folder that holds
+it together with `templates/scripts/worktree.py`: the workspace root in the package's own
+layout, else a submodule or sub-folder (DIAGraph: `leafcutter/`). A package submodule is
+fetched into the fresh clone first. A top-level `scripts/build.py` is the last resort.
 
 <!--
 =============================================================
