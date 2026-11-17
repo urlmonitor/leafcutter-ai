@@ -307,6 +307,22 @@ function applyAnswerByType(answer, type) {
 }
 
 /**
+ * Read the durable pause record through the shell-runner (ADR-070; status-checker may not run commands).
+ * Returns the store's parsed JSON ({exists, stale, record}) or null when the reply is a decline, result-less,
+ * non-zero or unreadable -- a failed read is never success.
+ */
+async function readPauseRecord(runId, label) {
+  const command = "python3 {{config.output_root}}/scripts/pause_store.py read --run-id " + runId;
+  const raw = await shellStepDispatch(command, label, "Pause store");
+  // A store answer relayed bare ({exists, ...}) is read as-is; a runner reply is checked and its stdout parsed.
+  const bare = workspaceParseJson(raw);
+  if (workspaceIsObject(bare) && typeof bare.exists === "boolean") { return bare; }
+  const reply = shellStepReply(raw, label);
+  if (!reply.ok || reply.exit_status !== 0) { return null; }
+  return parsedOr(() => parseAgentJson(reply.stdout, { stage: label, agent: "shell-runner" }), null, label + " output unreadable");
+}
+
+/**
  * Resume-aware interactive gate resolver (ADR-024).
  *
  * CORRECTNESS INVARIANT (ADR-024 Rule 4): checks args.resume_answer BEFORE liveGateFn.
@@ -325,31 +341,39 @@ function applyAnswerByType(answer, type) {
  * @param {string}   [runId]     - Explicit run id; falls back to args.run_id || "default-run".
  * @returns {Promise<object>}
  */
-async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId) {
+async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId, opts) {
   runId = runId || (args && args.run_id) || "default-run";
   const answerType = (descriptor && descriptor.type) || "single_choice";
   const validOptions = (descriptor && Array.isArray(descriptor.options)) ? descriptor.options : null;
 
+  // BO-3200c-2-i: with opts.personOnly an answer settles the gate only when its gate_id is this gate's AND its
+  // channel is exactly "person" (provenance comes from the channel, never the content). Anything else is
+  // treated as no answer and the rejection is recorded in the pause result.
+  let rejectedAnswer = null;
+  let resumeAnswer = args && args.resume_answer;
+  if (opts && opts.personOnly && resumeAnswer) {
+    if (resumeAnswer.gate_id !== gateId || resumeAnswer.channel !== "person") {
+      rejectedAnswer = {
+        rejected: true, expected_gate_id: gateId,
+        arrived: { gate_id: resumeAnswer.gate_id === undefined ? null : resumeAnswer.gate_id,
+                   channel: resumeAnswer.channel === undefined ? null : resumeAnswer.channel },
+        note: "answer rejected: not from channel person for " + gateId + "; treated as no answer",
+      };
+      log("[finalize-feature][WARNING] " + rejectedAnswer.note + " (arrived gate_id=" + rejectedAnswer.arrived.gate_id + ", channel=" + rejectedAnswer.arrived.channel + ")");
+      resumeAnswer = null;
+    }
+  }
+
   // ADR-024 Rule 4: check resume_answer BEFORE liveGateFn.
-  if (args && args.resume_answer && args.resume_answer.gate_id === gateId) {
-    const incomingType = args.resume_answer.type || answerType;
-    const validation = validateAnswerShape(args.resume_answer, incomingType, validOptions);
+  if (resumeAnswer && resumeAnswer.gate_id === gateId) {
+    const incomingType = resumeAnswer.type || answerType;
+    const validation = validateAnswerShape(resumeAnswer, incomingType, validOptions);
     if (!validation.valid) {
       // Wrong/malformed shape or action not in valid options: stay paused.
       return { status: "paused_awaiting_input", run_id: runId, gate_id: gateId };
     }
     // Shape valid: consult the durable record via agent dispatch (body has no fs access per ADR-024).
-    const _readPrompt =
-      "Read the durable pause record for this run. Run exactly:\n" +
-      "  python {{config.output_root}}/scripts/pause_store.py read --run-id " + runId + "\n" +
-      "Return EXACTLY its stdout JSON of the form {\"exists\":<bool>,\"stale\":<bool>,\"record\":<obj|null>}.";
-    const _rawRec = await agent(_readPrompt, { agentType: "status-checker", label: "read-pause-record" });
-    let recCheck;
-    try {
-      recCheck = (typeof _rawRec === "string")
-        ? parseAgentJson(_rawRec, { stage: "read-pause-record", agent: "status-checker" })
-        : _rawRec;
-    } catch (_e) { recCheck = null; }
+    const recCheck = await readPauseRecord(runId, "read-pause-record");
     // FAIL CLOSED: apply ONLY when exists===true AND stale is not true.
     if (!recCheck || recCheck.exists !== true) {
       return { status: "nothing_to_resume", run_id: runId, gate_id: gateId };
@@ -358,7 +382,7 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
       return { status: "unresumable_stale", run_id: runId, gate_id: gateId };
     }
     // record_context lets a caller bind the answer to what the question was about (BO-400e-3-vii).
-    return { ...applyAnswerByType(args.resume_answer, incomingType), record_context: (recCheck.record && recCheck.record.context) || null };
+    return { ...applyAnswerByType(resumeAnswer, incomingType), record_context: (recCheck.record && recCheck.record.context) || null };
   }
 
   // No matching resume_answer: call the live gate.
@@ -372,7 +396,8 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
     return gateAnswer;
   }
   // Headless or unparseable: pause and persist.
-  return pauseAtGate(gateId, runId, context, descriptor);
+  const paused = await pauseAtGate(gateId, runId, context, descriptor, !!(opts && opts.personOnly));
+  return rejectedAnswer ? { ...paused, rejected_answer: rejectedAnswer } : paused;
 }
 
 /**
@@ -392,7 +417,7 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
  * @param {object} [descriptor]  - Gate question descriptor: { type, options, prompt }.
  * @returns {Promise<{status: "paused_awaiting_input", run_id: string, gate_id: string}>}
  */
-async function pauseAtGate(gateId, runId, ctxSnapshot, descriptor) {
+async function pauseAtGate(gateId, runId, ctxSnapshot, descriptor, confirmWrite) {
   const questionType = (descriptor && descriptor.type) || "single_choice";
   const questionOptions = (descriptor && Array.isArray(descriptor.options))
     ? descriptor.options : ["approve", "edit", "cancel", "defer"];
@@ -411,12 +436,22 @@ async function pauseAtGate(gateId, runId, ctxSnapshot, descriptor) {
     question: question, context: context,
     status: "paused_awaiting_input",
   };
-  const _persistPrompt =
-    "Interactive gate '" + gateId + "' has no reachable human answerer. " +
-    "Persist this pending-question record so the run can be resumed later. Run exactly:\n" +
-    "  python {{config.output_root}}/scripts/pause_store.py write --run-id " + runId + " --record '" + JSON.stringify(rec) + "'\n" +
-    "That writes .leafcutter/paused_runs/" + runId + ".json. Return the command's JSON stdout.";
-  await agent(_persistPrompt, { agentType: "status-checker", label: "pause-persist" });
+  const persistCmd = "python3 {{config.output_root}}/scripts/pause_store.py write --run-id " + runId + " --record '" + JSON.stringify(rec) + "'";
+  const failed = (why) => {
+    log("[finalize-feature][WARNING] pause record for " + gateId + " not confirmed written: " + why);
+    return { status: "pause_persist_failed", run_id: runId, gate_id: gateId, reason: why };
+  };
+  const written = shellStepReply(await shellStepDispatch(persistCmd, "pause-persist", "Pause store"), "pause-persist");
+  // BO-3200c-2-i: write confirmation is enforced at the person-only merge gate (confirmWrite); the step-3.5
+  // closure gate keeps its prior outcome (dispatch moved to shell-runner, result not gated).
+  if (!confirmWrite) { return { status: "paused_awaiting_input", run_id: runId, gate_id: gateId }; }
+  if (!written.ok) { return failed(written.reason); }
+  if (written.exit_status !== 0) { return failed("pause_store.py write exited " + written.exit_status); }
+  // Confirmation rests on evidence: read the record back and require it to exist for THIS gate.
+  const back = await readPauseRecord(runId, "pause-persist-verify");
+  if (!back || back.exists !== true || !back.record || back.record.gate_id !== gateId) {
+    return failed("read-back found no pause record for " + gateId);
+  }
   return { status: "paused_awaiting_input", run_id: runId, gate_id: gateId };
 }
 
@@ -1232,7 +1267,7 @@ if (closureAlreadyCommitted) {
       const gate = await resolveGate("step-3.5-closure-gate", async () => null, args, { branch: BRANCH, set_digest: derived.set_digest },
         { type: "single_choice", options: ["confirm", "decline"], prompt: `Close exactly these records on ${BRANCH} and commit them? (confirm / decline)\n${derived.listing_text}` },
         (args && typeof args === "object" && args.run_id) || `finalize-${BRANCH.replace(/\//g, "-")}`);
-      if (gate && gate.status === "paused_awaiting_input") { await cleanupBaselineWorktree(); return gate; }
+      if (gate && (gate.status === "paused_awaiting_input" || gate.status === "pause_persist_failed")) { await cleanupBaselineWorktree(); return gate; }
       // The answer belongs to the set that was shown when the question was asked: a resumed answer is
       // applied only when the re-derived set has the digest stored in the pause record.
       if (gate && gate.action && "record_context" in gate && (gate.record_context || {}).set_digest !== derived.set_digest) {
@@ -1604,27 +1639,16 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
     : (BRANCH || "default-finalize-run");
   const _fzGateResult = await resolveGate(
     "step-4-merge-gate",
-    async () => {
-      const raw = await agent(
-        `WARNING: This will merge PR #${prNumber} (\`${BRANCH}\` → main). This is a destructive operation.\n\n` +
-        `Ask the user: "Merge PR #${prNumber} (\`${BRANCH}\` → main)? (yes / no)"\n\n` +
-        `Return status:"ok" if the user says yes/confirm/y.\n` +
-        `Return status:"blocked" with message "User declined merge." if the user says no/cancel/n.`,
-        { agentType: "status-checker", label: "step-4-merge-gate", phase: "Step 4" }
-      );
-      // FIX 3: parse raw before reading .status — raw may be an unparsed string (an object passes through).
-      const s = parsedOr(() => parseAgentJson(raw, { stage: "step-4-merge-gate", agent: "status-checker" }), {}, "no gate decision").status;
-      if (s === "ok") return { action: "ok" };
-      if (s === "blocked") return { action: "blocked" };
-      return null;
-    },
+    // BO-3200c-2-i: person-only gate. No live agent dispatch exists, so no agent reply can reach the settle path.
+    async () => null,
     args,
     { pr_number: prNumber, branch: BRANCH },
-    { type: "single_choice", options: ["ok", "blocked"] },
-    fzRunId
+    { type: "single_choice", options: ["ok", "blocked"], prompt: `Merge PR #${prNumber} (${BRANCH} -> main) to main? Destructive. (ok / blocked)` },
+    fzRunId,
+    { personOnly: true }
   );
   if (_fzGateResult && _fzGateResult.status &&
-      ["paused_awaiting_input", "nothing_to_resume", "unresumable_stale"].includes(_fzGateResult.status)) {
+      ["paused_awaiting_input", "pause_persist_failed", "nothing_to_resume", "unresumable_stale"].includes(_fzGateResult.status)) {
     await cleanupBaselineWorktree();
     return _fzGateResult;
   }
