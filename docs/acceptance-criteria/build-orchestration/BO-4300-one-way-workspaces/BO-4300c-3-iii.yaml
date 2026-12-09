@@ -1,0 +1,117 @@
+id: BO-4300c-3-iii
+title: "A ready answer is accepted even when the executor relays the maker's own messages with it"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: safety
+criteria: |
+  Given the workspace maker answered ready, and the agent that ran it relayed the
+    maker's own messages (git's errors, clone progress) in the same text as the answer,
+  When a workflow that needs a workspace receives that reply,
+  Then it accepts the ready answer and goes on in the workspace it names,
+  And two different answers in one reply are still no answer,
+  And the maker command keeps the maker's own messages out of the reply by writing
+    them to a log file, so they are not lost,
+  And a refusal or an unreadable reply names that log file.
+depends_on: [BO-4300c-3]
+doc_links:
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+  relevance: Component page for the one maker.
+- path: docs/architecture/adrs/ADR-070-shell-runner-runs-workflow-shell-commands.md
+  relationship: constrains
+  status: exists
+  relevance: Every workflow shell step goes to shell-runner, which runs one command line unchanged.
+- path: docs/testing/test-angles.md
+  relationship: describes
+  status: exists
+  relevance: Angle taxonomy used by this record's test_spec.
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300c-3
+  contract: The WORKSPACE-ANSWER block (acceptance predicate and maker command).
+package_surface: false
+it_requirements:
+- 'workspaceAcceptAnswer reads the executor''s stdout with parseStepJson (TQ-500f-3-v): the whole text
+  when it is one JSON object, else the one line that is, on its own, a JSON object; none, or two different
+  ones, is no answer. The exit-status check (an ok answer with a non-zero exit is refused) is unchanged.'
+- 'makerCommand ends every maker command with ONE stderr redirect, 2>>"<project root>/.git/leafcutter-workspace-maker.log"
+  (makerLocation.log): the project''s git directory exists wherever the maker''s repository was found,
+  is outside the working tree (git status stays clean) and is never copied into a workspace clone. A
+  redirect is part of one command line, not a compound one, so shell-runner runs it unchanged (ADR-070).
+  The verify command derived from the ensure command keeps the same redirect.'
+- 'Every rejection of a reply whose command carries the redirect appends "(the workspace maker''s own
+  messages are in <log>)" to its reason and carries the path as stderr_log.'
+- The change is made once, in templates/workflows-js/_shared/workspace-answer.js; the build inlines it
+  between the WORKSPACE-ANSWER markers of every consuming workflow (BO-4300c-3).
+test_required: true
+test_spec:
+- name: test_ready_answer_is_accepted_when_executor_relays_maker_stderr_with_it
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: unit
+  angle: criterion
+  description: The deployed block accepts a reply whose stdout holds git's not-a-repository and clone lines,
+    the one JSON answer line and a trailing exit-status line.
+- name: test_two_different_json_lines_are_still_no_answer
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: unit
+  angle: failure
+  description: Two different JSON answer lines are refused, never picked between.
+- name: test_maker_command_sends_maker_stderr_to_a_log_in_the_git_directory
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: unit
+  angle: criterion
+  description: makerLocation names the log in the project's .git; makerCommand ends with 2>>"<log>".
+- name: test_verify_command_derived_from_ensure_keeps_the_log_redirect
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: unit
+  angle: boundary
+  description: The verify command derived from an ensure command carries the same redirect.
+- name: test_a_refusal_names_the_log_holding_the_makers_stderr
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: unit
+  angle: criterion
+  description: A refused answer's reason names the log file.
+- name: test_build_feature_accepts_a_ready_answer_relayed_with_maker_messages
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: deployed
+  description: The deployed build-feature.js, under the workflow harness, sends a maker command with the
+    redirect and does not end with "Workspace step failed" when the reply holds the maker's messages
+    around the ready answer.
+test_rationale: The refusal happened in a deployed workflow with a real merged reply, so the proof runs
+  the deployed block (node, no engine) and the deployed build-feature.js under the harness with that
+  reply.
+origin_agent: python-coder
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/test_bo_4300c_3_iii.py
+implemented_by:
+- templates/workflows-js/_shared/workspace-answer.js
+- templates/workflows-js/plan-feature.js
+notes: |
+  2026-12-09, DIAGraph consumer, twice: build-feature's workspace step refused "no valid answer was
+  received from the workspace maker (its output is not one JSON object)" although the maker had
+  succeeded. The executor relayed stdout and stderr merged: a `fatal: not a git repository` line
+  (fixed at the maker under BO-4300c-2-i) plus 144 KB of clone and build output, which the executor's
+  tool truncated to a preview (exit_status -1). The maker's own stdout was exactly one JSON object.
