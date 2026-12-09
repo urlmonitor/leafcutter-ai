@@ -50,8 +50,11 @@ def _load_hook() -> Any:
     if cg_dir not in sys.path:
         sys.path.insert(0, cg_dir)
     spec = importlib.util.spec_from_file_location("parity_hook_bo_2500b_1_iv", _HOOK_SCRIPT)
-    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    if spec is None or spec.loader is None:
+        msg = f"cannot load {_HOOK_SCRIPT}"
+        raise ImportError(msg)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     return module
 
 
@@ -83,7 +86,8 @@ def _write_covers(root: Path, ac_ids: list[str]) -> None:
     """Write a test file carrying a covers tag for each id in *ac_ids*."""
     test_dir = root / "unit_tests"
     test_dir.mkdir(parents=True, exist_ok=True)
-    lines = [f"def test_{i}():\n    # covers: {ac}\n    assert True\n" for i, ac in enumerate(ac_ids)]
+    # The tag is assembled so this file's own source carries no covers tag for "{ac}".
+    lines = [f"def test_{i}():\n    {'#'} covers: {ac}\n    assert True\n" for i, ac in enumerate(ac_ids)]
     (test_dir / "test_demo.py").write_text("\n".join(lines), encoding="utf-8")
 
 
