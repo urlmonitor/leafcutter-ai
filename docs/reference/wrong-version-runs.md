@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-10-23
+last_updated: 2026-12-09
 components:
   - testing_quality
   - build_orchestration
@@ -21,7 +21,7 @@ related_docs:
 
 Lets a reader whose work was stopped with a report such as "drop the retry_due condition survived test_refresh_gate" look up what ran, what each result word means, whether it stops the work, and what to change.
 
-A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition". A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs; no agent's claim about a result is read.
+A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition". A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs (vitest runs for TypeScript tests); no agent's claim about a result is read.
 
 Terms used below. A **route** is one of the four ways a build runs (the fast lane, `/build-feature`, a single ticket, `/build-epic`); a **drive** is one run of a route. `--ac-ids` are the acceptance criteria (ACs) the work builds; their records are described in [AC schema](ac-schema.md). The **work key** names the work folder the writer fills. The **base ref** is the git ref the work began from.
 
@@ -31,7 +31,9 @@ Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wro
 
 ## Scope: which tests are in scope
 
-The runs cover the tests tagged `# covers: <ac-id>` (Python files only) for the `--ac-ids` given. Scope comes from each test's own `test_spec` entry in the [AC record](ac-schema.md), matched by test function name. Criteria, title and notes prose are never read.
+The runs cover the tests tagged `# covers: <ac-id>` (Python) or `// covers: <ac-id>` (`.ts` / `.tsx`) for the `--ac-ids` given. Scope comes from each test's own `test_spec` entry in the [AC record](ac-schema.md), matched by test function name. Criteria, title and notes prose are never read.
+
+A TypeScript tag names the `it(...)` / `test(...)` call it sits in, or the call directly below the `//` comment block it sits in, by that call's title. The title must be a plain string literal: `'...'`, `"..."`, or `` `...` `` without `${}`. A tag anywhere else, or in a call whose title is not a plain literal, names no test, so a `test_spec` entry relying on it is `declared test not found`. Two calls in one file with the same title resolve to `<title> resolves to 2 tests, not one`.
 
 | Case | Row | Detail or reason |
 |---|---|---|
@@ -42,7 +44,7 @@ The runs cover the tests tagged `# covers: <ac-id>` (Python files only) for the 
 | An AC record cannot be read | Run stops. | reason `declared_ac_record_unavailable: <ids>` |
 | No in-scope test and none declared | Not applicable. | outcome `wrong-version runs not applicable: no covering test declares a wrong version or the discrimination angle` |
 
-Only in-scope tests run, selected by node id: one `pytest` run per wrong version, never the whole suite. Before any wrong version, the in-scope tests run once on the code as written. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
+Only in-scope tests run, selected by node id: one `pytest` run per wrong version, never the whole suite. In-scope TypeScript tests run in the same step under vitest, from the nearest directory holding `vitest.config.ts` or `package.json`, selected with `--testNamePattern` on their titles. A vitest failure counts as an assertion unless every failure message is a missing-name error (`is not defined`, `Cannot find module`, `Failed to resolve import` and the like), which reads `did_not_load`, as does a spec file that fails with no test of that title. When vitest cannot judge (no `node_modules`, no vitest binary, a launch error, a timeout or no JSON report), the run is cut short and every test is `not_run` with that cause. Before any wrong version, the in-scope tests run once on the code as written. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
 
 ## Which wrong versions run
 

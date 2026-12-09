@@ -7,8 +7,9 @@ BUSINESS CONTEXT: TQ-500g-1-v. The writer's ``list`` step took 5 to 11 s (82 s o
     in_scope_files) and every ask parsed every YAML file until it hit the id. This is the cause
     and this module is the fix; ``list``, ``write`` and the runner all read through it, so their
     names, files and order cannot drift apart.
-    The test root is read the same way: only ``.py`` files that mention a wanted id are scanned
-    for ``# covers:`` tags (the old reader parsed every test file in the repository).
+    The test root is read the same way: only ``.py`` / ``.ts`` / ``.tsx`` files that mention a
+    wanted id are scanned for ``covers:`` tags (the old reader parsed every test file in the
+    repository; until TQ-500g-1-xix it skipped TypeScript specs entirely).
 ARCHITECTURE: One sorted walk of the store (same order as ``scan_ac_store._load_ac_by_id``, so the
     first file carrying an id still wins). A file is parsed only when its bytes contain a wanted
     id, so the walk costs a file read per file rather than a YAML parse. Pure reads, no writes.
@@ -27,6 +28,7 @@ import yaml
 
 from _fl_red_baseline_support import _is_declared_test_spec_entry
 from done_proof import _EXCLUDED_SCAN_DIRS, _is_excluded_path, _scan_single_test_file
+from _wvr_vitest import ts_covers_tags
 
 _THREADS = 8
 
@@ -147,9 +149,10 @@ def covers_tags(test_root: Path, ac_ids: list[str]) -> list[dict]:
     """Return the ``# covers:`` tags of *ac_ids* under *test_root* (same dicts and order as the full scan).
 
     Walks the tree pruning the excluded directories of ``done_proof`` (``.git``, ``node_modules``,
-    ``.venv`` and the like) and scans only the ``.py`` files whose bytes contain a wanted id, in
-    sorted path order. A tag of another id is never kept by the caller, so skipping those files
-    changes nothing but the time taken.
+    ``.venv`` and the like) and scans only the ``.py``, ``.ts`` and ``.tsx`` files whose bytes
+    contain a wanted id, in sorted path order. A tag of another id is never kept by the caller, so
+    skipping those files changes nothing but the time taken. A TypeScript tag's ``function`` is the
+    title of the it()/test() call it sits in, or ``None`` (TQ-500g-1-xix, ``_wvr_vitest``).
     """
     if not ac_ids or _is_excluded_path(test_root):
         return []
@@ -157,15 +160,12 @@ def covers_tags(test_root: Path, ac_ids: list[str]) -> list[dict]:
     files: list[Path] = []
     for folder, dirs, names in os.walk(test_root):
         dirs[:] = [d for d in dirs if d not in _EXCLUDED_SCAN_DIRS]
-        for name in names:
-            path = Path(folder) / name
-            if name.endswith(".py"):
-                files.append(path)
+        files += [Path(folder) / name for name in names if name.endswith((".py", ".ts", ".tsx"))]
     with ThreadPoolExecutor(_THREADS) as pool:
         files = [p for p, keep in zip(files, pool.map(lambda p: _mentions(p, wanted), files), strict=True) if keep]
     tags: list[dict] = []
     for path in sorted(files):
-        tags.extend(_scan_single_test_file(path))
+        tags.extend(_scan_single_test_file(path) if path.suffix == ".py" else ts_covers_tags(path))
     return tags
 
 

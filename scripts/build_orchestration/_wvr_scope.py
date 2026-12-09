@@ -10,8 +10,10 @@ BUSINESS CONTEXT: TQ-500g-1-i. Scope is declared: a covering test
 ARCHITECTURE: Declared-name matching reuses
     ``_fl_red_baseline_support._load_declared_test_names`` and
     ``done_proof._nodeid_function_name``; covers tags come from done_proof's
-    scanner. The alias constant :data:`ALIASES` is the one place the
-    "revert the fix" spellings live (documented on the TQ-500g-5 reference page).
+    scanner, a TypeScript tag named by its it()/test() title and run under vitest
+    (``_wvr_vitest``, TQ-500g-1-xix). Path rules: ``_wvr_paths``. The alias constant
+    :data:`ALIASES` is the one place the "revert the fix" spellings live (documented on
+    the TQ-500g-5 reference page).
     A wrong version whose entries declare no ``in_scope_files`` takes the non-test files the
     work changed against the base ref (TQ-500g-1-x): :class:`DiffCache` is the one
     ``git diff --name-status`` shared by the fix undone and that derived scope.
@@ -28,17 +30,18 @@ import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from _fl_common import _nodeid_function_name
 from _wvr_extras import ExtrasRead, attach_extras
+from _wvr_paths import is_test_path, path_refusal, safe_rel as _safe_rel
 from _wvr_pytest import NodeSpec
 from _wvr_records import covers_tags, declared_names, load_records, requires_db_names
+from _wvr_vitest import TS_SUFFIXES, is_ts_file, title_chains
 
 _LOG = logging.getLogger("wrong_version_runner")
 UNDONE_NAME = "the fix undone"
 ALIASES = frozenset({"revert the fix", "the fix undone"})
-_TEST_DIR_NAMES = frozenset({"tests", "unit_tests", "test", "__tests__"})
 
 
 def norm_name(name: str) -> str:
@@ -124,16 +127,16 @@ def _in_scope_by_name(records: dict[str, dict | None]) -> dict[str, list[str]]:
 
 
 def _scoped_test(tag: dict, must_catch: dict[str, list[str]], in_scope: dict[str, list[str]] | None = None) -> ScopedTest:
-    """Build one :class:`ScopedTest`, resolving the node id from the test's source."""
+    """Build one :class:`ScopedTest`, resolving the node id from the test's source (a vitest title for TS)."""
     file, function = Path(tag["file"]), tag["function"]
-    label = f"{file.as_posix()}::{function}"
+    label, vitest = f"{file.as_posix()}::{function}", is_ts_file(file)
     try:
-        chains = _chains(file, function)
-    except (OSError, SyntaxError, ValueError) as exc:
+        chains = title_chains(file, function) if vitest else _chains(file, function)
+    except (OSError, SyntaxError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
         return ScopedTest(None, label, function, issue=f"the test file cannot be read: {exc}")
     if len(chains) != 1:
         return ScopedTest(None, label, function, issue=f"{function} resolves to {len(chains)} tests, not one")
-    node = NodeSpec(file, chains[0])
+    node = NodeSpec(file, chains[0], runner="vitest" if vitest else "pytest")
     files = list((in_scope or {}).get(function, []))
     return ScopedTest(node, f"{file.as_posix()}::{'::'.join(chains[0])}", function, list(must_catch.get(function, [])), files=files)
 
@@ -161,14 +164,15 @@ def resolve_scope(ac_ids: list[str], test_root: Path, ac_root: Path) -> Scope:
     in_scope = _in_scope_by_name(records)
     scope, seen, found = Scope(), set(), set()
     for tag in tags:
-        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix != ".py":
+        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix not in {".py", *TS_SUFFIXES}:
             continue
         key = (Path(tag["file"]).resolve(), tag["function"])
         if key in seen:
             continue
         seen.add(key)
-        found.add(_nodeid_function_name(f"{tag['file']}::{tag['function']}"))
-        if _nodeid_function_name(f"{tag['file']}::{tag['function']}") in declared:
+        name = tag["function"] if is_ts_file(Path(tag["file"])) else _nodeid_function_name(f"{tag['file']}::{tag['function']}")
+        found.add(name)  # a vitest title is the name as written (it may hold "[" or "::")
+        if name in declared:
             scope.tests.append(_scoped_test(tag, must_catch, in_scope))
         else:
             scope.out_of_scope.append(f"{Path(tag['file']).as_posix()}::{tag['function']}")
@@ -196,55 +200,6 @@ def load_manifest(path: str | None) -> tuple[dict[str, dict], str]:
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         _LOG.warning("alterations manifest %s is unreadable: %s", path, exc)
         return {}, f"the alterations manifest is unreadable: {exc}"
-
-
-def is_test_path(rel: str, test_root_rel: str | None) -> bool:
-    """Return whether *rel* (repo-relative POSIX) is a test file no wrong version may touch.
-
-    Compared case-insensitively, because the worktree may sit on a case-insensitive filesystem.
-    """
-    folded = rel.casefold()
-    parts = folded.split("/")
-    name = parts[-1]
-    if test_root_rel:
-        prefix = test_root_rel.casefold().rstrip("/")
-        if folded == prefix or folded.startswith(prefix + "/"):
-            return True
-    return (
-        bool(_TEST_DIR_NAMES.intersection(parts[:-1]))
-        or name.startswith("test_")
-        or name.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts"))
-        or name == "conftest.py"
-    )
-
-
-OUTSIDE = "outside the repository"
-VCS_FOLDER = "inside the version-control folder"
-
-
-def path_refusal(root: Path, raw: str) -> str | None:
-    """Return why *raw* is not a repo-relative path inside *root* (``OUTSIDE``/``VCS_FOLDER``), else ``None``.
-
-    Refuses a drive or anchor, a leading slash or backslash, ``..``, any ``.git`` component
-    (case-insensitive) and anything whose resolved path leaves *root* (symlinks, junctions).
-    """
-    if not raw or raw[0] in "/\\":
-        return OUTSIDE
-    pure = PureWindowsPath(raw)
-    if pure.drive or pure.anchor or ".." in pure.parts:
-        return OUTSIDE
-    if any(p.casefold() == ".git" for p in pure.parts):
-        return VCS_FOLDER
-    try:
-        (root / pure.as_posix()).resolve().relative_to(root.resolve())
-    except (ValueError, OSError):
-        return OUTSIDE
-    return None
-
-
-def _safe_rel(root: Path, raw: str) -> str | None:
-    """Return *raw* as a repo-relative POSIX path inside *root*, else ``None`` (see :func:`path_refusal`)."""
-    return None if path_refusal(root, raw) else PureWindowsPath(raw).as_posix()
 
 
 @dataclass
