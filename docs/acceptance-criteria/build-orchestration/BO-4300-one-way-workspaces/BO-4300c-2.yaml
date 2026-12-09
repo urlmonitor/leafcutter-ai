@@ -231,6 +231,7 @@ covered_by:
 - unit_tests/build_orchestration/test_bo_4300c_1_independence.py
 - unit_tests/build_orchestration/test_bo_4300c_1_verify_refuses.py
 - unit_tests/build_orchestration/test_bo_4300e_1_shapes.py
+- BO-4300c-2-i
 implemented_by:
 - templates/scripts/workspace_root.py
 - templates/scripts/worktree_canaries.py

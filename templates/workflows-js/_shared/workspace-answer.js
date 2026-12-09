@@ -91,32 +91,52 @@ function shellStepReply(raw, stepName) {
   return { ok: true, exit_status: status, stdout: stdout, stderr: typeof value.stderr === "string" ? value.stderr : "", reply: value };
 }
 
+// BO-4300c-3-iii: the maker's own stderr (git's messages, clone progress, the build's output) is sent to
+// this log by the maker command, so the executor relays only the answer; a rejection names the log.
+const MAKER_STDERR_LOG = "leafcutter-workspace-maker.log";
+const MAKER_STDERR_REDIRECT = /\s2>>\s*"((?:[^"\\]|\\.)*)"\s*$/;
+
+// The log a dispatched maker command sent its stderr to ("" when it named none).
+function workspaceStderrLog(command) {
+  const m = MAKER_STDERR_REDIRECT.exec(typeof command === "string" ? command : "");
+  return m ? m[1].replace(/\\(["\\$`])/g, "$1") : "";
+}
+
 // The one acceptance predicate: the maker's answer is ONE JSON object, status "ok", with a non-empty
-// workspace_path. Takes the maker's answer itself or a shell executor's reply carrying it in stdout.
+// workspace_path. Takes the maker's answer itself or a shell executor's reply carrying it in stdout; the
+// executor may relay stderr merged into stdout, so the answer is read by parseStepJson's one-JSON-line
+// rule (BO-4300c-3-iii) and two different JSON lines are still no answer.
 // Never falls back to any location: anything else is {accepted:false, reason, received}.
 function workspaceAcceptAnswer(raw) {
   let answer = workspaceParseJson(raw);
+  let stderrLog = "";
+  const reject = (reason, kind) => {
+    const rejected = workspaceReject(reason + (stderrLog ? " (the workspace maker's own messages are in " + stderrLog + ")" : ""), raw, kind);
+    if (stderrLog) rejected.stderr_log = stderrLog;
+    return rejected;
+  };
   if (workspaceIsObject(answer) && (answer.declined === true || "exit_status" in answer || "exit_code" in answer || "stdout" in answer)) {
+    stderrLog = workspaceStderrLog(answer.command);
     const reply = shellStepReply(answer, "the workspace step");
-    if (!reply.ok) return workspaceReject(reply.reason, raw, reply.kind);
-    answer = workspaceParseJson(reply.stdout);
-    if (!workspaceIsObject(answer)) return workspaceReject("no valid answer was received from the workspace maker (its output is not one JSON object)", raw, "unreadable");
-    if (reply.exit_status !== 0 && answer.status === "ok") return workspaceReject("no valid answer was received: the workspace maker exited " + reply.exit_status, raw, "error");
+    if (!reply.ok) return reject(reply.reason, reply.kind);
+    answer = parseStepJson(reply.stdout);
+    if (!workspaceIsObject(answer)) return reject("no valid answer was received from the workspace maker (its output is not one JSON object)", "unreadable");
+    if (reply.exit_status !== 0 && answer.status === "ok") return reject("no valid answer was received: the workspace maker exited " + reply.exit_status, "error");
   }
   if (answer === null || answer === undefined || (typeof answer === "string" && !answer.trim())) {
-    return workspaceReject("no valid answer was received from the workspace step (no answer)", raw, "none");
+    return reject("no valid answer was received from the workspace step (no answer)", "none");
   }
   if (typeof answer === "string") {
     const declined = DECLINE_PROSE.test(answer);
-    return workspaceReject(declined ? "the agent declined the workspace step" : "no valid answer was received from the workspace step (not a JSON object)", raw, declined ? "declined" : "unreadable");
+    return reject(declined ? "the agent declined the workspace step" : "no valid answer was received from the workspace step (not a JSON object)", declined ? "declined" : "unreadable");
   }
-  if (!workspaceIsObject(answer)) return workspaceReject("no valid answer was received from the workspace step", raw, "unreadable");
+  if (!workspaceIsObject(answer)) return reject("no valid answer was received from the workspace step", "unreadable");
   if (answer.status !== "ok") {
     const why = answer.status === "refused" ? "the workspace maker refused" : (answer.status === "error" ? "the workspace maker reported an error" : "no valid answer was received (status is neither ok nor refused)");
-    return workspaceReject(why, raw, answer.status === "refused" ? "refused" : (answer.status === "error" ? "error" : "invalid"));
+    return reject(why, answer.status === "refused" ? "refused" : (answer.status === "error" ? "error" : "invalid"));
   }
   if (typeof answer.workspace_path !== "string" || !answer.workspace_path.trim()) {
-    return workspaceReject("no valid answer was received (status ok but no workspace_path)", raw, "invalid");
+    return reject("no valid answer was received (status ok but no workspace_path)", "invalid");
   }
   return { accepted: true, answer: answer, workspace_path: answer.workspace_path.trim() };
 }
@@ -155,8 +175,15 @@ function workspaceAnchor() {
   }
   return workspaceHandedIn();
 }
+// log: where the maker command sends the maker's stderr -- inside the project's git directory, which exists
+// wherever the maker's repository was found, is never part of the working tree (git status stays clean), and
+// is never copied into a workspace clone (BO-4300c-3-iii).
 function makerLocation(root, outputRoot) {
-  return { ok: true, root: root, path: (/^(\/|[A-Za-z]:)/.test(outputRoot) ? outputRoot : root + "/" + outputRoot) + "/scripts/worktree.py" };
+  return {
+    ok: true, root: root,
+    path: (/^(\/|[A-Za-z]:)/.test(outputRoot) ? outputRoot : root + "/" + outputRoot) + "/scripts/worktree.py",
+    log: root + "/.git/" + MAKER_STDERR_LOG,
+  };
 }
 // The marker stores project_root relative to the workspace ("./" or "../" prefix, as the maker's from_portable reads it);
 // resolve it against the workspace's absolute path. Any other value (already absolute, or not a path) is returned as is.
@@ -211,13 +238,21 @@ function makerQuote(value) {
   return '"' + String(value).replace(/(["\\$`])/g, "\\$1") + '"';
 }
 
-// One exact maker command: python3 "<absolute script>" <verb> [--kind k] [--slug "s"] [--ticket "t"] [--path "p"] [--force].
-function makerCommand(makerPath, verb, flags) {
+// The maker's stderr appended to its log, as the one redirect a maker command ends with ("" without a log).
+function makerStderrRedirect(log) {
+  return log ? " 2>>" + makerQuote(log) : "";
+}
+
+// One exact maker command: python3 "<absolute script>" <verb> [--kind k] [--slug "s"] [--ticket "t"] [--path "p"] [--force]
+// 2>>"<log>". `maker` is a maker location ({path, log}); a bare script path is accepted and sends no redirect.
+// The redirect keeps the maker's own messages out of what the executor relays (BO-4300c-3-iii) without losing them.
+function makerCommand(maker, verb, flags) {
   const f = flags || {};
-  return "python3 " + makerQuote(makerPath) + " " + verb +
+  const location = typeof maker === "string" ? { path: maker, log: "" } : maker;
+  return "python3 " + makerQuote(location.path) + " " + verb +
     (f.kind ? " --kind " + f.kind : "") + (f.slug ? " --slug " + makerQuote(f.slug) : "") +
     (f.ticket ? " --ticket " + makerQuote(f.ticket) : "") + (f.path ? " --path " + makerQuote(f.path) : "") +
-    (f.force ? " --force" : "");
+    (f.force ? " --force" : "") + makerStderrRedirect(location.log);
 }
 
 // The maker path of a run, or {ok:true, path:""} when the answer is handed in (args.workspace: no command is sent).
@@ -234,25 +269,25 @@ function workspaceUnresolved(maker) {
 // Obtain the workspace with ONE absolute, quoted ensure command (see workspaceObtain); an unresolved maker location is a rejection.
 async function workspaceEnsure(phaseName, flags, confirmed) {
   const maker = await workspaceMakerPath(phaseName, flags.outputRoot);
-  return maker.ok ? await workspaceObtain(makerCommand(maker.path, "ensure", flags), phaseName, confirmed) : workspaceUnresolved(maker);
+  return maker.ok ? await workspaceObtain(makerCommand(maker, "ensure", flags), phaseName, confirmed) : workspaceUnresolved(maker);
 }
 
 // A handed-in location confirmed with the maker by its absolute path (see workspaceConfirmHandedIn).
 async function workspaceConfirmHandedInAt(location, phaseName, outputRoot) {
   const maker = await resolveRepoAnchoredMakerPath(phaseName, outputRoot);
-  return maker.ok ? await workspaceConfirmHandedIn(location, makerCommand(maker.path, "ensure"), phaseName) : workspaceUnresolved(maker);
+  return maker.ok ? await workspaceConfirmHandedIn(location, makerCommand(maker, "ensure"), phaseName) : workspaceUnresolved(maker);
 }
 
 // A workspace made by a direct maker dispatch (no handed-in answer: a scratch copy), accepted or rejected like any other.
 async function workspaceMade(phaseName, flags, stepLabel) {
   const maker = await resolveRepoAnchoredMakerPath(phaseName, flags.outputRoot);
-  return maker.ok ? workspaceAcceptAnswer(await workspaceDispatch(makerCommand(maker.path, "ensure", flags), phaseName, stepLabel)) : workspaceUnresolved(maker);
+  return maker.ok ? workspaceAcceptAnswer(await workspaceDispatch(makerCommand(maker, "ensure", flags), phaseName, stepLabel)) : workspaceUnresolved(maker);
 }
 
 // The maker's `remove` command for a workspace; throws when the maker's location is unknown (the caller logs it).
 async function workspaceRemoveCommand(path) {
   if (!makerPathFound) throw new Error("the workspace maker's location was never resolved in this run");
-  return makerCommand(makerPathFound.path, "remove", { path: path, force: true });
+  return makerCommand(makerPathFound, "remove", { path: path, force: true });
 }
 
 // The ONLY way a workflow asks for a workspace: one shell-executor dispatch of the maker command.
@@ -279,11 +314,11 @@ function workspaceSamePath(a, b) {
   return form(a) === form(b);
 }
 
-// The verify request for a handed-in location, derived from the run's own ensure command (same script).
-// null when the ensure command names no maker script: there is no bare-name fallback to guess at.
+// The verify request for a handed-in location, derived from the run's own ensure command (same script, same
+// stderr log). null when the ensure command names no maker script: there is no bare-name fallback to guess at.
 function workspaceVerifyCommand(ensureCommand, location) {
   const m = /^(.*?worktree\.py(?:"|')?)\s+ensure\b/.exec(String(ensureCommand));
-  return m ? m[1] + " verify --path " + makerQuote(location) : null;
+  return m ? m[1] + " verify --path " + makerQuote(location) + makerStderrRedirect(workspaceStderrLog(ensureCommand)) : null;
 }
 
 // Confirm the handed-in location with the maker (ONE verbatim verify request) before any step runs. Only an
@@ -322,7 +357,7 @@ function workspaceBranch(answer) {
 
 // finalize's record of clearing a scratch copy: the maker's `remove` answer, or why none was usable.
 function workspaceRemovalRecord(path, removal, failure) {
-  const answer = removal && removal.ok ? workspaceParseJson(removal.stdout) : null;
+  const answer = removal && removal.ok ? parseStepJson(removal.stdout) : null;
   const said = workspaceIsObject(answer) ? answer : {};
   return {
     path: path,

@@ -114,7 +114,7 @@ def _override_rule_broken(raw: str, project: Path) -> str | None:
     for folder in (path, *path.resolve().parents):
         if wg.marker_path(folder).is_file():
             return f"it must not lie inside an existing workspace ({folder})"
-    if wg.run_git(["rev-parse", "--show-toplevel"], existing).returncode == 0:
+    if wg.run_git(["rev-parse", "--show-toplevel"], existing, probe=True).returncode == 0:
         return "it must not lie inside another git repository"
     if not existing.is_dir() or not os.access(existing, os.W_OK):
         return f"it must be creatable and writable (nearest existing folder: {existing})"
@@ -181,7 +181,7 @@ def iter_markers(place: Path, project: Path | None = None):
 
 def _git_toplevel_of(path: Path) -> Path | None:
     """Return the git toplevel enclosing *path*, or ``None`` when it is not one."""
-    proc = wg.run_git(["rev-parse", "--show-toplevel"], path)
+    proc = wg.run_git(["rev-parse", "--show-toplevel"], path, probe=True)
     text = proc.stdout.strip() if proc.returncode == 0 else ""
     return Path(text).resolve() if text else None
 
@@ -304,4 +304,8 @@ def derive_config_path(repo_root: Path, workspace_path: Path) -> tuple[Path | No
 #   follows A1.11: it fixes the carried H-2 finding (enclosing install's
 #   config with the package prefix stripped) and the KNOWN LIMITATION note is
 #   gone. (ADR-018)
+# - 2026-12-09 15:00 [python-coder/BO-4300c-2-i]: layout_for's probe of the
+#   project's parent and the --landing-root repository check run as probes
+#   (run_git probe=True): "not a repository" is their answer, not an error, so
+#   it no longer reaches the maker's stderr. (#BO-4300c-2-i) (ADR-018)
 # ===========================================================================
