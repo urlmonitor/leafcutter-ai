@@ -144,16 +144,23 @@ def _entry(tag: dict, outcome: str) -> dict:
     return {"nodeid": str(tag["file"]), "ac_id": tag["ac_id"], "outcome": outcome}
 
 
+def message_kind(messages: list[str]) -> str | None:
+    """``"absence"`` when every failure message is a missing-name error, ``"assertion"`` otherwise, ``None`` for none.
+
+    Shared with the wrong-version runs (``_wvr_vitest``), which read one test's messages.
+    """
+    if not messages:
+        return None
+    absent = all(any(marker in m for marker in _ABSENCE_MARKERS) for m in messages)
+    return "absence" if absent else "assertion"
+
+
 def _failure_kind(item: dict) -> str | None:
     """``"absence"``, ``"assertion"`` or ``None`` for one failed vitest file item."""
     failed = [a for a in item.get("assertionResults") or [] if isinstance(a, dict) and a.get("status") == "failed"]
     if not failed:
         return "absence" if item.get("message") else None
-    messages = [str(m) for a in failed for m in a.get("failureMessages") or []]
-    if not messages:
-        return None
-    absent = all(any(marker in m for marker in _ABSENCE_MARKERS) for m in messages)
-    return "absence" if absent else "assertion"
+    return message_kind([str(m) for a in failed for m in a.get("failureMessages") or []])
 
 
 def _read_item(item: dict | None) -> tuple[str, str | None]:
@@ -175,8 +182,12 @@ def _item_path(item: object) -> str:
     return str(item.get("testFilePath") or item.get("file") or item.get("name") or "")
 
 
-def _launch(project: Path, group: list[Path]) -> tuple[dict | None, str | None]:
-    """Run vitest on *group* in *project*; ``(parsed_report, None)`` or ``(None, refusal)``."""
+def _launch(project: Path, group: list[Path], name_pattern: str | None = None) -> tuple[dict | None, str | None]:
+    """Run vitest on *group* in *project*; ``(parsed_report, None)`` or ``(None, refusal)``.
+
+    *name_pattern* (the wrong-version runs, TQ-500g-1-xix) is passed as ``--testNamePattern`` so
+    only the tests whose full name matches it run; ``None`` runs every test in the files.
+    """
     names = ", ".join(str(f) for f in group)
     if not (project / "node_modules").is_dir():
         return None, (
@@ -188,7 +199,8 @@ def _launch(project: Path, group: list[Path]) -> tuple[dict | None, str | None]:
     abs_by_original = _build_abs_path_map(group)
     try:
         _ensure_vitest_binary(vitest_bin)
-        proc = _execute_vitest(_build_vitest_command(vitest_bin, abs_by_original, group), project)
+        cmd = _build_vitest_command(vitest_bin, abs_by_original, group)
+        proc = _execute_vitest(cmd if name_pattern is None else [*cmd, "--testNamePattern", name_pattern], project)
     except JsRunnerUnavailable as exc:
         _LOG.warning("verify_red_baseline: vitest unavailable in %s: %s", project, exc)
         return None, f"vitest could not be launched for {names}: {exc}. The tests were not judged."
@@ -264,4 +276,8 @@ def read_js_tags(newly_added: list[dict], preexisting: list[dict], declared_name
 # - 2026-12-09 [python-coder/TQ-500f-3-vii]: New module. The red-baseline
 #   reader routes .ts/.tsx covers tags here instead of to pytest, judged at
 #   file level with vitest; an unlaunchable runner is its own refusal.
+# - 2026-12-09 [python-coder/TQ-500g-1-xix]: _launch takes an optional
+#   name pattern (--testNamePattern) and the missing-name rule is exposed
+#   as message_kind, both for the wrong-version runs' vitest path
+#   (_wvr_vitest). The red-baseline reading is unchanged.
 # ====================================================================

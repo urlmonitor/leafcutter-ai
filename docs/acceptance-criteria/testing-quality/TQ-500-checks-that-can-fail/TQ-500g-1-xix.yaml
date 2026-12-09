@@ -1,0 +1,153 @@
+id: TQ-500g-1-xix
+components:
+  - testing_quality
+  - build_orchestration
+title: "The wrong-version runs find a declared vitest test by its it()/test() title and run it under vitest with a name filter"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a frontend requirement whose test_spec declares a vitest test with
+    must_catch (or angle discrimination), named exactly like the title of an
+    it("...") or test("...") call in a .spec.ts or .spec.tsx file whose body
+    carries `// covers: <id>`,
+  When wrong_version_gate.py finish (or wrong_version_runner.py run) runs for
+    that requirement,
+  Then the covers tag is attributed to the title of the it()/test() call it
+    sits in, or to the call directly below the // comment block it sits in;
+    the title is a plain string literal ('...', "...", or `...` without ${});
+    and the declared name matches that title, so no "declared test not
+    found" row is reported for it,
+    And the test runs on the code as written and under each wrong version it
+      answers for, through vitest from the nearest directory holding
+      vitest.config.ts or package.json, selected with --testNamePattern so
+      only the in-scope titles run, never through pytest,
+    And a test that fails under a wrong version with a non-missing-name
+      failure message is caught, one that passes is a survivor, and a spec
+      file that fails with no test of that title did not load,
+    And a declared name that no covers-tagged test call carries (a tag
+      outside every call and not directly above one, an interpolated
+      template title, or a title absent from the file) is still refused
+      "declared test not found",
+    And when vitest cannot judge (no node_modules, no vitest binary, a launch
+      error, a timeout or no JSON report) every TypeScript test is not_run
+      with the launcher's refusal text and the gate does not pass,
+    And Python covering tests are scoped and run exactly as before,
+    And a .spec.tsx file is a test file to the wrong-version runs: no wrong
+      version may alter it, the fix undone leaves it alone and the sweep
+      watches edits to it.
+depends_on:
+  - TQ-500g-1
+  - TQ-500f-3-vii
+doc_links:
+  - path: scripts/build_orchestration/_wvr_vitest.py
+    relationship: modifies
+    status: exists
+    relevance: "New: title attribution for TypeScript covers tags and the vitest run with --testNamePattern, read into the runner's run shape."
+  - path: scripts/build_orchestration/_wvr_records.py
+    relationship: modifies
+    status: exists
+    relevance: "covers_tags scans .ts/.tsx files as well as .py and names each TypeScript tag by its test's title."
+  - path: scripts/build_orchestration/_wvr_scope.py
+    relationship: modifies
+    status: exists
+    relevance: "resolve_scope keeps titled TypeScript tags and resolves them to a vitest node."
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    relationship: modifies
+    status: exists
+    relevance: "run_selected hands vitest nodes to _wvr_vitest and merges the two readings."
+  - path: scripts/build_orchestration/_fl_vitest_red.py
+    relationship: modifies
+    status: exists
+    relevance: "The launcher takes an optional name pattern; the missing-name rule is shared as message_kind."
+  - path: scripts/build_orchestration/_wvr_paths.py
+    relationship: modifies
+    status: exists
+    relevance: "The path rules moved out of _wvr_scope; .spec.tsx is a test suffix."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: modifies
+    status: exists
+    relevance: "Scope and run sections name the TypeScript path."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-09
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+  - name: test_declared_vitest_title_is_found_and_caught_under_the_fix_undone
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    must_catch:
+      - "TypeScript covers tags left without a test name, so every declared vitest test reads declared test not found"
+    description: "A declared must_catch title inside a describe() is found, runs under vitest with --testNamePattern naming only it, and is caught when the fix is undone; the gate passes."
+  - name: test_vitest_test_that_passes_under_the_fix_undone_is_a_survivor
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    must_catch:
+      - "a vitest test read as caught without being run under the wrong version"
+    description: "A template-literal title whose test never notices the fix undone is a survivor; the gate stops with reason survivor."
+  - name: test_untitled_or_absent_declared_names_are_still_refused
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "A tag outside every call, an interpolated template title and a title absent from the file each leave their declared name refused as declared test not found."
+  - name: test_unlaunchable_vitest_leaves_the_tests_not_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Without node_modules the TypeScript test is not_run with a detail naming node_modules, and the gate does not pass."
+  - name: test_finish_holds_a_vitest_test_to_a_prepared_wrong_version
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "wrong_version_gate.py finish with a reply preparing a named wrong version in the component file: the writer's manifest is applied, the vitest test is caught, gate_passed is true."
+  - name: test_title_attribution_rules
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Quote styles, escapes, it.only, a tag directly above the call, parentheses and regexes inside the body, nested calls and interpolated titles."
+  - name: test_spec_tsx_is_a_test_path
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "is_test_path treats a .spec.tsx outside a test folder as a test; a plain .tsx component is not."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-09). Ticket 03_TICKET-20261201-EXP-200a-1
+  (frontend, leafcutter 30f2124c): wrong_version_gate.py finish returned
+  gate_passed false, reason unfinished, with four rows "declared test not
+  found: test_trail_has_no_home_step is declared in test_spec but no
+  covers-tagged test of that name exists", although each test existed as
+  it("test_trail_has_no_home_step", ...) with `// covers: EXP-200a-1` in its
+  body.
+
+  CAUSE. Three places, all on the wrong-version path: _wvr_records.covers_tags
+  walked .py files only; _wvr_scope.resolve_scope dropped any tag with no
+  function or a non-.py suffix; done_proof._scan_single_ts_file names no test
+  (function None). The runner had no vitest path at all: _wvr_pytest built
+  pytest node ids only.
+
+  done_proof's scanner is left as it is (its TypeScript tags stay file-level
+  for the done-proof and red-baseline readers, TQ-500f-3-vii); the title is
+  added by the wrong-version reader only.
+
+  L3 under TQ-500g-1 beside -i: a technical constraint on the same runner.
