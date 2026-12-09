@@ -1,0 +1,94 @@
+id: BO-400a-2-vii
+components:
+  - build_orchestration
+title: "The command that closes a ticket names a script that exists in the work's own tree, in every install"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: internal
+criteria: |
+  Scenario: The build route's completion write names the deployed script
+    Given a project "shop" that installs the package into its own folder,
+    And a ticket of shop's whose every needed phase has signed off,
+    When the build route asks the closer to write the ticket's finished state,
+    Then the command it prescribes names the ticket-status script by its full
+      location inside the work's own tree, where the package's build deploys it,
+    And that file exists there once shop's install has been built,
+    And the command still names the ticket, the done status and --no-stage, and
+      no other flag.
+
+  Scenario: No agent or skill prescribes a location a project does not have
+    Given every agent and skill template,
+    When each prescribed invocation of the ticket-status script is read,
+    Then every one names the script's deployed location,
+    And none names the package's own source location, which exists only in the
+      package's checkout.
+depends_on:
+  - BO-400a-2
+doc_links:
+  - path: templates/workflows-js/build-feature.js
+    relationship: modifies
+    status: exists
+  - path: templates/workflows-js/build-ticket.js
+    relationship: modifies
+    status: exists
+  - path: templates/agents/status-checker.md
+    relationship: modifies
+    status: exists
+  - path: scripts/build_phases_knowledge.py
+    relationship: describes
+    status: exists
+    relevance: "WORKFLOW_TOOL_SCRIPTS: build_workflow_tools deploys set_ticket_status.py to <output_root>/scripts/."
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: Angle taxonomy used by this record's test_spec.
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - Both twin drivers' writeTicketCompletion prescribe
+    python3 ${resolvedTarget.worktree_path}/{{config.output_root}}/scripts/set_ticket_status.py, the location
+    build_workflow_tools deploys to; the file is not moved.
+  - status-checker.md, building-epics, build-single-ticket and finalize-feature-archive-check prescribe
+    <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py.
+test_required: true
+test_spec:
+  - name: test_prescribed_close_command_resolves_in_a_built_consumer
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: Each twin driver, run through the driver harness, prescribes a command whose script, with
+      {{config.output_root}} rendered, is absolute, inside the work's tree, and present after the real
+      build_workflow_tools deploy into that tree's output root.
+  - name: test_every_template_prescription_names_the_deployed_script
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Every python set_ticket_status.py invocation in templates/**/*.md ends with
+      {{config.output_root}}/scripts/set_ticket_status.py.
+test_rationale: The defect was a prescription that resolved only by accident (the package's checkout, or a
+  submodule copy), so the test renders the real prompt and checks the file the real deploy writes.
+origin_agent: Hendrik Henze
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/workflows/test_bo_400a_2_vii.py
+implemented_by:
+  - templates/workflows-js/build-feature.js
+  - templates/workflows-js/build-ticket.js
+  - templates/agents/status-checker.md
+notes: |
+  Observed in DIAGraph on 2026-12-09 while building a 39-ticket epic. The completion write prescribed
+  scripts/set_ticket_status.py, which DIAGraph does not have: the package deploys the script to
+  .leafcutter/scripts/ and keeps its source at leafcutter/scripts/ in the submodule. One run's closer
+  used the submodule copy; the next refused ("does not exist in the epic worktree"), so closing a
+  ticket depended on what the closer guessed.

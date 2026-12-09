@@ -394,7 +394,7 @@ Before spawning the first phase agent for a ticket, the ticket-supervisor MUST
 invoke `set_ticket_status.py` to mark the ticket as in-progress:
 
 ```bash
-python scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status in_progress
+python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status in_progress
 ```
 
 **Idempotent re-drive (BO-400a-1-i):** If the ticket is already `in_progress`
