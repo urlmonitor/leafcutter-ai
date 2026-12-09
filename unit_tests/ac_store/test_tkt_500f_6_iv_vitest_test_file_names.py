@@ -34,8 +34,9 @@ _BLOCK_RE = re.compile(r"```yaml\n(.*?)```", re.DOTALL)
 def _files(*entries: dict) -> dict[str, str]:
     """``{name: file}`` of the generated Test Requirements block for *entries*."""
     ac = {"id": AC_ID, "test_spec": [{"target_dir": "site/app/__tests__/", **e} for e in entries]}
-    block = _BLOCK_RE.search(section._build_test_requirements_section(ac, AC_ID)).group(1)
-    return {t["name"]: t["file"] for t in yaml.safe_load(block)["tests"]}
+    match = _BLOCK_RE.search(section._build_test_requirements_section(ac, AC_ID))
+    assert match is not None, "the generated section carries no ```yaml Test Requirements block"
+    return {t["name"]: t["file"] for t in yaml.safe_load(match.group(1))["tests"]}
 
 
 def test_vitest_entries_get_spec_files_by_declared_type():

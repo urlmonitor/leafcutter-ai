@@ -95,9 +95,11 @@ def _rmtree(path: Path) -> None:
         func(name)
 
     # TQ-500g-3-v: onexc exists only from Python 3.12; 3.11 (which consumers declare) has onerror only.
-    keyword = "onexc" if "onexc" in inspect.signature(shutil.rmtree).parameters else "onerror"
     try:
-        shutil.rmtree(path, **{keyword: _chmod_retry})
+        if "onexc" in inspect.signature(shutil.rmtree).parameters:
+            shutil.rmtree(path, onexc=_chmod_retry)
+        else:
+            shutil.rmtree(path, onerror=_chmod_retry)
     except OSError as exc:
         _LOG.warning("the base export %s could not be removed: %s", path, exc)
 

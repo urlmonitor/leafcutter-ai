@@ -216,8 +216,8 @@ def run_vitest_for_red(files: list[Path]) -> tuple[dict[str, str], dict[str, str
     kinds: dict[str, str] = {}
     for project, group in groups.items():
         data, refusal = _launch(project, group)
-        if refusal is not None:
-            return {}, {}, refusal
+        if data is None:  # _launch returns a report or a refusal, never both and never neither
+            return {}, {}, refusal or f"vitest returned no report for {project}. The tests were not judged."
         items = {str(Path(_item_path(i)).resolve()): i for i in data.get("testResults") or [] if _item_path(i)}
         for test_file in group:
             outcome, kind = _read_item(items.get(str(test_file.resolve())))
