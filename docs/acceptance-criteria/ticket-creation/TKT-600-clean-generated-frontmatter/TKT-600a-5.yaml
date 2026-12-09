@@ -1,0 +1,82 @@
+id: TKT-600a-5
+title: "A generated ticket always records a risk surface, so the frontmatter guard accepts it"
+component: ticket-creation
+components:
+  - ticket_creation_pipeline
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: internal
+criteria: |
+  Given a requirement that names no risk surface,
+  When a ticket is generated from it,
+  Then the ticket records the documented default risk surface, "internal",
+  And the ticket frontmatter guard accepts the ticket,
+  And the generator says on its error output, once, which requirement named no
+    risk surface and which default the ticket records,
+  And a requirement that names a risk surface has it carried into the ticket
+    unchanged, with nothing said.
+depends_on: [TKT-600a]
+doc_links:
+  - path: scripts/ac_store/_gtfa_frontmatter.py
+    relationship: modifies
+    status: exists
+  - path: scripts/ac_store/_gtfa_constants.py
+    relationship: modifies
+    status: exists
+  - path: templates/hooks/ticket_frontmatter_guard.py
+    relationship: describes
+    status: exists
+    relevance: "_check_risk_surface: the field is required (BO-610-4)."
+  - path: config/guardrail_gates.yaml
+    relationship: describes
+    status: exists
+    relevance: "The ADR-017 risk_surface vocabulary the default is drawn from."
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: "The angle taxonomy the test_spec entries below are drawn from."
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - _gtfa_frontmatter._risk_surface_for_ticket returns the AC's risk_surface, else
+    _gtfa_constants._DEFAULT_RISK_SURFACE ("internal") with one logger WARNING naming the AC and the default.
+  - Only the frontmatter takes the default; the agents map is still computed from the AC's own axes.
+delivers_to: null
+expects_from: null
+test_required: true
+test_spec:
+  - name: test_ticket_from_an_ac_without_a_risk_surface_records_the_default_and_passes_the_guard
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Real generator subprocess on an AC without risk_surface; the ticket says internal, the real
+      ticket_frontmatter_guard does not block it, and stderr carries one notice naming the AC.
+  - name: test_the_acs_own_risk_surface_is_carried_unchanged_and_nothing_is_announced
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: An AC with contract_boundary yields a ticket with contract_boundary and no notice.
+test_rationale: The guard is the consumer that flagged the tickets, so the proof hands the real generated file
+  to the real guard rather than asserting on a dict.
+origin_agent: Hendrik Henze
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/ac_store/test_tkt_600a_5.py
+implemented_by:
+  - scripts/ac_store/_gtfa_frontmatter.py
+  - scripts/ac_store/_gtfa_constants.py
+notes: |
+  Observed in DIAGraph (2026-12-01): 38 of 39 tickets goal_to_epic generated for
+  EPIC-NeverLoseYourPlaceEveryPageShowsWhereIt lacked risk_surface because their source ACs named
+  none, and ticket_frontmatter_guard flagged every edit until a person added the field by hand.
+  The default is announced, not silent, so the missing value in the source AC is still visible.

@@ -219,6 +219,24 @@ def _normalize_change_target(ac: AcRecord) -> list[str] | None:
     return [raw]
 
 
+def _risk_surface_for_ticket(ac: AcRecord) -> Any:
+    """The ticket's risk_surface: the AC's own value, else the documented default (TKT-600a-5).
+
+    The one exception to "absent on the AC, absent from the ticket":
+    ticket_frontmatter_guard requires the field, so a ticket without it is
+    flagged on every edit. The default is announced on stderr, naming the AC,
+    so the gap in the source AC stays visible rather than being papered over.
+    """
+    value = ac.get("risk_surface")
+    if value:
+        return value
+    default = _gtfa_constants._DEFAULT_RISK_SURFACE
+    logger.warning(
+        "AC '%s' names no risk_surface; the ticket records the documented default %r. "
+        "Set risk_surface on the AC to record its real blast radius.", ac.get("id", "?"), default)
+    return default
+
+
 def _optional_frontmatter_fields(ac: AcRecord, agents: dict[str, str]) -> dict[str, Any]:
     """Build the frontmatter keys that are emitted only when the AC carries them.
 
@@ -226,7 +244,8 @@ def _optional_frontmatter_fields(ac: AcRecord, agents: dict[str, str]) -> dict[s
     "absent on the AC → absent from the ticket" rule is visible as a rule
     rather than scattered through one long function body. Emitting a default
     for any of these would have the ticket assert something the source AC never
-    said.
+    said. ``risk_surface`` is the one exception (see
+    :func:`_risk_surface_for_ticket`): the frontmatter guard requires it.
 
     Args:
         ac: Parsed AC record.
@@ -244,9 +263,7 @@ def _optional_frontmatter_fields(ac: AcRecord, agents: dict[str, str]) -> dict[s
     change_target = ac.get("change_target")
     if change_target is not None:
         optional["change_target"] = change_target
-    risk_surface = ac.get("risk_surface")
-    if risk_surface is not None:
-        optional["risk_surface"] = risk_surface
+    optional["risk_surface"] = _risk_surface_for_ticket(ac)
     # BO-2200b-4: set documentation_required: true when the documentation-verifier
     # phase is wired as needed — signals to downstream agents that a documentation
     # review cycle is in flight for this ticket.

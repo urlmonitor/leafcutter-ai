@@ -15,7 +15,9 @@ ARCHITECTURE: Two paths, and the split matters. The COMPUTED path (change
     targets and a risk surface were supplied) reads config and resolves the
     location-keyed deferral, and can therefore REFUSE. The LEGACY path (neither
     supplied) is the old assigned-agent-plus-support-agents behaviour and must
-    never be made to refuse over a declaration lookup it never asked for.
+    never be made to refuse over a declaration lookup it never asked for; when
+    its caller DOES declare a location, it records that location's deferred
+    phases as excluded too (TKT-600b-1-iii).
 
     Three tiers of protection sit over ``not_needed_overrides``, and they are
     not the same kind of thing:
@@ -218,6 +220,40 @@ def _legacy_agents_map(assigned_agent: str) -> dict[str, str]:
     return agents_legacy
 
 
+def _legacy_with_declared_deferral(
+    agents: dict[str, str],
+    deferred_phases: list[str] | None,
+    resolved_destination: str | None,
+    phase_deferral_path: Path | str | None,
+    location_kind: str | None,
+) -> dict[str, str]:
+    """Record the deferred phases as excluded in a legacy map whose caller declared a location (TKT-600b-1-iii).
+
+    A legacy call that names no location (and gives no pre-resolved set) is
+    returned unchanged, so it still never refuses over a lookup it did not ask
+    for; a bare *phase_deferral_path* is not a location. A caller that DID
+    declare one -- goal_to_epic says ``epic_member`` -- gets the same deferral
+    the computed path applies, because the drive drops that phase for the
+    location whatever the AC's axes are.
+
+    Args:
+        agents: The legacy agents map, updated in place.
+        deferred_phases: Pre-resolved phase names, or None.
+        resolved_destination: The ticket's final repo-relative location, or None.
+        phase_deferral_path: Path to the declaration YAML, or None.
+        location_kind: The caller's declared location kind, or None.
+
+    Returns:
+        *agents*, with every deferred phase set to ``not_needed``.
+    """
+    if deferred_phases is None and resolved_destination is None and location_kind is None:
+        return agents
+    for phase in _resolve_effective_deferral(deferred_phases, resolved_destination, phase_deferral_path,
+                                             location_kind):
+        agents[phase] = "not_needed"
+    return agents
+
+
 def _build_agents_map(
     assigned_agent: str | None,
     change_targets: list[str] | None = None,
@@ -329,13 +365,14 @@ def _build_agents_map(
     overrides: dict[str, str] = not_needed_overrides or {}
 
     if change_targets is None or risk_surface is None:
-        return _legacy_agents_map(work_agent)
+        return _legacy_with_declared_deferral(
+            _legacy_agents_map(work_agent), deferred_phases, resolved_destination, phase_deferral_path,
+            location_kind)
 
     # --- Computed path ---
-    # Location-keyed deferral (TKT-600b-1). Resolved only in the computed
-    # path — the legacy path above has no location-sensitive phase to
-    # defer, and a legacy call must never be made to refuse over a
-    # declaration lookup it never asked for.
+    # Location-keyed deferral (TKT-600b-1). The legacy path above applies it
+    # only for a caller that declared a location (TKT-600b-1-iii); a legacy
+    # call must never be made to refuse over a lookup it never asked for.
     effective_deferred = _resolve_effective_deferral(
         deferred_phases, resolved_destination, phase_deferral_path, location_kind
     )
