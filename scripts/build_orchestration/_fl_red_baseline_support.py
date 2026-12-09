@@ -71,6 +71,7 @@ from _fl_common import (
     aggregate_unit,
     resolve_tag,
 )
+from _fl_vitest_red import is_js_tag, js_file_declares, ts_tag_newly_added  # TQ-500f-3-vii
 from project_python import ProjectPython, pytest_unusable  # TQ-500f-3-vi
 
 
@@ -237,20 +238,18 @@ def _partition_newly_added(
     """
     newly_added: list[dict] = []
     preexisting: list[dict] = []
-    base_names_by_relpath: dict[str, set[str] | None] = {}
+    base_content_by_relpath: dict[str, str | None] = {}
 
     for tag in linked_tags:
         relpath = Path(tag["file"]).resolve().relative_to(repo_root).as_posix()
-        if relpath not in base_names_by_relpath:
-            base_content = _read_file_at_ref(repo_root, base_ref, relpath)
-            base_names_by_relpath[relpath] = (
-                _test_names_in_source(base_content) if base_content is not None else None
-            )
-        base_names = base_names_by_relpath[relpath]
-        if base_names is None or tag["function"] not in base_names:
-            newly_added.append(tag)
+        if relpath not in base_content_by_relpath:
+            base_content_by_relpath[relpath] = _read_file_at_ref(repo_root, base_ref, relpath)
+        base_content = base_content_by_relpath[relpath]
+        if is_js_tag(tag):  # TQ-500f-3-vii: a TypeScript tag's identity is its file
+            is_new = ts_tag_newly_added(base_content, tag["ac_id"])
         else:
-            preexisting.append(tag)
+            is_new = base_content is None or tag["function"] not in _test_names_in_source(base_content)
+        (newly_added if is_new else preexisting).append(tag)
 
     return newly_added, preexisting
 
@@ -523,9 +522,13 @@ def _any_declared_name_matched(
         declared_names: Test function names from :func:`_load_declared_test_names`.
 
     Returns:
-        True iff at least one newly-added tag's function name is declared.
+        True iff at least one newly-added tag's function name is declared, or
+        (TQ-500f-3-vii) a TypeScript tag's file text names a declared test.
     """
-    return any(tag["function"] in declared_names for tag in newly_added_tags)
+    return any(
+        tag["function"] in declared_names or (is_js_tag(tag) and js_file_declares(tag, declared_names))
+        for tag in newly_added_tags
+    )
 
 
 def _find_ambiguous_tags(newly_added_tags: list[dict], pytest_results: dict[str, str]) -> list[dict]:
@@ -580,6 +583,7 @@ def _refuse_absence_only_declared_reds(
     red: list[dict],
     kind_by_nodeid: dict[str, str],
     declared_names: set[str],
+    declared_nodeids: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Partition *red* into (kept_red, refused, undetermined) per TQ-500f-3-i's rule.
 
@@ -607,6 +611,8 @@ def _refuse_absence_only_declared_reds(
             ``done_proof_kind_support._run_pytest_and_parse_with_kind``.
         declared_names: Test function names declaring a discrimination guard,
             from :func:`_load_declared_test_names`.
+        declared_nodeids: TQ-500f-3-vii -- file-level TypeScript nodeids whose
+            file names a declared test (a file path is never matched by name).
 
     Returns:
         ``(kept_red, refused, undetermined)`` — ``kept_red`` is *red* minus
@@ -621,7 +627,7 @@ def _refuse_absence_only_declared_reds(
     for entry in red:
         nodeid = entry["nodeid"]
         func_name = _nodeid_function_name(nodeid)
-        if func_name not in declared_names:
+        if func_name not in declared_names and nodeid not in declared_nodeids:
             kept.append(entry)
             continue
         kind = kind_by_nodeid.get(nodeid)
@@ -650,6 +656,7 @@ def _classify_declared_reds(
     green_at_baseline: list[dict],
     inconclusive: list[dict],
     preexisting: list[dict],
+    declared_nodeids: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[list[dict], list[dict], dict | None]:
     """Run the H-1/H-2 refusal partition and build an early verdict when needed.
 
@@ -664,6 +671,7 @@ def _classify_declared_reds(
         green_at_baseline: Newly-added tests classified green (report passthrough).
         inconclusive: Newly-added tests classified inconclusive (report passthrough).
         preexisting: Pre-existing tests (report passthrough).
+        declared_nodeids: TQ-500f-3-vii -- declared TypeScript file nodeids.
 
     Returns:
         ``(red, refused, early_verdict)`` — *red* and *refused* are the
@@ -673,7 +681,7 @@ def _classify_declared_reds(
         ``None`` to signal the caller should continue its own flow.
     """
     kept_red, refused, undetermined = _refuse_absence_only_declared_reds(
-        red, kind_by_nodeid, declared_names
+        red, kind_by_nodeid, declared_names, declared_nodeids
     )
     if refused:
         return kept_red, refused, _red_baseline_verdict(
@@ -709,4 +717,7 @@ def _classify_declared_reds(
 #   probes the interpreter the tests will actually run under (the project's,
 #   via project_python) instead of this process; _red_baseline_verdict gains
 #   the optional ``refusal`` key for project_package_not_importable.
+# - 2026-12-09 [python-coder/TQ-500f-3-vii]: TypeScript covers tags are
+#   partitioned at file level (ts_tag_newly_added), matched to declared names
+#   by file text, and refused through the new declared_nodeids argument.
 # ====================================================================

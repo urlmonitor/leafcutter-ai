@@ -237,19 +237,30 @@ def _reused_verdict(record: dict, test_root: Path) -> dict:
 
 
 def _red_identities(verdict: dict, test_root: Path, ids: list[str]) -> list[dict]:
-    """Map the reader's red nodeids to ``{file, function}`` from the covers tags."""
+    """Map the reader's red nodeids to ``{file, function}`` from the covers tags.
+
+    A TypeScript tag has no function (TQ-500f-3-vii): its red nodeid is the file
+    path, matched to the tag's file, and recorded with ``function`` None.
+    """
     repo_root, added = _newly_added_tags(test_root, ids)
     out: list[dict] = []
     for entry in verdict.get("red") or []:
-        path, _, func = str(entry["nodeid"]).replace("\\", "/").rpartition("::")
+        nodeid = str(entry["nodeid"])
+        path, _, func = nodeid.replace("\\", "/").rpartition("::")
         func = func.split("[")[0]
         base = Path(path.split("::")[0]).name
         for tag in added:
             file_rel, name = _identity(tag, repo_root)
             item = {"file": file_rel, "function": name}
-            if name == func and Path(file_rel).name == base and item not in out:
+            hit = _same_file(nodeid, tag) if name is None else name == func and Path(file_rel).name == base
+            if hit and item not in out:
                 out.append(item)
     return out
+
+
+def _same_file(nodeid: str, tag: dict) -> bool:
+    """True when the file-level *nodeid* names the tag's own file."""
+    return Path(nodeid).resolve() == Path(tag["file"]).resolve()
 
 
 def _unrecorded(error: str) -> dict:
@@ -416,4 +427,7 @@ def heavy_lane_gate(
 #   The pass-record logic moved, unchanged, into _heavy_lane_gate_core.
 # - 2026-10-22 [python-coder/TQ-500f-3-vi]: The not-applicable and reused
 #   verdicts name the PROJECT interpreter (project_python), the same one the
-#   reader now judges with, instead of the interpreter that launched the gate.# ====================================================================
+#   reader now judges with, instead of the interpreter that launched the gate.
+# - 2026-12-09 [python-coder/TQ-500f-3-vii]: _red_identities maps a TypeScript
+#   (file-level) red to its file with function None, so a vitest pass is recorded.
+# ====================================================================

@@ -1,0 +1,112 @@
+id: TQ-500f-3-vii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The red-baseline reader judges TypeScript covering tests with vitest, and says so when vitest cannot run"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a frontend requirement whose new covering test is a .spec.ts or
+    .spec.tsx file tagged `// covers: <id>`,
+  When a build route runs the red-baseline gate (heavy_lane_gate on
+    /build-feature and /build-ticket, verify_red_baseline on the fast lane),
+  Then the TypeScript file is run with vitest from the nearest directory
+      holding vitest.config.ts or package.json, never handed to pytest,
+    And a file the vitest report marks failed is red and the gate passes,
+      a file it marks passed is green at baseline, and a file it does not
+      report is inconclusive,
+    And the identity of a TypeScript covering test is its file: the file is
+      newly added when it is absent at the base or carries no covers tag for
+      the requirement there, and the gate's recorded pass on the ticket names
+      the repo-relative file with no function, so a resumed run reuses it,
+    And a file whose only failure is a missing-name error (its import does
+      not resolve, or a name is not defined) is refused as red evidence when
+      the requirement's test_spec declares must_catch or angle
+      discrimination for a test named in that file, exactly as for Python,
+    And when vitest cannot run (no node_modules, no vitest binary, a launch
+      error, a timeout, or no JSON report) the gate fails with its own reason,
+      js_test_runner_unavailable, and a refusal that names the cause, never
+      no_red_outcome_among_new_tests.
+depends_on:
+  - TQ-500f-3
+doc_links:
+  - path: scripts/build_orchestration/_fl_vitest_red.py
+    relationship: modifies
+    status: exists
+    relevance: "New: runs vitest for TypeScript covers tags and classifies red / green / inconclusive with a failure kind."
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: modifies
+    status: exists
+    relevance: "verify_red_baseline routes .ts/.tsx tags to vitest and .py tags to pytest."
+  - path: scripts/build_orchestration/_fl_red_baseline_support.py
+    relationship: modifies
+    status: exists
+    relevance: "File-level newly-added partition and declared-test matching for TypeScript tags."
+  - path: scripts/build_orchestration/_fl_heavy_lane_gate.py
+    relationship: modifies
+    status: exists
+    relevance: "The recorded pass maps a TypeScript red to its file."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-09
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+  - name: test_failed_spec_file_is_red_and_its_pass_is_recorded_and_reused
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A new .spec.ts whose assertion fails passes heavy_lane_gate; the ticket record names the file with function null, and after the coder's change the record is reused."
+  - name: test_spec_already_green_is_green_at_baseline
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "A new .spec.ts that already passes is green at baseline, with the green_at_baseline halt classification."
+  - name: test_import_only_red_counts_unless_the_test_is_declared
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    must_catch:
+      - "the declared-test refusal skipped for TypeScript files"
+    description: "An unresolved import is accepted as red for an undeclared test and refused with declared_test_refused_absence_only_red for a must_catch test; an assertion red is accepted for the same declared test."
+  - name: test_unlaunchable_runner_stops_with_its_own_reason
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Without node_modules the gate fails with js_test_runner_unavailable and a refusal naming node_modules."
+  - name: test_spec_tagged_at_the_base_is_preexisting_not_new
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "A spec that already carried the covers tag at the base is pre-existing, so the gate reports no_new_covering_tests."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-09). An epic of 39 tickets, 32 with
+  framework: vitest, could not get past its first frontend ticket: every
+  covers-tagged .spec.ts(x) went to pytest, which exits 4, every tag read
+  inconclusive, the gate returned no_red_outcome_among_new_tests and
+  build-feature.js never dispatched the frontend coder.
+
+  done_proof.run_vitest_and_parse is not called as-is: it reads a timeout,
+  unparseable output or an unreported file as FAILED (fail-closed for the
+  done-proof gate, fail-open for a red gate) and returns no failure kind. The
+  red gate reuses the same binary lookup, command, launcher and parser.
+
+  L3 under TQ-500f-3 beside -3-vi: a technical constraint on the same
+  red-baseline reader.
