@@ -1,0 +1,119 @@
+id: BO-4300b-4-ii
+title: "A project that applies its own settings after the package build keeps them in a workspace whose shims it commits as links"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: critical
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a project "shop" that commits a shim folder of its install as a link,
+    written relative to its own folder, to that shim's own output inside
+    shop's install folder,
+  And shop's declared install command edits a file in that output after the
+    package build has run, and records the edited file as the expected build
+    result,
+  When a workspace for the work "alpha" is requested, or requested again for
+    the same work,
+  Then the shim folder in the workspace is still the link exactly as shop
+    committed it while the install command runs,
+  And the edited file read through the shim folder is the edited version,
+  And the build record agrees with every file the workspace holds, so the
+    first commit in the workspace is not refused as a direct edit of a build
+    output,
+  And a shim path that is a link leading anywhere other than the shim's own
+    output is still replaced by an ordinary copy,
+  And a project that chose copies for its own builds still gets copies; only
+    the workspace maker's build leaves committed links in place.
+depends_on: [BO-4300b-4]
+doc_links:
+- path: scripts/build_shim_env.py
+  relationship: modifies
+  status: exists
+- path: scripts/build_ownership.py
+  relationship: modifies
+  status: exists
+- path: templates/scripts/worktree_readiness.py
+  relationship: modifies
+  status: exists
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+  relevance: Component page for the one maker.
+- path: docs/testing/test-angles.md
+  relationship: describes
+  status: exists
+  relevance: Angle taxonomy used by this record's test_spec.
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300b-4
+  contract: The maker's build creates no link; install and protection paths are ordinary files or committed links.
+package_surface: false
+it_requirements:
+- The maker runs its install build with LEAFCUTTER_SHIM_KEEP_LINKS=1 beside LEAFCUTTER_SHIM_STRATEGY=copy,
+  for the package's own build and for a declared workspace_install_command alike.
+- Under that request the build's shim step leaves a shim path in place when it is already a link that resolves,
+  inside the project, to the shim's own output; its result names it "kept (existing link)". Every other shim path
+  is copied exactly as before, and nothing creates a link.
+- Without the request a copy strategy (declared or set by the environment) replaces links with copies, unchanged.
+- The decision lives in build_shim_env.kept_link and is reached from build_ownership.resolve_shim_ownership_veto,
+  which both shim loops already call, so build_helpers.py (over its size limit) does not change.
+test_required: true
+test_spec:
+- name: test_copy_build_keeps_a_committed_link_so_a_post_build_edit_is_what_the_shim_shows
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: criterion
+  description: A relative link scripts/commit_guardian -> ../.leafcutter/scripts/commit_guardian survives the real
+    install_shims under the maker's request, and an edit to the output reads back through the shim path.
+- name: test_a_link_that_leads_somewhere_else_is_still_replaced_by_a_copy
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: boundary
+  description: The same shim linked to a foreign folder is replaced by a copy of the package output.
+- name: test_a_copy_strategy_without_the_maker_request_still_replaces_links
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: seam
+  description: LEAFCUTTER_SHIM_STRATEGY=copy alone still replaces the committed link with a copy.
+- name: test_the_maker_asks_its_install_build_to_copy_and_keep_committed_links
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: seam
+  description: run_install_build runs a declared install command that records its environment; both requests are set.
+test_rationale: The defect is an ordering one between a copy, a post-build edit and a restore, so the proof runs the
+  build's real shim step against real links and the maker's real install launcher, and asserts on the files and the
+  environment the install command actually saw.
+origin_agent: Hendrik Henze
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/build_orchestration/test_bo_4300b_4_ii.py]
+implemented_by:
+- scripts/build_shim_env.py
+- scripts/build_ownership.py
+- templates/scripts/worktree_readiness.py
+notes: |
+  Reproduced in the DIAGraph adopter (pin 68ab870e) while building a 39-ticket epic on 2026-12-09.
+  DIAGraph declares workspace_install_command = scripts/rebuild_leafcutter.py, which runs build.py,
+  merges its own hooks into .leafcutter/scripts/commit_guardian/commit_guardian.json and re-records
+  that file's hash in .build_manifest.json, reading it through the scripts/commit_guardian shim.
+  DIAGraph commits that shim as a link. The maker's copy build had replaced the link with a copy,
+  so the re-recorded hash was the copy's (without the hooks); the restore then put the committed
+  link back, the shim showed the hooked file, and check-output-drift refused the next commit
+  ("scripts/commit_guardian/commit_guardian.json was edited directly") until someone ran
+  rebuild_leafcutter.py by hand. Replayed on a clone of DIAGraph: drifted=1 before, drifted=0 after.
+  The declared install command itself was already honoured (BO-4300b-2-iv); it was not the cause.
