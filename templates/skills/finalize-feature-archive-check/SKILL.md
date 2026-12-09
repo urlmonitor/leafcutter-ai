@@ -59,7 +59,7 @@ implementation — the `--scan-epic` mode of `set_ticket_status.py` — and cons
 JSON output:
 
 ```bash
-python scripts/set_ticket_status.py --scan-epic <epic_folder>
+python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --scan-epic <epic_folder>
 ```
 
 This is the same `scan_epic_archive_readiness()` function that BO-400c-2's tests
@@ -123,7 +123,7 @@ When `all_clear` is `false`, the caller (finalize-feature.js Step 5) MUST:
 3. **On `yes`**: for each ticket in `missing_tickets`:
    a. Invoke `set_ticket_status.py` to update the frontmatter status:
       ```bash
-      python scripts/set_ticket_status.py --ticket <path> --status done
+      python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <path> --status done
       ```
       If the ticket still has `needed` agents, add `--force` and note the override.
    b. The script automatically stages the file via `git add`.
@@ -156,7 +156,7 @@ if (closeInfo.scope === "epic") {
     input: {
       instructions:
         "Run the finalize-feature-archive-check skill on <epic_folder>.\n" +
-        "Run `python scripts/set_ticket_status.py --scan-epic <epic_folder>` and\n" +
+        "Run `python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --scan-epic <epic_folder>` and\n" +
         "parse its JSON stdout — do NOT hand-roll a find+parse scan.\n" +
         "Exit 0 = all_clear (proceed); exit 1 = tickets not done (surface\n" +
         "missing_tickets); exit 2 = directory does not exist (halt, report bad path).\n" +

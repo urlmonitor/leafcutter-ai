@@ -150,9 +150,11 @@ Close a ticket **only** when one of the following authorizations holds:
 
 In either case, the write itself goes through exactly the same mechanism, with
 no shortcut for the driver-dispatched path:
-1. Invoke `set_ticket_status.py` to update the ticket frontmatter to `status: done`:
+1. Invoke `set_ticket_status.py` to update the ticket frontmatter to `status: done`,
+   using the copy deployed in the root of the working tree that holds the ticket
+   (a build driver's completion write names that absolute path; run it as given):
    ```bash
-   python scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
+   python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
    ```
    If the script exits non-zero (e.g. agents still have status `needed`), the
    ticket is **not closed** — do NOT use `--force` to push it through anyway.
@@ -219,7 +221,7 @@ two closing sections were left unreconciled.
 2. Apply the closing protocol:
    a. Invoke `set_ticket_status.py` to set `status: done`:
       ```bash
-      python scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
+      python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
       ```
       If the script exits non-zero, surface the error and do not auto-close.
    b. The script stages the file automatically. Do NOT use `git mv` — the ticket

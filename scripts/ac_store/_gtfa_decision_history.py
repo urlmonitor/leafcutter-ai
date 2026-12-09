@@ -204,5 +204,14 @@ DECISION HISTORY
   imports them at module scope, and unit tests import from source, so an
   unlisted sibling would leave the deployed generator dead at import while the
   suite stayed green (the BP-900a-1 / BP-900g-8 failure shape).
+- 2026-12-09 [python-coder/TKT-600b-1-iii, TKT-600a-5]: _gtfa_agents_map's legacy path
+  (AC without change_target or risk_surface) now records the declared location's
+  deferred phases as excluded via _legacy_with_declared_deferral; it returned the
+  legacy map before resolving any deferral, so goal_to_epic's --location-kind
+  epic_member was ignored and every member of DIAGraph's 39-ticket epic said
+  `pull-request: needed`. A legacy call naming no location is unchanged.
+  _gtfa_frontmatter._risk_surface_for_ticket emits the AC's risk_surface or
+  _gtfa_constants._DEFAULT_RISK_SURFACE ("internal"), announced on stderr, because
+  ticket_frontmatter_guard requires the field. (#TICKETLESS reason=quick-fix-ac-first)
 ====================================================================
 """

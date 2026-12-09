@@ -532,7 +532,7 @@ after the `commit` agent returns:
    no PR exists, the close phase logs a URL for the user to open one manually. The
    push makes the commit visible to the PR automatically — no `gh pr update` command
    is needed.
-3. **Ticket close** — `python scripts/set_ticket_status.py --ticket <ticket_path> --status done`
+3. **Ticket close** — `python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <ticket_path> --status done`
    marks the internal quick-fix ticket as done in its frontmatter.
 
 These three steps are the quick-fix equivalent of this skill's `pull-request` phase agent

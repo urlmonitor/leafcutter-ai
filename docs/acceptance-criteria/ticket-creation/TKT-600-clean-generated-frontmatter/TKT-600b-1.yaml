@@ -273,6 +273,7 @@ superseded_by: null
 covered_by:
   - TKT-600b-1-i
   - TKT-600b-1-ii
+  - TKT-600b-1-iii
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
