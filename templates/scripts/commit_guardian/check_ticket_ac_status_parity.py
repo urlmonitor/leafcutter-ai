@@ -16,11 +16,23 @@ ARCHITECTURE: Reads staged ticket markdown files from ``git diff --cached
     search by filename), reads its ``work_status``, and exits 1 when the AC
     exists and its ``work_status`` is not ``done``.  Fail-closed only on that
     specific case; fail-open (warning, no block) when the AC file cannot be
-    found.  Self-contained: stdlib + PyYAML + ``_resolve_root`` (bundled in
-    the same commit_guardian directory).  No project-internal imports.
+    found.  One exception (BO-2500b-1-iv): an ``in_progress`` AC that is a
+    composite waiting on unfinished ``covered_by`` children is accepted,
+    judged by the SAME shared classifier mark_ac_done.py uses to leave it at
+    in_progress (``_done_proof_composite``, reached through the sibling
+    ``_ac_store_locator``).  Imports: stdlib + PyYAML + ``_resolve_root`` and
+    ``_ac_store_locator`` (bundled in the same commit_guardian directory).
 
 # DECISION HISTORY
 # - 2026-08-11 [workflow-architect/KI-1]: Initial implementation.
+# - 2026-12-09 [BO-2500b-1-iv]: Accept a done ticket whose source AC is
+#   in_progress ONLY because it is a composite with unfinished covered_by
+#   children. mark_ac_done.py leaves such a parent at in_progress by design
+#   and its children are built after it, so every parent ticket of an epic
+#   was refused at the moment its own work finished. Every other mismatch,
+#   including an in_progress composite with nothing left unfinished, is still
+#   refused. When the shared classifier cannot be imported the exception is
+#   withheld (WARNING) and the old strict refusal applies.
 """
 
 from __future__ import annotations
@@ -31,6 +43,7 @@ from pathlib import Path
 
 import yaml
 
+from _ac_store_locator import ensure_ac_store_on_syspath
 from _resolve_root import find_project_root
 
 # Default AC store root, relative to project root.
@@ -181,10 +194,63 @@ def _read_ac_work_status(ac_path: Path) -> str | None:
     return data.get("work_status")
 
 
+def _unfinished_children(ac_path: Path, ac_root: Path, test_root: Path) -> list[str]:
+    """Return the composite children that keep an AC at in_progress (BO-2500b-1-iv).
+
+    Uses the ONE composite classifier mark_ac_done.py uses to decide that a
+    parent stays in_progress (``_composite_child_ids`` and
+    ``_unproven_composite_children`` from ``_done_proof_composite``), with the
+    covers tags found under *test_root*, so this hook and the work_status
+    writer cannot disagree.  The AC's own id is never an unfinished child: a
+    composite whose children are all retired and that lacks its own proof is
+    not waiting on anyone.
+
+    Args:
+        ac_path: Path to the AC's YAML record.
+        ac_root: Root of the AC store, used to resolve the children.
+        test_root: Root scanned for ``# covers:`` tags.
+
+    Returns:
+        The unfinished child ids; empty for a leaf, an unreadable record, a
+        composite with nothing unfinished, or when the classifier is absent.
+    """
+    ensure_ac_store_on_syspath()
+    try:
+        from _done_proof_composite import (  # noqa: PLC0415
+            _collect_all_covered_ids,
+            _composite_child_ids,
+            _unproven_composite_children,
+        )
+    except ImportError as exc:
+        print(
+            f"WARNING: check_ticket_ac_status_parity: _done_proof_composite "
+            f"unavailable ({exc}); in_progress composites are refused as before",
+            file=sys.stderr,
+        )
+        return []
+    try:
+        with open(ac_path, encoding="utf-8") as fh:
+            data = yaml.load(fh, Loader=yaml.SafeLoader)
+    except (OSError, yaml.YAMLError) as exc:
+        print(
+            f"WARNING: check_ticket_ac_status_parity: cannot read {ac_path}: {exc}",
+            file=sys.stderr,
+        )
+        return []
+    if not isinstance(data, dict) or not _composite_child_ids(data.get("covered_by")):
+        return []
+    own_id = str(data.get("id", ac_path.stem))
+    unproven = _unproven_composite_children(
+        data, ac_root, _collect_all_covered_ids(test_root)
+    )
+    return [child for child in unproven if child != own_id]
+
+
 def check_ticket_ac_parity(
     staged_ticket_paths: list[Path],
     *,
     ac_root: Path,
+    test_root: Path | None = None,
 ) -> list[dict]:
     """Check staged done-tickets against their source AC work_status.
 
@@ -195,11 +261,15 @@ def check_ticket_ac_parity(
     - If the AC file cannot be found under *ac_root*: emit a WARNING to
       stderr but do NOT return a violation (warn-only, no hard block).
     - If the AC file exists and ``work_status`` is not ``"done"``: record a
-      violation.  This is the only fail-closed case.
+      violation.  This is the only fail-closed case, with one exception
+      (BO-2500b-1-iv): ``in_progress`` on a composite AC that still has
+      unfinished ``covered_by`` children is accepted, with a note naming them.
 
     Args:
         staged_ticket_paths: Absolute paths of staged ticket ``.md`` files.
         ac_root: Root directory of the AC store (``docs/acceptance-criteria``).
+        test_root: Root scanned for ``# covers:`` tags when judging a
+            composite's children; defaults to the project root above *ac_root*.
 
     Returns:
         List of violation dicts; each has keys ``"ticket"`` (filename str),
@@ -207,6 +277,7 @@ def check_ticket_ac_parity(
         str).  An empty list means no violations.
     """
     violations: list[dict] = []
+    covers_root = test_root if test_root is not None else ac_root.parent.parent
 
     for ticket_path in staged_ticket_paths:
         fm = _parse_frontmatter(ticket_path)
@@ -245,7 +316,19 @@ def check_ticket_ac_parity(
             )
             continue
 
-        if work_status != "done":
+        waiting_on = (
+            _unfinished_children(ac_path, ac_root, covers_root)
+            if work_status == "in_progress"
+            else []
+        )
+        if waiting_on:
+            print(
+                f"check_ticket_ac_status_parity: accepted {ticket_path.name} — "
+                f"{source_ac_str} is in_progress only for unfinished children: "
+                f"{', '.join(waiting_on)}",
+                file=sys.stderr,
+            )
+        elif work_status != "done":
             violations.append(
                 {
                     "ticket": ticket_path.name,
@@ -274,7 +357,9 @@ def main() -> int:
     if not staged_tickets:
         return 0
 
-    violations = check_ticket_ac_parity(staged_tickets, ac_root=ac_root)
+    violations = check_ticket_ac_parity(
+        staged_tickets, ac_root=ac_root, test_root=project_root
+    )
 
     if not violations:
         return 0

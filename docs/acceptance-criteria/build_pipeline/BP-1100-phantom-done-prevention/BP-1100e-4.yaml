@@ -1,0 +1,114 @@
+id: BP-1100e-4
+components:
+  - build_pipeline
+  - commit_guardian
+title: "On an epic branch, a done ticket answers only for files no ticket of its epic declares"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a staged ticket with status done inside an epic folder
+    (tickets/00_inbox/epics/EPIC-*/ or tickets/01_todo/EPIC-*/, or the done/ subfolder
+    of either),
+    And the branch diff against origin/main holds source files changed for other tickets
+      of the same epic,
+  When the pre-done scope reconciliation runs,
+  Then a changed source file listed in the files_touched of another ticket of that epic is
+    accounted for, whatever that sibling's status and whether or not it is staged,
+    And the done ticket only has to declare its own work,
+  And a changed source file that no ticket of the epic declares in files_touched is still
+    reported, and with strict: true still blocks the commit,
+  And a sibling's out_of_scope does not account for a file: it disclaims a file, it does
+    not claim one,
+  And a done ticket outside any epic folder is reconciled exactly as before: other tickets
+    in its folder are not siblings.
+depends_on:
+  - BP-1100e
+  - BP-1100e-1
+doc_links:
+  - path: templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+    relationship: modifies
+    status: exists
+    relevance: "The pre-done scope hook (check-predone-scope); Pass 1 now unions the epic siblings' files_touched."
+  - path: templates/scripts/commit_guardian/hooks/_epic_sibling_scope.py
+    relationship: modifies
+    status: exists
+    relevance: "New sibling helper: maps a ticket path to its epic folder and collects the siblings' files_touched."
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-20261014-predone-scope-unions-only-staged-tickets.md
+    relationship: describes
+    status: exists
+    relevance: "The same mismatch seen on a multi-commit epic branch (2026-10-14)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+test_required: true
+test_spec:
+  - name: test_sibling_declared_file_is_not_undeclared_for_done_ticket
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: "Real git repo, epic of two tickets, both source files changed on the branch; staging ticket 01 as done exits 0 and does not report ticket 02's file."
+    covers:
+      - BP-1100e-4
+  - name: test_sibling_in_done_subfolder_also_counts
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: boundary
+    description: "A sibling already moved to the epic's done/ subfolder still accounts for its file."
+    covers:
+      - BP-1100e-4
+  - name: test_file_no_epic_ticket_declares_still_blocks
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: failure
+    description: "A changed file no epic ticket declares is reported and blocks (exit 1); the sibling's file is not listed."
+    covers:
+      - BP-1100e-4
+  - name: test_sibling_out_of_scope_does_not_cover_a_file
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: boundary
+    description: "A file only named in a sibling's out_of_scope is still reported (exit 1)."
+    covers:
+      - BP-1100e-4
+  - name: test_single_ticket_branch_is_unchanged
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: boundary
+    description: "Outside an epic folder another ticket's files_touched does not count; the file is still reported (exit 1)."
+    covers:
+      - BP-1100e-4
+test_rationale: |
+  This loosens a strict commit gate, so the acceptance case alone could be met by dropping
+  the check on epic branches. The stray-file, out_of_scope and single-ticket cases keep it
+  honest. Every test runs the hook script from the root of a real git repository with an
+  origin/main ref, because the defect lives in the branch diff the hook computes itself.
+origin_agent: BrainCandy
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/commit_guardian/test_predone_scope_epic_siblings.py
+implemented_by:
+  - templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+  - templates/scripts/commit_guardian/hooks/_epic_sibling_scope.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Specified by tickets/00_inbox/TICKET-20261007-PredoneScopeIsPerTicketOnEpicBranches.md and
+  observed again 2026-12-09 on a 39-ticket consumer epic, where ticket N had to list every
+  earlier sibling's files under out_of_scope. Loosening accepted on purpose: a file any
+  sibling declares is accepted for every done ticket of the epic; the epic is reconciled as
+  a whole, which fits an epic that lands as one merge. This helps only once epic tickets
+  declare their own source files in files_touched.
