@@ -1,0 +1,64 @@
+id: TKT-500f-6-iv
+components:
+  - ticket_creation_pipeline
+readiness: approved
+priority: high
+title: "A generated ticket names a TypeScript spec file for a vitest or playwright test, never a .py file"
+component: ticket-creation
+level: L3
+status: active
+req_status: active
+work_status: done
+criteria: |
+  Given an AC whose test_spec entry declares framework vitest and a
+    target_dir that is a directory,
+  When a ticket is generated from that AC,
+  Then the entry's file in the ticket's Test Requirements is
+      <target_dir>/<slug>.spec.tsx, or <target_dir>/<slug>.spec.ts when the
+      entry's type is unit,
+    And an entry declaring framework playwright gets <target_dir>/<slug>.spec.ts,
+    And an entry with a Python framework, or no framework, keeps
+      <target_dir>/test_<slug>.py,
+    And a target_dir that already names a .py, .ts or .tsx file is used as
+      the file unchanged.
+depends_on: [TKT-500f-6]
+doc_links:
+  - path: scripts/ac_store/_gtfa_tests_section.py
+    relationship: modifies
+    status: exists
+    relevance: "_spec_entry derives the test file name from the entry's framework and type."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-09
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+  - name: test_vitest_entries_get_spec_files_by_declared_type
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "vitest component, behavioral and untyped entries get .spec.tsx, a vitest unit entry and a playwright entry get .spec.ts."
+  - name: test_python_frameworks_and_explicit_files_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "pytest and framework-less entries keep test_<slug>.py; explicit .ts and .py target_dir values are used unchanged."
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-09): every vitest ticket of a 39-ticket
+  epic told test-writer to write site/.../test_<slug>.py.
+
+  WHY .spec.tsx IS THE DEFAULT: a component, behavioral, integration or e2e test
+  in a React frontend renders JSX, which a .ts file rejects; a .tsx file compiles
+  any TypeScript test except a `<T>value` cast (`value as T` works). So the
+  extension that cannot fail to compile is the default, and .spec.ts is chosen
+  only where the declared type says no rendering happens (unit) or the runner is
+  a browser driver whose specs hold no JSX (playwright). Vitest's default
+  include pattern, and DIAGraph's site/vitest.config.ts, match both.

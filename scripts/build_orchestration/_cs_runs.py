@@ -17,6 +17,7 @@ ARCHITECTURE: The base side runs in an export of the base ref (``git archive`` r
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import shutil
@@ -89,12 +90,14 @@ def _runnable_test(rel: str, test_root_rel: str | None) -> bool:
 def _rmtree(path: Path) -> None:
     """Remove *path* completely (read-only files included); log, never raise, when it cannot."""
 
-    def _chmod_retry(func, name, _exc):  # noqa: ANN001 -- shutil's onexc protocol
+    def _chmod_retry(func, name, _exc):  # noqa: ANN001 -- shutil's onexc / onerror protocol
         os.chmod(name, 0o700)
         func(name)
 
+    # TQ-500g-3-v: onexc exists only from Python 3.12; 3.11 (which consumers declare) has onerror only.
+    keyword = "onexc" if "onexc" in inspect.signature(shutil.rmtree).parameters else "onerror"
     try:
-        shutil.rmtree(path, onexc=_chmod_retry)
+        shutil.rmtree(path, **{keyword: _chmod_retry})
     except OSError as exc:
         _LOG.warning("the base export %s could not be removed: %s", path, exc)
 
@@ -298,4 +301,7 @@ def run_checks(root: Path, base_sha: str, pairs: list[tuple[str, str]], test_roo
 #   .venv editable install of the working tree's package cannot shadow the
 #   base code. Rejected: `uv run --project <export>` (a fresh env sync per
 #   check, uv-only, and no help for a configured or plain .venv interpreter).
+# - 2026-12-09 [python-coder/TQ-500g-3-v]: _rmtree passed onexc=, which only
+#   exists on Python 3.12+; on 3.11 the TypeError escaped and crashed the check.
+#   It now passes onexc where shutil.rmtree has it, else onerror.
 # ====================================================================

@@ -13,6 +13,8 @@ ARCHITECTURE: Public module with its own CLI (steps ``record`` and ``check``) an
     ``_wvr_gate.atomic_write_bytes``). Edit comparison: ``_cs_edits``. TQ-500g-3-ii adds the
     runs (``_cs_runs``) and TQ-500g-3-iii the assertion comparison (``_cs_asserts``) to the same
     ``check`` JSON (``removed``, ``weakened``, ``loosened``, ``inconclusive``); no second CLI.
+    TQ-500g-3-iv: ``record`` merges into the list already stored for its work key (same file + test:
+    the newer entry wins) instead of replacing it.
 """
 
 from __future__ import annotations
@@ -90,8 +92,31 @@ def _resolve_base(test_root: Path, base_ref: str) -> str:
     return gate_mod.git_text(test_root, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
 
 
+def _earlier_entries(path: Path, root: Path, base_sha: str) -> list[dict]:
+    """The entries already stored at *path* that still hold at *base_sha* (none when absent or unreadable)."""
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8"))
+        data["entries"]  # noqa: B018 -- a list without entries is unreadable
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        _LOG.warning("the stored list %s is unreadable; recording only the new entries: %s", path, exc)
+        return []
+    return _honoured(data, root, base_sha)
+
+
+def _merge(earlier: list[dict], new: list[dict]) -> list[dict]:
+    """*earlier* minus every (file, test) *new* names, then *new*: the latest entry wins (TQ-500g-3-iv)."""
+    named = {(e["file"], e["test"]) for e in new}
+    return [e for e in earlier if (e.get("file"), e.get("test")) not in named] + new
+
+
 def record(work_key: str, test_root: Path, raw: str, base_ref: str = "HEAD") -> tuple[dict, int]:
-    """Validate the stdin list, add the fingerprints and the base commit, and store it."""
+    """Validate the stdin list, add the fingerprints and the base commit, and merge it into the stored list.
+
+    A list already stored for *work_key* is kept, less its entries that no longer hold at the new base
+    and those the new list names again (TQ-500g-3-iv): a re-dispatched writer records only its new edits.
+    """
     problem = _key_problem(work_key)
     if problem:
         return _refused(problem)
@@ -112,9 +137,10 @@ def record(work_key: str, test_root: Path, raw: str, base_ref: str = "HEAD") -> 
         problem = _entry_problem(root, item)
         if problem:
             return _refused(problem)
-    stored = [{"file": i["file"], "test": i["test"], "status": i["status"], "note": i["note"],
-               "fingerprint": edits_mod.current_fingerprint(root, i["file"], i["test"])} for i in items]
+    new = [{"file": i["file"], "test": i["test"], "status": i["status"], "note": i["note"],
+            "fingerprint": edits_mod.current_fingerprint(root, i["file"], i["test"])} for i in items]
     path = git_dir / "leafcutter" / "work" / work_key / _LIST_NAME
+    stored = _merge(_earlier_entries(path, root, base_sha), new)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         gate_mod.atomic_write_bytes(path, json.dumps({"base": base_sha, "entries": stored}, indent=2).encode("utf-8"))
