@@ -138,7 +138,11 @@ expects_from:
     and whose negative branch an uninterpretable last line must still reach"
 origin_agent: BrainCandy
 created: 2026-10-07
-amended_by: []
+amended_by:
+  - reason: "BO-4300c-3-iii, 2026-12-09: the setup answer is read by parseStepJson (the whole text, else the
+      ONE line that is a JSON object), not from the last non-empty line. Progress lines before the payload
+      still cannot halt authoring; two different payload lines are no answer and halt. The 'last line only'
+      halt clause is superseded by that rule (a payload followed by an exit-status line is accepted)."
 superseded_by: null
 covered_by:
   - unit_tests/workflows/test_bo_1500a_5_iii.py
