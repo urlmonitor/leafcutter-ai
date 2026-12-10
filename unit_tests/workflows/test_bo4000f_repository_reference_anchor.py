@@ -43,7 +43,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from unit_tests._workflow_engine_harness import run_workflow_under_e2  # noqa: E402
-from unit_tests._workflow_engine_workspace import shell_step_reply  # noqa: E402
+from unit_tests._workflow_engine_workspace import _fill_workspace_answer, shell_step_reply  # noqa: E402
 from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout, unlink_checkout  # noqa: E402
 from unit_tests.workflows import _bo4000_fixtures as bfx  # noqa: E402
 
@@ -269,7 +269,8 @@ class TestDriverAnchorsEveryInvocation(unittest.TestCase):
         run's own resolved target — not omitted, and not a fixed literal,
         either of which is the cwd default that broke the run.
         """
-        source = _BUILD_FEATURE_JS.read_text(encoding="utf-8")
+        # the driver as built: the dirty-state read lives in _shared/wrong-version-steps.js (TQ-500g-3-vi)
+        source = _fill_workspace_answer(_BUILD_FEATURE_JS.read_text(encoding="utf-8"))
         commands = _invocations(source)
         self.assertTrue(
             commands, "no worktree_repo_facts.py invocation found in the driver"

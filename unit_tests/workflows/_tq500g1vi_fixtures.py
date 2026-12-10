@@ -150,6 +150,8 @@ def epic_labels(items: list[dict], *, phases=DEFAULT_PHASES, ticket_source_ac=()
                             "enumerated": [i["path"] for i in items],
                             "batches": [{"batch_number": 1, "tickets": items}]}
     labels["epic-recheck"] = {"readable": True, "epic_path": EPIC, "tickets": [], "ticket_paths": []}
+    # TQ-500g-3-vi: asked after a halted serial chunk; nothing was left behind in these scenarios
+    labels["bf-wv-leftovers"] = v.ran({"readable": True, "unlisted": [], "files": [], "error": None})
     return labels
 
 

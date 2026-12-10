@@ -1801,53 +1801,10 @@ function knowledgeRoutingSummary() {
   return { tickets, written: sum("written"), unwritten: sum("unwritten"), already_on_branch: sum("already_on_branch"), waiting_tickets: tickets.filter((t) => t.case === "completed_with_waiting").length };
 }
 
-// --- Wrong-Version Runs (TQ-500g-1-vi): thin dispatch, fail-closed parses; the rules live in Python. TWIN: copy of the other route's block.
-const WV = "bf";
-const WV_RUNNER_SCHEMA = { type: "object", properties: { command: { type: "string" }, workspace: { type: "string" }, exit_status: { type: "integer" },
-  stdout: { type: "string" }, stderr: { type: "string" }, declined: { type: "boolean" }, step: { type: "string" }, agent: { type: "string" }, reason: { type: "string" } } };
-const wvRoot = () => String(resolvedTarget.worktree_path).replace(/\\/g, "/");
-const wvPy = (script, args) => `python "${wvRoot()}"/{{config.output_root}}/scripts/build_orchestration/${script}.py ${args}`;
-const wvBad = (...vals) => vals.flat().filter((s) => typeof s !== "string" || !/^[A-Za-z0-9._-]+$/.test(s)).concat(/["$`\n\r]/.test(wvRoot()) ? [wvRoot()] : []);
-async function wvStep(label, command, workKey) {
-  try {
-    const reply = await agent(JSON.stringify({ step: label, command, target: { workspace: resolvedTarget.worktree_path, run_id: workKey } }),
-      { agentType: "command-step-runner", schema: WV_RUNNER_SCHEMA, label, phase: "Wrong-Version Runs" });
-    return parseStepJson(reply.stdout);
-  } catch { return null; }
-}
-async function wvRecover(workKey) {
-  const unsafe = wvBad(workKey);
-  if (unsafe.length) return { step: "input-check", detail: unsafe, message: `Wrong-version inputs are not plain values, no command was run: ${JSON.stringify(unsafe)}` };
-  const recovered = await wvStep(`${WV}-wv-recover`, wvPy("wrong_version_runner", "recover"), workKey);
-  return !recovered || recovered.ok !== true ? { step: "recover", detail: recovered, message: `Wrong-version recover step did not pass: ${JSON.stringify(recovered)}` } : null;
-}
-async function wvRuns(workKey, ids) {
-  const flags = `--ac-root "${wvRoot()}/${AC_STORE_REL_PATH}" --test-root "${wvRoot()}" --base-ref HEAD`, idArg = ids.length ? `--ac-ids "${ids.join(",")}" ` : "";
-  const halt = (step, detail) => ({ halt: { step, detail, message: `Wrong-version ${step} step did not pass: ${JSON.stringify(detail)}` }, outcome: null });
-  const unsafe = wvBad(workKey, ids);
-  if (unsafe.length) return halt("input-check", unsafe);
-  let reply = "";
-  if (ids.length) {
-    const listed = await wvStep(`${WV}-wv-list`, wvPy("wrong_version_writer", `list ${idArg}${flags}`), workKey);
-    if (!listed || !Array.isArray(listed.owed) || listed.error !== null) return halt("list", listed);
-    if (listed.owed.length) {
-      try {
-        const raw = await agent(`Prepare the owed wrong versions. Input: ${JSON.stringify({ work_key: workKey, repo_root: resolvedTarget.worktree_path, requirement_ids: ids, wrong_versions: listed.owed })}`,
-          { agentType: "test-breaker", label: `${WV}-wv-test-breaker`, phase: "Wrong-Version Runs" });
-        reply = typeof raw === "string" ? raw : raw ? JSON.stringify(raw) : "";
-      } catch { reply = ""; }
-    }
-  }
-  let delim = "WV_REPLY_EOF";
-  while (reply.includes(delim)) delim += "_X";
-  const fin = await wvStep(`${WV}-wv-finish`, `${wvPy("wrong_version_gate", `finish --work-key "${workKey}" --reply - ${idArg}${flags}`)} <<'${delim}'\n${reply}${reply ? "\n" : ""}${delim}`, workKey);
-  if (!fin || typeof fin.gate_passed !== "boolean" || !fin.gate_passed) return halt("finish", fin);
-  const verdict = fin.verdict || {};
-  return { halt: null, outcome: verdict.outcome === undefined ? null : verdict.outcome };
-}
-const wvParallelTickets = new Set(); // paths of tickets driven inside a chunk of more than one (TQ-500g-1-vi M-2)
-const wvStem = (p) => String(p).replace(/\\/g, "/").split("/").filter(Boolean).pop().replace(/\.md$/i, "");
-const wvHaltFields = (h) => ({ gate: "wrong_version_gate", wrong_version_step: h.step, wrong_version_detail: h.detail });
+// --- Wrong-Version Runs (TQ-500g-1-vi): the build fills the pair below from _shared/wrong-version-steps.js.
+const [WV, WV_OUT] = ["bf", "{{config.output_root}}"];
+// WRONG-VERSION-STEPS-START
+// WRONG-VERSION-STEPS-END
 
 // ---------------------------------------------------------------------------
 // driveTicketPhases — flattened per-ticket phase driver
@@ -2211,7 +2168,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         }
       );
       phaseResult = phaseName === "commit"
-        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase, async () => { const wv = await wvRuns(wvKey, sourceAcIds); wrongVersionOutcome = wv.outcome; return wv.halt; })
+        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase, async () => { const wv = await wvRuns(wvKey, sourceAcIds, worktreeTicketPath); wrongVersionOutcome = wv.outcome; return wv.halt; })
         : await dispatchPhase();
       if (phaseResult && phaseResult.wv_halt) return refuse(phaseResult.wv_halt.message, "halt", wvHaltFields(phaseResult.wv_halt));
 
@@ -2941,7 +2898,8 @@ if (target_type === "epic") {
   // BO-100e-4 — run-level accumulators: a halt no longer ends the run, so
   // these carry across batches and looks into the one final return.
   const haltedAll = [], incompleteAll = [], unbuiltAll = [];
-  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set();
+  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set(), leftoverTestBlock = null; // TQ-500g-3-vi: see wvReadLeftovers
+  const takeLeftovers = async (n, midBatch) => { const left = await wvReadLeftovers(realWorktreePath, n); if (left.stop) { if (!midBatch) haltStop = left.stop; } else ({ files: leftoverFiles, testBlock: leftoverTestBlock } = left); };
 
   // This run's OWN record of each ticket's verdict, keyed by worktree path.
   // `true` only for an affirmative `ticket_completed` (BO-100e-1-i reuses
@@ -3319,7 +3277,8 @@ if (target_type === "epic") {
             }
             // BO-100e-4 — files an earlier halt left modified in the worktree.
             const sharedFiles = (Array.isArray(dependencyRecord && dependencyRecord.files_touched) ? dependencyRecord.files_touched : []).filter((f) => leftoverFiles.has(f));
-            if (withheldBy.length > 0 || sharedFiles.length > 0) {
+            const testBlock = leftoverTestBlock; // TQ-500g-3-vi — unlisted test edits a halted ticket left withhold EVERY later ticket
+            if (withheldBy.length > 0 || sharedFiles.length > 0 || testBlock) {
               // WITHHELD. Never reaches driveTicketPhases — no phase agent
               // for this ticket is ever dispatched.
               return {
@@ -3327,6 +3286,7 @@ if (target_type === "epic") {
                 status: "withheld",
                 withheld_by: withheldBy,
                 withheld_by_shared_files: sharedFiles,
+                ...(testBlock ? { withheld_by_leftover_test_edits: testBlock.unreadable ? "unreadable" : testBlock.files } : {}),
                 prerequisite_states: prerequisiteStates,
                 result: null,
               };
@@ -3372,6 +3332,9 @@ if (target_type === "epic") {
           const settled = toWorktreePath(r.ticket_path, realWorktreePath);
           if (settled) completedTicketOutcomes[settled] = !!(r.result && r.result.ticket_completed === true);
         }
+        // TQ-500g-3-vi — after a HALTED serial chunk, when a later ticket of the batch owes wrong-version runs (its finish
+        // sweeps the whole tree), ask for unlisted test edits only; the dirty read and overlap set stay per batch (BO-100e-4).
+        if (!leftoverTestBlock && settledChunk.some((r) => HALT_STATUSES.includes(r.status)) && tickets.slice(i + chunkSize).some((t) => t && Array.isArray(t.source_ac) && t.source_ac.length)) leftoverTestBlock = await wvUnlisted();
       }
 
       // BO-100e-1-i — tickets the eligibility gate withheld before they ever
@@ -3380,7 +3343,7 @@ if (target_type === "epic") {
       const withheldResults = batchResults.filter((r) => r.status === "withheld");
 
       // A ticket whose drive returned nothing usable ("undetermined") has NOT completed.
-      const haltedTickets = batchResults.filter((r) => ["failed", "blocked", "halt", "error", "undetermined"].includes(r.status));
+      const haltedTickets = batchResults.filter((r) => HALT_STATUSES.includes(r.status));
 
       // BO-400e-2 — a ticket that SUCCEEDED in the very same batch as a halted
       // or withheld sibling is reported completed, on the identical real
@@ -3429,28 +3392,16 @@ if (target_type === "epic") {
         eligible: false,
         withheld_by: r.withheld_by || [],
         withheld_by_shared_files: r.withheld_by_shared_files || [],
+        ...(r.withheld_by_leftover_test_edits ? { withheld_by_leftover_test_edits: r.withheld_by_leftover_test_edits } : {}),
         prerequisite_states: r.prerequisite_states || {},
       })));
       if (haltedTickets.length + incompleteTickets.length === 0) {
         continue; // withheld alone leaves nothing new behind in the worktree
       }
-
-      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch.
-      // The commit agent commits whatever is staged, so STAGED leftovers stop
-      // the run, and so does an unreadable state (fail closed). Otherwise the
-      // leftover set is REPLACED, not unioned: dirty state is whole-worktree.
-      const dirty = realWorktreePath
-        ? await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py dirty "${realWorktreePath}"`, "worktree-dirty")
-        : null;
-      const dirtyReadable = !!dirty && dirty.readable === true &&
-        ["staged", "unstaged", "untracked"].every((k) => Array.isArray(dirty[k]));
-      if (!dirtyReadable || dirty.staged.length > 0) {
-        haltStop = dirtyReadable
-          ? { note: ` Stopped: batch ${batchNumber} left staged changes the next commit would sweep in: ${dirty.staged.join(", ")}.`, fields: { staged_leftovers: dirty.staged } }
-          : { note: ` Stopped: the worktree state could not be read after batch ${batchNumber}, so leftover changes cannot be ruled out.`, fields: { dirty_state_unreadable: true } };
-        break epicLoop;
-      }
-      leftoverFiles = new Set([...dirty.unstaged, ...dirty.untracked]);
+      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch (wvReadLeftovers: staged or
+      // unreadable leftovers stop the run; otherwise the leftover set is REPLACED: dirty state is whole-worktree).
+      await takeLeftovers(batchNumber);
+      if (haltStop) break epicLoop;
     }
   }
 
@@ -3511,7 +3462,9 @@ if (target_type === "epic") {
             `${unbuiltNamedPaths.join(", ")}.`
           : "") +
         (haltStop ? haltStop.note : "") +
+        (leftoverTestBlock ? ` Later tickets were withheld: a halted ticket left edits to existing tests no sweep list names (${leftoverTestBlock.unreadable ? "unreadable" : leftoverTestBlock.files.join(", ")}); every later ticket's sweep check would stop on them. Finish, record or revert them, then re-run.` : "") +
         finalRecheck.suffix,
+      ...(leftoverTestBlock ? { leftover_test_edits: leftoverTestBlock } : {}),
       halted_at_batch: firstHaltBatch,
       halted_tickets: haltedAll,
       incomplete_tickets: incompleteAll,
