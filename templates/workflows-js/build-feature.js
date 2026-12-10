@@ -2173,7 +2173,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
       const dispatchPhase = (stageNote = "") => agent(
         `You are the ${phaseName} phase agent for ticket: ${worktreeTicketPath}. ` +
         `Read the ticket before starting. Execute your phase. ` +
-        `Files touched: ${JSON.stringify(filesTouched)}. ` +
+        `Files touched: ${JSON.stringify(phaseName === "commit" ? [...new Set([...filesTouched, ...existingTestFiles])] : filesTouched)}. ` +
         `Fill the reply tool's fields directly: "status" (ok | blocker | failed | handoff), "message", and "handoff_target" naming the next phase agent when status is handoff. Never return your reply as a JSON string or inside an "input" field.` +
         (phaseName === "test-writer"
           ? ` You MUST also return "tests_written": a list of the test file paths you created or ` +
@@ -2459,18 +2459,15 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
           ? phaseResult.tests_written.filter((p) => typeof p === "string" && p.trim())
           : [];
         if (testsWritten.length > 0) {
-          hasTestRequirements = true;
+          // BO-4500a-5-xi: the files join existingTestFiles, which the commit dispatch names (push returns > 0 here).
+          hasTestRequirements = existingTestFiles.push(...testsWritten) > 0;
           log(
             `test-writer wrote ${testsWritten.length} test file(s) for "${title}" ` +
             `(red baseline ${phaseResult.red_baseline_verified === true ? "verified" : "NOT verified"}) ` +
             `— coder phases unblocked.`
           );
-        } else {
-          log(
-            `test-writer returned no tests_written evidence for "${title}" — ` +
-            `coder phases remain blocked.`
-          );
         }
+        // No list: no log here. The coder guard (BO-2000e-2) refuses with the same diagnosis when a coder is due.
       }
 
       /*
