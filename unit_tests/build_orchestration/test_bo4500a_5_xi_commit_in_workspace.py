@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "templates" / "scripts"))
 
 from unit_tests.build_orchestration._commit_step_support import StepScenario  # noqa: E402
+from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout  # noqa: E402
 
 
 def _main_checkout_with_worktree(case: unittest.TestCase) -> tuple[StepScenario, Path]:
@@ -29,7 +30,7 @@ def _main_checkout_with_worktree(case: unittest.TestCase) -> tuple[StepScenario,
     sc = StepScenario(case, branch="main")
     sc.seed_and_commit({"a.py": "x = 1\n"})
     worktree = sc.parent / "wt"
-    sc.git("worktree", "add", "-q", "-b", "feature/x", str(worktree))
+    link_checkout(sc.repo, ["-q", "-b", "feature/x", str(worktree)])
     (worktree / "a.py").write_text("x = 2\n", encoding="utf-8")
     return sc, worktree
 
