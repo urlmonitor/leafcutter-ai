@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 components:
   - testing_quality
   - build_orchestration
@@ -153,6 +153,14 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 | With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or `--reply` other than `-` | false | `null` | all three null. |
 
 **Route halts.** A halt payload carries `gate: "wrong_version_gate"`, `wrong_version_step` and `wrong_version_detail` (the parsed reply verbatim), and a message that starts `Wrong-version <step> step did not pass: <json>` and ends with a route-specific note (for example `No PR is opened.`, `No ticket was dispatched.`, `No phase agent was spawned.`). Two steps use their own message: `batch-serial-check` reads `This ticket owes wrong-version runs but its batch ran in parallel; no wrong-version step ran.`, and the `input-check` at the drive head of `/build-feature` and the single-ticket route reads `Wrong-version inputs are not plain values, no command was run: <json>`. Steps: `input-check` (not on the fast lane), `recover`, `list`, `finish`, and `batch-serial-check` (`/build-feature` and `/build-epic`). `/build-epic` also halts with `gate: "gate_verdict_marker"` and `marker_step` `input-check` or `open`, message `Gate-verdict marker <step> did not pass for <ticket path>: <json>. The ticket-supervisor was not dispatched.` The fast lane releases its claimed ACs on a halt.
+
+**Relay failures (`/build-feature`, single-ticket route; TQ-500g-1-xx).** A command-step reply with no readable JSON answer on stdout (empty, prose, a decline, a failed dispatch) is the relay failing, not the step: the same command is dispatched once more under the same label. If the second reply is no better, the halt carries `wrong_version_relay_failure: true`, `wrong_version_detail` holds the executor's `exit_status`, `stdout`, `stderr`, `declined` and `reason`, and the message reads `Wrong-version <step> step: no readable answer came back from the command runner, twice (relay failure, not a gate refusal) ...`. A readable refusal is never retried.
+
+**Sweep hand-back (`/build-feature`, single-ticket route; TQ-500g-3-vii).** When finish stops at the sweep with reason `unlisted` or `sweep list missing`, the route dispatches `test-writer` once (label `bf-wv-sweep-handback` / `bt-wv-sweep-handback`) with the unlisted edits, to record each strengthening and undo or hand back each weakening; on `ok` it runs finish once more. Any other answer halts with `wrong_version_step: "sweep-handback"` and `wrong_version_sweep_handback: {status, message, handoff_target}`. Other sweep reasons are not handed back.
+
+**Leftovers in an epic run (`/build-feature`; TQ-500g-3-vi).** A batch of tickets that owe runs runs one ticket per chunk in the one worktree. After a chunk whose ticket halted (and after every halting batch) the dirty state is read; when modified files remain, `consumer_sweep.py unlisted` names the edits to existing tests no recorded list names (label `bf-wv-leftovers`). Any such edit, or an unreadable answer, withholds every later ticket of the run before a phase agent is dispatched: its `unbuilt` entry carries `withheld_by_leftover_test_edits` and the return carries `leftover_test_edits`, because each later ticket's sweep check reads the whole working tree and would stop on them. Other leftovers keep the files_touched-overlap rule; staged leftovers or an unreadable dirty state stop the run at the end of the batch, as before (a read between chunks only looks for test edits).
+
+The block above is one source, `templates/workflows-js/_shared/wrong-version-steps.js`, filled into both heavy routes at build.
 
 ## Put-back
 

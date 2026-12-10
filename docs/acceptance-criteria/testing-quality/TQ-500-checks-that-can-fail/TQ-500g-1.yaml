@@ -141,6 +141,7 @@ covered_by:
   - TQ-500g-1-xvii
   - TQ-500g-1-xviii
   - TQ-500g-1-xix
+  - TQ-500g-1-xx
 implemented_by: []
 change_target:
   - pipeline

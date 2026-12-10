@@ -21,6 +21,7 @@ DECISION HISTORY:
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -199,16 +200,21 @@ def _fill_workspace_answer(source: str) -> str:
     template straight from ``templates/workflows-js/`` (or a source-patched
     copy of one) would otherwise execute a body whose helper block is empty.
     A pair that already holds text (a deployed copy) or a source with no pair
-    is returned unchanged -- the harness never overwrites a block.
+    is returned unchanged -- the harness never overwrites a block. Every other
+    EMPTY ``// <NAME>-START`` / ``// <NAME>-END`` pair whose source
+    ``_shared/<name>.js`` exists is filled the same way (e.g. WRONG-VERSION-STEPS,
+    TQ-500g-1-xx), as scripts/build_shared_blocks.py does at build.
     """
-    start = source.find(_WORKSPACE_ANSWER_START)
-    if start == -1:
-        return source
-    end = source.find(_WORKSPACE_ANSWER_END, start)
-    if end == -1 or source[start + len(_WORKSPACE_ANSWER_START):end].strip():
-        return source
-    block = _WORKSPACE_ANSWER_SOURCE.read_text(encoding="utf-8").strip()
-    return source[:start + len(_WORKSPACE_ANSWER_START)] + "\n" + block + "\n" + source[end:]
+    shared = _WORKSPACE_ANSWER_SOURCE.parent
+    for name in dict.fromkeys(re.findall(r"^// ([A-Z][A-Z0-9-]*)-START$", source, flags=re.M)):
+        start_mark, end_mark, block_file = f"// {name}-START", f"// {name}-END", shared / f"{name.lower()}.js"
+        start = source.find(start_mark)
+        end = source.find(end_mark, start)
+        if end == -1 or source[start + len(start_mark):end].strip() or not block_file.is_file():
+            continue
+        block = block_file.read_text(encoding="utf-8").strip()
+        source = source[:start + len(start_mark)] + "\n" + block + "\n" + source[end:]
+    return source
 
 
 fill_workspace_answer = _fill_workspace_answer

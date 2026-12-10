@@ -15,6 +15,8 @@ ARCHITECTURE: Public module with its own CLI (steps ``record`` and ``check``) an
     ``check`` JSON (``removed``, ``weakened``, ``loosened``, ``inconclusive``); no second CLI.
     TQ-500g-3-iv: ``record`` merges into the list already stored for its work key (same file + test:
     the newer entry wins) instead of replacing it.
+    TQ-500g-3-vi: a third step, ``unlisted``, reports only the existing-test edits no list names (no runs), so
+    an epic drive can tell, after a ticket halted, whether its leftovers would stop every later ticket.
 """
 
 from __future__ import annotations
@@ -218,19 +220,40 @@ def _compare(root: Path, base_ref: str, files: list[str]) -> tuple[list[edits_mo
     return found, inconclusive
 
 
+def _gather(test_root: Path, ref: str) -> tuple:
+    """Read the work once: ``(root, base_sha, pairs, test_root_rel, found, inconclusive, entries)``."""
+    root, git_dir, test_root_rel = _context(test_root)
+    base_sha = _resolve_base(test_root, ref)
+    pairs = DiffCache(root, ref).get()
+    changed = sorted({p for st, p in pairs if st[:1] != "A" and is_test_path(p, test_root_rel)})
+    found, inconclusive = _compare(root, ref, changed)
+    return root, base_sha, pairs, test_root_rel, found, inconclusive, read_lists(git_dir, base_sha, root)
+
+
+def unlisted_now(test_root: Path, base_ref: str) -> dict:
+    """The edits to existing tests no list names, without the runs (TQ-500g-3-vi).
+
+    A build route asks this after a ticket halted in a shared worktree: any edit listed here would stop the
+    sweep check of EVERY later ticket there, because ``check`` reads the whole working tree.
+    """
+    ref = base_ref or "HEAD"
+    try:
+        _root, _sha, _pairs, _rel, found, inconclusive, entries = _gather(test_root, ref)
+    except (gate_mod.GateError, ChangesError, OSError, UnicodeDecodeError) as exc:
+        return {"readable": False, "unlisted": [], "files": [], "error": f'the base ref "{ref}" or the changed files could not be read: {exc}'}
+    unlisted = [{"file": e.file, "test": e.test} for e in edits_mod.unlisted_edits(found, entries)]
+    files = sorted({e["file"] for e in unlisted} | {i["file"] for i in inconclusive if i.get("file")})
+    return {"readable": True, "unlisted": unlisted, "files": files, "error": None}
+
+
 def check(test_root: Path, base_ref: str) -> dict:
     """Compare the work against the base ref and the recorded lists; return the check JSON object."""
     ref = base_ref or "HEAD"
     try:
-        root, git_dir, test_root_rel = _context(test_root)
-        base_sha = _resolve_base(test_root, ref)
-        pairs = DiffCache(root, ref).get()
-        changed = sorted({p for st, p in pairs if st[:1] != "A" and is_test_path(p, test_root_rel)})
-        found, inconclusive = _compare(root, ref, changed)
+        root, base_sha, pairs, test_root_rel, found, inconclusive, entries = _gather(test_root, ref)
     except (gate_mod.GateError, ChangesError, OSError, UnicodeDecodeError) as exc:
         detail = f'the base ref "{ref}" or the changed files could not be read: {exc}'
         return _check_shape(applicable=True, reason="inconclusive", inconclusive=[{"file": None, "detail": detail}])
-    entries = read_lists(git_dir, base_sha, root)
     unlisted = edits_mod.unlisted_edits(found, entries)
     loosened = asserts_mod.loosened_of(found)
     ran = runs_mod.run_checks(root, base_sha, pairs, test_root_rel, entries)
@@ -260,6 +283,9 @@ def _parser() -> argparse.ArgumentParser:
     chk = sub.add_parser("check", help="stop on an existing test or fixture edit no list names")
     chk.add_argument("--test-root", required=True)
     chk.add_argument("--base-ref", default="HEAD")
+    unl = sub.add_parser("unlisted", help="list the existing-test edits no list names (no runs)")
+    unl.add_argument("--test-root", required=True)
+    unl.add_argument("--base-ref", default="HEAD")
     return parser
 
 
@@ -271,13 +297,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "record":
             payload, code = record(args.work_key, Path(args.test_root), sys.stdin.buffer.read().decode("utf-8-sig"),
                                    args.base_ref)
+        elif args.command == "unlisted":
+            payload = unlisted_now(Path(args.test_root), args.base_ref)
+            code = 0 if payload["readable"] else 1
         else:
             payload = check(Path(args.test_root), args.base_ref)
             code = 0 if payload["passed"] else 1
     except Exception as exc:  # noqa: BLE001 -- the one-JSON-object contract holds whatever failed
         _LOG.warning("the %s step failed: %s", args.command, exc)
         failed = f"internal error: {exc}"
-        payload = _refused(failed)[0] if args.command == "record" else _check_shape(error=failed)
+        if args.command == "unlisted":
+            payload = {"readable": False, "unlisted": [], "files": [], "error": failed}
+        else:
+            payload = _refused(failed)[0] if args.command == "record" else _check_shape(error=failed)
         code = 1
     print(json.dumps(payload))
     return code
