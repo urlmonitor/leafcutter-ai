@@ -88,6 +88,10 @@ async function wvRuns(workKey, ids, ticketPath) {
 const wvStem = (p) => String(p).replace(/\\/g, "/").split("/").filter(Boolean).pop().replace(/\.md$/i, "");
 const wvHaltFields = (h) => ({ gate: "wrong_version_gate", wrong_version_step: h.step, wrong_version_detail: h.detail,
   ...(h.detail && h.detail.relay_failure === true ? { wrong_version_relay_failure: true } : {}), ...(h.sweep_handback ? { wrong_version_sweep_handback: h.sweep_handback } : {}) });
+// /build-feature epics only (unused in build-ticket.js): tickets driven inside a chunk of more than one
+// (TQ-500g-1-vi M-2), and the statuses that count as a halt in the epic loop.
+const wvParallelTickets = new Set();
+const HALT_STATUSES = ["failed", "blocked", "halt", "error", "undetermined"];
 // TQ-500g-3-vi (/build-feature epics only; uses its repoFactsCall): what a halted ticket left in the shared worktree.
 // {stop}: staged or unreadable leftovers stop the run (BO-100e-4). Otherwise {files, testBlock}: the leftover set,
 // and the edits to EXISTING tests no sweep list names -- they would stop every later ticket's sweep check, which
@@ -99,8 +103,11 @@ async function wvReadLeftovers(worktreePath, batchNumber) {
   }
   if (dirty.staged.length > 0) return { stop: { note: ` Stopped: batch ${batchNumber} left staged changes the next commit would sweep in: ${dirty.staged.join(", ")}.`, fields: { staged_leftovers: dirty.staged } } };
   const files = new Set([...dirty.unstaged, ...dirty.untracked]);
-  if (dirty.unstaged.length === 0) return { files, testBlock: null }; // only a MODIFIED existing test can be an unlisted edit
+  return { files, testBlock: dirty.unstaged.length === 0 ? null : await wvUnlisted() }; // only a MODIFIED test can be unlisted
+}
+// The unlisted-edits answer alone (no dirty read): also asked between the serial chunks of one batch.
+async function wvUnlisted() {
   const ans = wvBad().length ? null : await wvStep(`${WV}-wv-leftovers`, wvPy("consumer_sweep", `unlisted --test-root "${wvRoot()}" --base-ref HEAD`), "leftovers");
-  if (!ans || ans.readable !== true || !Array.isArray(ans.files) || !Array.isArray(ans.unlisted)) return { files, testBlock: { files: [], unlisted: [], unreadable: true, detail: ans } };
-  return { files, testBlock: ans.files.length > 0 ? { files: ans.files, unlisted: ans.unlisted, unreadable: false } : null };
+  if (!ans || ans.readable !== true || !Array.isArray(ans.files) || !Array.isArray(ans.unlisted)) return { files: [], unlisted: [], unreadable: true, detail: ans };
+  return ans.files.length > 0 ? { files: ans.files, unlisted: ans.unlisted, unreadable: false } : null;
 }

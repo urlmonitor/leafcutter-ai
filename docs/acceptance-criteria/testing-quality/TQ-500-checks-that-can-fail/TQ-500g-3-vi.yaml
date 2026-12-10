@@ -16,11 +16,12 @@ criteria: |
     a ticket that halts (or ends unconfirmed) leaving uncommitted edits,
   When that ticket's chunk settles -- in a batch of tickets that owe
     wrong-version runs every ticket is its own chunk --
-  Then the dirty state is read before the next chunk starts, not only after
-    the whole batch,
-    And when modified files remain, consumer_sweep.py unlisted reports the
-      edits to existing tests that no recorded sweep list names, without
-      running any test,
+  Then, when a later ticket of the batch owes wrong-version runs (non-empty
+    source_ac), consumer_sweep.py unlisted is asked before the next chunk
+    starts, not only after the whole batch, and reports the edits to existing
+    tests that no recorded sweep list names, without running any test (the
+    dirty-state read itself stays once per halting batch, BO-100e-4, and asks
+    the same question when modified files remain),
     And when that answer names any file, or cannot be read, every later
       ticket of the run is withheld before any phase agent is dispatched for
       it, its unbuilt entry carrying withheld_by_leftover_test_edits (the
@@ -29,7 +30,8 @@ criteria: |
     And when the answer names none, later tickets keep the BO-100e-4 rule:
       withheld only on a files_touched overlap with the leftovers, staged
       leftovers or an unreadable dirty state still stop the run at the end of
-      the batch, as before (a read between chunks only looks for test edits).
+      the batch, as before (the ask between chunks only looks for test edits,
+      and same-batch siblings are never overlap-withheld).
 depends_on:
   - TQ-500g-3
   - BO-100e-4
@@ -53,6 +55,9 @@ expects_from: null
 origin_agent: Hendrik Henze
 created: 2026-12-10
 superseded_by: null
+amended_by:
+  - reason: "CI on #1464 (BO-100e-4): the between-chunk step asks consumer_sweep.py unlisted only, and only when a later ticket of the batch owes wrong-version runs; the dirty read and overlap set stay once per halting batch. First and last criteria clauses reworded to say so; meaning of the withholding unchanged."
+    date: '2026-12-10'
 covered_by: []
 implemented_by: []
 change_target: code
@@ -65,7 +70,7 @@ test_spec:
     angle: criterion
     must_catch:
       - "the dirty state read only after the whole batch, so later serial tickets run on the halted ticket's leftovers"
-    description: "One serial batch [A halts, E, F]: one dirty read after A, E and F withheld naming the leftover test file."
+    description: "One serial batch [A halts, E, F owing runs]: unlisted asked after A, E and F withheld naming the leftover test file."
   - name: test_listed_or_no_test_edits_keep_the_overlap_rule
     target_dir: unit_tests/workflows/
     framework: pytest

@@ -1805,7 +1805,6 @@ function knowledgeRoutingSummary() {
 const [WV, WV_OUT] = ["bf", "{{config.output_root}}"];
 // WRONG-VERSION-STEPS-START
 // WRONG-VERSION-STEPS-END
-const wvParallelTickets = new Set(); // paths of tickets driven inside a chunk of more than one (TQ-500g-1-vi M-2)
 
 // ---------------------------------------------------------------------------
 // driveTicketPhases — flattened per-ticket phase driver
@@ -2903,8 +2902,6 @@ if (target_type === "epic") {
   // these carry across batches and looks into the one final return.
   const haltedAll = [], incompleteAll = [], unbuiltAll = [];
   let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set(), leftoverTestBlock = null; // TQ-500g-3-vi: see wvReadLeftovers
-  const HALT_STATUSES = ["failed", "blocked", "halt", "error", "undetermined"];
-  // mid-batch reads only look for test edits; a staged or unreadable state stops the run at batch end, as before
   const takeLeftovers = async (n, midBatch) => { const left = await wvReadLeftovers(realWorktreePath, n); if (left.stop) { if (!midBatch) haltStop = left.stop; } else ({ files: leftoverFiles, testBlock: leftoverTestBlock } = left); };
 
   // This run's OWN record of each ticket's verdict, keyed by worktree path.
@@ -3338,8 +3335,9 @@ if (target_type === "epic") {
           const settled = toWorktreePath(r.ticket_path, realWorktreePath);
           if (settled) completedTicketOutcomes[settled] = !!(r.result && r.result.ticket_completed === true);
         }
-        // TQ-500g-3-vi — a HALTED ticket's leftovers are read before the next chunk: a serial batch runs one ticket per chunk.
-        if (i + chunkSize < tickets.length && settledChunk.some((r) => HALT_STATUSES.includes(r.status))) await takeLeftovers(batchNumber, true);
+        // TQ-500g-3-vi — after a HALTED serial chunk, when a later ticket of the batch owes wrong-version runs (its finish
+        // sweeps the whole tree), ask for unlisted test edits only; the dirty read and overlap set stay per batch (BO-100e-4).
+        if (!leftoverTestBlock && settledChunk.some((r) => HALT_STATUSES.includes(r.status)) && tickets.slice(i + chunkSize).some((t) => t && Array.isArray(t.source_ac) && t.source_ac.length)) leftoverTestBlock = await wvUnlisted();
       }
 
       // BO-100e-1-i — tickets the eligibility gate withheld before they ever

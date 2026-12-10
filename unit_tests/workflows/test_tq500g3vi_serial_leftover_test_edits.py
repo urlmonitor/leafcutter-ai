@@ -47,7 +47,7 @@ def wt():
 
 
 def drive(wt, leftovers, end=()):
-    """One look, ONE batch [A, E, F] run serially (no source_ac -> one ticket per chunk); A halts."""
+    """One look, ONE batch [A, E, F] run serially (E and F owe wrong-version runs -> one ticket per chunk); A halts."""
     epic = _fwd(os.path.join(wt, EPIC_SUBDIR))
     os.makedirs(epic, exist_ok=True)
     paths = {n: _fwd(os.path.join(epic, n)) for n in SPECS}
@@ -62,7 +62,10 @@ def drive(wt, leftovers, end=()):
                         else H.phase_results({g: True for g in GATES})),
         }
     present = lambda done: [{"path": paths[n], "status": "done" if n in done else "todo"} for n in SPECS]  # noqa: E731
-    batch = [{"batch_number": 1, "tickets": [{"path": paths[n], "status": "todo"} for n in (A, E, F)]}]
+    # the batch item's source_ac drives chunking and the between-chunk ask; the ticket plans carry none, so no
+    # wrong-version step runs for E or F themselves
+    owes = {A: [], E: ["TQ-X-1"], F: ["TQ-X-2"]}
+    batch = [{"batch_number": 1, "tickets": [{"path": paths[n], "status": "todo", "source_ac": owes[n]} for n in (A, E, F)]}]
     reads = [{"present": present(()), "batches": batch}, {"present": present(end), "batches": []}, {"present": present(end)}]
     scenario = H.epic_scenario(wt, epic, tickets, reads, title="EPIC-SerialLeftovers")
     scenario["dirty"] = DIRTY
