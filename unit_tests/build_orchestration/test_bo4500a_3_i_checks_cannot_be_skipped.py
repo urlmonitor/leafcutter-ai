@@ -109,7 +109,8 @@ class TestChecksCannotBeSkipped(unittest.TestCase):
         self.assertIn("--message-file", options, usage.stdout)
         # --supervised / --run / --ac-id are BO-4500a-4-iv's supervised-mode inputs; none
         # of them skips a check (the loop below still proves no option is skip-shaped).
-        known = {"--message-file", "--help", "-h", "--supervised", "--run", "--ac-id"}
+        # --workspace (BO-4500a-5-xi) names the working tree; it skips nothing.
+        known = {"--message-file", "--help", "-h", "--supervised", "--run", "--ac-id", "--workspace"}
         self.assertEqual(options - known, set(), f"unexpected options: {usage.stdout}")
         for option in options:
             self.assertIsNone(re.search(r"skip|verify|exempt|bypass|ignore|force|^-n$", option), option)

@@ -17,7 +17,10 @@ If you were invoked with a `ticket_path` argument:
       `### <your-name>` to `- [x]`.
 3. **Comment heading (signoff §3):** append a `## Comments` entry whose heading is
    exactly `### YYYY-MM-DD HH:MM — <your-name> (status: ok)` (em-dash U+2014). The
-   parser regex rejects any other punctuation.
+   parser regex rejects any other punctuation. The line directly under the heading
+   is `feedback-id: <value from step 4>`, on every heading you add (blocker
+   entries too): `check-feedback-id` refuses the ticket's commit when a new
+   heading has none.
 4. **submit_feedback (signoff §2a):** run each of these as its own single Bash call.
    `<ticket_basename>` is the ticket file's name and `<agent_name>` is your agent name.
    ```bash
