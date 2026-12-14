@@ -1,0 +1,67 @@
+id: TQ-500g-3-vii
+components:
+  - testing_quality
+  - build_orchestration
+title: "Existing-test edits no sweep list names are handed back to test-writer to sweep and record before the ticket halts"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a ticket on a heavy-lane build route whose before-commit
+    wrong_version_gate.py finish stops at the sweep with reason "unlisted" or
+    "sweep list missing" (an existing test or fixture was edited after the
+    test writer recorded its list, for example by a coder),
+  When the route reads that answer,
+  Then it dispatches test-writer once (agentType test-writer, label
+    <route>-wv-sweep-handback) with the unlisted edits, the work key, the
+    ticket_path and the worktree_path, asking it to record each strengthening
+    and to undo or hand back each weakening,
+    And when test-writer answers ok the route runs finish again, once, and
+      goes on to commit only if that answer passes,
+    And when test-writer answers anything else the ticket halts at step
+      sweep-handback naming test-writer's answer, and finish is not run again,
+    And a sweep stop for any other reason (weakened, loosened, inconclusive)
+      is never handed back and halts as before.
+depends_on:
+  - TQ-500g-3
+  - TQ-500g-1-vi
+doc_links:
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    relationship: modifies
+    status: exists
+    relevance: "wvRuns hands an unlisted sweep stop to test-writer (wvSweepHandback) and re-runs finish once. Filled into build-feature.js and build-ticket.js at build."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-10
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_unlisted_existing_test_edits_are_handed_back_to_test_writer_before_any_halt
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    must_catch:
+      - "finish stopping on an unlisted edit to an existing test halts the ticket without asking test-writer to record the sweep"
+    description: "Both twins: hand-back between the two finish runs, then commit; a handoff answer halts at sweep-handback; a weakened stop is not handed back."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-10), run wf_c290db75-e62, ticket
+  04_TICKET-20261201-EXP-200a-2: the test writer recorded consumer_sweep: []
+  (no existing test edited); the frontend-coder then rewrote four existing
+  tests to the new requirement. Nothing recorded those edits, and finish
+  stopped with "sweep list missing" at the very end, a terminal halt with
+  nobody asked to sweep. The hand-back sits on finish's own sweep answer
+  rather than on a second check before it: finish runs the sweep check first
+  and stops before the writer or runner do anything, so the answer IS the
+  pre-check, and no extra (test-running) check is paid on the passing path.

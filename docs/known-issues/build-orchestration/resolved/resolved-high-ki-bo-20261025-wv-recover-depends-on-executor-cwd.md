@@ -41,7 +41,9 @@ subcommand that did.
 ## Fix
 
 `recover` takes `--test-root <worktree>`; without it the process cwd is used, as before. All four routes
-pass `--test-root "<worktree>"`. A missing directory, or one that is not a repository, still answers
+pass `--test-root "<worktree>"`. Since the branch was brought onto main on 2026-12-14, `wvRecover` for
+build-feature.js and build-ticket.js lives once in `templates/workflows-js/_shared/wrong-version-steps.js`,
+and the fix is made there. A missing directory, or one that is not a repository, still answers
 `ok: false` (exit 1), so the step stays fail-closed.
 
 ## Verification

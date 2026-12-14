@@ -50,6 +50,7 @@ import yaml
 
 import gate_verdict_records as gvr
 from _fl_common import _LOG, _scan_test_root_for_covers_tags
+from project_python import resolve_project_python  # TQ-500f-3-vi
 from _fl_red_baseline_support import (
     _partition_newly_added,
     _resolve_git_baseline_context,
@@ -216,13 +217,13 @@ def _record_reusable(record: dict, ids: list[str], test_root: Path) -> bool:
         return False
 
 
-def _reused_verdict(record: dict) -> dict:
+def _reused_verdict(record: dict, test_root: Path) -> dict:
     """Pass verdict for a reused record; names ``recorded_at`` and ``head``."""
     stamp, head = record.get("recorded_at"), record.get("head")
     return {
         "gate_passed": True,
         "reason": None,
-        "interpreter": sys.executable,
+        "interpreter": resolve_project_python(test_root).display,
         "applicable": True,
         "verified": True,
         "reused": True,
@@ -236,19 +237,30 @@ def _reused_verdict(record: dict) -> dict:
 
 
 def _red_identities(verdict: dict, test_root: Path, ids: list[str]) -> list[dict]:
-    """Map the reader's red nodeids to ``{file, function}`` from the covers tags."""
+    """Map the reader's red nodeids to ``{file, function}`` from the covers tags.
+
+    A TypeScript tag has no function (TQ-500f-3-vii): its red nodeid is the file
+    path, matched to the tag's file, and recorded with ``function`` None.
+    """
     repo_root, added = _newly_added_tags(test_root, ids)
     out: list[dict] = []
     for entry in verdict.get("red") or []:
-        path, _, func = str(entry["nodeid"]).replace("\\", "/").rpartition("::")
+        nodeid = str(entry["nodeid"])
+        path, _, func = nodeid.replace("\\", "/").rpartition("::")
         func = func.split("[")[0]
         base = Path(path.split("::")[0]).name
         for tag in added:
             file_rel, name = _identity(tag, repo_root)
             item = {"file": file_rel, "function": name}
-            if name == func and Path(file_rel).name == base and item not in out:
+            hit = _same_file(nodeid, tag) if name is None else name == func and Path(file_rel).name == base
+            if hit and item not in out:
                 out.append(item)
     return out
+
+
+def _same_file(nodeid: str, tag: dict) -> bool:
+    """True when the file-level *nodeid* names the tag's own file."""
+    return Path(nodeid).resolve() == Path(tag["file"]).resolve()
 
 
 def _unrecorded(error: str) -> dict:
@@ -337,7 +349,7 @@ def _heavy_lane_gate_core(
             "applicable": False,
             "verified": False,
             "outcome": "red-baseline reader not applicable: no source requirement",
-            "interpreter": sys.executable,
+            "interpreter": resolve_project_python(test_root).display,
         }
     from fast_lane import verify_red_baseline
 
@@ -345,7 +357,7 @@ def _heavy_lane_gate_core(
         ticket = test_root / ticket
     had_record, record = _read_record(ticket)
     if record is not None and _record_reusable(record, source_ac_ids, test_root):
-        return _reused_verdict(record)
+        return _reused_verdict(record, test_root)
     verdict = verify_red_baseline(
         ac_ids=source_ac_ids, test_root=test_root, ac_root=ac_root
     )
@@ -413,4 +425,9 @@ def heavy_lane_gate(
 # - 2026-10-22 [python-coder/TQ-500g-1-viii]: heavy_lane_gate gained the optional ``record`` key: the
 #   verdict of every outcome is written as red_baseline.json by gate_verdict_records (fail closed).
 #   The pass-record logic moved, unchanged, into _heavy_lane_gate_core.
+# - 2026-10-22 [python-coder/TQ-500f-3-vi]: The not-applicable and reused
+#   verdicts name the PROJECT interpreter (project_python), the same one the
+#   reader now judges with, instead of the interpreter that launched the gate.
+# - 2026-12-09 [python-coder/TQ-500f-3-vii]: _red_identities maps a TypeScript
+#   (file-level) red to its file with function None, so a vitest pass is recorded.
 # ====================================================================

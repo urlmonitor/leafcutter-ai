@@ -235,17 +235,21 @@ const ticketPaths = Object.keys(ticketConfigs);
 // BO-4300c-3: a template run straight from templates/workflows-js/ carries an EMPTY WORKSPACE-ANSWER marker
 // pair; the build phase fills it from the single tracked source. Fill it the same way here, and only when the
 // pair is empty (a deployed copy already holds the block and is left untouched).
+// Every other empty `// <NAME>-START` / `// <NAME>-END` pair with a `_shared/<name>.js` source is filled the same
+// way (e.g. WRONG-VERSION-STEPS, TQ-500g-1-xx), as scripts/build_shared_blocks.py does at build.
 function fillWorkspaceAnswer(text) {
-  const startMark = "// WORKSPACE-ANSWER-START";
-  const endMark = "// WORKSPACE-ANSWER-END";
-  const start = text.indexOf(startMark);
-  if (start === -1) return text;
-  const end = text.indexOf(endMark, start);
-  if (end === -1 || text.slice(start + startMark.length, end).trim()) return text;
-  const block = readFileSync(
-    join(REPO_ROOT, "templates", "workflows-js", "_shared", "workspace-answer.js"), "utf8"
-  ).trim();
-  return text.slice(0, start + startMark.length) + "\n" + block + "\n" + text.slice(end);
+  const names = [...new Set([...text.matchAll(/^\/\/ ([A-Z][A-Z0-9-]*)-START$/gm)].map((m) => m[1]))];
+  for (const name of names) {
+    const startMark = `// ${name}-START`;
+    const endMark = `// ${name}-END`;
+    const file = join(REPO_ROOT, "templates", "workflows-js", "_shared", `${name.toLowerCase()}.js`);
+    const start = text.indexOf(startMark);
+    const end = text.indexOf(endMark, start);
+    if (end === -1 || text.slice(start + startMark.length, end).trim() || !existsSync(file)) continue;
+    const block = readFileSync(file, "utf8").trim();
+    text = text.slice(0, start + startMark.length) + "\n" + block + "\n" + text.slice(end);
+  }
+  return text;
 }
 
 const source = fillWorkspaceAnswer(readFileSync(scriptPath, "utf8")).replace(
@@ -1092,8 +1096,10 @@ async function agent(prompt, opts = {}) {
    * Labels bf-wv-* / bt-wv-* (recover, list, finish): executor replies, not phase
    * agents. Answer with the passing report each real script prints, as
    * {stdout: <JSON>}; scenario.wrong_version[label] replaces it per label. */
-  if (/^b[ft]-wv-(recover|list|finish)$/.test(label)) {
-    const passing = { recover: { ok: true, restored: [] }, list: { owed: [], error: null }, finish: { gate_passed: true, verdict: null } };
+  // TQ-500g-3-vi: bf-wv-leftovers (consumer_sweep.py unlisted, after a halted chunk) answers "no unlisted test edits".
+  if (/^b[ft]-wv-(recover|list|finish|leftovers)$/.test(label)) {
+    const passing = { recover: { ok: true, restored: [] }, list: { owed: [], error: null }, finish: { gate_passed: true, verdict: null },
+      leftovers: { readable: true, unlisted: [], files: [], error: null } };
     return { stdout: JSON.stringify((scenario.wrong_version || {})[label] || passing[label.slice(6)]) };
   }
 
