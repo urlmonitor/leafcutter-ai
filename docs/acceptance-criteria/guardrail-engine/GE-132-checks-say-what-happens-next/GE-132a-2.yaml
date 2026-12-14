@@ -123,7 +123,8 @@ it_requirements:
     instruction that its description may seed:
     engage-specialist, keeping the existing agent: check-ac-schema (python-coder),
     check-contract-shrinking (python-coder), check-exception-handling (python-coder),
-    check-file-size (python-coder), check-glossary-coverage (glossary-triage),
+    check-file-size (restructuring-specialist since BrainCandy's change of 2026-11-17, see
+    amended_by; python-coder before), check-glossary-coverage (glossary-triage),
     check-sql-complexity (sql-coder), check-ticket-ac-limits (python-coder).
     author-clears, naming no agent and no skills: check-secrets and check-commit-scope (a
     leaked credential or an out-of-scope commit stays an author decision).
@@ -181,6 +182,9 @@ created: 2026-10-09
 amended_by:
   - reason: "BrainCandy 2026-10-12: structural coder-routed checks keep engage-specialist; check-secrets and check-commit-scope stay author-clears with no agent"
     date: '2026-10-12'
+    by: BrainCandy
+  - reason: "BrainCandy 2026-11-17: check-file-size's engage-specialist declaration names restructuring-specialist instead of python-coder, with no skills, so a file-size demand above GE-127f-3's cut-off is handed to the restructuring specialist; every other row of the 2026-10-12 table is unchanged. Criteria untouched."
+    date: '2026-11-17'
     by: BrainCandy
 superseded_by: null
 covered_by: []

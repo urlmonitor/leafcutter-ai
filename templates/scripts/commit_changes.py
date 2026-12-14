@@ -43,11 +43,20 @@ DECISION HISTORY:
     git_unavailable and internal_error retired for step_vcs_error / step_index_locked;
     unexpected failures become refused + step_vcs_error, composed before anything
     is written to stdout.
+  - 2026-11-17 [python-coder/BO-4500a-4-ix]: The handoff is looked up by the failing
+    check's hook id, read by _hook_id from the "- hook id:" line pre-commit prints under
+    the Failed line, falling back to the display name only when that line is absent.
+    Before, _handoff got the display name, remedy_handoff.py found no gating hook by that
+    name, and no handoff was ever built. hook_name in the answer is unchanged. Chosen over
+    re-reading .pre-commit-config.yaml: the config path can be overridden and display
+    names are not unique (two "Stage canary (post-merge)" hooks in this repo's own config).
   - 2026-12-10 [python-coder/BO-4500a-5-xi]: --workspace DIR names the working tree
     (an agent shell that starts in the main checkout was refused
     policy_protected_branch), and the checks run with the workspace's .venv first
     on PATH (a system-python check failed on a tree it would pass). DIAGraph run
     wf_54e92369-bf9, ticket 03.
+  - 2026-12-14 [python-coder]: A path deleted with `git rm` is now "known" (index plus
+    HEAD tree) and commits as a deletion instead of policy_path_not_found. DIAGraph.
 """
 
 from __future__ import annotations
@@ -408,6 +417,17 @@ def _hook_name(output: str) -> str | None:
     return match.group(1).strip() if match else None
 
 
+def _hook_id(output: str) -> str | None:
+    """The id of the first failing check: the ``- hook id:`` line pre-commit prints under its Failed line.
+
+    BO-4500a-4-ix: the display name is not the id (``Check Complexity (GE-131a-2 ...)`` vs
+    ``check-complexity``), and remedy declarations are keyed by id. The line is read from the
+    output pre-commit itself wrote, so no config has to be re-read or matched by name.
+    """
+    match = re.search(r"^.+?\.{3,}.*Failed[ \t]*\r?\n- hook id:[ \t]*(\S+)", output, re.MULTILINE)
+    return match.group(1) if match else None
+
+
 def _failed_commit(root: Path, env: dict, output: str, carried: list[str]) -> dict:
     """Map a failed `git commit` to hook_failed or refused; nothing was recorded."""
     if not _hooks_present(root, env):
@@ -415,7 +435,7 @@ def _failed_commit(root: Path, env: dict, output: str, carried: list[str]) -> di
     check = _hook_name(output)
     if check is None and _GIT_FATAL.search(output):  # git itself failed after the checks passed
         return _answer("refused", reason_code="step_vcs_error", reason=f"git commit failed: {output.strip()[-400:]}")
-    handoff = _handoff(root, check, output)
+    handoff = _handoff(root, _hook_id(output) or check, output)
     named_in_output = [p for p in carried if re.search(rf"(?<![\w/.-]){re.escape(p)}(?![\w])", output)]
     return _answer("hook_failed", hook_name=check, failing_files=named_in_output, reason_code="check_failed", reason=output.strip()[-400:], hook_output=output, remedy=handoff["remedy"] if handoff else None, handoff=handoff)
 
@@ -448,6 +468,18 @@ def _refuse_held_index(root: Path) -> None:
         raise StepRefusal("step_index_locked", f"{lock}: File exists -- another process holds the shared index lock, so nothing was staged or committed")
 
 
+def _known_paths(root: Path) -> set[str]:
+    """Paths git knows: the shared index plus the HEAD tree.
+
+    The index alone misses a deletion staged with `git rm` (the entry is gone from the
+    index but the path is still in HEAD), so such a path was refused policy_path_not_found.
+    """
+    known = {p for p in _git_out(["ls-files", "-z"], root).split("\0") if p}
+    if _git(["rev-parse", "--verify", "-q", "HEAD"], root).returncode == 0:
+        known |= {p for p in _git_out(["ls-tree", "-r", "--name-only", "-z", "HEAD"], root).split("\0") if p}
+    return known
+
+
 def _checked_run(request: Request) -> dict:
     """Validate the request, then commit; refusals propagate as StepRefusal."""
     message_file, entries = request.message_file, request.entries
@@ -457,7 +489,7 @@ def _checked_run(request: Request) -> dict:
     root = Path(_git_out(["rev-parse", "--show-toplevel"], cwd).strip())
     refuse_protected_branch(root)
     _refuse_held_index(root)
-    tracked = {p for p in _git_out(["ls-files", "-z"], root).split("\0") if p}
+    tracked = _known_paths(root)
     named = validate_paths(entries, cwd, root, tracked)
     scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
     try:

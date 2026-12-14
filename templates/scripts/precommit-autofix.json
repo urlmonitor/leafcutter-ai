@@ -46,11 +46,11 @@
       "hook_id": "check-file-size",
       "category": "structural",
       "model": "sonnet",
-      "subagent_type": "python-coder",
+      "subagent_type": "restructuring-specialist",
       "description": "File exceeds line-count limit. Split into sub-modules following the build_phases/build_helpers precedent.",
       "disposition": "engage-specialist",
-      "instruction": "File exceeds line-count limit. Split into sub-modules following the build_phases/build_helpers precedent.",
-      "agent": "python-coder",
+      "instruction": "Bring in the restructuring specialist to take the stated number of measured lines out of the named file by splitting it along real responsibility boundaries; a demand within the cut-off the refusal states is the author's to take out inside the change. Never raise the limit.",
+      "agent": "restructuring-specialist",
       "skills": []
     },
     {
