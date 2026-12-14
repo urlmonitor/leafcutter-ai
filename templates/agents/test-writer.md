@@ -271,6 +271,7 @@ ticket is a defect to surface, never a licence to silently skip.
 2. Append this comment to `## Comments`:
    ```
    ### YYYY-MM-DD HH:MM — test-writer (status: ok)
+   feedback-id: fb_<date>_<short-hash>
    no production-code agent in this ticket — no tests required (non-code ticket)
    ```
 3. Sign off `agents.test-writer: signed_off` and stop.

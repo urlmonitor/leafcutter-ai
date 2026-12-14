@@ -296,10 +296,13 @@ dispatch plus the upstream gates (pr-reviewer, ac-validator, ac-fulfillment-gate
 and the commit-phase serialization lock held by ticket-supervisor.
 
 With a `ticket_path`, append a single audit entry to the ticket's `## Comments`
-section using the parser-strict heading schema from the `signoff` skill (§3):
+section using the parser-strict heading schema from the `signoff` skill (§3).
+The audit entry is a note, so its first body line is `feedback-id: (not-a-signoff)`
+(see the `signoff` skill, §3c Note entries (not-a-signoff)):
 
 ```
 ### YYYY-MM-DD HH:MM — commit (status: ok)
+feedback-id: (not-a-signoff)
 Auto-authorized commit gate: subject "<commit subject>"; files: <the explicit file list>.
 ```
 

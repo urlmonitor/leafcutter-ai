@@ -447,6 +447,9 @@ and halt the ticket run. Do NOT spawn any phase agent if the status transition f
                       commit (priority 12), pull-request (priority 13),
                       status-checker, documentation-expert).
 
+    # Every skip and warning comment below is a note: its first body line is
+    # feedback-id: (not-a-signoff) -- see signoff §3c Note entries (not-a-signoff).
+
     # ac-validator skip rule (for tickets without ## Agent Contracts)
     IF next_agent == "ac-validator":
       READ ticket body. Check for the `## Agent Contracts` section.
@@ -455,6 +458,7 @@ and halt the ticket run. Do NOT spawn any phase agent if the status transition f
            Mark agents["ac-validator"] = "signed_off" in frontmatter.
            Append comment to `## Comments`:
              ### <today> <time> — ticket-supervisor (status: ok)
+             feedback-id: (not-a-signoff)
              ac-validator phase skipped — no ## Agent Contracts section or AC lines in ticket
            GOTO top of loop (pick next pending agent from updated map).
     # If ## Agent Contracts is present with at least one AC line, dispatch normally.
@@ -494,6 +498,7 @@ and halt the ticket run. Do NOT spawn any phase agent if the status transition f
            Mark agents["test-writer"] = "signed_off" in frontmatter.
            Append comment to `## Comments`:
              ### <today> <time> — ticket-supervisor (status: ok)
+             feedback-id: (not-a-signoff)
              test_requirements empty — test-writer phase skipped (docs-only or config-only ticket)
            GOTO top of loop (pick next pending agent from updated map).
       IF block is PRESENT but tests array is EMPTY (`tests: []`):
@@ -544,6 +549,7 @@ and halt the ticket run. Do NOT spawn any phase agent if the status transition f
       IF weakening_found:
         → append warning comment to `## Comments` (do NOT block, do NOT change agent status):
           ### <today> <time> — ticket-supervisor (status: ok)
+          feedback-id: (not-a-signoff)
           contract-shrinking-warning: coder phase completed but potential test weakening detected.
           Details: <specific files and patterns found, e.g. "test_foo.py deleted; pytest.mark.xfail added in test_bar.py">
           Pre-commit hook will block if this reaches commit phase.
@@ -552,7 +558,7 @@ and halt the ticket run. Do NOT spawn any phase agent if the status transition f
 
 3.  RE-READ the ticket. Locate the LAST `## Comments` heading
     (parser-strict regex from signoff §5.4):
-      ### YYYY-MM-DD HH:MM — <agent> (status: ok|handoff|blocker|question)
+      ### YYYY-MM-DD HH:MM — <agent> (status: ok|handoff|blocker|question) <!-- heading-schema-illustration -->
 
 4.  ROUTE on the status tag using the table below (§2.2).
 
@@ -599,10 +605,12 @@ read happens once per agent dispatch, before the agent is spawned.
 3. **Registry produces trait**: If neither ticket-level rule fires, the produces trait determines
    whether TDD guardrails apply.
 
-**Warning format for null produces:**
+**Warning format for null produces** (a note: its first body line is
+`feedback-id: (not-a-signoff)`, see the `signoff` skill, §3c Note entries (not-a-signoff)):
 
 ```
 ### YYYY-MM-DD HH:MM — ticket-supervisor (status: ok)
+feedback-id: (not-a-signoff)
 produces-trait-warning: agent '<agent-name>' has produces: null in registry.
 TDD guardrails skipped (default: documentation behaviour). Resolve the ambiguity
 in config/agent_registry.json before the next epic drive.

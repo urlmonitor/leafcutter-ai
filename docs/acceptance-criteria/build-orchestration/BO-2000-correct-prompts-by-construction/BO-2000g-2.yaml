@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -183,7 +183,12 @@ amended_by:
 superseded_by: null
 covered_by:
   - BO-2000g-2-i
-implemented_by: []
+  - unit_tests/prompt_assembly/test_bo_2000g_2.py
+implemented_by:
+  - templates/skills/signoff/SKILL.md
+  - templates/agents/commit.md
+  - templates/agents/ticket-supervisor.md
+  - templates/skills/building-epics/SKILL.md
 notes: |
   The person decided the value at the gate: `feedback-id: (not-a-signoff)`. It is comment
   text only. It is NOT a feedback submission writer or category, and ticket-supervisor
