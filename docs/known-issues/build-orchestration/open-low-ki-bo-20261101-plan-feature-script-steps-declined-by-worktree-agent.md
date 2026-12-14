@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-11-01'
-last_updated: '2026-11-04'
+last_updated: '2026-12-14'
 components:
   - build_orchestration
 related_docs:
@@ -30,10 +30,11 @@ related_docs:
 - **Status:** open. No AC. The fix is already ticketed for the stage-script steps:
   `tickets/00_inbox/TICKET-20261021-PlanFeatureScriptStepsToShellRunner.md` (status `todo`). That
   ticket does not cover the pause-store reads and clear (`:1579`, `:1654`).
-- **Occurrences:** 2 (`/plan-feature` run `wf_4a8567df-505`, run id `default-run`, workspace
+- **Occurrences:** 3 (`/plan-feature` run `wf_4a8567df-505`, run id `default-run`, workspace
   `ac/tq-200d-before-score-fixes`, BA stage, 2026-10-29 to 2026-10-30; run `wf_6207f8a0-8ee`,
-  run id `pf-entry-pause-20261104`, BA stage, 2026-11-04)
-- **First seen:** 2026-10-30 · **Last seen:** 2026-11-04
+  run id `pf-entry-pause-20261104`, BA stage, 2026-11-04; DIAGraph, workspace
+  `ac/diaowned-batch-index`, IT PO stage, 2026-12-10)
+- **First seen:** 2026-10-30 · **Last seen:** 2026-12-10
 - **Where** (`templates/workflows-js/plan-feature.js` at base `d62440669`; the deployed
   `.claude/workflows/plan-feature.js` is the same body with the shared block inlined):
   - `:1579` — `readPauseRecordWithRetry()` dispatches every pause-record read with
@@ -163,3 +164,18 @@ had touched only to add `covered_by` links. So the post-gate re-check at `:2915`
 sent the BA back to edit, for findings that belong to the IT-PO stage or to records it only
 linked. The person approved gate-ba, and the stage was committed
 from the main loop (`927934e33`).
+
+## Occurrence 2026-12-10 — consumer install, rule-check-itpo declined
+
+DIAGraph, a `/plan-feature` run for INF-119d in workspace `ac/diaowned-batch-index`, at
+2026-12-10T08:46Z. The IT PO stage's rule check went to `worktree-agent`, which replied:
+
+```
+{"output": "", "exit_code": null, "stderr": "Not run: this is an AC store requirement-rule check (requirement_rule_check.py --stage itpo), which is outside the workspace lifecycle agent's two actions (create and remove). Dispatch it to the agent that owns AC-store validation."}
+```
+
+So the defect reaches consumer installs too, and the IT PO stage as well as the BA stage. The
+routing is unchanged on origin/main `3324a5d54`. `templates/workflows-js/plan-feature.js` still
+hard-codes `worktree-agent` at `:1579`, `:1654` and `:1758`, and still has
+`const scriptStepAgentId = "worktree-agent";` at `:2202`.
+`TICKET-20261021-PlanFeatureScriptStepsToShellRunner` is still open.
