@@ -130,8 +130,12 @@ def maker_command_line(prompt: Any) -> str | None:
 
 
 def maker_args(command: str) -> list[str]:
-    """Arguments after worktree.py in *command* (quotes stripped, backslashes kept)."""
-    toks = [t.strip("\"'") for t in shlex.split(command, posix=False)]
+    """Arguments after worktree.py in *command* (quotes stripped, backslashes kept).
+
+    A stderr redirect (``2>>"<log>"``, BO-4300c-3-iii) is consumed by the shell, not passed to the
+    maker, so the stand-in drops it the same way.
+    """
+    toks = [t.strip("\"'") for t in shlex.split(command, posix=False) if not t.startswith("2>")]
     idx = [i for i, t in enumerate(toks) if t.endswith("worktree.py")]
     if not idx:
         raise ValueError(f"no worktree.py in command {command!r}")  # noqa: TRY003
