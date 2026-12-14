@@ -64,7 +64,10 @@ _TEST_ROOTS = [
 # Inclusion rule: a finished L0, L1 or docs-only composite whose covered_by is complete leaves the
 # count when the done gate's own _unproven_composite_children finds no unproven child; code L2s stay
 # counted. The mark drops from 209 to 162.
-HIGH_WATER_MARK = 162
+# 2026-12-09 (BO-2500b-1-iv / BP-1100e-4 PR): BP-1100e was a falsely-done L1 composite (seven
+# children not done-and-covered) and counted here as untagged. Its work_status is corrected to
+# in_progress, so it is no longer a finished record: 161 untagged. The mark drops from 162 to 161.
+HIGH_WATER_MARK = 161
 
 _WORK_STATUS_DONE_RE = re.compile(r"^work_status:\s*done\s*$", re.M)
 # A superseded AC (status superseded_by / superseded) has no current behaviour

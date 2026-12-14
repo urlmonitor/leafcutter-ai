@@ -146,9 +146,12 @@ def clone_main_checkout(repo_root: Path, workspace_path: Path, hub: str) -> dict
 
     The clone's remote is named ``leafcutter-src`` while it exists and is swapped for
     ``origin`` at the hub. It holds none of the main checkout's local branches or tags and
-    no alternates link, so the line of work comes only from the hub's refs.
+    no alternates link, so the line of work comes only from the hub's refs. The clone's own config
+    pins ``core.autocrlf=input`` before anything is checked out, so a person's global or system
+    line-ending setting cannot make the checkout differ from the bytes the build writes (BO-4300c-1-iv).
     """
-    cmd = ["clone", "-o", SOURCE_REMOTE, "--no-checkout", "--local", str(repo_root), str(workspace_path)]
+    cmd = ["clone", "-c", "core.autocrlf=input", "-o", SOURCE_REMOTE, "--no-checkout", "--local",
+           str(repo_root), str(workspace_path)]
     if wg.run_git(cmd, repo_root).returncode != 0:
         return _failed("clone", "clone the main checkout into the workspace")
     return _strip_local_refs(workspace_path) or _drop_alternates(workspace_path) or _swap_source_for_hub(workspace_path, hub)
@@ -309,4 +312,8 @@ def bootstrap_fields(bootstrap: dict[str, Any], config_path: Path | str, env_cop
 #   is always in bootstrap. (ADR-018)
 # - 2026-11-03 [python-coder/fast-lane bo-4300e-2, BO-4300e-2-x/-xi]: ensure's fetches pass --no-write-fetch-head so a workspace carries no FETCH_HEAD of its own.
 #   (#fast-lane/BO-4300e-2) (ADR-018)
+# - 2026-12-01 [claude/fix-worktree-maker-pin-line-endings, BO-4300c-1-iv]: the clone pins core.autocrlf=input in
+#   its own config. A global autocrlf=true checked files out CRLF; the build's LF rewrite changed their size, so git
+#   status (size-trusting) listed them while git diff (content) did not, and ensure refused tree_clean. Pinned at the
+#   clone, not refreshed in the clean check, so verify stays read-only. (#EPIC-PlanFeatureRunBlockers/03) (ADR-018)
 # ===========================================================================
