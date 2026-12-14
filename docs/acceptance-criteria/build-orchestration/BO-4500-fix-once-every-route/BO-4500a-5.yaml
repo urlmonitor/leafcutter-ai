@@ -204,7 +204,7 @@ amended_by:
       enumeration finds is accounted for by a migration record", which keeps the same
       promise and makes a new, unmigrated route fail the census. No other clause changed.
 superseded_by: null
-covered_by: [BO-4500a-5-i, BO-4500a-5-ii, BO-4500a-5-iii, BO-4500a-5-iv, BO-4500a-5-v, BO-4500a-5-vi, BO-4500a-5-vii, BO-4500a-5-viii, BO-4500a-5-ix, BO-4500a-5-x]
+covered_by: [BO-4500a-5-i, BO-4500a-5-ii, BO-4500a-5-iii, BO-4500a-5-iv, BO-4500a-5-v, BO-4500a-5-vi, BO-4500a-5-vii, BO-4500a-5-viii, BO-4500a-5-ix, BO-4500a-5-x, BO-4500a-5-xi]
 implemented_by: []
 notes: |
   THIS L2 IS THE CENSUS AND THE MIGRATION RULE. Each route's own migration is one L3 below, and

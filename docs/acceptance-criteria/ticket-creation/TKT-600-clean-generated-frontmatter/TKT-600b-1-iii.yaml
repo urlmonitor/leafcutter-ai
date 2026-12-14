@@ -1,0 +1,93 @@
+id: TKT-600b-1-iii
+title: "An epic member generated from a requirement that names no risk surface still records its own pull request as excluded"
+component: ticket-creation
+components:
+  - ticket_creation_pipeline
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: critical
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+criteria: |
+  Given a requirement that names no risk surface, or names neither a risk surface
+    nor a change target,
+  And the epic generator asks for its ticket as an epic member,
+  When the ticket is generated,
+  Then the ticket's phase record carries the pull-request phase as explicitly
+    excluded, exactly as for a requirement that names both,
+  And a ticket generated from the same requirement as a standalone ticket still
+    records its own pull-request phase as needed,
+  And a generation call that declares no location at all is answered with the
+    old phase record and is never refused over the location declaration.
+depends_on: [TKT-600b-1]
+doc_links:
+  - path: scripts/ac_store/_gtfa_agents_map.py
+    relationship: modifies
+    status: exists
+  - path: config/phase_deferral.yaml
+    relationship: describes
+    status: exists
+    relevance: "The location-keyed declaration both generation paths now read."
+  - path: scripts/ac_store/epic_tickets.py
+    relationship: describes
+    status: exists
+    relevance: "goal_to_epic's caller, which passes --location-kind epic_member."
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: "The angle taxonomy the test_spec entries below are drawn from."
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - _build_agents_map's legacy branch (change_targets or risk_surface None) passes its map through
+    _legacy_with_declared_deferral, which sets every deferred phase to not_needed when the caller gave
+    deferred_phases, resolved_destination or location_kind, and returns the map unchanged otherwise. A bare
+    phase_deferral_path is not a location (the write path always passes one).
+  - The deferred set comes from the same _resolve_effective_deferral the computed path uses; no phase name
+    appears in the logic.
+delivers_to: null
+expects_from:
+  ac_id: TKT-600b-1
+  contract: The per-location deferred phase set from config/phase_deferral.yaml.
+test_required: true
+test_spec:
+  - name: test_epic_member_from_an_ac_without_axes_records_pull_request_excluded
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Parameterised over "no risk_surface" and "neither axis"; the real generator subprocess with
+      --location-kind epic_member writes pull-request not_needed.
+  - name: test_standalone_ticket_from_an_ac_without_axes_still_needs_its_own_pull_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: The same AC generated as standalone keeps pull-request needed.
+  - name: test_a_legacy_call_that_declares_no_location_is_not_made_to_refuse
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: _build_agents_map with only a phase_deferral_path returns the legacy map without raising.
+test_rationale: The defect was a branch that returned before the deferral was consulted, so the proof drives
+  the real generator down exactly that branch for both locations.
+origin_agent: Hendrik Henze
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/ac_store/test_tkt_600b_1_iii.py
+implemented_by:
+  - scripts/ac_store/_gtfa_agents_map.py
+notes: |
+  Observed in DIAGraph: goal_to_epic generated EPIC-NeverLoseYourPlaceEveryPageShowsWhereIt (39
+  tickets, 2026-12-01) from ACs none of which named a risk surface. epic_tickets passed
+  --location-kind epic_member, but _build_agents_map returned the legacy map before resolving any
+  deferral, so every member said `pull-request: needed` and the build refused to close them
+  ("Cannot set done - agents with status 'needed': pull-request"). Replayed with the DIAGraph
+  generator on EXP-200a-1: `needed` before, `not_needed` after.
