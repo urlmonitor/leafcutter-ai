@@ -173,5 +173,60 @@ class TestMutatorIsolation(_ChildSessionCase):
         self.assertNotEqual(roots["ordinary_mutator"], shared)
 
 
+class TestRoutingFiguresReportedSeparately(_ChildSessionCase):
+    def test_the_run_reports_declared_mutators_and_undeclared_as_two_figures(self):
+        # covers: TQ-600a-2
+        # angle: criterion
+        files = {
+            "test_m_one.py": _consumer("m_one", _MUTATOR),
+            "test_m_two.py": _consumer("m_two", _MUTATOR),
+            "test_undeclared.py": _consumer("undeclared", ""),
+            "test_reader.py": _consumer("reader", _READER),
+        }
+        res, _roots, _shared = self._run_child(files)
+        output = res.stdout + res.stderr
+        self.assertEqual(res.returncode, 0, output)
+        self.assertIn("shared-layout-routing: declared_mutators=2 undeclared=1", output)
+        self.assertNotIn("unshared_routed", output)
+
+
+class TestVerdictPreservation(unittest.TestCase):
+    _FILES = sorted((_WORKTREE_ROOT / "unit_tests").glob("test_bp_900g_8*.py"))
+
+    def _outcomes(self, extra_args: list[str]) -> dict[str, str]:
+        cmd = [
+            sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA",
+            "--tb=line", "-m", "manual or not manual", *extra_args,
+            *(str(f) for f in self._FILES),
+        ]
+        res = subprocess.run(
+            cmd, cwd=str(_WORKTREE_ROOT), capture_output=True, text=True, timeout=3600,
+            env={**os.environ, "PYTEST_ADDOPTS": ""},
+        )
+        outcomes = {}
+        for line in res.stdout.splitlines():
+            head, _, rest = line.partition(" ")
+            if head in ("PASSED", "FAILED", "ERROR", "SKIPPED", "XFAIL", "XPASS"):
+                outcomes[rest.split(" - ")[0]] = head
+        self.assertTrue(outcomes, f"no outcomes parsed:\n{res.stdout[-2000:]}")
+        return outcomes
+
+    def test_each_mutating_test_reaches_the_same_verdict_for_the_same_named_reason_MANUAL(self):
+        # covers: TQ-600a-2
+        # angle: real_artifact
+        """Run the real unit_tests/test_bp_900g_8*.py files with and without the
+        shared-layout plugin; every test must reach the same outcome. Each file
+        asserts on the specific failure reason of its provoked deploy, so an
+        unchanged PASSED outcome means the reason it names is unchanged.
+
+        SLOW (~20 minutes: two runs of real three-state deploys) -- _MANUAL.
+        """
+        self.assertTrue(self._FILES, "no test_bp_900g_8*.py files found")
+        before = self._outcomes(["-p", "no:scripts.suite_performance.pytest_shared_reference_layout"])
+        after = self._outcomes([])
+        self.assertEqual(before, after)
+        self.assertEqual({"PASSED"}, set(after.values()), after)
+
+
 if __name__ == "__main__":
     unittest.main()
