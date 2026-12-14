@@ -330,6 +330,7 @@ If a test in `red_baseline` cannot be made to pass with correct implementation:
 Your sign-off comment SHOULD document which tests moved from red to green:
 ```
 ### YYYY-MM-DD HH:MM — python-coder (status: ok)
+feedback-id: fb_<date>_<short-hash>
 red_baseline_results:
   - test_name: test_foo_raises_on_empty_input
     result: green

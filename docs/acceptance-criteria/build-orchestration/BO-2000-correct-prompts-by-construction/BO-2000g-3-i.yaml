@@ -7,7 +7,7 @@ component: build-orchestration
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -79,8 +79,10 @@ amended_by:
   agent: approve_acs
   date: '2026-11-16'
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/prompt_assembly/test_bo_2000g_3_i.py
+implemented_by:
+  - unit_tests/prompt_assembly/_bo_2000g_3_support.py
 notes: |
   Why the lint is stricter than the commit-time check. A template whose id sits on body
   line 2 passes the check today. An agent that then adds one line above the id (a

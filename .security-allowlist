@@ -714,6 +714,10 @@ ENTROPY_HIGH:reports/feedback-snapshots/feedback-corpus-2026-09-30.jsonl:*
 GENERIC_SECRET:unit_tests/prompt_assembly/_ar_300ad_support.py:*
 # AR-300 slice 2: the test's docstring names the in-run mutation environment variable and its value.
 ENTROPY_HIGH:unit_tests/prompt_assembly/test_ar_300d_3_i_last_ability.py:*
+# BO-2000g-4 real-hook proof: _BYPASS_TOKEN holds the literal "[NO-FEEDBACK-CHECK]" escape-hatch
+# string the test asserts never appears in a commit; "TOKEN" in the name trips GENERIC_SECRET.
+# Not a credential. Glob per CLAUDE.md test-file rule.
+GENERIC_SECRET:unit_tests/prompt_assembly/test_bo_2000g_4.py:*
 # TQ-600a-13-vi App fake: a fixed placeholder token string that a local test server
 # hands its jobs. Not a credential. Duplicated to the workspace-root copy.
 GENERIC_SECRET:unit_tests/suite_performance/_app_fake.py:*

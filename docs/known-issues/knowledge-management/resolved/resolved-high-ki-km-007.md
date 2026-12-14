@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - knowledge_management
 related_docs:
@@ -16,12 +16,16 @@ related_docs:
 # KI-KM-007 — Compound-prefix AC ids are invisible to the store's own parent/child tooling
 
 > One known issue, split out of `docs/known-issues/knowledge-management.md` on
-> 2026-09-14. Index: [knowledge-management.md](../knowledge-management.md).
+> 2026-09-14. Index: [knowledge-management.md](../../knowledge-management.md).
 > Filename severity is the three-level index bucket (`high`); the
 > original grading is the `**Severity:**` line below, unchanged.
 
 - **Severity:** high
-- **Status:** open
+- **Status:** resolved 2026-12-14 by ACS-800d-5. All three copies of the derivation
+  (`ac_parent_id.py`, `check_ac_limits.py`, `scan_ac_store.py`) accept an optional family
+  qualifier in the prefix, so `KM-ADM-005` is a root and `KM-ADM-100a` derives `KM-ADM-100`.
+  No id was renamed. Covered by
+  `unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py`.
 - **Occurrences:** 1
 - **First seen:** 2026-08-18 · **Last seen:** 2026-08-18
 - **Where:** `scripts/ac_store/ac_parent_id.py` (`derive_parent_id`), and its callers in

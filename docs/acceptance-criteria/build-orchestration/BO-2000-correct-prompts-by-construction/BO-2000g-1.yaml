@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -252,8 +252,16 @@ amended_by:
   agent: approve_acs
   date: '2026-11-16'
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/prompt_assembly/test_bo_2000g_1.py
+implemented_by:
+  - templates/skills/signoff/SKILL.md
+  - templates/agents/python-coder.md
+  - templates/agents/test-writer.md
+  - templates/agents/status-checker.md
+  - templates/skills/ticket-authoring/SKILL.md
+  - templates/skills/building-epics/SKILL.md
+  - templates/agents/live-surface-tester.md
 notes: |
   Locations verified 2026-11-16 in this checkout (line numbers drift; re-locate by text):
   python-coder.md:332 (red-baseline example; the commit-time check looks at most two

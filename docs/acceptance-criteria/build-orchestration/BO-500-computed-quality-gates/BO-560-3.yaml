@@ -8,7 +8,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: active
-work_status: done
+work_status: todo
 criteria: |
   Given a ticket has a pre-existing manually-authored agents map in its frontmatter:
     agents:
@@ -46,6 +46,7 @@ doc_links:
     status: exists
 assigned_agent: llm-expert
 estimated_complexity: L
+declares_side_effect: true
 it_requirements:
   - "Must preserve signed_off statuses during replacement for crash-resume safety"
   - "Must write the replacement BEFORE dispatching any agent to avoid race conditions"
@@ -56,7 +57,9 @@ expects_from:
   contract: "Chain computation algorithm that produces the complete agent sequence"
 origin_agent: business-analyst-v3
 created: 2026-06-05
-amended_by: [it-po-v3]
+amended_by:
+  - it-po-v3
+  - reason: "Phantom-done correction (2026-12-14, salvaged from PR #968, re-checked against origin/main a31aa4f7): work_status done -> todo. Its only AC-id child, BO-560-3-i, is work_status: todo on main, so the composite rule (scripts/ac_store/_done_proof_composite.py) cannot derive done. The test path also listed in covered_by does not count toward that rule. No child is done, so todo. readiness (reviewed) and criteria unchanged. Also set declares_side_effect: true, taken from this record's own Then clause ('the replacement is written to the ticket file before any agent is dispatched' is a durable write). check-ac-schema only checks a record that is not done, so this gap surfaced once the status was corrected."
 superseded_by: null
 covered_by:
 - BO-560-3-i

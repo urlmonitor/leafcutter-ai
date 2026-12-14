@@ -263,7 +263,7 @@ visible before implementation begins.
 Append-only log. Each entry uses a parser-strict heading (three hashes):
 
 ```
-### YYYY-MM-DD HH:MM — <agent-name> (status: ok|blocker|question|handoff)
+### YYYY-MM-DD HH:MM — <agent-name> (status: ok|blocker|question|handoff) <!-- heading-schema-illustration -->
 ```
 
 Leave blank when authoring. Phase agents append here as their final action.

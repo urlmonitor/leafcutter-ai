@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
@@ -99,7 +99,8 @@ test_spec:
 test_rationale: "Three of the four assertions are about a whole-system effect: that a record in a config file changes the verdict of a gate in a different package, and that nothing ELSE changes it. A direct-import unit test of an is_exempt() predicate would prove string equality and would pass unchanged on an implementation where the registry is never loaded at hook runtime — which is the live failure mode in this repository, since a hook runs from the deployed layout and an undeployed config file silently reads as empty. The tests therefore run the real guard and the real verify_done_eligible over a fixture tree containing a real registry file, and assert the released-criterion case in the ac_store suite so the cross-package release is genuinely exercised."
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - reason: "Phantom-done correction (2026-12-14, salvaged from PR #968, re-checked against origin/main a31aa4f7): work_status done -> todo. Its only AC-id child, BO-2900d-1-i, is work_status: todo on main, so the composite rule (scripts/ac_store/_done_proof_composite.py) cannot derive done. No child is done, so todo. readiness (reviewed) and criteria unchanged."
 superseded_by: null
 covered_by:
   - BO-2900d-1-i

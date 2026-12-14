@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -239,7 +239,9 @@ superseded_by: null
 covered_by:
   - BO-2000g-3-i
   - BO-2000g-3-ii
-implemented_by: []
+  - unit_tests/prompt_assembly/test_bo_2000g_3.py
+implemented_by:
+  - unit_tests/prompt_assembly/_bo_2000g_3_support.py
 notes: |
   Why the heading recognition is wider than the KI's wording. The KI says
   "every `### YYYY-MM-DD HH:MM — ` example". The building-epics skill writes three note

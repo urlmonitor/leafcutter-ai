@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - ac_driven_dev
 related_docs:
@@ -22,9 +22,10 @@ related_docs:
 
 - **Severity:** high
 - **Status:** open
-- **Occurrences:** 3 (five records in one epic; 10 of 27 in a second; then a
-  "populated but wrong" pair on an unmodified record, 2026-09-21)
-- **First seen:** 2026-08-26 · **Last seen:** 2026-09-21
+- **Occurrences:** 4 (five records in one epic; 10 of 27 in a second; then a
+  "populated but wrong" pair on an unmodified record, 2026-09-21; then all 7 documentation
+  tickets of GE-117, 2026-12-14)
+- **First seen:** 2026-08-26 · **Last seen:** 2026-12-14
 - **Where:** `scripts/ac_store/generate_ticket_from_ac.py::_build_files_touched` — the
   prose-token extractor and its on-disk existence gate
 - **This is the entry that stopped a live drive.** See the 2026-08-31 recurrence at the end.
@@ -186,5 +187,41 @@ mis-fire on any other.
 A strict `xfail` in `tests/ac_store/test_tkt_600a_1_depends_on_and_files_touched.py` guards
 this: it turns the suite RED if prose-negation handling starts working, so the decision is
 re-opened deliberately rather than drifted into. It caught the withdrawn fix.
+
+**2026-12-14 — fourth occurrence: `declared_files` fixed it for code, and documentation
+records never get it.**
+
+`EPIC-EveryPieceOfCodeDeclaresWhichRequirement` (GE-117, 23 tickets, generated 2026-11-17,
+merged in PR #1471). The 16 code tickets are correct. Each record carries `declared_files`
+with `state: to_be_created`, so `_build_files_touched` returns that list unchanged
+(TKT-600a-3), and the ticket names the hook it creates. **All 7 documentation tickets are
+wrong**, in two of this entry's three directions:
+
+| Direction | Tickets (record) | `files_touched` as generated |
+|---|---|---|
+| Empty | 09 (`GE-117b-3`), 12 (`GE-117c-2`), 16 (`GE-117d-4`) | `[]` |
+| Populated but wrong | 04 (`GE-117a-2`), 22 (`GE-117e-3`) | `docs/acceptance-criteria/index.yaml`, `docs/components.json` |
+| Populated but wrong | 17 (`GE-117d-5`), 23 (`GE-117e-4`) | `docs/components.json` |
+
+Each of the seven exists to write a new how-to guide or sequence diagram. None of the
+seven lists it.
+
+**Cause.** None of the seven records carries `declared_files`. The code records in the
+same tree all do, so the declaration the 2026-08-18 fix direction asked for ("a first-class
+representation" for a not-yet-existing deliverable) now exists, but only code records get
+it. The documentation records fall through to the derivation. Their `doc_links` are only
+`parent`, `related` and `describes`, none of them an edit-surface relationship, so the
+derivation finds no edit surface there. Nothing in the records names the guide's path, and the
+existence gate would drop it anyway, because the guide does not exist yet. The registry files
+the records mention in passing exist on disk, so they survive instead.
+
+**Repair so far.** Tickets 09, 12 and 16 were filled in by hand in the same PR, with the guide
+each one writes. Tickets 04, 17, 22 and 23 are unrepaired on `main`. The records were not
+changed, so regenerating any of the seven reproduces the defect.
+
+**What this adds to the fix direction.** The mechanism is in place. The gap is that nothing
+requires it for documentation records. Two places could close it: IT PO enrichment, which
+adds `declared_files` to code records and not to documentation records, and the generator,
+which could refuse a `change_target: docs` ticket whose surface names no documentation file.
 
 ---
