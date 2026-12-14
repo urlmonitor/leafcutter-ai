@@ -18,6 +18,8 @@ ARCHITECTURE: Imports the parser from ``pytest_outcome_reader`` (through
     runner needs node-id selection and that distinction. A timeout, a crash
     (return code other than 0 or 1, or an OSError) and an unreadable run come
     back as a status other than ``ran``; the caller reports those ``not_run``.
+    A node with ``runner="vitest"`` (TQ-500g-1-xix) is handed to ``_wvr_vitest`` instead
+    and its reading is folded into the same :class:`PytestRun`, keyed the same way.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ import done_proof_kind_support as kind_support
 from done_proof import _PYTEST_RUN_INCOMPLETE_SENTINEL, _resolve_pytest_timeout_seconds
 from pytest_outcome_reader import parse_pytest_outcomes
 from project_python import ProjectPython, resolve_for_files  # TQ-500f-3-vi: the project's interpreter
+from _wvr_vitest import VitestReading, run_vitest_selected
 
 _LOG = logging.getLogger("wrong_version_runner")
 _PYTEST_FLAGS = ("-v", "--tb=no", "--no-header", "-p", "no:cacheprovider", "--continue-on-collection-errors", "-rs")
@@ -49,6 +52,7 @@ class NodeSpec:
     file: Path
     chain: tuple[str, ...]
     cwd: Path | None = None  # the child's working directory; relative files resolve against it, None inherits
+    runner: str = "pytest"  # "vitest" (TQ-500g-1-xix): chain is (title,) and the test runs under vitest
 
     @property
     def arg(self) -> str:
@@ -174,6 +178,10 @@ def run_selected(nodes: list[NodeSpec], extra: tuple[str, dict[str, str]] | None
     """
     if not nodes:
         return PytestRun("ran")
+    vitest = [n for n in nodes if n.runner == "vitest"]
+    if vitest:  # TQ-500g-1-xix: the pytest nodes run first, then the vitest ones; a cut-short run is the answer
+        first = run_selected([n for n in nodes if n.runner != "vitest"], extra, judge, import_roots)
+        return first if first.status != "ran" else _with_vitest(first, run_vitest_selected(vitest))
     fd, kind_path = tempfile.mkstemp(suffix=".json", prefix="leafcutter_wvr_kind_")
     os.close(fd)
     try:
@@ -183,6 +191,17 @@ def run_selected(nodes: list[NodeSpec], extra: tuple[str, dict[str, str]] | None
             os.unlink(kind_path)
         except OSError:
             pass
+
+
+def _with_vitest(first: PytestRun, reading: VitestReading) -> PytestRun:
+    """Fold the vitest reading into the pytest run's reading; a vitest run that could not judge is the answer."""
+    if reading.status != "ran":
+        return PytestRun(reading.status, reading.detail)
+    first.outcome.update(reading.outcome)
+    first.by_nodeid.update(reading.outcome)
+    first.kind.update(reading.kind)
+    first.collection_failed |= reading.collection_failed
+    return first
 
 
 def _file_against(nodeid: str, base: Path | None) -> str:
@@ -251,4 +270,9 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
 #   conftest import (inconclusive forever). The caller now passes the
 #   interpreter it resolved from the live repo, plus the export's import
 #   roots so a venv editable install cannot shadow the base code.
+# - 2026-12-09 [python-coder/TQ-500g-1-xix]: NodeSpec carries a runner;
+#   run_selected sends vitest nodes to _wvr_vitest (name-filtered vitest
+#   run) and folds that reading into the same PytestRun, so the runner's
+#   baseline, wrong-version runs and verdict rules apply to vitest tests
+#   unchanged. Python-only runs take the old path untouched.
 # ====================================================================

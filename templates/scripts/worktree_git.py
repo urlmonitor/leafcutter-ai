@@ -100,7 +100,7 @@ def read_only_verb(func):
 
 
 def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
-            encoding: str | None = None) -> subprocess.CompletedProcess:
+            encoding: str | None = None, probe: bool = False) -> subprocess.CompletedProcess:
     """Run ``git <args>`` with the working directory set to *cwd*.
 
     The single subprocess boundary for this module. Never uses ``git -C`` --
@@ -117,6 +117,10 @@ def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
         timeout: Seconds to wait before giving up.
         encoding: Decode output with this codec (errors replaced) instead of the
             locale default -- for callers reading unquoted non-ASCII paths.
+        probe: The call asks a yes/no question whose "no" is a non-zero exit
+            (e.g. ``rev-parse --show-toplevel`` in a folder that is not a
+            repository). Its failure output is the answer, not an error, so it
+            is not relayed to stderr (BO-4300c-2-i); it is logged at DEBUG.
 
     Returns:
         The completed process (real or synthesized on launch failure).
@@ -137,6 +141,9 @@ def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("run_git: 'git %s' failed to launch in %s: %s", " ".join(args), cwd, exc)
         return subprocess.CompletedProcess(args=["git", *args], returncode=1, stdout="", stderr=str(exc))
+    if probe and proc.returncode != 0:
+        _log.debug("run_git: probe 'git %s' in %s answered no: %s", " ".join(args), cwd, (proc.stderr or "").strip())
+        return proc
     worktree_answer.forward_git_output(args, proc)
     return proc
 
@@ -360,4 +367,8 @@ def normalize_slug(raw: str, kind: str | None = None) -> str:
 #   (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/12)
 #   copy_optional_files moved here from worktree.py (file-size ratchet) to make
 #   room for wiring the migrate-legacy verb. (ADR-018)
+# - 2026-12-09 15:00 [python-coder/BO-4300c-2-i]: run_git gains probe=True: a
+#   yes/no git call's failure output is its "no", logged at DEBUG instead of
+#   forwarded to stderr, so a successful answer no longer arrives behind a
+#   `fatal: not a git repository` line (DIAGraph, 2026-12-09). (#BO-4300c-2-i) (ADR-018)
 # ===========================================================================

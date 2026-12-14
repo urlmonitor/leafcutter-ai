@@ -667,7 +667,7 @@ it is optional.
 6. **You may run the files of the existing tests you listed** to confirm they
    still pass (never the full suite — that ban stands).
 
-### Recording the list — once, after your last edit
+### Recording the list — after your last edit
 
 Make every edit to every existing test file and `conftest.py` first. Then, as
 the very last step of editing, you may preview what the check will report. The
@@ -694,7 +694,7 @@ is advisory; the check that finish runs before commit is authoritative.
 `<absolute worktree path>` is the
 `worktree_path` (ticket routes) or `Worktree:` (fast lane) your dispatch gave you.
 
-Then record the list, once, with one Bash call (a quoted here-document; no
+Then record the list with one Bash call (a quoted here-document; no
 `cd`, no pipe). Pick a delimiter that does not occur anywhere in the list:
 
 ```
@@ -718,10 +718,10 @@ SWEEP_LIST_END
   `recorded` is true. On exit 1 report `(status: blocker)` with the `error`
   text; never skip the record and never write the file yourself. You never
   supply a fingerprint — the record step computes it from the working tree.
-- **Record once, after your last edit.** Do not list an edit you have not made.
-  An existing test edited after your record (by the coder or a remedy agent) is
-  not covered by it and stops the work at the before-commit check; the ticket is
-  then re-driven. So do not hand off with an edit still to come.
+- **Record after your last edit; a later record adds to the list.** A record
+  under a key that already has a list merges into it (same file + test: the newer
+  entry wins), so when re-dispatched, record only your new edits. Never list an
+  edit you have not made; an edit made after the record stops the work at finish.
 
 ### What is checked mechanically, and what is not
 

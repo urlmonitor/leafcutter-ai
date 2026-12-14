@@ -1,0 +1,117 @@
+id: BO-2500b-1-iv
+components:
+  - build_orchestration
+  - commit_guardian
+title: "A parent ticket can close while its composite AC waits only on children built after it"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a staged ticket with status done whose source AC is work_status in_progress,
+    And that AC is a composite (its covered_by names at least one AC-id child),
+    And at least one of those children is not yet done-and-proven, judged by the same
+      shared composite classifier mark_ac_done.py uses when it leaves the parent at
+      in_progress ("unfinished children: ..."),
+  When the ticket/AC status parity pre-commit check runs,
+  Then it does not block the commit for that ticket,
+    And it states which unfinished children the AC is waiting on,
+  And given a done ticket whose source AC is in_progress but has NO unfinished child
+    (a leaf, or a composite whose children are all done and proven),
+  Then the check still blocks, because nothing is left for the AC to wait on,
+  And given a done ticket whose source AC is todo (or any other value than done or
+    in_progress), the check still blocks whatever the AC's children are,
+  So an epic's parent tickets close when their own work is finished, the children that
+    depend on them are built afterwards, and every other ticket/AC mismatch is still
+    caught at commit time.
+depends_on:
+  - BO-2500b-1
+  - BO-2500b-1-iii
+doc_links:
+  - path: templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+    relationship: modifies
+    status: exists
+    relevance: "The parity hook (KI-1). Its only fail-closed case gains the composite-waiting exception."
+  - path: scripts/ac_store/_done_proof_composite.py
+    relationship: related
+    status: exists
+    relevance: "The ONE composite classifier shared by check_done_proof.py and mark_ac_done.py; the parity hook now asks it too, so the three cannot disagree."
+  - path: scripts/ac_store/mark_ac_done.py
+    relationship: related
+    status: exists
+    relevance: "Leaves a composite at in_progress while it has unproven children (BO-202); the state this criterion makes closable."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+test_required: true
+test_spec:
+  - name: test_done_parent_ticket_with_unfinished_child_is_accepted
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: "A done ticket whose source AC is an in_progress composite with a todo child produces no violation, and the note names the child."
+    covers:
+      - BO-2500b-1-iv
+  - name: test_in_progress_composite_whose_children_are_all_proven_is_refused
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    angle: failure
+    description: "An in_progress composite whose only child is done and covers-tagged is a stale record and is still refused."
+    covers:
+      - BO-2500b-1-iv
+  - name: test_in_progress_leaf_is_still_refused
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: "An in_progress AC whose covered_by holds only a test path (a leaf) is still refused."
+    covers:
+      - BO-2500b-1-iv
+  - name: test_todo_composite_with_unfinished_child_is_still_refused
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: "A todo composite is refused even with unfinished children: mark_ac_done never ran for the parent."
+    covers:
+      - BO-2500b-1-iv
+  - name: test_staged_parent_ticket_commits_and_stale_parent_is_blocked
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    angle: reachability
+    description: "The hook script, run in a real git repository against the index, exits 0 for the staged parent ticket and 1 once a stale in_progress leaf ticket is staged beside it."
+    covers:
+      - BO-2500b-1-iv
+test_rationale: |
+  The acceptance is a loosening of a required commit gate, so the pass case alone could be
+  met by ignoring in_progress entirely. The refusal cases pin the boundary: in_progress is
+  accepted only while the shared classifier names an unfinished child. The entry-point test
+  runs the real script against a real git index so the exception is shown to be reachable
+  from the hook, not only from the function.
+origin_agent: BrainCandy
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/commit_guardian/test_bo_2500b_1_iv_parent_ticket_closes.py
+implemented_by:
+  - templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Observed 2026-12-09 on a 39-ticket consumer epic (EPIC-NeverLoseYourPlaceEveryPageShowsWhereIt):
+  about 10 parent tickets could not be closed when their own work finished, because
+  mark_ac_done.py correctly left their composite ACs at in_progress ("unfinished children:
+  EXP-200f-1-i") and the children are built after the parent they depend on.
+
+  The build route's closer needs no matching rule: set_ticket_status.py does not read the AC
+  store, and ac-fulfillment-gate already classifies an in_progress composite as not a
+  blocker. The commit-time parity hook was the only place that refused.

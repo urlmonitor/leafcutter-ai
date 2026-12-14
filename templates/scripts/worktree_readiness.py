@@ -17,7 +17,8 @@ ARCHITECTURE: Stdlib-only; every git call goes through ``worktree_git.run_git``
     input for each stage comes from the install's own ``commit_guardian.json``
     (``stage_canaries``). Shims are installed by the install's own
     ``install_pre_commit_shims.py`` run as a separate process. No link is
-    created anywhere (the build is told to copy its shims). There is no flag or
+    created anywhere (the build is told to copy its shims, leaving a link the
+    checkout already holds to the shim's own output in place). There is no flag or
     environment switch that skips an ingredient. Canaries are ``run_canaries``
     (in the sibling ``worktree_canaries`` module, deployed beside this one):
     they leave the branch tip, index and tree exactly as before.
@@ -77,7 +78,7 @@ def run_install_build(workspace: Path, config_path: Path, project_root: Path | N
             cmd,
             Path(__file__).resolve().parents[1],
             cwd=str(workspace), capture_output=True, text=True, timeout=300, check=False,
-            env={**os.environ, "LEAFCUTTER_SHIM_STRATEGY": "copy"},
+            env={**os.environ, "LEAFCUTTER_SHIM_STRATEGY": "copy", "LEAFCUTTER_SHIM_KEEP_LINKS": "1"},
         )
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("run_install_build: failed to launch %s: %s", build_script, exc)
@@ -400,6 +401,11 @@ def stored_checks(computed: dict[str, Any], marker: dict[str, Any]) -> dict[str,
 #   (committed_inner_link). The restore step puts such a link back after the copy-mode build, so
 #   refusing it refused every adopter that tracks its shims as links (DIAGraph). Junctions, absolute,
 #   escaping and uncommitted links are still refused. (ADR-018)
+# - 2026-12-09 [python-coder/BO-4300b-4-ii]: (#TICKETLESS reason=quick-fix-ac-first)
+#   run_install_build also sets LEAFCUTTER_SHIM_KEEP_LINKS=1: the copy build leaves a link already
+#   leading to the shim's own output in place. A declared install command that edits that output after
+#   build.py (DIAGraph's overlay) otherwise edited a file the copied shim did not show, and once the
+#   restore put the committed link back the build record disagreed with it. (ADR-018)
 # ===========================================================================
 # - 2026-10-01 00:30 [python-coder/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05]:
 #   (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05)
