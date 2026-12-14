@@ -104,8 +104,8 @@ declared_files:
     state: existing
   - path: scripts/build_orchestration/wrong_version_gate.py
     state: existing
-  - path: templates/workflows-js/_shared/wrong-version-runs.js
-    state: to_be_created
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    state: existing
   - path: templates/workflows-js/build-feature.js
     state: existing
   - path: templates/workflows-js/build-ticket.js
@@ -389,7 +389,7 @@ test_spec:
       - test-breaker dispatched whenever owed is non-empty
       - list command built without --work-key
     in_scope_files:
-      - templates/workflows-js/_shared/wrong-version-runs.js
+      - templates/workflows-js/_shared/wrong-version-steps.js
       - templates/workflows-js/build-feature.js
       - templates/workflows-js/build-ticket.js
       - templates/workflows-js/fast-lane-ship.js
@@ -406,7 +406,7 @@ test_spec:
       - owed sent to test-breaker instead of to_prepare
       - to_prepare items filtered, reordered or stripped of keys
     in_scope_files:
-      - templates/workflows-js/_shared/wrong-version-runs.js
+      - templates/workflows-js/_shared/wrong-version-steps.js
       - templates/workflows-js/fast-lane-ship.js
   - name: test_list_reply_without_to_prepare_halts
     target_dir: unit_tests/workflows/
@@ -419,7 +419,7 @@ test_spec:
     must_catch:
       - a missing to_prepare read as nothing to prepare
     in_scope_files:
-      - templates/workflows-js/_shared/wrong-version-runs.js
+      - templates/workflows-js/_shared/wrong-version-steps.js
       - templates/workflows-js/fast-lane-ship.js
 test_required: true
 test_rationale: >-
@@ -511,7 +511,7 @@ implemented_by:
 - scripts/build_orchestration/_wvw_write.py
 - scripts/build_orchestration/wrong_version_writer.py
 - scripts/build_orchestration/wrong_version_gate.py
-- templates/workflows-js/_shared/wrong-version-runs.js
+- templates/workflows-js/_shared/wrong-version-steps.js
 - templates/workflows-js/build-feature.js
 - templates/workflows-js/build-ticket.js
 - templates/workflows-js/fast-lane-ship.js

@@ -3,7 +3,7 @@ MODULE: scripts/build_orchestration/_wvp_checks.py
 GOAL: The five checks a replacement must pass on the code as it NOW stands, before it is run as a
     wrong version: scope and paths, old text exactly once, changes something, still loads, reaches a
     line a test naming it runs.
-BUSINESS CONTEXT: TQ-500g-1-xiii (ADR-079). A pinned replacement was prepared against earlier code.
+BUSINESS CONTEXT: TQ-500g-1-xiii (ADR-081). A pinned replacement was prepared against earlier code.
     Every run re-checks it against the code as written now, so a pin that no longer applies, no longer
     loads, changes nothing or sits on a line its tests no longer run is neither used nor dropped: it
     goes back to the preparer. A fresh or declared replacement is held to the same checks. Wording of
@@ -248,7 +248,7 @@ def check_candidates(items: list[Item], root: Path, git_directory: Path, tests: 
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-25 22:00 [python-coder]: Created: the five pin checks in one module; the load check executes
-#   the altered file under the runner's journalled gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-079)
+#   the altered file under the runner's journalled gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
 # - 2026-10-29 [coordinator]: Check (d) treats a holder that started a child process as not traceable (note,
 #   never a re-preparation), like the runner since fde974ed6; extracted _reach_word. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05)
 # - 2026-10-29 [coordinator]: The load check's child registers the module in sys.modules before executing it.

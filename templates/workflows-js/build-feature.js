@@ -1309,8 +1309,7 @@ async function writeTicketCompletion(recordPath, confirmedPhases) {
   return await agent(
     `This is build-feature.js's completion-write step, writeTicketCompletion(), for the ticket at "${recordPath}". Per your Closing protocol this dispatch IS the authorization to close (the driver-dispatched authorization, not the interactive one): do not look for a same-turn user request, and do not apply the auto-close trigger's merge-commit condition — an epic-branch drive is unmerged by construction, so that condition can never hold here and is not what gates this write. ` +
     `Every phase that ticket names as needed now carries a passing sign-off in the record itself, verified by reading it back: ${JSON.stringify(confirmedPhases)}. Do not re-litigate that from scratch. ` +
-    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, python3 scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. ` +
-    `If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
+    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, through the copy deployed in this work's own tree: python3 ${resolvedTarget.worktree_path}/{{config.output_root}}/scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
     `Return ONLY the JSON object: {"status": "ok"|"error", "ticket_path": "${recordPath}"}.`,
     {
       agentType: "status-checker",
@@ -1802,11 +1801,10 @@ function knowledgeRoutingSummary() {
   return { tickets, written: sum("written"), unwritten: sum("unwritten"), already_on_branch: sum("already_on_branch"), waiting_tickets: tickets.filter((t) => t.case === "completed_with_waiting").length };
 }
 
-// --- Wrong-Version Runs (TQ-500g-1-vi): thin dispatch, fail-closed parses; the rules live in Python. TWIN: copy of the other route's block.
-const WV = "bf";
-// WRONG-VERSION-RUNS-START
-// WRONG-VERSION-RUNS-END
-const wvParallelTickets = new Set(); // paths of tickets driven inside a chunk of more than one (TQ-500g-1-vi M-2)
+// --- Wrong-Version Runs (TQ-500g-1-vi): the build fills the pair below from _shared/wrong-version-steps.js.
+const [WV, WV_OUT] = ["bf", "{{config.output_root}}"];
+// WRONG-VERSION-STEPS-START
+// WRONG-VERSION-STEPS-END
 
 // ---------------------------------------------------------------------------
 // driveTicketPhases — flattened per-ticket phase driver
@@ -2097,12 +2095,11 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         }
         redBaselineGateOutcome = gateVerdict.outcome || (gateVerdict.gate_passed ? "verify_red_baseline gate passed" : `verify_red_baseline gate failed: ${gateVerdict.reason || "unknown"}`);
         if (!gateVerdict.gate_passed) {
-          return refuse(`verify_red_baseline gate failed for ticket ${worktreeTicketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.remedy || ""}`,
+          return refuse(`verify_red_baseline gate failed for ticket ${worktreeTicketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.refusal || ""}${gateVerdict.remedy || ""}`,
             gateVerdict.halt_classification || "halt", { gate: "verify_red_baseline", gate_verdict: gateVerdict });
         }
       }
     }
-
     let retryLoop = true;
 
     while (retryLoop) {
@@ -2133,7 +2130,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
       const dispatchPhase = (stageNote = "") => agent(
         `You are the ${phaseName} phase agent for ticket: ${worktreeTicketPath}. ` +
         `Read the ticket before starting. Execute your phase. ` +
-        `Files touched: ${JSON.stringify(filesTouched)}. ` +
+        `Files touched: ${JSON.stringify(phaseName === "commit" ? [...new Set([...filesTouched, ...existingTestFiles])] : filesTouched)}. ` +
         `Fill the reply tool's fields directly: "status" (ok | blocker | failed | handoff), "message", and "handoff_target" naming the next phase agent when status is handoff. Never return your reply as a JSON string or inside an "input" field.` +
         (phaseName === "test-writer"
           ? ` You MUST also return "tests_written": a list of the test file paths you created or ` +
@@ -2171,7 +2168,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         }
       );
       phaseResult = phaseName === "commit"
-        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase, async () => { const wv = await wvRuns(wvKey, sourceAcIds); wrongVersionOutcome = wv.outcome; return wv.halt; })
+        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase, async () => { const wv = await wvRuns(wvKey, sourceAcIds, worktreeTicketPath); wrongVersionOutcome = wv.outcome; return wv.halt; })
         : await dispatchPhase();
       if (phaseResult && phaseResult.wv_halt) return refuse(phaseResult.wv_halt.message, "halt", wvHaltFields(phaseResult.wv_halt));
 
@@ -2419,18 +2416,15 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
           ? phaseResult.tests_written.filter((p) => typeof p === "string" && p.trim())
           : [];
         if (testsWritten.length > 0) {
-          hasTestRequirements = true;
+          // BO-4500a-5-xi: the files join existingTestFiles, which the commit dispatch names (push returns > 0 here).
+          hasTestRequirements = existingTestFiles.push(...testsWritten) > 0;
           log(
             `test-writer wrote ${testsWritten.length} test file(s) for "${title}" ` +
             `(red baseline ${phaseResult.red_baseline_verified === true ? "verified" : "NOT verified"}) ` +
             `— coder phases unblocked.`
           );
-        } else {
-          log(
-            `test-writer returned no tests_written evidence for "${title}" — ` +
-            `coder phases remain blocked.`
-          );
         }
+        // No list: no log here. The coder guard (BO-2000e-2) refuses with the same diagnosis when a coder is due.
       }
 
       /*
@@ -2904,7 +2898,8 @@ if (target_type === "epic") {
   // BO-100e-4 — run-level accumulators: a halt no longer ends the run, so
   // these carry across batches and looks into the one final return.
   const haltedAll = [], incompleteAll = [], unbuiltAll = [];
-  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set();
+  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set(), leftoverTestBlock = null; // TQ-500g-3-vi: see wvReadLeftovers
+  const takeLeftovers = async (n, midBatch) => { const left = await wvReadLeftovers(realWorktreePath, n); if (left.stop) { if (!midBatch) haltStop = left.stop; } else ({ files: leftoverFiles, testBlock: leftoverTestBlock } = left); };
 
   // This run's OWN record of each ticket's verdict, keyed by worktree path.
   // `true` only for an affirmative `ticket_completed` (BO-100e-1-i reuses
@@ -3282,7 +3277,8 @@ if (target_type === "epic") {
             }
             // BO-100e-4 — files an earlier halt left modified in the worktree.
             const sharedFiles = (Array.isArray(dependencyRecord && dependencyRecord.files_touched) ? dependencyRecord.files_touched : []).filter((f) => leftoverFiles.has(f));
-            if (withheldBy.length > 0 || sharedFiles.length > 0) {
+            const testBlock = leftoverTestBlock; // TQ-500g-3-vi — unlisted test edits a halted ticket left withhold EVERY later ticket
+            if (withheldBy.length > 0 || sharedFiles.length > 0 || testBlock) {
               // WITHHELD. Never reaches driveTicketPhases — no phase agent
               // for this ticket is ever dispatched.
               return {
@@ -3290,6 +3286,7 @@ if (target_type === "epic") {
                 status: "withheld",
                 withheld_by: withheldBy,
                 withheld_by_shared_files: sharedFiles,
+                ...(testBlock ? { withheld_by_leftover_test_edits: testBlock.unreadable ? "unreadable" : testBlock.files } : {}),
                 prerequisite_states: prerequisiteStates,
                 result: null,
               };
@@ -3335,6 +3332,9 @@ if (target_type === "epic") {
           const settled = toWorktreePath(r.ticket_path, realWorktreePath);
           if (settled) completedTicketOutcomes[settled] = !!(r.result && r.result.ticket_completed === true);
         }
+        // TQ-500g-3-vi — after a HALTED serial chunk, when a later ticket of the batch owes wrong-version runs (its finish
+        // sweeps the whole tree), ask for unlisted test edits only; the dirty read and overlap set stay per batch (BO-100e-4).
+        if (!leftoverTestBlock && settledChunk.some((r) => HALT_STATUSES.includes(r.status)) && tickets.slice(i + chunkSize).some((t) => t && Array.isArray(t.source_ac) && t.source_ac.length)) leftoverTestBlock = await wvUnlisted();
       }
 
       // BO-100e-1-i — tickets the eligibility gate withheld before they ever
@@ -3343,7 +3343,7 @@ if (target_type === "epic") {
       const withheldResults = batchResults.filter((r) => r.status === "withheld");
 
       // A ticket whose drive returned nothing usable ("undetermined") has NOT completed.
-      const haltedTickets = batchResults.filter((r) => ["failed", "blocked", "halt", "error", "undetermined"].includes(r.status));
+      const haltedTickets = batchResults.filter((r) => HALT_STATUSES.includes(r.status));
 
       // BO-400e-2 — a ticket that SUCCEEDED in the very same batch as a halted
       // or withheld sibling is reported completed, on the identical real
@@ -3392,28 +3392,16 @@ if (target_type === "epic") {
         eligible: false,
         withheld_by: r.withheld_by || [],
         withheld_by_shared_files: r.withheld_by_shared_files || [],
+        ...(r.withheld_by_leftover_test_edits ? { withheld_by_leftover_test_edits: r.withheld_by_leftover_test_edits } : {}),
         prerequisite_states: r.prerequisite_states || {},
       })));
       if (haltedTickets.length + incompleteTickets.length === 0) {
         continue; // withheld alone leaves nothing new behind in the worktree
       }
-
-      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch.
-      // The commit agent commits whatever is staged, so STAGED leftovers stop
-      // the run, and so does an unreadable state (fail closed). Otherwise the
-      // leftover set is REPLACED, not unioned: dirty state is whole-worktree.
-      const dirty = realWorktreePath
-        ? await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py dirty "${realWorktreePath}"`, "worktree-dirty")
-        : null;
-      const dirtyReadable = !!dirty && dirty.readable === true &&
-        ["staged", "unstaged", "untracked"].every((k) => Array.isArray(dirty[k]));
-      if (!dirtyReadable || dirty.staged.length > 0) {
-        haltStop = dirtyReadable
-          ? { note: ` Stopped: batch ${batchNumber} left staged changes the next commit would sweep in: ${dirty.staged.join(", ")}.`, fields: { staged_leftovers: dirty.staged } }
-          : { note: ` Stopped: the worktree state could not be read after batch ${batchNumber}, so leftover changes cannot be ruled out.`, fields: { dirty_state_unreadable: true } };
-        break epicLoop;
-      }
-      leftoverFiles = new Set([...dirty.unstaged, ...dirty.untracked]);
+      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch (wvReadLeftovers: staged or
+      // unreadable leftovers stop the run; otherwise the leftover set is REPLACED: dirty state is whole-worktree).
+      await takeLeftovers(batchNumber);
+      if (haltStop) break epicLoop;
     }
   }
 
@@ -3474,7 +3462,9 @@ if (target_type === "epic") {
             `${unbuiltNamedPaths.join(", ")}.`
           : "") +
         (haltStop ? haltStop.note : "") +
+        (leftoverTestBlock ? ` Later tickets were withheld: a halted ticket left edits to existing tests no sweep list names (${leftoverTestBlock.unreadable ? "unreadable" : leftoverTestBlock.files.join(", ")}); every later ticket's sweep check would stop on them. Finish, record or revert them, then re-run.` : "") +
         finalRecheck.suffix,
+      ...(leftoverTestBlock ? { leftover_test_edits: leftoverTestBlock } : {}),
       halted_at_batch: firstHaltBatch,
       halted_tickets: haltedAll,
       incomplete_tickets: incompleteAll,

@@ -1,8 +1,8 @@
 """
 MODULE: scripts/build_orchestration/_wvp_plan.py
 GOAL: For each owed wrong version decide exactly one thing: apply its declared replacement, apply the work's pin, or prepare
-    (precedence declared > pinned > prepared, TQ-500g-1-xvii, ADR-080; a failing declaration is refused, never prepared).
-BUSINESS CONTEXT: TQ-500g-1-xi (ADR-079). A name is prepared only when the work holds no usable
+    (precedence declared > pinned > prepared, TQ-500g-1-xvii, ADR-082; a failing declaration is refused, never prepared).
+BUSINESS CONTEXT: TQ-500g-1-xi (ADR-081). A name is prepared only when the work holds no usable
     pin for it; a pinned name is rebuilt by applying its stored replacements to the code AS IT
     NOW STANDS, never by reusing an earlier altered copy. A pin whose old text no longer occurs
     exactly once is not usable: the name goes back to the preparer. "The fix undone" is never
@@ -102,7 +102,7 @@ def _declared_decision(item: OwedName, verdict: Verdict | None) -> Decision:
 
 def decide(owed: list[OwedName], pins: dict[str, dict], root: Path, test_root_rel: str | None,
            git_directory: Path, tests: list[ScopedTest]) -> list[Decision]:
-    """One decision per owed name, in owed order. Precedence: declared > pinned > prepared (ADR-080).
+    """One decision per owed name, in owed order. Precedence: declared > pinned > prepared (ADR-082).
 
     Every pinned and every declared replacement is checked (``_wvp_checks``) against the code as now
     written, here, before anything is run. A pin that fails a check is neither used nor dropped: the name
@@ -197,7 +197,7 @@ def plan_for_write(work_dir: Path, git_directory: Path, work_key: str, owed: lis
 
 # DECISION HISTORY
 # ================================================================================
-# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-079)
-# - 2026-10-25 22:00 [python-coder]: decide() runs the five checks on every pin; a failing pin becomes "re-prepared: <check>". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-079)
-# - 2026-10-26 09:00 [python-coder]: A reset marker is decided as "re-prepared: pin reset by the operator", not "prepared: not pinned". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-079)
-# - 2026-10-30 12:00 [python-coder]: Precedence declared > pinned > prepared: a name with a declaration is checked like a pin and is never sent to the preparer, never reads its pin; a failing one is refused (unfinished). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-080)
+# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
+# - 2026-10-25 22:00 [python-coder]: decide() runs the five checks on every pin; a failing pin becomes "re-prepared: <check>". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
+# - 2026-10-26 09:00 [python-coder]: A reset marker is decided as "re-prepared: pin reset by the operator", not "prepared: not pinned". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)
+# - 2026-10-30 12:00 [python-coder]: Precedence declared > pinned > prepared: a name with a declaration is checked like a pin and is never sent to the preparer, never reads its pin; a failing one is refused (unfinished). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

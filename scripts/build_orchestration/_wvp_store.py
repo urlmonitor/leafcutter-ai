@@ -2,7 +2,7 @@
 MODULE: scripts/build_orchestration/_wvp_store.py
 GOAL: The wrong-version pin store: read, write and promote the replacements a named wrong
     version was prepared with, so a later run of the same work can apply them again.
-BUSINESS CONTEXT: TQ-500g-1-xi (ADR-079). Once a named wrong version is prepared and passes
+BUSINESS CONTEXT: TQ-500g-1-xi (ADR-081). Once a named wrong version is prepared and passes
     its checks for a piece of work, every later run applies the SAME replacement to the code as
     it then stands, instead of asking the preparer for a different guess. Only the applied
     replacements (path, old text, new text) are kept: never an altered copy, never the
@@ -342,10 +342,10 @@ def run_reset(work_key: str, name: str | None, test_root: Path) -> tuple[dict, i
 
 # DECISION HISTORY
 # ================================================================================
-# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-079)
+# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
 # - 2026-10-25 18:40 [coordinator]: _candidate refused only the alias "revert the fix" (key != its
 #   canonical key) and let an entry named "the fix undone" through; it now refuses every spelling
 #   whose canonical key is the fix undone. Found by the wrong-version gate (a survivor). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02)
 # - 2026-10-25 22:00 [python-coder]: A pin the run could not use gets failed_check {check, files_sha256}; a passing
-#   re-preparation replaces the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-079)
-# - 2026-10-26 09:00 [python-coder]: Added reset/run_reset: the operator command leaves a reset marker in place of a pin, touching only that work's pin file. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-079)
+#   re-preparation replaces the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
+# - 2026-10-26 09:00 [python-coder]: Added reset/run_reset: the operator command leaves a reset marker in place of a pin, touching only that work's pin file. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)

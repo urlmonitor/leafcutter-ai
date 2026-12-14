@@ -30,7 +30,8 @@ python <scripts>/commit_changes.py --message-file FILE [--supervised (--run ID |
 
 | Property | Value |
 |---|---|
-| Working directory | The workspace (any directory inside the git work tree to commit in). |
+| Working directory | The workspace (any directory inside the git work tree to commit in), unless `--workspace DIR` names it. |
+| Check environment | When the workspace has a `.venv` (`.venv/bin/python` or `.venv/Scripts/python.exe`), its bin directory is put first on `PATH` and `VIRTUAL_ENV` is set for the checks, so a check that runs `python` gets the project's interpreter. Without a `.venv` the environment is unchanged. |
 | Standard output | Exactly one JSON object followed by a newline; nothing else is written there. |
 | Exit code | `0` for `committed` and `nothing_to_commit`; `1` for `refused` and `hook_failed`. `--help` prints the usage text and exits `0`. |
 | Standard error | Diagnostics only (for example an index-sync warning); a caller parses standard output, not standard error. |
@@ -43,6 +44,7 @@ python <scripts>/commit_changes.py --message-file FILE [--supervised (--run ID |
 |---|---|---|---|
 | `PATH` (one or more) | repo file | Yes | An explicit file to commit, relative to the working directory or absolute. Only explicit files are accepted: a directory, a glob (`*`, `?`, `[`), a pathspec starting with `:`, or an `all` request is refused (`policy_path_not_a_file`). A path outside the workspace is refused (`policy_path_outside_workspace`); a path that neither exists nor is tracked is refused (`policy_path_not_found`). One bad entry refuses the whole call before anything is staged. A deleted tracked file may be named so the deletion is committed. |
 | `--message-file FILE` | file path | Yes | File holding the commit message. Also accepted as `--message-file=FILE`. A missing option, a missing file, an unreadable file or a whitespace-only file is refused. |
+| `--workspace DIR` | directory | No | The work tree to commit in; relative `PATH`s are read against it. A build route's commit agent passes its `worktree_path`, because its shell may start in another checkout. A `DIR` that is not a directory is refused (`policy_path_not_found`). Also accepted as `--workspace=DIR`. |
 | `--supervised` | flag | No | Marks a call made on behalf of a run with no person present. Checks get no terminal input, and the commit is ended after `commit_time_limit_seconds`. Never inferred from the environment. |
 | `--run ID` | free text | One of `--run` / `--ac-id` when supervised | The run the call commits for. Echoed unchanged in the answer's `run`. |
 | `--ac-id ID` | free text | One of `--run` / `--ac-id` when supervised | The acceptance criterion the call commits for. Echoed unchanged in the answer's `ac_id`. |

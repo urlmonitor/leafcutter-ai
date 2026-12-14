@@ -1136,8 +1136,7 @@ async function writeTicketCompletion(recordPath, confirmedPhases) {
   return await agent(
     `This is build-ticket.js's completion-write step, writeTicketCompletion(), for the ticket at "${recordPath}". Per your Closing protocol this dispatch IS the authorization to close (the driver-dispatched authorization, not the interactive one): do not look for a same-turn user request, and do not apply the auto-close trigger's merge-commit condition — a ticket branch is unmerged by construction, so that condition can never hold here and is not what gates this write. ` +
     `Every phase that ticket names as needed now carries a passing sign-off in the record itself, verified by reading it back: ${JSON.stringify(confirmedPhases)}. Do not re-litigate that from scratch. ` +
-    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, python3 scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. ` +
-    `If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
+    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, through the copy deployed in this work's own tree: python3 ${resolvedTarget.worktree_path}/{{config.output_root}}/scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
     `Return ONLY the JSON object: {"status": "ok"|"error", "ticket_path": "${recordPath}"}.`,
     {
       agentType: "status-checker",
@@ -1401,10 +1400,10 @@ if (!resolvedTarget.worktree_path) {
   };
 }
 
-// --- Wrong-Version Runs (TQ-500g-1-vi): thin dispatch, fail-closed parses; the rules live in Python. TWIN: copy of the other route's block.
-const WV = "bt";
-// WRONG-VERSION-RUNS-START
-// WRONG-VERSION-RUNS-END
+// --- Wrong-Version Runs (TQ-500g-1-vi): the build fills the pair below from _shared/wrong-version-steps.js.
+const [WV, WV_OUT] = ["bt", "{{config.output_root}}"];
+// WRONG-VERSION-STEPS-START
+// WRONG-VERSION-STEPS-END
 
 // -------------------------------------------------------------------------
 // Phase 1 — Planner: read ticket frontmatter → ordered_phases JSON
@@ -1693,13 +1692,12 @@ while (pendingPhases.length > 0) {
       if (!gateVerdict.gate_passed) {
         return {
           status: "blocked",
-          message: `verify_red_baseline gate failed for ticket ${ticketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.remedy || ""}`,
+          message: `verify_red_baseline gate failed for ticket ${ticketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.refusal || ""}${gateVerdict.remedy || ""}`,
           ticket_path: ticketPath, failing_phase: phaseName, gate: "verify_red_baseline", gate_verdict: gateVerdict, classification: gateVerdict.halt_classification || "halt",
         };
       }
     }
   }
-
   let phaseResult;
   let retryLoop = true;
 
@@ -1728,11 +1726,11 @@ while (pendingPhases.length > 0) {
      * TWIN: mirrors build-feature.js. Keep in sync with that file.
      */
     if (phaseName === "commit") {
-      const wv = await wvRuns(wvKey, sourceAcIds); wrongVersionOutcome = wv.outcome;
+      const wv = await wvRuns(wvKey, sourceAcIds, ticketPath); wrongVersionOutcome = wv.outcome;
       if (wv.halt) return refuse(wv.halt.message, "halt", wvHaltFields(wv.halt));
     }
     phaseResult = await agent(
-      `You are the ${phaseName} phase agent for ticket: ${ticketPath}. Read the ticket before starting. Execute your phase. Files touched: ${JSON.stringify(filesTouched)}. Fill the reply tool's fields directly: "status" (ok | blocker | failed | handoff), "message", and "handoff_target" naming the next phase agent when status is handoff. Never return your reply as a JSON string or inside an "input" field.` +
+      `You are the ${phaseName} phase agent for ticket: ${ticketPath}. Read the ticket before starting. Execute your phase. Files touched: ${JSON.stringify(phaseName === "commit" ? [...new Set([...filesTouched, ...existingTestFiles])] : filesTouched)}. Fill the reply tool's fields directly: "status" (ok | blocker | failed | handoff), "message", and "handoff_target" naming the next phase agent when status is handoff. Never return your reply as a JSON string or inside an "input" field.` +
       (phaseName === 'test-writer'
         ? ` You MUST also return "tests_written": a list of the test file paths you created or extended, and "red_baseline_verified": true only if you ran those tests and confirmed they fail. Return "tests_written": [] if you wrote no tests (for example if you self-skipped) — an empty list is the correct, honest answer and will stop the coder phase rather than let it run untested. Do not list a file you did not actually write.`
         : '') +
@@ -1993,18 +1991,15 @@ while (pendingPhases.length > 0) {
         ? phaseResult.tests_written.filter((p) => typeof p === 'string' && p.trim())
         : [];
       if (testsWritten.length > 0) {
-        hasTestRequirements = true;
+        // BO-4500a-5-xi: the files join existingTestFiles, which the commit dispatch names (push returns > 0 here).
+        hasTestRequirements = existingTestFiles.push(...testsWritten) > 0;
         log(
           `test-writer wrote ${testsWritten.length} test file(s) for "${title}" ` +
           `(red baseline ${phaseResult.red_baseline_verified === true ? "verified" : "NOT verified"}) ` +
           `— coder phases unblocked.`
         );
-      } else {
-        log(
-          `test-writer returned no tests_written evidence for "${title}" — ` +
-          `coder phases remain blocked.`
-        );
       }
+      // No list: no log here. The coder guard (BO-2000e-2) refuses with the same diagnosis when a coder is due.
     }
 
     /*

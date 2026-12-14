@@ -1,0 +1,78 @@
+id: BO-4300c-1-iv
+title: "A person's own git line-ending setting never makes a new workspace look changed"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given the person asking for a workspace has core.autocrlf=true in their own
+    global git config,
+  And building the tools inside the workspace writes a version-controlled file
+    with exactly its committed content and line endings,
+  When the workspace maker answers,
+  Then the answer is a ready workspace whose tree is clean, not a VERIFY_FAILED
+    refusal naming tree_clean,
+  And the workspace's files carry the line endings the hub stores, whatever the
+    person's own git config says.
+depends_on: [BO-4300c-1]
+doc_links:
+- path: templates/scripts/worktree_ensure_steps.py
+  relationship: modifies
+  status: exists
+  relevance: clone_main_checkout pins the clone's own line-ending config before anything is checked out.
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+  relevance: Component page for the one maker.
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300c-1
+  contract: tree_clean ingredient of an ok ensure answer.
+package_surface: false
+it_requirements:
+- The clone the maker makes sets core.autocrlf=input in its own repository config at clone time, before
+  any file is checked out, so a global or system core.autocrlf (or core.eol, which git ignores once
+  core.autocrlf is set) cannot change the bytes checked out.
+- Proof runs the DEPLOYED maker as a separate process against real temporary repositories and a real bare
+  hub, with core.autocrlf=true set in an isolated global git config (GIT_CONFIG_GLOBAL); the developer's own
+  ~/.gitconfig is never read or touched.
+test_required: true
+test_spec:
+- name: test_global_autocrlf_true_still_yields_a_clean_ready_workspace
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: real_artifact
+  description: With core.autocrlf=true in the global config and a stub build that writes a tracked file with
+    its committed LF bytes, ensure answers ok with tree_clean true, git status lists no tracked change, and
+    the file on disk holds the committed LF bytes. A control clone under the same config checks the file out
+    with CRLF, proving the setting does reach an unpinned clone.
+test_rationale: The defect only shows on a real checkout under a real git config, so the proof runs the
+  deployed maker with a hostile global config instead of mocking git.
+origin_agent: Hendrik Henze
+created: 2026-12-01
+amended_by: []
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/test_bo_4300c_1_iv.py
+implemented_by:
+- templates/scripts/worktree_ensure_steps.py
+notes: |
+  Observed 2026-12-01 in a consumer project on WSL: with core.autocrlf=true in ~/.gitconfig the
+  workspace was checked out with CRLF, the bootstrap build rewrote thousands of generated files with
+  LF, and ensure refused VERIFY_FAILED (tree_clean). git diff showed nothing (the content compares
+  equal after normalisation) while git status, which trusts the cached file size, listed every file
+  as modified; the restore step reads git diff, so it restored nothing. Same defect as
+  tickets/00_inbox/epics/EPIC-PlanFeatureRunBlockers/03_tree_clean_under_autocrlf.md, fixed at the
+  clone rather than in the clean check.

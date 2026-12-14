@@ -139,5 +139,5 @@ if __name__ == "__main__":
 
 # DECISION HISTORY
 # ================================================================================
-# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-079)
-# - 2026-10-26 09:00 [python-coder]: Added the reset step (argument parsing only; clearing lives in _wvp_store). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-079)
+# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
+# - 2026-10-26 09:00 [python-coder]: Added the reset step (argument parsing only; clearing lives in _wvp_store). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)

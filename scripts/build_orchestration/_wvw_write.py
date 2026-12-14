@@ -246,7 +246,7 @@ def run_write(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac
 
 # DECISION HISTORY
 # ================================================================================
-# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-079)
-# - 2026-10-25 22:30 [python-coder]: An earlier manifest and its copies move to history/<NNNN>/ instead of being deleted; only a partial write is discarded. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06) (ADR-079)
-# - 2026-10-25 22:00 [python-coder]: Every applied replacement goes through _wvp_checks.static_check; a re-prepared name keeps its failed pin check at the start of its reason. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-079)
-# - 2026-10-30 12:00 [python-coder]: A declared name is built from its declaration (source "declared", declared_by on the entry) and, when it failed a check, is could_not_prepare with "declared on <ac>, entry <entry>: <check>"; it never reads the reply or the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-080)
+# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
+# - 2026-10-25 22:30 [python-coder]: An earlier manifest and its copies move to history/<NNNN>/ instead of being deleted; only a partial write is discarded. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06) (ADR-081)
+# - 2026-10-25 22:00 [python-coder]: Every applied replacement goes through _wvp_checks.static_check; a re-prepared name keeps its failed pin check at the start of its reason. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
+# - 2026-10-30 12:00 [python-coder]: A declared name is built from its declaration (source "declared", declared_by on the entry) and, when it failed a check, is could_not_prepare with "declared on <ac>, entry <entry>: <check>"; it never reads the reply or the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

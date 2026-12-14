@@ -10,7 +10,7 @@ components:
   - build_orchestration
 related_docs:
   - docs/reference/wrong-version-runs.md
-  - docs/architecture/adrs/ADR-079-wrong-version-pins-replay-replacements-per-work.md
+  - docs/architecture/adrs/ADR-081-wrong-version-pins-replay-replacements-per-work.md
   - docs/analysis/2026-10-23-the-wrong-version-gate-tests-a-different-guess-each-run.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261023-test-breaker-no-op-alterations.md
 ---
@@ -19,8 +19,8 @@ related_docs:
 
 A pin is the replacement (`{path, old, new}`) a named wrong version was prepared with for one
 piece of work. Later runs of that work apply the same replacement to the code as it then stands
-instead of asking the preparer again (ADR-079). This page lists the checks a pin must pass before
-it is used, and how a pin is cleared. Where pins live and why is in ADR-079; the result words of a
+instead of asking the preparer again (ADR-081). This page lists the checks a pin must pass before
+it is used, and how a pin is cleared. Where pins live and why is in ADR-081; the result words of a
 run are in [wrong-version-runs.md](wrong-version-runs.md). The problem pins solve is measured in
 the [analysis page](../analysis/2026-10-23-the-wrong-version-gate-tests-a-different-guess-each-run.md).
 
@@ -117,7 +117,7 @@ python scripts/build_orchestration/wrong_version_writer.py reset --work-key <key
 ## Declared replacements (TQ-500g-1-xvii)
 
 A `test_spec` entry may carry an optional `declared_replacements` field: the exact replacement for
-a wrong version named in its own `must_catch`. The decision and its alternatives: ADR-080. (The
+a wrong version named in its own `must_catch`. The decision and its alternatives: ADR-082. (The
 field belongs in the `test_spec` table of [ac-schema.md](ac-schema.md); that page is over its
 length limit, so the field is described here.)
 

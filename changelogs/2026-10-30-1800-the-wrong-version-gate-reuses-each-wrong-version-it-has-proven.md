@@ -8,10 +8,10 @@ components:
   - testing_quality
   - ac_store
 summary: "Pins: once a named wrong version is prepared and passes its checks for a piece of work, every later run applies the same replacement to the current code. Pins are re-checked before use, can be cleared by an operator, can be overridden by an AC-declared replacement, and every verdict row names the alteration it judged."
-description: "EPIC-OnceANamedWrongVersionIsPreparedAnd, eight tickets (TQ-500f-2-iii, TQ-500g-1-xi to -xvii) and two fixes to already-committed tickets found by the gates (a test that starts a child process keeps its run verdict; the pin load check registers the module before executing it). ADR-079, ADR-080; reference page docs/reference/wrong-version-pins.md."
+description: "EPIC-OnceANamedWrongVersionIsPreparedAnd, eight tickets (TQ-500f-2-iii, TQ-500g-1-xi to -xvii) and two fixes to already-committed tickets found by the gates (a test that starts a child process keeps its run verdict; the pin load check registers the module before executing it). ADR-081, ADR-082; reference page docs/reference/wrong-version-pins.md."
 adrs:
-  - docs/architecture/adrs/ADR-079-wrong-version-pins-replay-replacements-per-work.md
-  - docs/architecture/adrs/ADR-080-declared-replacement-wins-over-pin-and-preparer.md
+  - docs/architecture/adrs/ADR-081-wrong-version-pins-replay-replacements-per-work.md
+  - docs/architecture/adrs/ADR-082-declared-replacement-wins-over-pin-and-preparer.md
 commits:
   - be35fa963
   - c4bb81f32

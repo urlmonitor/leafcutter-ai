@@ -5,7 +5,7 @@ GOAL: RED tests for the route side of TQ-500g-1-xi: build-feature.js, build-tick
     (``to_prepare``), dispatch it not at all when that array is empty, pass ``--work-key`` to the list
     step with the same key finish gets, and halt when ``to_prepare`` is missing or not an array.
 BUSINESS CONTEXT: Every test runs the TEMPLATE under unit_tests/_workflow_engine_harness.py (the shared
-    WRONG-VERSION-RUNS block is filled from templates/workflows-js/_shared/ by the harness, never a deployed
+    WRONG-VERSION-STEPS block is filled from templates/workflows-js/_shared/ by the harness, never a deployed
     copy) and asserts on the recorded dispatches, never on the source text. The list replies are built by
     ``_tq500g1v_fixtures.list_reply``. Today no route reads ``to_prepare``, so each test fails on an
     assertion about the recorded dispatches, never on an import.

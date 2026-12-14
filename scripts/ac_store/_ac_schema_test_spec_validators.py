@@ -272,6 +272,6 @@ DECISION HISTORY
   be added without growing that file past its GE-127b-1 previous length.
 - 2026-10-30 [python-coder/TQ-500g-1-xvii]: Added the entry-naming check of the
   optional test_spec[].declared_replacements field (keys must be listed by the
-  entry's must_catch; shape of each replacement). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-080)
+  entry's must_catch; shape of each replacement). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)
 ====================================================================
 """

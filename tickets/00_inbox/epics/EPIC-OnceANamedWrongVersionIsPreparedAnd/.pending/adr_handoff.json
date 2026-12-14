@@ -1,5 +1,5 @@
 {
-  "adr_id": "ADR-080",
+  "adr_id": "ADR-082",
   "affected_files": [
     "config/ac_store_schema.json",
     "scripts/ac_store/_ac_schema_test_spec_validators.py",

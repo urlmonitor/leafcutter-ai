@@ -136,5 +136,5 @@ def keyed_decisions(derived: Derived, test_root: Path, work_key: str) -> list[De
 
 # DECISION HISTORY
 # ================================================================================
-# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-079)
-# - 2026-10-25 22:00 [python-coder]: Derived carries the in-scope tests so the plan's effect check knows which tests name a wrong version. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-079)
+# - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
+# - 2026-10-25 22:00 [python-coder]: Derived carries the in-scope tests so the plan's effect check knows which tests name a wrong version. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
