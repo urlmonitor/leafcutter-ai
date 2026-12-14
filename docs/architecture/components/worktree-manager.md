@@ -165,7 +165,7 @@ deploy-manifest entry:
 | `worktree_paths.py` | Native and POSIX spellings of every path |
 | `worktree_git.py` | The git and marker primitives |
 | `worktree_ensure_state.py` | The per-work lock, setting the work aside and putting it back, and finishing half-made workspaces |
-| `worktree_ensure_steps.py` | The git steps of `ensure` (clone the main checkout, point `origin` at the hub, fetch with pruning) and the base and bootstrap fields of an ok answer |
+| `worktree_ensure_steps.py` | The git steps of `ensure` (clone the main checkout with `core.autocrlf=input` pinned in the clone's own config, point `origin` at the hub, fetch with pruning) and the base and bootstrap fields of an ok answer |
 | `worktree_ticket_record.py` | Recording which ticket a `ticket` workspace's line is built for, and the `BUILT_FOR_OTHER_TICKET` refusal |
 | `worktree_readiness.py`, `worktree_canaries.py` | The readiness proof and the per-stage canary commits |
 | `worktree_admin.py`, `worktree_remove.py` | `locate`, `list`, `remove` and the unsent-work check |

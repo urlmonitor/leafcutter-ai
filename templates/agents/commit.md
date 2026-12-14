@@ -183,13 +183,16 @@ You are given:
 
 **Supervised dispatch with no explicit list** (a build route's commit phase gives
 only a `ticket_path`): the list is exactly the files already staged for this
-ticket (`git diff --cached --name-only`), plus any files the dispatch names (for
-example the learnings a Knowledge Routing step wrote), plus the `ticket_path`
-itself. Never add unstaged or untracked files the dispatch did not name; never
-ask, since no person is present. If nothing is staged and the dispatch names no
+ticket (`git diff --cached --name-only`), plus the files the dispatch names (its
+files touched, the test files the test-writer wrote, the learnings a Knowledge
+Routing step wrote), plus the `ticket_path` itself. A named file that is new and
+untracked belongs in the list; drop only a named file that does not exist.
+Never add unstaged or untracked files the dispatch did not name; never ask,
+since no person is present. If nothing is staged and the dispatch names no
 file, return `blocker` with `commit_answer: null` and say so in `anomalies`.
 
-Read-only inspection is allowed to prepare the message: `git status --short`,
+Read-only inspection is allowed to prepare the message (as `git -C <worktree_path> ...`
+when you were given a `worktree_path`): `git status --short`,
 `git diff --stat -- <the listed paths>` and `git log --oneline -5` (to follow
 this repo's commit-message style).
 
@@ -300,8 +303,16 @@ section using the parser-strict heading schema from the `signoff` skill (§3):
 
 ```
 ### YYYY-MM-DD HH:MM — commit (status: ok)
+feedback-id: <id, or the (submit-failed:<reason>:<category>) marker>
 Auto-authorized commit gate: subject "<commit subject>"; files: <the explicit file list>.
 ```
+
+The `feedback-id:` line is required directly under **every** heading you add
+to the ticket, this audit entry and any later blocker entry included: the
+ticket is in the commit, and `check-feedback-id` refuses a staged heading
+without one. Obtain the id as the `signoff` skill's §2a says; when the writer
+cannot run, write its `(submit-failed:<reason>:<category>)` marker, never omit
+the line.
 
 Then proceed directly to Step 4.
 
@@ -318,6 +329,20 @@ message file, unchanged. Interactive path:
 ```bash
 COMMIT_AGENT_MODE=1 python3 .leafcutter/scripts/commit_changes.py --message-file <message-file> <path-1> <path-2>
 ```
+
+**Dispatched with a `worktree_path`** (every build route's commit phase): your
+shell may start in a different checkout, and the working directory does not
+carry over between calls, so run the workspace's own copy of the step and name
+the workspace. Add the same two changes to every supervised command below:
+
+```bash
+COMMIT_AGENT_MODE=1 python3 <worktree_path>/{{config.output_root}}/scripts/commit_changes.py --workspace <worktree_path> --message-file <message-file> --supervised --run <run-id> <path-1> <path-2>
+```
+
+Relative paths are read against `--workspace`. Without it the step commits in
+the current directory, which in that shell is the main checkout and is refused
+`policy_protected_branch`. The step runs the checks with the workspace's
+`.venv` first on `PATH`; do not set `PATH` yourself.
 
 Supervised path (name the run or the acceptance criterion the dispatch provides;
 the call must name one of them. When the dispatch gives neither but gives a
@@ -552,7 +577,8 @@ COMMIT_AGENT_MODE=1 python3 .leafcutter/scripts/commit_changes.py --message-file
 ```
 
 Use the same `<run-id>` (or `--ac-id`) as the main commit, including the ticket-id
-fallback from Step 4.
+fallback from Step 4, and the same workspace script path and `--workspace` when you
+were given a `worktree_path`.
 
 If the ticket was moved in the same dispatch, name both its old and its new path.
 Apply Step 5 to the answer. If the answer is not `committed`, surface it and follow

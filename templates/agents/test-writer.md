@@ -520,6 +520,17 @@ function. List every consumer in `## Comments`. If any consumer reads a field
 the proposed fix would remove, the change is **blocked** — emit
 `(status: handoff)` and stop. Do not proceed without human review.
 
+`(status: handoff)` changes only the comment's status tag (and, on the
+machine-parsed dispatch path, the `handoff_target` field naming whoever picks
+up the review) — it does not shrink your own sign-off obligations. Still
+complete the full three-place atomic sign-off for `test-writer`: set
+`agents.test-writer: signed_off` in the frontmatter, check your own
+`- [ ] test-writer` line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM`
+timestamp, and check off every `- [ ]` under your own `### test-writer`
+heading in `## Implementation Tasks`. The one thing this handoff relaxes is
+the RECEIVING side's own task section, which may stay unchecked because that
+work hasn't started — never your own.
+
 **The same query serves the existing-test sweep (TQ-500g-3), and the sweep is
 not limited to contract-shrinking repairs.** Whenever the work changes an
 existing function, check, helper or fixture in any way (new input, new branch,
@@ -607,6 +618,14 @@ build-ticket.js) learns WHO to re-dispatch — it routes on that field, not on
 the comment prose. Do not bundle a production behavior change into a
 test-repair commit.
 
+That WHAT/WHO split is all `(status: handoff)` changes here — it does not touch your own
+sign-off obligations. Complete the full three-place atomic sign-off for `test-writer`
+in full: set `agents.test-writer: signed_off` in the frontmatter, check your own
+`- [ ] test-writer` line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM` timestamp, and
+check off every `- [ ]` under your own `### test-writer` heading in `## Implementation
+Tasks`. The only section this handoff leaves unchecked is the receiving coder's own
+`### python-coder` (or `### sql-coder`) task list — not yours.
+
 ### Rule 5 — Prefer expanding the test over shrinking production.
 
 When the classification is ambiguous, the test is the cheaper thing to change.
@@ -655,6 +674,16 @@ it is optional.
    machine-parsed reply, per the `signoff` skill); on the fast lane use
    `(status: blocker)`. It is never
    quietly adjusted to go green.
+
+   On a ticket route, that `(status: handoff)` swaps only the status tag (and
+   adds `handoff_target`); your own sign-off is not lighter for it. Still do the
+   full three-place atomic sign-off for `test-writer`: set
+   `agents.test-writer: signed_off` in the frontmatter, check your own
+   `- [ ] test-writer` line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM`
+   timestamp, and check off every `- [ ]` under your own `### test-writer`
+   heading in `## Implementation Tasks`. The one thing this handoff relaxes is
+   the receiving agent's own task section, which stays unchecked because that
+   work hasn't started — never your own.
 5. **List fixtures, helpers and constants too.** An edit to a fixture, helper,
    constant, import, top-level call, block or `pytestmark` in an existing test
    file or in `conftest.py` is listed exactly like a test, with `test` set to the
@@ -667,7 +696,7 @@ it is optional.
 6. **You may run the files of the existing tests you listed** to confirm they
    still pass (never the full suite — that ban stands).
 
-### Recording the list — once, after your last edit
+### Recording the list — after your last edit
 
 Make every edit to every existing test file and `conftest.py` first. Then, as
 the very last step of editing, you may preview what the check will report. The
@@ -694,7 +723,7 @@ is advisory; the check that finish runs before commit is authoritative.
 `<absolute worktree path>` is the
 `worktree_path` (ticket routes) or `Worktree:` (fast lane) your dispatch gave you.
 
-Then record the list, once, with one Bash call (a quoted here-document; no
+Then record the list with one Bash call (a quoted here-document; no
 `cd`, no pipe). Pick a delimiter that does not occur anywhere in the list:
 
 ```
@@ -718,10 +747,10 @@ SWEEP_LIST_END
   `recorded` is true. On exit 1 report `(status: blocker)` with the `error`
   text; never skip the record and never write the file yourself. You never
   supply a fingerprint — the record step computes it from the working tree.
-- **Record once, after your last edit.** Do not list an edit you have not made.
-  An existing test edited after your record (by the coder or a remedy agent) is
-  not covered by it and stops the work at the before-commit check; the ticket is
-  then re-driven. So do not hand off with an edit still to come.
+- **Record after your last edit; a later record adds to the list.** A record
+  under a key that already has a list merges into it (same file + test: the newer
+  entry wins), so when re-dispatched, record only your new edits. Never list an
+  edit you have not made; an edit made after the record stops the work at finish.
 
 ### What is checked mechanically, and what is not
 
