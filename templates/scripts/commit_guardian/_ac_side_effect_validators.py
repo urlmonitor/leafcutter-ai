@@ -16,6 +16,10 @@ DECISION HISTORY:
   - 2026-10-21 [python-coder/ACD-200b-2]: Created by moving the block verbatim
     to repay the file-size ratchet on _ac_schema_validators.py. The BO-2900g-2-ii
     rationale for the patterns below is unchanged.
+  - 2026-12-14 [quick-fix/BO-2900g-2-iii]: The derivation now ignores a match
+    governed by a negator in its own statement (KI-CG-014). Measured over the
+    real store: 138 -> 110 records marked, all 28 flips True -> False, each
+    flipped record's only matches negated.
 """
 
 from __future__ import annotations
@@ -94,6 +98,31 @@ _DURABLE_EFFECT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Negation (BO-2900g-2-iii, KI-CG-014). "no ticket file is written" asserts the
+# ABSENCE of a write, so a match governed by a negator earlier in the same
+# statement does not count. A statement runs from the last boundary before the
+# match: clause punctuation, a line-initial Gherkin keyword, or a joining
+# conjunction — so "nothing is printed and the record file is written to disk"
+# still counts the second, affirmative write. "or" is deliberately NOT a
+# boundary: "no file or record is written" negates both nouns.
+_NEGATOR_RE = re.compile(
+    r"\b(?:no|not|never|nothing|none|neither|nor|without|cannot|\w+n't)\b",
+    re.IGNORECASE,
+)
+_STATEMENT_BOUNDARY_RE = re.compile(
+    r"[,;:.()—]|^[ \t]*(?:And|But|Then|Given|When)\b|"
+    r"\b(?:and|but|then|while|whereas)\b",
+    re.MULTILINE,
+)
+
+
+def _is_negated(text: str, match_start: int) -> bool:
+    """Return True when a negator precedes ``match_start`` within its statement."""
+    statement_start = 0
+    for boundary in _STATEMENT_BOUNDARY_RE.finditer(text, 0, match_start):
+        statement_start = boundary.end()
+    return bool(_NEGATOR_RE.search(text, statement_start, match_start))
+
 
 def derive_declares_side_effect(data: dict[str, Any]) -> bool:
     """Derive whether an AC's own criteria assert a durable, observable effect.
@@ -109,6 +138,10 @@ def derive_declares_side_effect(data: dict[str, Any]) -> bool:
     ``Because`` clauses are stripped before the search: they state why a
     criterion exists, not what it asserts, and routinely cite effects owned by
     other work (BO-2900g-2-ii).
+
+    A match governed by a negator earlier in its own statement ("no ticket
+    file is written", "is not persisted") does not count: it asserts that the
+    write does not happen (BO-2900g-2-iii).
 
     KNOWN GAP, DELIBERATELY NOT FIXED HERE (BO-2900g-2-ii). The paragraph above
     is the intent; it is not quite the behaviour. The search runs from the FIRST
@@ -145,7 +178,12 @@ def derive_declares_side_effect(data: dict[str, Any]) -> bool:
     if match is None:
         return False
     then_onward = asserted[match.start():]
-    return bool(_DURABLE_EFFECT_RE.search(then_onward))
+    # A match inside a negated statement asserts that the write does NOT
+    # happen (BO-2900g-2-iii); only an affirmative match marks the record.
+    return any(
+        not _is_negated(then_onward, effect.start())
+        for effect in _DURABLE_EFFECT_RE.finditer(then_onward)
+    )
 
 
 def validate_declares_side_effect(path: Path, data: dict[str, Any]) -> list[str]:

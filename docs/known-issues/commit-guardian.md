@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-11-17'
+last_updated: '2026-12-14'
 components:
   - commit_guardian
 related_docs:
@@ -73,7 +73,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 88** (0 blocker, 36 high, 52 low) · **Resolved: 29** (recounted from the directory 2026-11-17, after KI-CG-20260909-gate-root-files was reclassified from blocker to low)
+**Open: 87** (0 blocker, 35 high, 52 low) · **Resolved: 30** (recounted from the directory 2026-12-14, after KI-CG-014 was resolved by BO-2900g-2-iii)
 
 ## Open
 
@@ -87,7 +87,6 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `high` | KI-CG-010 — `check-roadmap-schema` never validates the roadmap, and two other guardrails require content the schema forbids | [open-high-ki-cg-010.md](commit-guardian/open-high-ki-cg-010.md) |
 | `high` | KI-CG-012 — The hooks' test seams disagree on both variable name and separator, so verifying a hook the wrong way exits 0 having checked nothing | [open-high-ki-cg-012-the-hooks-test-seams-disagree-on.md](commit-guardian/open-high-ki-cg-012-the-hooks-test-seams-disagree-on.md) |
 | `high` | KI-CG-012 — `check-ac-schema` reports a clean pass on a file it never validated, because Phase 1 fails open on an empty staged set | [open-high-ki-cg-012-check-ac-schema-reports-a-clean-pass-on.md](commit-guardian/open-high-ki-cg-012-check-ac-schema-reports-a-clean-pass-on.md) |
-| `high` | KI-CG-014 — `declares_side_effect` derivation is negation-blind, so an AC asserting that nothing is written is forced to declare that something is | [open-high-ki-cg-014.md](commit-guardian/open-high-ki-cg-014.md) |
 | `high` | KI-CG-20261005-side-effect-derivation-reads-the-given — the same derivation starts its search at a case-insensitive `Then`, so a lowercase mid-sentence "then" in a **Given** opens the window early and Given prose is read as asserted; `deployed to` also lacks a trailing boundary, so "the deployed tooling" matches | [open-high-ki-cg-20261005-side-effect-derivation-reads-the-given.md](commit-guardian/open-high-ki-cg-20261005-side-effect-derivation-reads-the-given.md) |
 | `high` | KI-CG-018 — `check_ac_governance` exits 0 without inspecting anything, and its own "did I look?" diagnostic cannot fire on the paths where it did not | [open-high-ki-cg-018.md](commit-guardian/open-high-ki-cg-018.md) |
 | `high` | KI-CG-20260929-output-drift-scans-gitignored-cache — `check-output-drift` reports a GAP on a gitignored runtime cache, and its own stated remedy can never clear it | [open-high-ki-cg-20260929-output-drift-scans-gitignored-cache.md](commit-guardian/open-high-ki-cg-20260929-output-drift-scans-gitignored-cache.md) |
@@ -166,6 +165,7 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 
 | Severity | Issue | File |
 |---|---|---|
+| `high` | KI-CG-014 — `declares_side_effect` derivation was negation-blind, so an AC asserting that nothing is written was forced to declare that something is — RESOLVED 2026-12-14 (BO-2900g-2-iii): a match governed by a negator in its own statement no longer counts; 138 → 110 records marked, five authored `true` values that rested on a negated clause removed | [resolved-high-ki-cg-014.md](commit-guardian/resolved/resolved-high-ki-cg-014.md) |
 | `blocker` | KI-CG-008 — `check-doc-frontmatter` crashes with a `TypeError` on any non-string entry in `related_docs`, making the labelled-list form uncommittable — RESOLVED: GE-118d added `scripts/frontmatter_path_resolver.py` as the shared entry-shape resolver and wired `validate_paths()` to it; a multi-key mapping is refused by name rather than taking all its values | [resolved-blocker-ki-cg-008.md](commit-guardian/resolved/resolved-blocker-ki-cg-008.md) |
 | `blocker` | KI-CG-005 — `check-product-truth-validate` / `check-product-truth-generate` hard-fail on an absent, explicitly optional product-truth store, gating every AC YAML commit — RESOLVED: EPIC-TruthfulProjectRecord's write-if-absent empty-record scaffold + fail-open "nothing-examined" outcome mean the described scenario now exits 0 | [resolved-blocker-ki-cg-005.md](commit-guardian/resolved/resolved-blocker-ki-cg-005.md) |
 | `blocker` | KI-CG-20260831-0713 — a fresh consumer install could not make its first commit because check-hook-trigger-reachability failed it (resolved by BP-100k-4-ii and BP-100k-4-iii; unreachable=0 on 2026-09-28) | [resolved-blocker-ki-cg-20260831-0713.md](commit-guardian/resolved/resolved-blocker-ki-cg-20260831-0713.md) |

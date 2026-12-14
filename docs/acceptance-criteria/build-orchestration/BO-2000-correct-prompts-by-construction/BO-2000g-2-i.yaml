@@ -55,7 +55,6 @@ doc_links:
     relevance: "Owns the declared sink. The submission runs here write to a declared sink in a temporary directory, never to the repository's feedback log."
 assigned_agent: python-coder
 estimated_complexity: S
-declares_side_effect: true
 declared_files:
   - path: unit_tests/feedback/test_bo_2000g_2_i.py
     state: to_be_created
@@ -117,6 +116,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-11-16'
+- reason: "declares_side_effect: true removed, criteria unchanged (BO-2900g-2-iii, KI-CG-014). Its only Then-clause match was the negated 'no feedback record is written'. The derivation now reads negation and derives false, so the authored true would be rejected as a disagreement the next time this file is staged."
+  by: BrainCandy
+  at: 2026-12-14
 superseded_by: null
 covered_by:
   - unit_tests/feedback/test_bo_2000g_2_i.py

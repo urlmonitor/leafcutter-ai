@@ -127,6 +127,7 @@ superseded_by: null
 covered_by:
   - BO-2900g-2-i
   - BO-2900g-2-ii
+  - BO-2900g-2-iii
 implemented_by: []
 change_target:
   - pipeline
