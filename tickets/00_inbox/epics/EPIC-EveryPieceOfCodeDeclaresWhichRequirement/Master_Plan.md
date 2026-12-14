@@ -12,7 +12,8 @@ depends_on: []
 change_target:
 - code
 - docs
-risk_surface: []
+risk_surface:
+- contract_boundary
 requires_diagram: false
 requires_adr: false
 ---

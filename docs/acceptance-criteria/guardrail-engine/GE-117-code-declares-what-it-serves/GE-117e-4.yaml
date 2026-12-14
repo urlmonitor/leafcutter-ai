@@ -52,6 +52,14 @@ amended_by:
   agent: it-po
   date: '2026-11-02'
   reason: "BO-2500a-8-iv backfill batch B, user decision of 2026-11-02: a label, name or value must match something built, so test_required false changed to true. Criteria and readiness unchanged."
+- action: amended
+  agent: claude
+  date: '2026-12-14'
+  reason: "User-requested (BrainCandy): added risk_surface: contract_boundary and declared_files naming the diagram this record creates. Without declared_files the generator cannot list a file that does not exist yet, so the ticket's files_touched did not name the diagram (KI-ACD-023); without risk_surface the ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). The c3-040 sequence number was free on 2026-12-14 (scripts/next_diagram_seq.py 3 returned 39, taken by GE-117d-5); re-run the allocator before publishing. Criteria, title, depends_on and req_status unchanged."
+risk_surface: contract_boundary
+declared_files:
+  - path: docs/architecture/diagrams/c3-040-declaration-fix-or-opt-out-sequence.md
+    state: to_be_created
 superseded_by: null
 covered_by: []
 implemented_by:
