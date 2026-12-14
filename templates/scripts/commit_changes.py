@@ -48,6 +48,8 @@ DECISION HISTORY:
     policy_protected_branch), and the checks run with the workspace's .venv first
     on PATH (a system-python check failed on a tree it would pass). DIAGraph run
     wf_54e92369-bf9, ticket 03.
+  - 2026-12-14 [python-coder]: A path deleted with `git rm` is now "known" (index plus
+    HEAD tree) and commits as a deletion instead of policy_path_not_found. DIAGraph.
 """
 
 from __future__ import annotations
@@ -448,6 +450,18 @@ def _refuse_held_index(root: Path) -> None:
         raise StepRefusal("step_index_locked", f"{lock}: File exists -- another process holds the shared index lock, so nothing was staged or committed")
 
 
+def _known_paths(root: Path) -> set[str]:
+    """Paths git knows: the shared index plus the HEAD tree.
+
+    The index alone misses a deletion staged with `git rm` (the entry is gone from the
+    index but the path is still in HEAD), so such a path was refused policy_path_not_found.
+    """
+    known = {p for p in _git_out(["ls-files", "-z"], root).split("\0") if p}
+    if _git(["rev-parse", "--verify", "-q", "HEAD"], root).returncode == 0:
+        known |= {p for p in _git_out(["ls-tree", "-r", "--name-only", "-z", "HEAD"], root).split("\0") if p}
+    return known
+
+
 def _checked_run(request: Request) -> dict:
     """Validate the request, then commit; refusals propagate as StepRefusal."""
     message_file, entries = request.message_file, request.entries
@@ -457,7 +471,7 @@ def _checked_run(request: Request) -> dict:
     root = Path(_git_out(["rev-parse", "--show-toplevel"], cwd).strip())
     refuse_protected_branch(root)
     _refuse_held_index(root)
-    tracked = {p for p in _git_out(["ls-files", "-z"], root).split("\0") if p}
+    tracked = _known_paths(root)
     named = validate_paths(entries, cwd, root, tracked)
     scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
     try:
