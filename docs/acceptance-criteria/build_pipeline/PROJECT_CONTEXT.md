@@ -3,7 +3,7 @@ title: Build-pipeline AC namespace conventions
 description: Accumulated conventions for the build-pipeline AC namespace — naming,
   ID numbering, and scope boundaries for BP-series authoring agents.
 created: '2026-07-21'
-last_updated: '2026-09-08'
+last_updated: '2026-12-14'
 type: tutorial
 status: active
 components:
@@ -60,6 +60,80 @@ When authoring near either of these, cite the other to keep the boundary clean.
 - BP-1000c (L1) — failure names the file and shows the difference (visibility).
 - BP-1000d (L1) — only scripts with a deployed counterpart are checked (scope
   clarity, no false alarms on source-only tooling).
+
+## BP-900 family — STATIC build-time guards vs. EMPIRICAL install proof
+
+Added 2026-08-18 (PO run, BP-900i); landed 2026-12-14. BP-900 now holds two
+structurally different kinds of L1. Do NOT decompose one into the other's
+territory:
+
+- **BP-900a … BP-900g — STATIC.** The build (or the merge gate) inspects
+  templates, registries and manifests and reasons about whether the deployed
+  tree WOULD be complete. Nothing is installed.
+- **BP-900h and BP-900i — EMPIRICAL.** CI actually performs an install and
+  inspects the resulting tree. These two are complementary axes of the same
+  harness and should SHARE the consumer-simulation CI job and the consumer
+  fixture (`unit_tests/portability/_bp900h4_layout_helpers.py`) rather than each
+  standing up their own:
+  - **BP-900h** — the CLEAN install: build into an empty project, IN PLACE;
+    prove it comes out whole (h-1) and idempotent (h-2) behind a blocking
+    required check (h-3). The tree never moves. h-4-i varies the layout
+    (package-directory name, worktree) but only for declaring files.
+  - **BP-900i** — PATH and LAYOUT independence: build into a FOREIGN project
+    (not this repo's self-hosted `leafcutter/` + `leafcutter-ai/` workspace),
+    then RELOCATE that project to a different absolute path and prove it still
+    works. Owns the guarantee and the harness, NOT any specific fix.
+
+Scope trap that this split exists to prevent: **BP-017** owns the specific fix
+("symlink shims record relative targets"). BP-900i must be decomposed so it
+would also catch the NEXT location-bound artifact, whatever form it takes — a
+child AC that only re-asserts BP-017's symlink behaviour has re-scoped the
+feature down to the bug that motivated it. BP-016/BP-017 both shipped and were
+found by a consumer precisely because every build test installed into this
+repo's own workspace layout, where an absolute path always resolves.
+
+Proof-shape rule for both branches (repo standing rule "Gate / Workflow ACs —
+Verify Behaviorally, Not by Grep"): the guarantee must be provable by running a
+real build and observing the result. Never by reading build source for the
+presence of a function call. Every child AC needs a negative control — a
+deliberately broken/location-bound install the check is SHOWN to fail on.
+
+### Authoring lessons from the BP-900i decomposition (BA, 2026-08-18)
+
+- **A doc_link's name is not evidence of coverage.** BP-900i was first pointed at
+  `unit_tests/portability/test_build_deployment.py` as its existing coverage;
+  the directory is called `portability`, but the file had no relocation step and
+  no link-target assertion. Grep a candidate anchor for the verbs of the axis
+  (`relocat`, `shutil.move`, `readlink`, ...) before citing it.
+- **Idempotency is never portability.** Byte-identity between two builds cannot
+  detect a machine-bound path: the path is the same in both runs, so it
+  compares equal.
+- **A fixture-reuse AC states the fixture's known gap, not just its name.**
+  Naming a fixture without saying what it cannot yet do sends the implementer to
+  a harness that cannot host the assertion. Put the AC that closes the gap in
+  `expects_from`.
+- **Force genericity with a second negative control of a different kind.** A
+  harness AC (BP-900i) stays distinct from the fix it was motivated by (BP-017)
+  only if its criterion needs two controls: one generated file, one link
+  (BP-900i-2). A check that goes red only on the link control has been narrowed
+  back to the bug.
+- **"No absolute path anywhere" is false as an invariant.** Interpreter and
+  system-tool references legitimately carry one, so that rule is permanently
+  red. Scope it to the build machine's own directories: project root, package
+  checkout, build temp dir, builder's home.
+- **Multi-step scenarios need an ordering proof.** The control must pass before
+  the step and fail after it (BP-900i-3: green while the original path exists,
+  red once it is removed; BP-900i-4: green on a same-machine move, red on the
+  clone). Without the pair, a step can be in the criterion and provably do
+  nothing.
+
+Open structural question raised with the user 2026-08-18, still unresolved on
+2026-12-14: BP-900's `child_limit_override` is now 9. Because BP-900h + BP-900i
+are empirical and BP-900a..g are static, a horizontal split (a new L0 adopting
+the two empirical L1s) is the clean fix. It was NOT done because moving L1s
+keeps their `BP-900x` IDs, so `check-ac-limits` would still count them under
+BP-900 without an ID rename cascade (see the ac-tree-split skill's Pattern A
+caveat).
 
 ## CI-quality concepts in this namespace — keep them DISTINCT (boundary map)
 

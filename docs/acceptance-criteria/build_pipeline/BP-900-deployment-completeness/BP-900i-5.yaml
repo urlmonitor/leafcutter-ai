@@ -1,0 +1,234 @@
+id: BP-900i-5
+components:
+  - build_pipeline
+title: "A location-bound install turns the same pull-request check red"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: approved
+priority: high
+work_status: not_started
+criteria: |
+  Given the consumer-simulation job BP-900h-1 introduced and BP-900h-3 registered
+    as a required check,
+  When a pull request is opened,
+  Then that same job also performs the foreign-layout install, the machine-path
+    read-back, the relocation and the vendored-clone checks, added as further
+    steps of the one existing job rather than as a second job and without
+    registering a second required check,
+  And the job reports a failing conclusion when any of those four checks names an
+    offending entry,
+  And the job carries nothing that lets it report success while one of those
+    checks has failed, and no condition that skips it on a pull request,
+  And the failure text names which of the four checks failed and every offending
+    entry it found, so the author can act without repeating the install locally,
+  And the enforcement is shown to go red end to end: a pull request whose install
+    is deliberately bound to the location it was built at produces a failing
+    conclusion on that job, and the same pull request with the binding removed
+    produces a passing one — so the enforcement is demonstrated on a real run and
+    not only in the job's definition.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+  - BP-900i-2
+  - BP-900i-3
+  - BP-900i-4
+doc_links:
+  - path: .github/workflows/ci.yml
+    relationship: modifies
+    status: exists
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build_pipeline/PROJECT_CONTEXT.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  reference_file_path: ".github/workflows/ci.yml"
+  n_location_rule: "1 job — the existing consumer-install-sim job only. The four checks are added as further steps of that job; zero new jobs and zero new required-check registrations. The steps invoke the same command lines the BP-900i-1..4 tests invoke through their subprocess entry points."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/portability/test_bp_900i_5.py -q"
+    - "python -m pytest unit_tests/portability/test_bp_900i_1.py unit_tests/portability/test_bp_900i_2.py unit_tests/portability/test_bp_900i_3.py unit_tests/portability/test_bp_900i_4.py -q"
+  config_schema_fragment:
+    type: object
+    description: "Shape of each step added to the consumer-install-sim job. It names the step and runs one command line, and it carries neither continue-on-error nor an if condition, the two job-definition features that let a job report success while a check failed or skip it on a pull request."
+    required:
+      - name
+      - run
+    properties:
+      name:
+        type: string
+        description: "Names which of the four checks the step runs, so a failing step identifies the check in the job's own log."
+      run:
+        type: string
+        description: "The check's command line, identical to the one the check's own test invokes, with no exit-status masking."
+    not:
+      anyOf:
+        - required:
+            - continue-on-error
+        - required:
+            - if
+  constraints:
+    - "BP-900h-3 IS STILL TODO ON MAIN, AND THIS AC CANNOT BE ACCEPTED BEFORE IT LANDS. The consumer-install-sim job runs today but is informational: it is not among main's required checks, and its ci.yml header says so. This AC extends the job and inherits its blocking behaviour from BP-900h-3; it must not register the job as required itself, and must not change the ruleset."
+    - "ONE JOB, EXTENDED. A second job would need a second required status check, which is a ruleset change needing an admin token. If the job becomes long, make the steps cheaper (one foreign build shared by the four checks, controls on copies), not a second job."
+    - "THE FOREIGN PROJECT MUST NOT LIVE IN THE JOB'S WORKSPACE DIRECTORY. On GitHub Actions the workspace path is /home/runner/work/leafcutter-ai/leafcutter-ai and carries the package name, which would defeat BP-900i-1's foreign-root precondition. Build the foreign project under the runner's temporary directory or another root that carries no workspace or package name, and give the relocation destination a different top-level directory."
+    - "NO EXIT MASKING ANYWHERE ON THE PATH. Besides continue-on-error and if conditions, a step's run text must not swallow a non-zero status (for example '|| true', 'set +e', a trailing 'exit 0'), and the job's pull_request trigger must stay free of path filters that could skip it."
+    - "THE FAILURE TEXT IS THE AUTHOR'S ONLY EVIDENCE. Each step's output names its check and every finding (entry plus recorded or looked-for path) in the shared finding record that BP-900i-1..4 emit, so the author can act without repeating the install locally."
+    - "THE REAL-RUN DEMONSTRATION IS SIGN-OFF EVIDENCE, NOT AN IN-SUITE TEST. The last clause requires a real pull-request run. Before work_status is set to done, record the two run ids (red with a deliberate location binding, green with it removed, same pull request) and run the _MANUAL test entry against them."
+delivers_to: null
+expects_from:
+  ac_id: BP-900h-3
+  contract: "A consumer-simulation job that is already a blocking required status check, with no soft-failure setting, into which these four checks are added as further steps."
+test_spec:
+  - name: test_bp_900i_5_the_four_checks_are_steps_of_the_one_consumer_simulation_job_with_nothing_that_masks_or_skips_them
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      Parse .github/workflows/ci.yml as YAML (never grep the text). Assert that the
+      consumer-install-sim job contains steps whose run commands are the command lines the
+      BP-900i-1..4 tests invoke, one for each of the four checks, and that no other job
+      invokes any of them. Assert that the set of job ids is the pre-change set, so no second
+      job was added. Assert that neither the job nor any of its steps carries continue-on-error
+      in any truthy or expression form, that none carries an if condition, that the
+      workflow's pull_request trigger has no paths or paths-ignore filter, and that no added
+      step's run text masks its exit status. This entry is the definition half, and entry 2
+      is the execution half that keeps it honest.
+  - name: test_bp_900i_5_replaying_the_jobs_own_steps_on_a_location_bound_install_yields_a_failing_conclusion
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      PRODUCTION ENTRY POINT. Extract the consumer-install-sim steps' run text from the parsed
+      ci.yml rather than retyping it, substitute only the workspace locations, and execute the
+      steps in order the way the runner does (bash with errexit, stop at the first non-zero
+      step, conclusion failure). The run happens against two copies of a foreign install laid
+      out as the job lays it out. Clean copy: every step exits 0 and the computed conclusion
+      is success. Copy with one deployed link rewritten to the absolute path of its target in
+      the build location, which is the binding the criterion names: the computed conclusion
+      is failure, and the failing step's output names its check and the link. Non-vacuity:
+      the number of steps executed is at least the number of added steps. Marker:
+      shared_layout_mutator.
+  - name: test_bp_900i_5_each_check_failing_alone_fails_the_job_and_its_text_names_that_check_and_every_offending_entry
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      Parametrised over the four checks, using each check's own negative control from
+      BP-900i-1..4: the conventional-name rewrite, the configuration file naming the project
+      root, the command bound to the original path, and the committed machine path outside
+      the project. Replay the job's steps as in entry 2 and assert that the computed conclusion
+      is failure and that the job output names the check that failed (by the check value of
+      its finding record) and every offending entry with its recorded or looked-for path.
+      Each parameter is a separate falsifier: a job that consumed only some of the four
+      verdicts fails the parameters it ignores. Marker: shared_layout_mutator.
+  - name: test_bp_900i_5_two_real_pull_request_runs_show_the_job_red_with_a_location_binding_and_green_without_it_MANUAL
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: >-
+      THE END-TO-END CLAUSE, on a real run, in the manual lane (the _MANUAL suffix is
+      deselected by default). Read two workflow run ids from BP_900I_5_RED_RUN_ID and
+      BP_900I_5_GREEN_RUN_ID and fail, rather than skip, when either is absent. Using the
+      GitHub REST API, assert that both runs were triggered by pull_request for the same pull
+      request number, that the consumer-install-sim job concluded failure in the red run and
+      success in the green run, and that the diff between the two head commits touches only
+      the deliberate location binding. The last assertion stops two unrelated runs from
+      standing in for the pair.
+test_rationale: |
+  This AC adds no inspection of its own; it is the enforcement point for the four that precede
+  it. The question its tests answer is therefore whether those verdicts are actually consumed
+  by the job's conclusion. CLAUDE.md's "Gate / Workflow ACs — Verify Behaviorally, Not by Grep"
+  applies in full: this repository has shipped a gate whose definition looked right and whose
+  body never ran.
+
+  Entry 1 parses the workflow into a data structure and asserts on fields, because a grep for
+  a script name is green on a step that carries continue-on-error. It is still only the
+  definition. Entry 2 is the in-suite execution: it takes the steps' own run text from ci.yml,
+  executes it the way the runner does, and shows the conclusion flip from success to failure
+  on one location-bound install. That is as close to "demonstrated on a real run" as the unit
+  layer can get.
+
+  Entry 3 is parametrised over the four checks because the criterion says "any of those four".
+  A job that wired three of them passes entry 2 when the planted binding happens to be caught
+  by one of the wired three. Only one falsifier per check exposes the unwired one.
+
+  Entry 4 is the real-run clause itself, and it cannot run in the normal suite: it needs two
+  real pull-request runs and network access. It is written as a _MANUAL test that fails without
+  its inputs rather than skipping, and it ties the pair together by pull request number and
+  head-commit diff, so two unrelated runs cannot stand in for it. The ruleset half of the
+  criterion ("without registering a second required check") lives outside this repository and
+  is covered only by entry 1's job-set assertion and the sign-off evidence.
+
+  Angles: criterion, reachability, failure, deployed, at the cap of four. deployed is charged
+  because entry 4 observes the job in the real CI environment. seam and real_artifact are not
+  charged because the record shape the steps print is owned and tested by BP-900i-1..4.
+  boundary is not charged because the four checks are an enumerated set, covered by entry 3's
+  parametrisation.
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: technical-enrichment
+  by: it-po
+  at: '2026-12-14'
+  note: >-
+    Added estimated_complexity, object-form it_requirements (the step-shape fragment and
+    six constraints, including the open BP-900h-3 dependency) and a four-entry
+    test_spec with test_rationale. The negative control is entry 2's location-bound
+    replay, parametrised per check in entry 3; the real pull-request pair is the
+    _MANUAL entry 4. criteria, title, depends_on, req_status, readiness and priority
+    untouched.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS
+
+  The consumer-simulation job created by BP-900h-1 and hardened by BP-900h-3, and
+  underneath it the checks BP-900i-1 through BP-900i-4 write on the consumer
+  fixture in unit_tests/portability/_bp900h4_layout_helpers.py. This AC adds no
+  new inspection of its own — it is the enforcement point for the four that
+  precede it.
+
+  STATE ON MAIN (re-checked 2026-12-14): BP-900h-1 is done, so the job exists.
+  BP-900h-3 is still todo and the consumer-simulation job is not among the
+  required checks of main's ruleset today. This AC therefore cannot be accepted
+  before BP-900h-3 lands; it keeps that dependency in expects_from rather than
+  taking over the registration.
+
+  ONE JOB, EXTENDED — SETTLED, NOT AN OPEN OPTION
+
+  A second CI job would need registering as a new required status check, which is
+  a repository ruleset change requiring an admin token. That friction is being
+  paid once, for BP-900h-3. Extending the job that is already required inherits
+  the blocking behaviour for free and keeps one consumer install per pull request
+  rather than two. If an implementer finds the job unworkably long, the answer is
+  to make the steps cheaper, not to open a second job.
+
+  WHY THE LAST CLAUSE IS PART OF THE CRITERION
+
+  BP-900h-3 already records why: this repository has shipped a gate whose
+  definition looked correct and whose body never executed, and CLAUDE.md carries
+  the standing rule "Gate / Workflow ACs — Verify Behaviorally, Not by Grep" as a
+  result. Asserting that the job definition contains the new steps proves only
+  that the text is present. The green-then-red pair on one deliberately
+  location-bound install is what proves the steps run and are consumed by the
+  job's conclusion.
+
+  Not owned here: making the check required. That is BP-900h-3's, and
+  re-registering is explicitly excluded above.
