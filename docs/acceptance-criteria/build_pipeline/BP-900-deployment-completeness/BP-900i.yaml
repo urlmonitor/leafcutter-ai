@@ -1,0 +1,140 @@
+id: BP-900i
+components:
+  - build_pipeline
+title: "Your install keeps working after your project moves"
+component: build-pipeline
+level: L1
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  What lands in your project belongs to your project, not to the machine that built it.
+
+  Install leafcutter into your own project and everything it puts there keeps
+  working wherever that project ends up — moved to another folder, cloned by a
+  colleague, checked out on a build server, or vendored into your repository.
+  Nothing carries a trace of the computer it was produced on. Every change to
+  the package is proven against an install performed the way an adopter
+  performs it — into a project that is not ours, which is then picked up and
+  put down somewhere else — so an install that only works where it was built
+  is something you hear about from our pull requests, never from your own
+  broken checkout.
+depends_on:
+  - BP-900
+doc_links:
+  - path: .github/workflows/ci.yml
+    relationship: implements
+    status: planned
+  - path: scripts/build.py
+    relationship: describes
+    status: exists
+  - path: scripts/build_helpers.py
+    relationship: describes
+    status: exists
+  - path: unit_tests/portability/test_build_deployment.py
+    relationship: describes
+    status: exists
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build_pipeline/PROJECT_CONTEXT.md
+    relationship: describes
+    status: exists
+documentation_triggers: []
+documentation_rationale: "Continuous verification harness — it surfaces only as a failing check on a pull request and introduces no user-facing capability, command, or interaction flow."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by:
+  - BP-900i-1
+  - BP-900i-2
+  - BP-900i-3
+  - BP-900i-4
+  - BP-900i-5
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  WHY THIS EXISTS (the blind spot, not the bug)
+
+  Two defects have now shipped where the build produced output that only worked
+  on the machine that produced it, and a consumer found both of them:
+  BP-016 (shim symlinks carrying absolute developer-machine paths were committed)
+  and BP-017 (the build GENERATED every shim with an absolute target;
+  BP-016 only stopped them being committed, which closes the problem for this
+  repo — where build output is untracked by design — and does nothing for a
+  consumer such as DIAGraph that vendors the output into their own repository).
+
+  Neither was caught because every existing build test installs into this
+  repository's own self-hosted workspace layout (a `leafcutter/` parent holding
+  the `leafcutter-ai/` package repo), where the output sits next to the package
+  and the tree is never moved. In that layout an absolute path always resolves,
+  so the defect is structurally invisible. This L1 owns closing that blind spot:
+  a continuously-run install that is foreign (a project that is not our
+  workspace) and relocated (picked up and put down at a different absolute
+  path), so location-bound output fails a pull request instead of a consumer.
+
+  SCOPE BOUNDARY — what this L1 does NOT own
+
+  - BP-017 owns the FIX ("symlink shims record targets relative to the link's
+    own location"). BP-900i owns the GUARANTEE and the HARNESS: we continuously
+    prove a consumer install survives relocation. Do not restate BP-017's
+    behaviour in any child of this L1; the relocation check must be written so
+    it would also catch the NEXT location-bound artifact, whatever form it
+    takes, not only symlink targets.
+  - BP-900h owns the CLEAN install: build into an empty project, in place, and
+    check it comes out whole and idempotent (BP-900h-1/-2) behind a blocking
+    check (BP-900h-3). BP-900h never moves the tree. BP-900i owns the
+    orthogonal axis — path and layout INDEPENDENCE. Reuse BP-900h's
+    consumer-simulation job and its blocking-check precedent rather than
+    standing up a competing one; the new value is the foreign layout and the
+    relocation step, not a second CI job.
+  - BP-900h-4-i owns the LAYOUT MATRIX for declaring files (package-directory
+    name, main checkout vs git worktree). It never moves a tree and only asks
+    whether declaring files resolve. BP-900i-1 widens the question to the whole
+    deployed tree; BP-900i-2..4 add the read-back, move and clone steps h-4-i
+    has no opinion on.
+  - BP-900a..BP-900g check deployment completeness STATICALLY inside the build.
+    BP-900i is empirical, like BP-900h.
+
+  MANDATORY PROOF SHAPE (for the BA and IT PO)
+
+  The guarantee must be provable by running a real build and observing the
+  resulting tree — never by reading build source for the presence of a function
+  call or a string. This repo's standing rule "Gate / Workflow ACs — Verify
+  Behaviorally, Not by Grep" (leafcutter-ai/CLAUDE.md) applies in full: a
+  grep-only test passes on dead code. Every child AC needs a negative control —
+  a deliberately location-bound install that the check is shown to FAIL on —
+  before it may be accepted as passing.
+
+  DECOMPOSITION (2026-08-18, BA — five L2 children, at the default cap of 5)
+
+  BP-900i-1 foreign layout · BP-900i-2 no machine path recorded anywhere ·
+  BP-900i-3 move + original path removed · BP-900i-4 committed, cloned fresh
+  elsewhere · BP-900i-5 the four checks extend the existing required
+  consumer-simulation job. Depth decision settled by the user: readings (a) move
+  and (b) original path gone live in BP-900i-3; reading (c) vendor-commit-clone
+  lives in BP-900i-4 and is the one that catches a COMMITTED absolute path.
+
+  CARRY-OVER CHECK (2026-12-14, against origin/main 511e1f8b4)
+
+  Authored 2026-08-18 on a branch that was never merged. Re-checked against main
+  before landing: no AC on main covers whole-tree layout equality, a machine-path
+  read-back, a move with the original path removed, or a commit-and-clone round
+  trip. Since authoring, BP-017 and BP-900h-1, h-4, h-4-i and h-6 are done, so the
+  consumer-install fixture the children extend now exists as
+  unit_tests/portability/_bp900h4_layout_helpers.py (real clone or real git
+  worktree, real build.py, output root located by find_output_root). BP-900h-2
+  and h-3 are still todo, so BP-900i-4 and BP-900i-5 keep their dependency on
+  them.

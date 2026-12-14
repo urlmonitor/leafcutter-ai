@@ -1,0 +1,97 @@
+id: BP-900i-5
+components:
+  - build_pipeline
+title: "A location-bound install turns the same pull-request check red"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  Given the consumer-simulation job BP-900h-1 introduced and BP-900h-3 registered
+    as a required check,
+  When a pull request is opened,
+  Then that same job also performs the foreign-layout install, the machine-path
+    read-back, the relocation and the vendored-clone checks, added as further
+    steps of the one existing job rather than as a second job and without
+    registering a second required check,
+  And the job reports a failing conclusion when any of those four checks names an
+    offending entry,
+  And the job carries nothing that lets it report success while one of those
+    checks has failed, and no condition that skips it on a pull request,
+  And the failure text names which of the four checks failed and every offending
+    entry it found, so the author can act without repeating the install locally,
+  And the enforcement is shown to go red end to end: a pull request whose install
+    is deliberately bound to the location it was built at produces a failing
+    conclusion on that job, and the same pull request with the binding removed
+    produces a passing one — so the enforcement is demonstrated on a real run and
+    not only in the job's definition.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+  - BP-900i-2
+  - BP-900i-3
+  - BP-900i-4
+doc_links:
+  - path: .github/workflows/ci.yml
+    relationship: modifies
+    status: exists
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build_pipeline/PROJECT_CONTEXT.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BP-900h-3
+  contract: "A consumer-simulation job that is already a blocking required status check, with no soft-failure setting, into which these four checks are added as further steps."
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS
+
+  The consumer-simulation job created by BP-900h-1 and hardened by BP-900h-3, and
+  underneath it the checks BP-900i-1 through BP-900i-4 write on the consumer
+  fixture in unit_tests/portability/_bp900h4_layout_helpers.py. This AC adds no
+  new inspection of its own — it is the enforcement point for the four that
+  precede it.
+
+  STATE ON MAIN (re-checked 2026-12-14): BP-900h-1 is done, so the job exists.
+  BP-900h-3 is still todo and the consumer-simulation job is not among the
+  required checks of main's ruleset today. This AC therefore cannot be accepted
+  before BP-900h-3 lands; it keeps that dependency in expects_from rather than
+  taking over the registration.
+
+  ONE JOB, EXTENDED — SETTLED, NOT AN OPEN OPTION
+
+  A second CI job would need registering as a new required status check, which is
+  a repository ruleset change requiring an admin token. That friction is being
+  paid once, for BP-900h-3. Extending the job that is already required inherits
+  the blocking behaviour for free and keeps one consumer install per pull request
+  rather than two. If an implementer finds the job unworkably long, the answer is
+  to make the steps cheaper, not to open a second job.
+
+  WHY THE LAST CLAUSE IS PART OF THE CRITERION
+
+  BP-900h-3 already records why: this repository has shipped a gate whose
+  definition looked correct and whose body never executed, and CLAUDE.md carries
+  the standing rule "Gate / Workflow ACs — Verify Behaviorally, Not by Grep" as a
+  result. Asserting that the job definition contains the new steps proves only
+  that the text is present. The green-then-red pair on one deliberately
+  location-bound install is what proves the steps run and are consumed by the
+  job's conclusion.
+
+  Not owned here: making the check required. That is BP-900h-3's, and
+  re-registering is explicitly excluded above.

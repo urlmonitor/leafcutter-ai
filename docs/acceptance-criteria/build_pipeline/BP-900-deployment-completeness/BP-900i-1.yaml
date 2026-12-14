@@ -1,0 +1,102 @@
+id: BP-900i-1
+components:
+  - build_pipeline
+title: "The install is proven in a project that looks nothing like ours"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  Given a scratch project root at a path that has no directory named after this
+    repository's own workspace anywhere in it, holding only a minimal
+    skills_config.json and one file of the consumer's own that the build does not
+    read,
+  And the package checked out beneath that project root in a directory whose name
+    is chosen by the consumer rather than the name this repository uses for its
+    own package checkout,
+  When the consumer install command is run from that project root, naming the
+    package checkout by the consumer's chosen name,
+  Then the build reports success and the deployed output root is created beneath
+    that project root,
+  And the set of entries in the deployed tree is the same set produced by an
+    install performed in this repository's own workspace layout, with nothing
+    absent and nothing extra,
+  And every entry in the deployed tree that names another file names one that
+    exists beneath that same project root,
+  And the check is shown to go red on a negative control: the same install with
+    one deployed entry rewritten to name the package checkout by this
+    repository's own conventional directory name is reported as a failure that
+    names that entry and the name it depends on.
+depends_on:
+  - BP-900i
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: unit_tests/portability/test_build_deployment.py
+    relationship: describes
+    status: exists
+  - path: scripts/build.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build_pipeline/PROJECT_CONTEXT.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "A built consumer project at a known absolute path, installed under consumer-chosen directory names, that BP-900i-2, BP-900i-3 and BP-900i-4 inspect, relocate and vendor."
+expects_from:
+  ac_id: BP-900h-1
+  contract: "The consumer-simulation install harness — an empty scratch project holding only skills_config.json, with the package checked out beneath it and build.py run against it."
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  unit_tests/portability/_bp900h4_layout_helpers.py, built for BP-900h-4 and
+  BP-900h-4-i: make_package_checkout (a real git clone or a real git worktree,
+  never a copied directory), build_consumer_install (the real build.py, in the
+  CI invocation shape) and find_output_root. The package-directory name and the
+  deployed parent are already inputs there, so this AC passes a consumer-chosen
+  name and a foreign project root rather than standing up a second consumer
+  harness. When authored (2026-08-18) the only fixture was
+  test_build_deployment.py :: TestConsumerIntegration, which builds a single
+  phase; BP-900h-1 has since delivered the end-to-end install, which is why it
+  stays in expects_from.
+
+  The "same set as our own workspace layout" comparison should read the
+  reference side from the shared_reference_layout fixture rather than paying for
+  a second build (CLAUDE.md, "Tests must not spawn their own build.py"). The
+  foreign install itself is necessarily a build of its own.
+
+  WHY THIS IS A SEPARATE BEHAVIOUR FROM BP-900h-1 AND BP-900h-4-i
+
+  BP-900h-1 installs into an EMPTY project and asks whether the tree comes out
+  whole. It still installs into a directory topology that mirrors ours. BP-900h-4-i
+  varies the package-directory name, but only asks whether declaring files
+  resolve. This AC varies the layout itself — arbitrary project-root path,
+  consumer-chosen package directory name, a foreign file already present — and
+  asks whether the WHOLE result is unchanged and every reference in it resolves
+  inside the project. The blind spot recorded on BP-900i is precisely that every
+  build test to date used our own workspace layout, in which a dependence on our
+  names or our paths is invisible.
+
+  Deliberately NOT scoped here: how any particular artifact records a path. That
+  is BP-900i-2's axis, and the specific symlink fix is BP-017's. This AC asserts
+  only that the layout the install lands in makes no difference to what it
+  produces.

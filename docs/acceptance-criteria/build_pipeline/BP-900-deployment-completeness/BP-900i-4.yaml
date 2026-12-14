@@ -1,0 +1,93 @@
+id: BP-900i-4
+components:
+  - build_pipeline
+title: "Vendor the install into your repository and a fresh clone works"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  Given a completed consumer install in a foreign project root as established by
+    BP-900i-1,
+  And the consumer keeps that project in a git repository of their own and has
+    committed the deployed output into it, the way an adopter who vendors the
+    output does,
+  When that repository is cloned into a different absolute path sharing no parent
+    directory with the original beyond the filesystem root,
+  And the original project directory is removed before the clone is inspected,
+  Then the clone contains every file and every link the install produced, none
+    reduced to an unreadable placeholder by the commit-and-clone round trip,
+  And every link in the clone resolves to a file or directory inside the clone,
+  And each command the install placed in the project is executed from the clone
+    and completes without reporting a file it cannot find, with no rebuild
+    performed first,
+  And the report names every entry that did not survive the round trip — an
+    unresolved link, or a committed file naming a path that does not exist in the
+    clone — together with the recorded path,
+  And the check is shown to go red on a negative control: a repository in which
+    one committed entry records the absolute path of the machine that produced it
+    is reported as a failure naming that entry after the clone,
+  And that same negative control is shown to be reported as passing by a check
+    that only moves the project on the original machine, so the clone is proven
+    to be the step that catches a committed machine path.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+  - BP-900i-3
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-016-ci-fresh-clone-test-dependencies.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BP-900i-3
+  contract: "A relocation procedure and a self-contained consumer project, extended here with a scratch git repository holding the committed deployed output."
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  The foreign-layout install BP-900i-1 builds on
+  unit_tests/portability/_bp900h4_layout_helpers.py, plus the scratch git
+  repository BP-900h-2 is specified to stand up to measure idempotency with git
+  status. BP-900h-2 is still todo on main; if it lands first, reuse its
+  repository and add the clone. If this AC is built first, build the scratch
+  repository so BP-900h-2 can reuse it. Either way, do not create a third
+  scratch-repository helper.
+
+  WHY THIS READING WAS CHOSEN OVER A PLAIN MOVE
+
+  This is the scenario that actually reached a customer: a consumer such as
+  DIAGraph vendors our build output into their own repository, and a colleague
+  clones it somewhere else entirely. It is the only reading that exposes a
+  COMMITTED machine path, because git stores a link as the text of its target and
+  faithfully reproduces that text in every clone. A harness that stopped at
+  moving the tree on one machine would have caught BP-017's class and missed
+  BP-016's; this AC and BP-900i-3 together catch both, which is why both exist.
+
+  The idempotency exclusions BP-900h-2 established for the scratch repository
+  (compiled bytecode caches are not committed) apply here too — an entry excluded
+  from the commit is outside this criterion, and the report should say so rather
+  than treat it as missing from the clone.
+
+  Deliberately NOT scoped here: whether the consumer SHOULD vendor the output.
+  That is a decision the adopter makes; this AC only guarantees the outcome is
+  survivable when they do.

@@ -1,0 +1,93 @@
+id: BP-900i-2
+components:
+  - build_pipeline
+title: "Nothing the install leaves behind names the machine that built it"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  Given a completed consumer install in a foreign project root as established by
+    BP-900i-1,
+  When every entry the install produced is read back — the recorded target of
+    each link, and the text of every generated file whatever its kind:
+    configuration, manifest, hook, launcher, or generated document,
+  Then no entry contains the absolute path of the project root, of the package
+    checkout, of the temporary directory the build used, or of the home
+    directory of the account that ran the build,
+  And an entry that names another file names it by a path read from the entry's
+    own location or from the project root, so the same text would be produced by
+    an install of the same inputs performed at any other absolute path,
+  And the report names every offending entry together with the exact recorded
+    text that carries the machine path, so the offender is identifiable without
+    repeating the install,
+  And two negative controls are each shown to make the check go red, so the check
+    is proven not to be limited to one artifact kind: one where a generated
+    configuration file is rewritten to name the project root by its absolute
+    path, and one where a link's recorded target is replaced by the absolute path
+    of the file it points at,
+  And a path that belongs to the operating system rather than to the build — an
+    interpreter or system tool referenced by its installed location — is not
+    reported, so the check does not go red on every install.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-004-consolidated-output-root.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BP-900i-1
+  contract: "A completed install in a foreign project root, together with the absolute paths of the project root, the package checkout and the build's temporary directory, so they can be searched for in the deployed tree."
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  The foreign-layout install BP-900i-1 builds on
+  unit_tests/portability/_bp900h4_layout_helpers.py, reused here to obtain a
+  built tree and the absolute paths to search it for. This AC adds the whole-tree
+  read-back that no test on main contains: the existing consumer tests assert
+  completeness, byte-identity between two builds, or declaring-file resolution,
+  and none of those can detect a path that is stable across both runs.
+
+  WHY THIS IS NOT BP-017 RESTATED
+
+  BP-017 fixes one artifact kind — it specifies how symlink shims must record
+  their targets. This AC never mentions how any artifact is produced. It reads
+  the finished tree and asks a question that has the same answer for an artifact
+  kind that does not exist yet: does anything here name the machine it was built
+  on? The two negative controls exist to enforce that scope — a check that goes
+  red only on the link control has been narrowed back down to BP-017 and does not
+  satisfy this criterion.
+
+  WHY THIS IS KEPT SEPARATE FROM THE RELOCATION CHECKS (BP-900i-3, BP-900i-4)
+
+  A path recorded absolutely still resolves while the build machine is intact, so
+  a tree can pass a move-and-run check while carrying the exact defect that
+  reached the consumer. This AC catches the recorded path directly; the other two
+  catch breakage the reading of text cannot see. Both directions are needed —
+  neither subsumes the other.
+
+  The last clause (operating-system paths are not reported) is a real constraint,
+  not a hedge: interpreter references make a blanket "no absolute path anywhere"
+  rule permanently red, and a check that is always red is turned off.

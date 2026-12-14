@@ -1,0 +1,92 @@
+id: BP-900i-3
+components:
+  - build_pipeline
+title: "Move the project and the install still stands up"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: draft
+priority: high
+work_status: not_started
+criteria: |
+  Given a completed consumer install in a foreign project root as established by
+    BP-900i-1,
+  When the whole project directory — the deployed output together with the
+    package checkout beneath it — is moved to a different absolute path that
+    shares no parent directory with the original beyond the filesystem root,
+  And nothing remains at the original path,
+  Then every link in the moved project resolves to a file or directory that
+    exists inside the moved project, with none left dangling and none reaching
+    outside it,
+  And each command the install placed in the project is executed from the moved
+    project and completes without reporting a file it cannot find,
+  And the report names every entry that failed to resolve together with the path
+    it was looking for,
+  And the check is shown to go red on a negative control: the same install with
+    one entry deliberately bound to the original absolute path is reported as a
+    failure naming that entry after the move,
+  And that same negative control is shown to be reported as passing while the
+    original path still exists and is only reported as failing once the original
+    path is removed, so removing the original path is proven to be the step that
+    exposes the defect rather than an unused precaution.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: scripts/build.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-004-consolidated-output-root.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "A relocated, still-functioning consumer project and the relocation procedure BP-900i-4 reuses before committing and cloning the deployed output."
+expects_from:
+  ac_id: BP-900i-1
+  contract: "A completed install in a foreign project root, self-contained enough to be moved as one directory."
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  The foreign-layout install BP-900i-1 builds on
+  unit_tests/portability/_bp900h4_layout_helpers.py. This AC adds the step no
+  consumer test on main contains — the project is picked up and put down
+  somewhere else before anything is asserted. BP-017's criteria include one
+  moved-tree clause, scoped to symlink shims resolving; this AC is the generic
+  form (every link, every installed command, original path removed) and must not
+  be satisfied by BP-017's test alone.
+
+  DEPTH — THIS AC IS THE INNER TWO STEPS, NOT THE WHOLE GUARANTEE
+
+  The user settled the depth question in three readings. This AC owns (a) move to
+  a different absolute path on the same machine and (b) additionally ensure the
+  original path no longer exists. Reading (c) — the consumer commits the output
+  and someone else clones it fresh — is BP-900i-4, and it is the reading that
+  reached a real consumer. Both are kept because they fail on different defects:
+  (a)+(b) catches an install that breaks the moment its birthplace is gone;
+  (c) catches an absolute path that is committed and travels to another checkout.
+
+  The final clause is deliberate. An assertion that has never been shown to go
+  red is not evidence, and a relocation check that would also pass with the
+  original path intact has not proven that step (b) is doing anything. Requiring
+  the negative control to be observed green-then-red across exactly that one
+  change is what makes the ordering load-bearing rather than decorative.
+
+  Executing the installed commands, and not only reading links, is the part that
+  makes this behavioural: a link may resolve while the thing it points at is
+  unusable at the new location.

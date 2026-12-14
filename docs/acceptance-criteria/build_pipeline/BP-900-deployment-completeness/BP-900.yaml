@@ -26,10 +26,13 @@ expects_from: null
 origin_agent: BrainCandy
 created: 2026-06-11
 created_by_ticket: null
-amended_by: []
+amended_by:
+  - reason: "child_limit_override raised 8 -> 9 to admit BP-900i (a consumer install proven to survive relocation). BP-900h owns the clean-install-in-place axis and was the only sibling this could have nested under, but its scope is a tree that never moves; path/layout independence is an orthogonal guarantee that needs a feature-level statement of its own. Temporary — see the horizontal-split question raised with the user on 2026-08-18: BP-900h and BP-900i are both EMPIRICAL install verification and may belong under a new L0, separate from the static build-time guards BP-900a..BP-900g."
+    by: product-owner
+    at: 2026-08-18
 superseded_by: null
-covered_by: [BP-900a, BP-900b, BP-900c, BP-900d, BP-900e, BP-900f, BP-900g, BP-900h]
-child_limit_override: 8
+covered_by: [BP-900a, BP-900b, BP-900c, BP-900d, BP-900e, BP-900f, BP-900g, BP-900h, BP-900i]
+child_limit_override: 9
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
