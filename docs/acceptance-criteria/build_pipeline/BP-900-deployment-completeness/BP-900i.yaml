@@ -6,7 +6,7 @@ component: build-pipeline
 level: L1
 status: active
 req_status: draft
-readiness: draft
+readiness: approved
 priority: high
 work_status: not_started
 criteria: |
@@ -54,7 +54,10 @@ expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-18
 created_by_ticket: null
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
 superseded_by: null
 covered_by:
   - BP-900i-1

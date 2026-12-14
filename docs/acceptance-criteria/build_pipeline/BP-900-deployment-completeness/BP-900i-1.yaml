@@ -6,7 +6,7 @@ component: build-pipeline
 level: L2
 status: active
 req_status: draft
-readiness: draft
+readiness: approved
 priority: high
 work_status: not_started
 criteria: |
@@ -49,17 +49,175 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+it_requirements:
+  reference_file_path: "scripts/ci/check_consumer_install.py"
+  n_location_rule: "1 — one foreign-layout inspection, reachable from the consumer-simulation job's single invocable entry point (this file, or a sibling module it calls). The reference entry set must come from a real install of our own layout, never from a hand-written list of expected entries."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/portability/test_bp_900i_1.py -q"
+    - "python -m pytest unit_tests/portability/test_bp_900h_4.py unit_tests/portability/test_bp_900h_4_i.py -q"
+    - "ruff check scripts/ci unit_tests/portability"
+  config_schema_fragment:
+    type: object
+    description: "One finding of the foreign-layout check. The four relocation-harness checks (BP-900i-1..4) share the core fields check, entry, recorded and reason, so BP-900i-5 can name which check failed and every offending entry from one record shape."
+    required:
+      - check
+      - entry
+      - recorded
+      - depends_on_name
+      - reason
+    properties:
+      check:
+        const: foreign_layout
+      entry:
+        type: string
+        description: "The offending entry, as a path relative to the foreign project root."
+      recorded:
+        type: string
+        description: "The exact text the entry records: a link's target as read without following it, or the reference text taken from a generated file."
+      depends_on_name:
+        type:
+          - string
+          - "null"
+        description: "The directory name the reference depends on (for the negative control, the conventional package-checkout name), or null when the reference fails for another reason. Required by the criterion's 'names that entry and the name it depends on'."
+      reason:
+        type: string
+        enum:
+          - absent_from_foreign_install
+          - extra_in_foreign_install
+          - reference_does_not_exist
+          - reference_resolves_outside_project_root
+  constraints:
+    - "THE FOREIGN ROOT IS DEFINED BY AN ABSENCE, AND THE ABSENCE IS ASSERTED. No component of the scratch project root's absolute path may contain the workspace name or the package's conventional checkout name. Neither pytest's scratch base directory nor CI's own workspace path can be assumed clean: on GitHub Actions the workspace path is /home/runner/work/leafcutter-ai/leafcutter-ai, which carries the package name twice. Assert the property as a fixture precondition; in CI the foreign project must live outside the job's workspace directory."
+    - "REUSE THE EXISTING FIXTURE, DO NOT STAND UP A SECOND ONE. The package checkout comes from unit_tests/portability/_bp900h4_layout_helpers.py as a real git clone (not a copied directory, and not a git worktree: a worktree's .git file records an absolute path of git's own, which would make BP-900i-3's move fail for a reason outside the install). The consumer-chosen directory name and the project root are inputs to that fixture already."
+    - "ONE FOREIGN BUILD PER TEST SESSION. The foreign install is necessarily a private build (CLAUDE.md, 'Tests must not spawn their own build.py'). Build it once, in a session-scoped fixture that BP-900i-2, -3 and -4 reuse read-only, and run every negative control on a copy made with links preserved as links. Tests that build or copy a foreign install carry the shared_layout_mutator marker so the run counts them as declared, not undeclared."
+    - "THE REFERENCE SIDE COMES FROM shared_reference_layout ONLY WHEN THE INPUTS MATCH. Read our-own-layout's entry set from the shared reference layout rather than paying for a second build, but only after asserting that the reference was built with the conventional package-checkout name and from the same minimal skills_config.json. Comparing installs built from different configurations compares unlike inputs and goes red or green for the wrong reason; if the inputs differ, build the reference privately and say so in the test."
+    - "REUSE THE EXISTING REFERENCE-RESOLUTION MACHINERY. The consumer-simulation entry point already reuses the BP-900b-1 / BP-900c-1 reference resolution against the deployed output. Extend that to answer 'does every named file exist beneath this project root'; do not write a third reference extractor."
+    - "CONTAINMENT IS JUDGED ON THE RESOLVED PATH, NOT ON EXISTENCE. A reference that resolves to an existing file outside the project root fails the criterion. An existence test passes it, so the check must compare the resolved real path against the project root."
+    - "Compare the entry sets immediately after the build, before any installed command runs, so bytecode caches cannot appear on one side only. Any exclusion must be a named list printed in the report, never a silent filter."
+    - "The report must be readable without repeating the install: every finding names the entry and, where the criterion asks for it, the name it depends on; absent and extra entries are listed separately."
 delivers_to:
   agent: python-coder
   contract: "A built consumer project at a known absolute path, installed under consumer-chosen directory names, that BP-900i-2, BP-900i-3 and BP-900i-4 inspect, relocate and vendor."
 expects_from:
   ac_id: BP-900h-1
   contract: "The consumer-simulation install harness — an empty scratch project holding only skills_config.json, with the package checked out beneath it and build.py run against it."
+test_spec:
+  - name: test_bp_900i_1_a_foreign_layout_install_succeeds_and_deploys_exactly_the_entry_set_of_our_own_layout
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      Build the real build.py through _bp900h4_layout_helpers (make_package_checkout as a
+      real git clone, build_consumer_install, find_output_root) into a scratch project root
+      holding only a minimal skills_config.json and one consumer-owned file, with the package
+      checked out under a directory name generated inside the test. Fixture preconditions,
+      asserted rather than assumed: no component of the project root's absolute path contains
+      'leafcutter', and the generated checkout name differs from 'leafcutter-ai'. Assert the
+      build exits 0 and find_output_root returns a directory beneath the project root. Then
+      compare the set of relative entry paths under that output root (files, directories and
+      links, links not followed) with the same set under the shared_reference_layout output
+      root, and assert equality; on failure print the absent and the extra entries as two
+      separate lists. Non-vacuity: both sets are non-empty, and the reference layout is
+      asserted to use the conventional checkout name and the same skills_config.json, so the
+      comparison cannot be foreign against foreign or config against config. Marker:
+      shared_layout_reader, because the reference side is read from the shared layout; the
+      foreign side is a helper-built private install that the marker does not route.
+  - name: test_bp_900i_1_every_entry_that_names_another_file_resolves_beneath_the_foreign_project_root
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: >-
+      Against the session's foreign install, read without modifying it: for every link
+      (target read with readlink, resolved from the link's own directory) and every file
+      reference the reference-resolution machinery extracts from generated files, assert the
+      referenced path exists and that its real path lies beneath the project root.
+      Non-vacuity: the number of name-bearing entries inspected is greater than zero and
+      includes at least one link and at least one reference taken from a generated file.
+      Containment control, on a copy: rewrite one link to a target that climbs out of the
+      project root to a decoy file planted in the project root's parent directory, so the
+      target exists, and assert the check reports that entry with reason
+      reference_resolves_outside_project_root. An existence-only check passes the decoy, and
+      that is the implementation this entry rules out. Marker: shared_layout_mutator (the
+      decoy run mutates a private copy).
+  - name: test_bp_900i_1_an_entry_rewritten_to_name_the_conventional_package_directory_is_reported_with_the_entry_and_that_name
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      THE NEGATIVE CONTROL THE CRITERION DEMANDS. Three runs of the check's own subprocess
+      entry point against one private copy of the foreign install: (1) unmodified copy:
+      exit 0 and no findings; (2) rewrite exactly one deployed link so that its target names
+      the package checkout by 'leafcutter-ai' instead of the consumer-chosen name (if no link
+      passes through the checkout, point it at the corresponding file under 'leafcutter-ai/'),
+      re-run, and assert a non-zero exit and a finding whose entry is that link's path
+      relative to the project root and whose depends_on_name is the literal 'leafcutter-ai';
+      (3) restore the original target and re-run: exit 0 again. Run 3 attributes the red in
+      run 2 to the rewrite rather than to a copy that was already broken. A check that stays
+      green on run 2 is exactly the blind spot BP-900i records. Marker: shared_layout_mutator.
+  - name: test_bp_900i_1_the_check_runs_from_the_consumer_named_checkout_as_a_subprocess_and_its_verdict_propagates
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      PRODUCTION ENTRY POINT. Invoke the foreign-layout check the way the CI job will: as a
+      subprocess running the script from the consumer-named package checkout inside the
+      foreign project (never the source tree running pytest, and never by import), with the
+      foreign project root as working directory and PYTHONPATH unset. Assert exit 0 on the
+      clean install and a non-zero exit, with the finding printed, on the run-2 copy from the
+      negative-control entry. The check itself is part of the install under test, so it must
+      be shown to work when its own checkout carries a name other than 'leafcutter-ai'.
+      Marker: shared_layout_mutator.
+test_rationale: |
+  The layout is the subject of this AC, so the fixture's preconditions carry more weight than
+  the assertion text. Every build test before this one installed into our own workspace
+  layout, and in that layout a dependence on our directory names resolves anyway. Entry 1
+  therefore asserts the absence of our names in the project root's path as a precondition.
+  pytest's scratch base and CI's workspace path can both carry the name, and a fixture that
+  inherited it would be green on the exact defect.
+
+  Entry 3 is the load-bearing entry. It is written as three runs, not one red assertion,
+  because a two-run rewrite-and-fail pair cannot tell a working check from a copy that had
+  already broken. The restore-and-pass third run attributes the red to the rewrite. It also
+  asserts the reported name, not only the exit code: a check that fails for an unrelated
+  reason has the same exit code as one that found the name dependence.
+
+  Entry 2's decoy closes the cheapest wrong implementation. A check that asks only whether a
+  referenced file exists passes a reference that climbs out of the project to an existing
+  file. The criterion says "beneath that same project root", so containment has to be judged
+  on the resolved real path, and only a decoy that exists outside the root can show it is.
+
+  Entry 1 reads the reference side from shared_reference_layout to avoid a second build, and
+  asserts that the reference used the conventional name and the same configuration. Without
+  that assertion the set comparison could compare two foreign layouts, or two different
+  configurations, and pass or fail for reasons unrelated to layout.
+
+  Angles: criterion, deployed, failure, reachability, at the cap of four. seam is not charged
+  because there is no producer-consumer signature here; real_artifact belongs to BP-900i-2's
+  read-back of recorded bytes; boundary is not charged because the criterion names no range
+  or limit.
 origin_agent: BrainCandy
 created: 2026-08-18
 created_by_ticket: null
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: technical-enrichment
+  by: it-po
+  at: '2026-12-14'
+  note: >-
+    Added estimated_complexity, object-form it_requirements (the shared finding record
+    and eight constraints) and a four-entry test_spec with test_rationale, so the
+    approved code AC carries a test contract. The negative control is entry 3,
+    written as a green-red-green run. criteria, title, depends_on, req_status,
+    readiness and priority untouched.
 superseded_by: null
 covered_by: []
 implemented_by: []

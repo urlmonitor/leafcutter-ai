@@ -6,7 +6,7 @@ component: build-pipeline
 level: L2
 status: active
 req_status: draft
-readiness: draft
+readiness: approved
 priority: high
 work_status: not_started
 criteria: |
@@ -44,17 +44,164 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+it_requirements:
+  reference_file_path: "scripts/ci/check_consumer_install.py"
+  n_location_rule: "1 — one relocation check (link resolution plus execution of the installed commands) over a moved project, reachable from the consumer-simulation job's single invocable entry point (this file, or a sibling module it calls). The command inventory is derived from the install, never hand-written."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/portability/test_bp_900i_3.py -q"
+    - "ruff check scripts/ci unit_tests/portability"
+  config_schema_fragment:
+    type: object
+    description: "One finding of the relocation check. Shares the core fields check, entry, recorded and reason with the other relocation-harness checks so BP-900i-5 can report all four from one record shape."
+    required:
+      - check
+      - entry
+      - kind
+      - looked_for
+      - reason
+    properties:
+      check:
+        const: relocation
+      entry:
+        type: string
+        description: "The entry that failed, as a path relative to the moved project root."
+      kind:
+        type: string
+        enum:
+          - link
+          - command
+      recorded:
+        type:
+          - string
+          - "null"
+        description: "The link target as read without following it; null for a command."
+      looked_for:
+        type: string
+        description: "The path the entry was looking for: a link's resolved target, or the missing file a command reported. Required by the criterion's 'together with the path it was looking for'."
+      reason:
+        type: string
+        enum:
+          - link_dangles
+          - link_resolves_outside_moved_project
+          - command_reports_missing_file
+          - command_timed_out
+  constraints:
+    - "THE TWO LOCATIONS SHARE ONLY THE FILESYSTEM ROOT, AND THAT IS ASSERTED. pytest's scratch directories all sit under one base directory, so two of them share a parent. Put the original and the destination under different top-level directories (for example the scratch base and a second writable top-level location such as /var/tmp, or the runner's temporary directory in CI) and assert that their common path is '/'. Each location is a fresh unique directory removed after the test, never a fixed path."
+    - "A MOVE ACROSS FILESYSTEMS IS A COPY. When the two top-level directories are on different filesystems, a move becomes copy-and-delete. Links must survive it as links, and the test asserts that at least one entry in the destination is still a link."
+    - "NO REBUILD, AND NO MOVE OF THE SHARED INSTALL. Copy the session's foreign install from BP-900i-1 (links preserved) to a test-owned original location, then move that. The shared install is never moved or modified."
+    - "THE COMMAND INVENTORY IS DERIVED AND NON-EMPTY. 'Each command the install placed in the project' means the set the install itself declares or marks executable (registered hooks, shims, launchers), derived at test time. A hand-written list is the defect class this program exists against, and an empty derived list makes 'every command ran' vacuously true."
+    - "MISSING-FILE DETECTION IS THE CHECK'S CLAIM, NOT ITS EXIT CODE. A command may exit non-zero on an inert invocation for reasons unrelated to location. The criterion is 'completes without reporting a file it cannot find', so the check must classify a missing-file report (shell 'not found' status, a missing module, a missing file, an unopenable script) separately from other failures. Each invocation has a timeout, a timeout is its own outcome, and no invocation may write outside the scratch tree."
+    - "THE ORDERING CONTROL MUST BE A COMMAND BINDING, NOT A LINK. A link to the original absolute path reaches outside the moved project, so the 'none reaching outside it' clause reports it while the original still exists, and the green-then-red ordering cannot be shown with it. The control is an installed command whose text names a file by its absolute path under the original location: it runs while the original exists and reports a missing file once it is gone."
+    - "Run every command with HOME and the temporary-directory variables pointed at test-owned directories and PYTHONPATH unset, so a command cannot succeed by finding the package source that the test runner uses."
 delivers_to:
   agent: python-coder
   contract: "A relocated, still-functioning consumer project and the relocation procedure BP-900i-4 reuses before committing and cloning the deployed output."
 expects_from:
   ac_id: BP-900i-1
   contract: "A completed install in a foreign project root, self-contained enough to be moved as one directory."
+test_spec:
+  - name: test_bp_900i_3_after_the_project_is_moved_and_the_original_removed_every_link_resolves_inside_it
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      Copy the session's foreign install (links preserved) to a test-owned original location
+      O, move O to a destination D under a different top-level directory, and assert as
+      preconditions that the common path of O and D is '/', that O no longer exists, and that
+      at least one entry in D is still a link. Run the relocation check's subprocess entry
+      point on D and assert exit 0 and no findings. Independently, walk D without following
+      links and assert that every link's real path exists and lies beneath D. Non-vacuity: the
+      number of links inspected is greater than zero. Marker: shared_layout_mutator.
+  - name: test_bp_900i_3_every_command_the_install_placed_runs_from_the_moved_project_without_reporting_a_missing_file
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: >-
+      In the moved project D from entry 1, derive the command inventory from the install
+      (registered hooks, shims and launchers), assert that it is non-empty and contains at
+      least one entry of each kind the install declares, then execute each command from D with
+      HOME and TMPDIR pointed at test-owned directories, PYTHONPATH unset and a timeout. Assert
+      that none reports a file it cannot find: no shell 'not found' status, no missing-module
+      error, no missing-file error, no unopenable script. A link can resolve while the thing it
+      points at is unusable at the new location, so this entry executes the commands and does
+      not only read links. Marker: shared_layout_mutator.
+  - name: test_bp_900i_3_a_command_bound_to_the_original_path_passes_while_the_original_exists_and_fails_only_once_it_is_removed
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      THE NEGATIVE CONTROL AND THE ORDERING PROOF. On a copy at O, rewrite one installed
+      command so that its text names a file it needs by that file's absolute path under O. A
+      command binding is used on purpose: a link to O would be reported as reaching outside
+      the moved project even while O exists. Four observations through the subprocess entry
+      point: (1) copy O to D with O left intact and run the check on D: exit 0 and no finding
+      for the control; (2) remove O and re-run on D: non-zero exit and a finding whose entry
+      is the control's path relative to D, whose kind is command and whose looked_for is the
+      absolute path under O; (3) recreate O from a pristine copy and re-run: exit 0 again;
+      (4) assert that the only change between (1) and (2) was the removal of O. Observation 3
+      attributes the red in (2) to the removal, which proves that removing the original is
+      the step that exposes the defect. Marker: shared_layout_mutator.
+  - name: test_bp_900i_3_the_relocation_check_runs_through_its_cli_entry_point_and_names_every_unresolved_entry
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      PRODUCTION ENTRY POINT. Invoke the relocation check as a subprocess from the package
+      checkout inside the moved project, with D as working directory and PYTHONPATH unset,
+      never by import. On one moved copy, plant two independent faults at once: one link made
+      to dangle, and the command control from entry 3 with O removed. Assert a non-zero exit
+      and exactly two findings, each naming its entry and the path it was looking for, so the
+      report lists every failing entry rather than the first. Marker: shared_layout_mutator.
+test_rationale: |
+  This AC adds the step no consumer test on main contains: the project is picked up and put
+  down somewhere else before anything is asserted. The fixture's preconditions therefore matter
+  as much as the assertions. The two locations must share only the filesystem root (pytest's
+  scratch directories share a base), the original must be gone, and links must survive the move
+  as links. A test that moved within one scratch base, or let a cross-filesystem move flatten
+  links, would be green for reasons that have nothing to do with the install.
+
+  Entry 3 is the load-bearing entry, and the criterion's last clause is what it exists for. A
+  relocation check that would pass with the original intact has not shown that removing it does
+  anything. The control is observed green with the original present, red once it is removed,
+  and green again when it is restored. The restore attributes the red to the removal and to
+  nothing else. The control is a command binding rather than a link because of the criterion's
+  own containment clause: a link to the original path reaches outside the moved project and
+  would be red while the original still exists, so it could never show the green half.
+
+  Entry 2 is the behavioural half. Reading links proves only that names resolve. Executing the
+  installed commands from the new location proves that what they point at still works there.
+  The command inventory is derived from the install and asserted non-empty, because an empty
+  inventory makes "every command ran" vacuously true. The assertion is on missing-file reports,
+  not on exit code: the criterion says "without reporting a file it cannot find", and an inert
+  invocation may exit non-zero for unrelated reasons.
+
+  Angles: criterion, deployed, failure, reachability, at the cap of four. seam and
+  real_artifact are not charged because the subject is a directory tree, not a serialized
+  artifact crossing a signature (the recorded bytes are BP-900i-2's). boundary is not charged
+  because the criterion names no range or limit.
 origin_agent: BrainCandy
 created: 2026-08-18
 created_by_ticket: null
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: technical-enrichment
+  by: it-po
+  at: '2026-12-14'
+  note: >-
+    Added estimated_complexity, object-form it_requirements (the finding record with
+    looked_for and seven constraints) and a four-entry test_spec with test_rationale.
+    The negative control is entry 3, a command bound to the original path observed
+    green with the original present, red once it is removed and green on restore.
+    criteria, title, depends_on, req_status, readiness and priority untouched.
 superseded_by: null
 covered_by: []
 implemented_by: []
