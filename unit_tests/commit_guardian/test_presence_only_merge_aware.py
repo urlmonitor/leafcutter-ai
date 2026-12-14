@@ -132,7 +132,7 @@ class TestPresenceOnlyMergeAware(unittest.TestCase):
         self.assertEqual(merge_head.returncode, 0, "setup: MERGE_HEAD must be set")
 
     def test_merge_bringing_in_branch_added_presence_only_assertion_passes(self):
-        # covers: UNKNOWN
+        # covers: GE-120e-1
         # angle: criterion
         """A presence-only assertion existing only because the merged-in branch
         added it is not refused on the merge. Today the hook reads the diff
@@ -157,7 +157,7 @@ class TestPresenceOnlyMergeAware(unittest.TestCase):
         self.assertNotIn(_TEST_PATH, result.stdout)
 
     def test_merge_resolution_adding_presence_only_assertion_is_refused(self):
-        # covers: UNKNOWN
+        # covers: GE-120e-3-ii
         # angle: failure
         """An assertion in neither parent but in the merge result (added by the
         resolution) is refused. Control: the carried-in change is unrelated
@@ -182,7 +182,7 @@ class TestPresenceOnlyMergeAware(unittest.TestCase):
         self.assertIn("compute_thing(", result.stdout)
 
     def test_plain_commit_adding_presence_only_assertion_still_refused(self):
-        # covers: UNKNOWN
+        # covers: BP-1100b-5
         # angle: failure
         """With no operation in progress, an added presence-only assertion is
         refused as before. Control: a plain commit of an unrelated file
