@@ -17,8 +17,8 @@ related_docs:
 
 > One known issue, split out of `docs/known-issues/testing-quality.md` on
 > 2026-09-14. Index: [testing-quality.md](../testing-quality.md).
-> Filename severity is `medium` since the reclassification of 2026-11-17 (see the note at
-> the end); the original grading is kept on the `**Severity:**` line below.
+> Filename bucket is `low` since the reclassification of 2026-11-17 to medium (see the note
+> at the end; `medium` indexes as `low`); the grading is kept on the `**Severity:**` line below.
 
 - **Severity:** medium since 2026-11-17 (see *Reclassified 2026-11-17* at the end). Originally
   graded critical as a pattern — the largest miss in the GE-122 review, and the one every
