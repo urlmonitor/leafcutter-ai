@@ -7,7 +7,7 @@ status: active
 type: reference
 root: true
 created: 2026-06-08
-last_updated: 2026-10-22
+last_updated: 2026-11-17
 source_ticket: "tickets/00_inbox/epics/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/13_TICKET-20260928-BO-4300-docs-and-diagrams.md"
 components:
   - worktree_manager
@@ -165,7 +165,7 @@ deploy-manifest entry:
 | `worktree_paths.py` | Native and POSIX spellings of every path |
 | `worktree_git.py` | The git and marker primitives |
 | `worktree_ensure_state.py` | The per-work lock, setting the work aside and putting it back, and finishing half-made workspaces |
-| `worktree_ensure_steps.py` | The git steps of `ensure` (clone the main checkout, point `origin` at the hub, fetch with pruning) and the base and bootstrap fields of an ok answer |
+| `worktree_ensure_steps.py` | The git steps of `ensure` (clone the main checkout with `core.autocrlf=input` pinned in the clone's own config, point `origin` at the hub, fetch with pruning) and the base and bootstrap fields of an ok answer |
 | `worktree_ticket_record.py` | Recording which ticket a `ticket` workspace's line is built for, and the `BUILT_FOR_OTHER_TICKET` refusal |
 | `worktree_readiness.py`, `worktree_canaries.py` | The readiness proof and the per-stage canary commits |
 | `worktree_admin.py`, `worktree_remove.py` | `locate`, `list`, `remove` and the unsent-work check |
@@ -225,6 +225,15 @@ decision: [ADR-069](../adrs/ADR-069-durable-log-root-for-workspaces.md)). The ma
 call (`run_install_build` in `scripts/worktree_readiness.py`) does not pass either flag yet,
 so a maker-made workspace declares its own `debugging/logs`. Porting the behaviour is
 tracked as separate work.
+
+## Where the install build is found (BO-4300b-2-iii, BO-4300b-2-iv)
+
+`scripts/worktree_install.py` decides what the maker runs to build a new workspace's
+install. An adopter's `workspace_install_command` (an argument list in its install config)
+wins. Otherwise the maker runs the package's own `scripts/build.py` from the folder that holds
+it together with `templates/scripts/worktree.py`: the workspace root in the package's own
+layout, else a submodule or sub-folder (DIAGraph: `leafcutter/`). A package submodule is
+fetched into the fresh clone first. A top-level `scripts/build.py` is the last resort.
 
 <!--
 =============================================================

@@ -3,7 +3,7 @@ title: "Architecture Decision Records"
 description: "Index of all Architecture Decision Records (ADRs) for the leafcutter-ai package, listing each decision's number, status, title, and date."
 type: "reference"
 created: '2026-08-13'
-last_updated: '2026-10-21'
+last_updated: '2026-12-14'
 status: active
 components:
 - documentation_system
@@ -71,6 +71,7 @@ python scripts/adr_refs.py --index --write
 | [ADR-042](ADR-042-product-truth-checker-outcome-vocabulary.md) | Active | The Product-Truth Checker Reports a Closed Outcome Vocabulary on a Structured Channel | 2026-09-09 |
 | [ADR-043](ADR-043-journey-record-carries-its-own-behind-mark.md) | Active | A Journey Known to Be Behind Carries a Durable `behind` Mark in the Record Itself | 2026-09-09 |
 | [ADR-044](ADR-044-example-content-self-declares-its-product.md) | Active | Example Content Declares Its Example Product in One `example_product` Key, Cross-Checked Against Its Product Root | 2026-09-16 |
+| [ADR-045](ADR-045-observed-refusal-establishes-protection.md) | Active | A Check Counts as Protection Only Once It Has Been Observed Refusing | 2026-09-14 |
 | [ADR-046](ADR-046-completion-demanded-set-is-record-only.md) | Active | The Completion Decision's Demanded-Step Set Is Derived Solely From the Ticket's Own Record | 2026-09-14 |
 | [ADR-047](ADR-047-single-writer-ticket-close-path.md) | Active | The Finished State Is Written Only by the Mechanism That Checks It | 2026-09-21 |
 | [ADR-048](ADR-048-order-independent-per-ticket-completion.md) | Active | One Run Gives One Answer Per Condition — Completion Is Order-Independent | 2026-09-22 |

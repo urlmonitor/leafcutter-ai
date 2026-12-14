@@ -154,7 +154,8 @@ amended_by:
 superseded_by: null
 covered_by:
   - GE-117c-1-i
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/10_TICKET-20261117-GE-117c-1.md
 notes: |
   Owns the HAPPY-PATH, MISSING-PATH, and the DIFF-ONLY LEGACY guarantee for the new
   decision-history entry -> AC surface (GE-117c). This EXTENDS the existing tail-tag
@@ -164,3 +165,4 @@ notes: |
   pre-existing entries are never retrofitted. The inheritance rule (resolution #2)
   is specified in GE-117c-1-i. Verdict shape is the shared spine consumed by
   GE-117d/e.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

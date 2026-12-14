@@ -193,7 +193,7 @@ amended_by:
     mechanism; whichever record is driven first builds the general mechanism, never a
     workspace-only one.
 superseded_by: null
-covered_by: [BO-4300c-3-i, BO-4300c-3-ii]
+covered_by: [BO-4300c-3-i, BO-4300c-3-ii, BO-4300c-3-iii]
 implemented_by:
 - templates/workflows-js/_shared/workspace-answer.js
 - templates/workflows-js/build-epic.js

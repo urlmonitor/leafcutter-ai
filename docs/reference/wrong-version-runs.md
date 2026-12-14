@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-10-23
+last_updated: 2026-12-10
 components:
   - testing_quality
   - build_orchestration
@@ -21,7 +21,7 @@ related_docs:
 
 Lets a reader whose work was stopped with a report such as "drop the retry_due condition survived test_refresh_gate" look up what ran, what each result word means, whether it stops the work, and what to change.
 
-A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition". A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs; no agent's claim about a result is read.
+A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition". A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs (vitest runs for TypeScript tests); no agent's claim about a result is read.
 
 Terms used below. A **route** is one of the four ways a build runs (the fast lane, `/build-feature`, a single ticket, `/build-epic`); a **drive** is one run of a route. `--ac-ids` are the acceptance criteria (ACs) the work builds; their records are described in [AC schema](ac-schema.md). The **work key** names the work folder the writer fills. The **base ref** is the git ref the work began from.
 
@@ -31,7 +31,9 @@ Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wro
 
 ## Scope: which tests are in scope
 
-The runs cover the tests tagged `# covers: <ac-id>` (Python files only) for the `--ac-ids` given. Scope comes from each test's own `test_spec` entry in the [AC record](ac-schema.md), matched by test function name. Criteria, title and notes prose are never read.
+The runs cover the tests tagged `# covers: <ac-id>` (Python) or `// covers: <ac-id>` (`.ts` / `.tsx`) for the `--ac-ids` given. Scope comes from each test's own `test_spec` entry in the [AC record](ac-schema.md), matched by test function name. Criteria, title and notes prose are never read.
+
+A TypeScript tag names the `it(...)` / `test(...)` call it sits in, or the call directly below the `//` comment block it sits in, by that call's title. The title must be a plain string literal: `'...'`, `"..."`, or `` `...` `` without `${}`. A tag anywhere else, or in a call whose title is not a plain literal, names no test, so a `test_spec` entry relying on it is `declared test not found`. Two calls in one file with the same title resolve to `<title> resolves to 2 tests, not one`.
 
 | Case | Row | Detail or reason |
 |---|---|---|
@@ -42,7 +44,7 @@ The runs cover the tests tagged `# covers: <ac-id>` (Python files only) for the 
 | An AC record cannot be read | Run stops. | reason `declared_ac_record_unavailable: <ids>` |
 | No in-scope test and none declared | Not applicable. | outcome `wrong-version runs not applicable: no covering test declares a wrong version or the discrimination angle` |
 
-Only in-scope tests run, selected by node id: one `pytest` run per wrong version, never the whole suite. Before any wrong version, the in-scope tests run once on the code as written. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
+Only in-scope tests run, selected by node id: one `pytest` run per wrong version, never the whole suite. In-scope TypeScript tests run in the same step under vitest, from the nearest directory holding `vitest.config.ts` or `package.json`, selected with `--testNamePattern` on their titles. A vitest failure counts as an assertion unless every failure message is a missing-name error (`is not defined`, `Cannot find module`, `Failed to resolve import` and the like), which reads `did_not_load`, as does a spec file that fails with no test of that title. When vitest cannot judge (no `node_modules`, no vitest binary, a launch error, a timeout or no JSON report), the run is cut short and every test is `not_run` with that cause. Before any wrong version, the in-scope tests run once on the code as written. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
 
 ## Which wrong versions run
 
@@ -151,6 +153,14 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 | With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or `--reply` other than `-` | false | `null` | all three null. |
 
 **Route halts.** A halt payload carries `gate: "wrong_version_gate"`, `wrong_version_step` and `wrong_version_detail` (the parsed reply verbatim), and a message that starts `Wrong-version <step> step did not pass: <json>` and ends with a route-specific note (for example `No PR is opened.`, `No ticket was dispatched.`, `No phase agent was spawned.`). Two steps use their own message: `batch-serial-check` reads `This ticket owes wrong-version runs but its batch ran in parallel; no wrong-version step ran.`, and the `input-check` at the drive head of `/build-feature` and the single-ticket route reads `Wrong-version inputs are not plain values, no command was run: <json>`. Steps: `input-check` (not on the fast lane), `recover`, `list`, `finish`, and `batch-serial-check` (`/build-feature` and `/build-epic`). `/build-epic` also halts with `gate: "gate_verdict_marker"` and `marker_step` `input-check` or `open`, message `Gate-verdict marker <step> did not pass for <ticket path>: <json>. The ticket-supervisor was not dispatched.` The fast lane releases its claimed ACs on a halt.
+
+**Relay failures (`/build-feature`, single-ticket route; TQ-500g-1-xx).** A command-step reply with no readable JSON answer on stdout (empty, prose, a decline, a failed dispatch) is the relay failing, not the step: the same command is dispatched once more under the same label. If the second reply is no better, the halt carries `wrong_version_relay_failure: true`, `wrong_version_detail` holds the executor's `exit_status`, `stdout`, `stderr`, `declined` and `reason`, and the message reads `Wrong-version <step> step: no readable answer came back from the command runner, twice (relay failure, not a gate refusal) ...`. A readable refusal is never retried.
+
+**Sweep hand-back (`/build-feature`, single-ticket route; TQ-500g-3-vii).** When finish stops at the sweep with reason `unlisted` or `sweep list missing`, the route dispatches `test-writer` once (label `bf-wv-sweep-handback` / `bt-wv-sweep-handback`) with the unlisted edits, to record each strengthening and undo or hand back each weakening; on `ok` it runs finish once more. Any other answer halts with `wrong_version_step: "sweep-handback"` and `wrong_version_sweep_handback: {status, message, handoff_target}`. Other sweep reasons are not handed back.
+
+**Leftovers in an epic run (`/build-feature`; TQ-500g-3-vi).** A batch of tickets that owe runs runs one ticket per chunk in the one worktree. After a chunk whose ticket halted, when a later ticket of the batch owes runs, `consumer_sweep.py unlisted` names the edits to existing tests no recorded list names (label `bf-wv-leftovers`); after every halting batch the dirty state is read once, as before, and the same question is asked when modified files remain. Any such edit, or an unreadable answer, withholds every later ticket of the run before a phase agent is dispatched: its `unbuilt` entry carries `withheld_by_leftover_test_edits` and the return carries `leftover_test_edits`, because each later ticket's sweep check reads the whole working tree and would stop on them. Other leftovers keep the files_touched-overlap rule; staged leftovers or an unreadable dirty state stop the run at the end of the batch, as before (the ask between chunks only looks for test edits, and same-batch siblings are never overlap-withheld).
+
+The block above is one source, `templates/workflows-js/_shared/wrong-version-steps.js`, filled into both heavy routes at build.
 
 ## Put-back
 

@@ -183,13 +183,16 @@ You are given:
 
 **Supervised dispatch with no explicit list** (a build route's commit phase gives
 only a `ticket_path`): the list is exactly the files already staged for this
-ticket (`git diff --cached --name-only`), plus any files the dispatch names (for
-example the learnings a Knowledge Routing step wrote), plus the `ticket_path`
-itself. Never add unstaged or untracked files the dispatch did not name; never
-ask, since no person is present. If nothing is staged and the dispatch names no
+ticket (`git diff --cached --name-only`), plus the files the dispatch names (its
+files touched, the test files the test-writer wrote, the learnings a Knowledge
+Routing step wrote), plus the `ticket_path` itself. A named file that is new and
+untracked belongs in the list; drop only a named file that does not exist.
+Never add unstaged or untracked files the dispatch did not name; never ask,
+since no person is present. If nothing is staged and the dispatch names no
 file, return `blocker` with `commit_answer: null` and say so in `anomalies`.
 
-Read-only inspection is allowed to prepare the message: `git status --short`,
+Read-only inspection is allowed to prepare the message (as `git -C <worktree_path> ...`
+when you were given a `worktree_path`): `git status --short`,
 `git diff --stat -- <the listed paths>` and `git log --oneline -5` (to follow
 this repo's commit-message style).
 
@@ -225,7 +228,7 @@ is already approved — skip calling `classify_staged_files()` and use the appro
 subject verbatim. Do NOT re-invoke the classifier when a later call of the step
 is made after an autofix and the subject has already been confirmed.
 
-Otherwise, `classify_staged_files()` from `scripts/commit_classifier.py` is the
+Otherwise, `classify_staged_files()` from `{{config.output_root}}/scripts/commit_classifier.py` is the
 **PRIMARY path** for determining the commit subject. Pass it the explicit file
 list. It groups the files by recognised type and selects the appropriate
 message pattern automatically.
@@ -238,7 +241,7 @@ continue past a mixed-set warning.
 
 **Unknown-group delegation (AC BO-1100a-3):** When `result.specific_pattern_matched`
 is `False` (the classifier fell back to the UNKNOWN group), call
-`maybe_propose_rule(staged_paths)` from `scripts/commit_pattern_learner.py` to
+`maybe_propose_rule(staged_paths)` from `{{config.output_root}}/scripts/commit_pattern_learner.py` to
 hand the unmatched shape to the pattern-learning specialist. Show the returned
 proposal (if any) to the user.
 
@@ -306,6 +309,14 @@ feedback-id: (not-a-signoff)
 Auto-authorized commit gate: subject "<commit subject>"; files: <the explicit file list>.
 ```
 
+A `feedback-id:` line is required directly under **every** heading you add
+to the ticket, this audit entry and any later blocker entry included: the
+ticket is in the commit, and `check-feedback-id` refuses a staged heading
+without one. The audit entry carries the note value shown above. A later
+blocker entry signs off your phase, so obtain its id as the `signoff` skill's
+§2a says; when the writer cannot run, write its
+`(submit-failed:<reason>:<category>)` marker. Never omit the line.
+
 Then proceed directly to Step 4.
 
 **Scope of auto-authorization.** This auto-authorization applies **only** to
@@ -321,6 +332,20 @@ message file, unchanged. Interactive path:
 ```bash
 COMMIT_AGENT_MODE=1 python3 .leafcutter/scripts/commit_changes.py --message-file <message-file> <path-1> <path-2>
 ```
+
+**Dispatched with a `worktree_path`** (every build route's commit phase): your
+shell may start in a different checkout, and the working directory does not
+carry over between calls, so run the workspace's own copy of the step and name
+the workspace. Add the same two changes to every supervised command below:
+
+```bash
+COMMIT_AGENT_MODE=1 python3 <worktree_path>/{{config.output_root}}/scripts/commit_changes.py --workspace <worktree_path> --message-file <message-file> --supervised --run <run-id> <path-1> <path-2>
+```
+
+Relative paths are read against `--workspace`. Without it the step commits in
+the current directory, which in that shell is the main checkout and is refused
+`policy_protected_branch`. The step runs the checks with the workspace's
+`.venv` first on `PATH`; do not set `PATH` yourself.
 
 Supervised path (name the run or the acceptance criterion the dispatch provides;
 the call must name one of them. When the dispatch gives neither but gives a
@@ -555,7 +580,8 @@ COMMIT_AGENT_MODE=1 python3 .leafcutter/scripts/commit_changes.py --message-file
 ```
 
 Use the same `<run-id>` (or `--ac-id`) as the main commit, including the ticket-id
-fallback from Step 4.
+fallback from Step 4, and the same workspace script path and `--workspace` when you
+were given a `worktree_path`.
 
 If the ticket was moved in the same dispatch, name both its old and its new path.
 Apply Step 5 to the answer. If the answer is not `committed`, surface it and follow

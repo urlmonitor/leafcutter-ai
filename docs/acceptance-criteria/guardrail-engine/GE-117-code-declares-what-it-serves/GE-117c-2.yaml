@@ -53,9 +53,11 @@ amended_by:
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/12_TICKET-20261117-GE-117c-2.md
 notes: |
   Documentation AC satisfying GE-117c documentation_triggers [how-to]. Teaches the
   UPDATED tail-tag format (ticket + AC) — does not re-document the existing ticket
   tag mechanics, layers the AC dimension on top. Must reflect the inheritance rule
   from GE-117c-1-i and the diff-only legacy guarantee from GE-117c-1.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

@@ -143,7 +143,8 @@ superseded_by: null
 covered_by:
   - GE-117a-1-i
   - GE-117a-1-ii
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/01_TICKET-20261117-GE-117a-1.md
 notes: |
   Owns the HAPPY-PATH and MISSING-PATH for the module->component surface (GE-117a).
   Scope is diff-only: only new/changed files are evaluated; unchanged files with a
@@ -154,3 +155,4 @@ notes: |
   no-module-docstring boundary vs GE-100 is GE-117a-1-ii. The verdict object shape
   is the spine consumed by GE-117d/e — keep it stable across all three surfaces
   (module-component, symbol-ac, decision-history-ac).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

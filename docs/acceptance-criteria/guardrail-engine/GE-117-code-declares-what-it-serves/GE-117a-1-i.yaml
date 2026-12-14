@@ -81,10 +81,12 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/02_TICKET-20261117-GE-117a-1-i.md
 notes: |
   Pins the VALIDITY dimension the PO called out on GE-117a: a garbage or unknown
   component name does not satisfy the requirement. Keeping invalid distinct from
   missing matters for the actionable message (GE-117e can suggest the closest
   registered id on invalid, whereas missing prompts for any component) and for the
   autofix path (invalid = correct the name; missing = infer/prompt).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

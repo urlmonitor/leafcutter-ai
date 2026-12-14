@@ -5,7 +5,7 @@ components:
 title: "Stable-prefix churn that would bust the cache is detected"
 component: build-orchestration
 level: L3
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: draft
@@ -58,7 +58,10 @@ test_spec:
     description: "Identical stable prefixes across invocations produce no churn flag."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
-superseded_by: null
+amended_by:
+  - agent: BrainCandy
+    date: "2026-12-14"
+    reason: "Retired, superseded by BO-2400c-1-iv (done). This record asked for a checksum comparison across a drive's invocations to flag stable-prefix churn that would bust the cache. fast-lane-ship.js builds the context bundle once per run, so the prefix cannot drift within a run and there is no churn for a checksum to catch. BO-2400c-1-iv proves the underlying guarantee, a byte-identical cacheable prefix across one run's successive dispatches, with four executed-lane tests in unit_tests/workflows/test_bo2400c_prompt_cache_consumption.py. Behaviour deliberately not built; criteria text unchanged."
+superseded_by: [BO-2400c-1-iv]
 covered_by: []
 implemented_by: []
