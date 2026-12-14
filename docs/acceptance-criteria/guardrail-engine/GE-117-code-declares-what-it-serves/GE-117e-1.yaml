@@ -153,7 +153,8 @@ amended_by:
 superseded_by: null
 covered_by:
   - GE-117e-1-i
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/18_TICKET-20261117-GE-117e-1.md
 notes: |
   Owns the FIX/AUTOFIX route (route 1 of GE-117e). Component inference reuses the
   components.json directory_patterns precedent the PO tied it to (same field
@@ -178,3 +179,4 @@ notes: |
   path-based inference source option (a) asked for. it_requirements now direct
   single-match inference over primary_code. Surfaced to the user as a caveat because
   it revises a 2026-07-02 user-confirmed note.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement
