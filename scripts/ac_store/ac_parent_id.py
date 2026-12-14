@@ -28,6 +28,17 @@ DECISION HISTORY:
     {3} to {3,} so four-digit-hundred L0s (e.g. BO-1700 and its child BO-1700a)
     derive correctly. Previously BO-1700a mis-derived to "BO" instead of
     "BO-1700", breaking the L0<->L1 link and check_ac_parent_covered_by.
+  - 2026-12-14 [python-coder/ACS-800d-5]: Allowed an optional all-caps family
+    qualifier in the prefix, so compound ids (KM-KQS-001, KM-KGS-100e) derive as
+    roots and real ancestors instead of inventing "KM-KQS" (KI-KM-007). Also
+    allowed a trailing digit run on the alpha sub-level (BP-800a2 -> BP-800,
+    not "BP"). config/ac_store_schema.json has accepted both shapes since
+    ACS-500f-3; only this derivation had not caught up. MIGRATION-WINDOW ONLY:
+    ACS-800e-4 replaces name-derived position with a metadata lookup. Two other
+    copies of this logic exist and were changed in lockstep, check_ac_limits.py
+    and scan_ac_store.py, because a record that is a root to one caller and an
+    orphan to another is worse than either answer alone.
+    (#TICKETLESS reason=acs-800d-5-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -35,20 +46,29 @@ from __future__ import annotations
 import re
 
 # ---------------------------------------------------------------------------
-# Canonical regex patterns (aligned with ADR-008)
+# Canonical regex patterns (the id rule itself is config/ac_store_schema.json)
 # ---------------------------------------------------------------------------
+
+# The prefix may carry an optional all-caps FAMILY qualifier before the number
+# (ACS-800d-5). The schema's id description names "compound-prefix forms (e.g.
+# KM-DBF-001)" as supported, so the qualifier is part of the PREFIX, never a
+# hierarchy segment. Without the optional group, KM-KQS-001 falls through to
+# rule 3 and derives the phantom parent "KM-KQS".
+_PREFIX = r"[A-Z]{2,6}(?:-[A-Z]{2,6})?"
 
 # Root-level AC: exactly PREFIX + hyphen + three-or-more digits (no further
 # segments). Three digits is the common case (ACS-100); four-digit hundreds
 # (e.g. BO-1700) are valid roots too, so the digit run is {3,} not {3}.
-# Examples: ACS-100, FIN-001, AUTH-007, BO-1700
-_ROOT_PATTERN = re.compile(r"^([A-Z]{2,6})-([0-9]{3,})$")
+# Examples: ACS-100, FIN-001, AUTH-007, BO-1700, KM-KQS-001, KM-KGS-100
+_ROOT_PATTERN = re.compile(rf"^({_PREFIX})-([0-9]{{3,}})$")
 
 # First-letter sub-level: PREFIX-NNNx where x is one or more lowercase letters
-# directly appended to the numeric part (no hyphen before the letters).
-# Examples: ACS-100a, ACS-400e, FIN-001b, BO-1700a
+# directly appended to the numeric part (no hyphen before the letters), with an
+# OPTIONAL trailing digit run: the schema allows "[a-z]\d*" here, so BP-800a2 is
+# a valid L1 sibling of BP-800a and must not derive the bare prefix "BP".
+# Examples: ACS-100a, ACS-400e, FIN-001b, BO-1700a, KM-KGS-100e, BP-800a2
 # The parent of ACS-100a is ACS-100 (strip trailing alpha suffix).
-_ALPHA_SUBLEVEL_PATTERN = re.compile(r"^([A-Z]{2,6}-[0-9]{3,})([a-z]+)$")
+_ALPHA_SUBLEVEL_PATTERN = re.compile(rf"^({_PREFIX}-[0-9]{{3,}})([a-z]+[0-9]*)$")
 
 
 # ---------------------------------------------------------------------------

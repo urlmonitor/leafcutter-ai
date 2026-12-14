@@ -5,12 +5,12 @@ type: reference
 category: reference
 status: active
 created: '2026-09-25'
-last_updated: '2026-09-25'
+last_updated: '2026-12-14'
 components:
   - ac_store
 related_docs:
   - docs/known-issues/ac-store.md
-  - docs/known-issues/knowledge-management/open-high-ki-km-007.md
+  - docs/known-issues/knowledge-management/resolved/resolved-high-ki-km-007.md
   - docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
 ---
 
@@ -26,7 +26,7 @@ related_docs:
 |---|---|---|
 | `AB-12` | `AB` | `None` |
 | `AB-12a` | `AB` | `AB-12` |
-| `KM-KGS-100a` | `KM-KGS` | `KM-KGS` (both wrong per KI-KM-007) |
+| `KM-KGS-100a` | `KM-KGS` | `KM-KGS` (both wrong per KI-KM-007; both `KM-KGS-100` since ACS-800d-5, 2026-12-14) |
 
 ## The wider grammar split
 

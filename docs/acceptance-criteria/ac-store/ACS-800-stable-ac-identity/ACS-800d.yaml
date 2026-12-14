@@ -32,7 +32,7 @@ amended_by:
     agent: business-analyst
     date: 2026-06-22
 superseded_by: null
-covered_by: [ACS-800d-1, ACS-800d-2, ACS-800d-3, ACS-800d-4]
+covered_by: [ACS-800d-1, ACS-800d-2, ACS-800d-3, ACS-800d-4, ACS-800d-5]
 implemented_by: []
 documentation_triggers: [how-to]
 notes: |

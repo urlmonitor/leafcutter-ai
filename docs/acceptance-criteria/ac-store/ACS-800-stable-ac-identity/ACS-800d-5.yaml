@@ -1,0 +1,153 @@
+id: ACS-800d-5
+components:
+  - ac_store
+title: "A compound-prefix requirement name is read as a root, not as the child of a name that was never written"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the requirement store accepts a compound-prefix name — a family
+    qualifier between the prefix and the number, such as the knowledge-management
+    families whose names take the shape PREFIX-FAMILY-NNN (KM-ADM, KM-DBF, KM-KGS,
+    KM-KQS, KM-VIS) —
+  And the position-derivation routine reads a name's place in the tree by
+    stripping its last segment, recognising only the single-prefix root shape,
+  When the position of such a record is derived,
+  Then the record is reported as a root with no parent, exactly as the
+    single-prefix root shape is,
+  And a deeper name in that family resolves to its real ancestor rather than to
+    an invented one,
+  And a sub-level name that ends in a digit rather than a letter — a shape the
+    store's own schema accepts, and which one record uses today — likewise
+    resolves to its real ancestor instead of to the bare prefix,
+  And every place that derives position independently — the shared routine, the
+    child-limit guard, and the store scanner — gives the same answer for the same
+    name, because a name that is a root in one of them and an orphan in another
+    is worse than either answer alone,
+  And no single-prefix name changes the answer it gives today,
+  And the symptom ("records are reported as orphaned children of parents the
+    routine invented, because their names are read as though a family qualifier
+    or a trailing digit were a hierarchy segment") must not occur,
+  And a record whose real ancestor was simply never authored is still reported
+    as an orphan, because that is a genuine gap in the store and not something a
+    naming rule may paper over.
+depends_on:
+  - ACS-800d
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-800-stable-ac-identity/ACS-800d.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: modifies
+    status: exists
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    relationship: modifies
+    status: exists
+  - path: scripts/ac_store/scan_ac_store.py
+    relationship: modifies
+    status: exists
+  - path: docs/known-issues/knowledge-management/resolved/resolved-high-ki-km-007.md
+    relationship: describes
+    status: exists
+    relevance: "The defect this record fixes: compound-prefix ids are invisible to the store's parent/child tooling."
+  - path: docs/architecture/adrs/ADR-008-ac-store-schema-id-format-enforcement.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "There are THREE independent implementations of this derivation, two of them deliberately self-contained to avoid path manipulation at hook runtime: scripts/ac_store/ac_parent_id.py, templates/scripts/commit_guardian/check_ac_limits.py and scripts/ac_store/scan_ac_store.py. Fixing one and not the others produces a store that disagrees with itself. Do not consolidate them in this change; that is ACS-800e-4's job (and the fix direction of KI-ACS-20260925)."
+  - "This is a migration-window compatibility fix, not the destination. ACS-800e-4 replaces name-derived position with a metadata lookup and retires this routine entirely. Do not build anything here that makes that replacement harder."
+  - "Do NOT rename any requirement to satisfy the derivation. Ids are cited by shipped '# covers:' tags, and renaming to fit a position-encoded scheme is the pain ACS-800 exists to remove (KI-KM-007 says the same)."
+  - "Widening the shape must not change the answer for any name that resolves correctly today; assert the existing single-prefix cases still hold, not only the new ones."
+  - "Verify against the REAL store, not only a fixture: no record in docs/acceptance-criteria/ may derive a parent that could never be a well-formed id."
+  - "The scanner copy keeps its existing \\d+ digit run; harmonising short-id behaviour across copies (KI-ACS-20260925) is out of scope."
+test_required: true
+test_rationale: >-
+  The defect is a pure function returning the wrong string, so direct calls on
+  each of the three implementations are the right seam. A parity test across all
+  three guards the partial-fix failure mode, and a real-store test guards the
+  property that only shows on the ids actually in the store (it is what found
+  the BP-800a2 trailing-digit shape that no hand-written case predicted).
+test_spec:
+  - name: test_acs800d5_compound_prefix_id_derives_no_parent
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: "A compound-prefix root derives no parent, and deeper names in the family derive their real ancestor."
+    must_catch:
+      - "KM-KQS-001 derives the phantom parent KM-KQS"
+      - "KM-ADM-100a derives KM-ADM instead of KM-ADM-100"
+    in_scope_files:
+      - unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py
+  - name: test_acs800d5_alpha_sublevel_with_trailing_digit_derives_its_root
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: "A sub-level name ending in a digit (BP-800a2) resolves to its root, not to the bare prefix."
+    must_catch:
+      - "BP-800a2 derives the bare prefix BP"
+    in_scope_files:
+      - unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py
+  - name: test_acs800d5_single_prefix_answers_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: unit
+    angle: discrimination
+    description: "Existing single-prefix answers (ACS-100, BO-1700a, ACS-300h-2-i, KM-200f) do not move."
+    must_catch:
+      - "the widened pattern swallows a single-prefix L2 or L3 id"
+    in_scope_files:
+      - unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py
+  - name: test_acs800d5_three_implementations_return_the_same_parent
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: "The shared routine, the child-limit guard and the store scanner return the same parent for every case."
+    must_catch:
+      - "only ac_parent_id.py is fixed and the hook copy still invents KM-KQS"
+      - "the scanner copy is left on the old pattern"
+    in_scope_files:
+      - unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py
+  - name: test_acs800d5_no_compound_prefix_record_is_orphaned
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: reachability
+    description: "Over the real store: zero derived parents that could never be a well-formed id, while genuinely un-authored ancestors are not asserted away."
+    must_catch:
+      - "a store id shape the derivation still misreads"
+    in_scope_files:
+      - unit_tests/ac_store/test_acs800d5_compound_prefix_parent_derivation.py
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-14
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Salvaged 2026-12-14 from the never-committed chore/ac-store-reconciliation
+  worktree (first drafted 2026-08-18 while auditing what blocks ACS-200h, the
+  whole-store CI gate). origin/main a31aa4f77 still had the defect: all three
+  copies used ^([A-Z]{2,6})-... and KI-KM-007 (high) and KI-ACS-20260925 (low)
+  were both open.
+
+  The same worktree also held a script to rename the 124 compound-prefix
+  records to KM-NNN. That approach was rejected then and is not carried over:
+  ids never change, KM-ADM-005 and others are cited by shipped '# covers:'
+  tags, and KI-KM-007 says "Do NOT fix this by re-IDing".
+
+  readiness is reviewed, not approved: the record was authored by an agent on
+  a salvage pass and the user has not yet approved it.

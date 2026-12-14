@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-10-08'
+last_updated: '2026-12-14'
 components:
   - knowledge_management
 related_docs:
@@ -56,7 +56,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`knowledge-management/resolved/`](knowledge-management/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 14** (0 blocker, 9 high, 5 low) · **Resolved: 2**
+**Open: 13** (0 blocker, 8 high, 5 low) · **Resolved: 3**
 
 ## Open
 
@@ -64,7 +64,6 @@ Fixed issues move to [`knowledge-management/resolved/`](knowledge-management/res
 |---|---|---|
 | `high` | KI-KM-001 — SourceFile → AC does not exist, so nothing can answer "which ACs govern this file?" | [open-high-ki-km-001.md](knowledge-management/open-high-ki-km-001.md) |
 | `high` | KI-KM-002 — 244 of 607 done ACs have no covering test; the ratchet holds the floor, TQ-400d owns the drawdown | [open-high-ki-km-002.md](knowledge-management/open-high-ki-km-002.md) |
-| `high` | KI-KM-007 — Compound-prefix AC ids are invisible to the store's own parent/child tooling | [open-high-ki-km-007.md](knowledge-management/open-high-ki-km-007.md) |
 | `high` | KI-KM-008 — 241 ACs are marked `todo` while a covering test already exists, so the store also lies in the direction that hides finished work | [open-high-ki-km-008.md](knowledge-management/open-high-ki-km-008.md) |
 | `high` | KI-KM-009 — ADR-034 says the knowledge loop "has never closed"; nine files on disk say otherwise, and work was specified against the wrong premise | [open-high-ki-km-009.md](knowledge-management/open-high-ki-km-009.md) |
 | `high` | KI-KM-010 — The emission event is a receipt with no payload, and `_event_hash` keys on a field that is empty in every real record | [open-high-ki-km-010.md](knowledge-management/open-high-ki-km-010.md) |
@@ -81,5 +80,6 @@ Fixed issues move to [`knowledge-management/resolved/`](knowledge-management/res
 
 | Severity | Issue | File |
 |---|---|---|
+| `high` | KI-KM-007 — Compound-prefix AC ids are invisible to the store's own parent/child tooling | [resolved-high-ki-km-007.md](knowledge-management/resolved/resolved-high-ki-km-007.md) |
 | `low` | KI-KM-005 — Six reviewed `KM-ADM-*` ACs sit as orphan L2s with no L0/L1 parent | [resolved-low-ki-km-005.md](knowledge-management/resolved/resolved-low-ki-km-005.md) |
 | `low` | KI-KM-011 — A valid-JSON non-object line crashes the harvester with an unhandled `AttributeError`, and the sink already contains junk lines the repo's own checklist puts there | [resolved-low-ki-km-011.md](knowledge-management/resolved/resolved-low-ki-km-011.md) |
