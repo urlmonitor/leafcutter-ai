@@ -54,12 +54,22 @@ expects_from:
   contract: "The commit-time enforcement flow (developer -> guardrail -> registry/store -> block/proceed) the diagram depicts"
 origin_agent: business-analyst
 created: 2026-07-02
-amended_by: []
+amended_by:
+- action: amended
+  agent: claude
+  date: '2026-12-14'
+  reason: "User-requested (BrainCandy): added risk_surface: contract_boundary and declared_files naming the diagram this record creates. Without declared_files the generator cannot list a file that does not exist yet, so the ticket's files_touched did not name the diagram (KI-ACD-023); without risk_surface the ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). The c3-039 sequence number was free on 2026-12-14 (scripts/next_diagram_seq.py 3); re-run the allocator before publishing. Criteria, title, depends_on and req_status unchanged."
+risk_surface: contract_boundary
+declared_files:
+  - path: docs/architecture/diagrams/c3-039-declaration-enforcement-sequence.md
+    state: to_be_created
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/17_TICKET-20261117-GE-117d-5.md
 notes: |
   Documentation AC satisfying GE-117d documentation_triggers [sequence-diagram]. The
   multi-actor commit-time interaction (developer -> hook -> component registry / AC
   store -> commit decision -> fix/opt-out loop) the PO flagged. Keep it consistent
   with the block behavior (GE-117d-1) and the routes out (GE-117e).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

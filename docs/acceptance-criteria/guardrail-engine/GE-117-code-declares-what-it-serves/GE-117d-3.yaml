@@ -93,12 +93,16 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Extended the default-to-block rule to empty and unrecognised mode values and to the packaged config; pointed configuration at the real templates/scripts/commit_guardian/commit_guardian.json; added change_target, declared_files, test_spec and test_rationale. criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/15_TICKET-20261117-GE-117d-3.md
 notes: |
   Pins the warn tier as a DELIBERATE OPT-IN only, never the default — mirrors GE-100's
   warn-vs-block config precedent. First scenario locks the default (unconfigured =
   block) so a coder cannot quietly ship warn-as-default; second scenario proves the
   opt-in path still surfaces the same detail. This is the ONLY non-block behavior the
   PO permitted and it is explicitly gated behind deliberate configuration.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

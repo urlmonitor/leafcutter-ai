@@ -12,7 +12,7 @@ related_docs:
   - docs/known-issues/build-orchestration.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261101-plan-feature-script-steps-declined-by-worktree-agent.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20261023-fast-lane-step-reader-rejects-relay-noise.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261023-fast-lane-step-reader-rejects-relay-noise.md
 ---
 
 # KI-BO-20261101-shell-reply-schema-admits-a-wrapped-reply — shell-runner wrapped its whole reply inside `stdout`, the schema let it through, and the run halted with "the reply carries no exit status"

@@ -54,8 +54,13 @@ NOTICE_REF = "#9001"
 _MERGE_GATE = "step-4-merge-gate"
 _MERGE = "step-4-merge-pr"
 _CLEANUP = "cleanup-baseline-worktree"
+# BO-3200c-2-i: the merge gate makes no live dispatch; it settles only on the person's own resume answer,
+# validated by reading the pause record. Every run here carries that answer, so reaching the gate shows as
+# GATE_READ (and a pause as "pause-persist") in place of the old live `step-4-merge-gate` dispatch.
+GATE_READ = "read-pause-record"
+_PERSON_OK = {"gate_id": _MERGE_GATE, "type": "single_choice", "action": "ok", "channel": "person"}
 _AFTER_HOLD_FORBIDDEN_LABELS = (
-    _MERGE_GATE, _MERGE, "step-5-sync-main", "step-6-scope-detect",
+    _MERGE_GATE, GATE_READ, "pause-persist", _MERGE, "step-5-sync-main", "step-6-scope-detect",
     "step-7-worktree-probe", "step-7-remove-worktree",
 )
 _FORBIDDEN_PROMPT_FRAGMENTS = (
@@ -113,6 +118,7 @@ def _responses(checks_reply: Any) -> dict[str, Any]:
         "step-4-pr-state": {"state": "OPEN"},
         CHECKS_LABEL: checks_reply,
         _MERGE_GATE: {"status": "ok"},
+        GATE_READ: {"exists": True, "stale": False, "record": {"gate_id": _MERGE_GATE}},
         _MERGE: {"merged": True, "sha": "fee1dead"},
         "step-5-sync-main": {"head_sha": "def5678", "head_message": "Merge PR #7"},
         "step-6-scope-detect": {"scope": "single-ticket", "tickets_in_scope": [],
@@ -125,7 +131,8 @@ def _responses(checks_reply: Any) -> dict[str, Any]:
 
 class _FinalizeHoldCase(unittest.TestCase):
     def run_with(self, checks_reply: Any) -> Any:
-        result = run_workflow_under_e2(_JS, timeout=30, label_responses=_responses(checks_reply))
+        result = run_workflow_under_e2(_JS, timeout=30, label_responses=_responses(checks_reply),
+                                       args={"resume_answer": _PERSON_OK})
         self.assertEqual(result.error, "", result.error)
         self.assertIsInstance(result.result, dict, result.stderr[-2000:])
         return result
@@ -191,6 +198,8 @@ class TestAllGreenAndForbiddenActions(_FinalizeHoldCase):
         result = self.run_with(_all_green(_scenario("scenario-A-hold-only.json")))
         expected = list(_PRE_CHANGE_LABELS)
         expected.insert(expected.index(_MERGE_GATE), CHECKS_LABEL)
+        # BO-3200c-2-i: the live gate dispatch is replaced by the read that validates the person's answer.
+        expected[expected.index(_MERGE_GATE)] = GATE_READ
         self.assertEqual(self.labels(result), expected)
         payload = result.result
         self.assertEqual(payload.get("status"), "ok", payload)

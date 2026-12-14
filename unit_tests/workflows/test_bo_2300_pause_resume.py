@@ -1156,7 +1156,8 @@ def test_finalize_merge_gate_resumes_and_merges():
     run_id = rec1.get("run_id", "feature/test-bo2300")
 
     # Resume: valid 'ok' answer + exists:true read-pause-record mock.
-    ok_answer = {"gate_id": gate_id, "type": "single_choice", "action": "ok"}
+    # BO-3200c-2-i: the merge gate settles only on an answer whose channel is "person".
+    ok_answer = {"gate_id": gate_id, "type": "single_choice", "action": "ok", "channel": "person"}
     result2 = run_workflow_under_e2(
         _FINALIZE_FEATURE_JS,
         timeout=_TIMEOUT,
@@ -1202,7 +1203,8 @@ def test_finalize_merge_gate_noop_when_record_absent():
 
     Fail-closed: the gate does NOT merge when the durable record is absent.
     """
-    ok_answer = {"gate_id": "step-4-merge-gate", "type": "single_choice", "action": "ok"}
+    # BO-3200c-2-i: a person-channel answer, so the record check (not the channel rule) is what stops it.
+    ok_answer = {"gate_id": "step-4-merge-gate", "type": "single_choice", "action": "ok", "channel": "person"}
     result = run_workflow_under_e2(
         _FINALIZE_FEATURE_JS,
         timeout=_TIMEOUT,

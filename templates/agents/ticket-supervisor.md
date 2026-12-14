@@ -345,9 +345,11 @@ the ticket frontmatter remains a valid skip path (explicit override wins).
 **Skip actions (only when NO coder is needed):**
 - Mark `agents["test-writer"] = "signed_off"` in frontmatter (via Edit).
 - Append a note to `## Comments` with an ACCURATE reason (never the hardcoded
-  "docs-only or config-only" string on a code ticket):
+  "docs-only or config-only" string on a code ticket). Its first body line is
+  `feedback-id: (not-a-signoff)` (see the `signoff` skill, §3c Note entries (not-a-signoff)):
   ```
   ### YYYY-MM-DD HH:MM — ticket-supervisor (status: ok)
+  feedback-id: (not-a-signoff)
   no production-code agent needed — test-writer phase skipped (non-code ticket)
   ```
 - Continue to the next pending agent (GOTO step 1 with updated map).
@@ -368,9 +370,11 @@ After `python-coder` or `sql-coder` signs off (status: ok), run this check:
 2. If any `test_*.py` file was deleted, or if lines matching the weakening patterns are found:
    - Append a structured warning comment to the ticket — but do NOT block the coder's sign-off,
      do NOT halt the pipeline, do NOT change any `agents:` status.
-   - Warning comment format:
+   - Warning comment format (a note: first body line `feedback-id: (not-a-signoff)`, see the
+     `signoff` skill, §3c Note entries (not-a-signoff)):
      ```
      ### YYYY-MM-DD HH:MM — ticket-supervisor (status: ok)
+     feedback-id: (not-a-signoff)
      contract-shrinking-warning: coder phase completed but potential test weakening detected.
      Details: <specific files and patterns found>
      Pre-commit hook (check_contract_shrinking.py) will block if this reaches commit phase.

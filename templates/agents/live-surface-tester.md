@@ -320,7 +320,7 @@ Responsible agent: python-coder
 ```
 
 ```
-### YYYY-MM-DD HH:MM — live-surface-tester (status: skipped)
+### YYYY-MM-DD HH:MM — live-surface-tester (status: ok)
 feedback-id: fb_<date>_<short-hash>
 completion_manifest:
   server_started: true

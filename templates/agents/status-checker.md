@@ -230,6 +230,7 @@ two closing sections were left unreconciled.
 3. Append a `## Comments` audit entry:
    ```
    ### YYYY-MM-DD HH:MM — status-checker (status: ok)
+   feedback-id: fb_<date>_<short-hash>
    auto-closed: matched merge commit <sha>
    ```
 

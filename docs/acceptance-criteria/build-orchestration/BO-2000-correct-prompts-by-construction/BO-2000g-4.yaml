@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -195,7 +195,10 @@ amended_by:
 superseded_by: null
 covered_by:
   - BO-2000g-4-i
-implemented_by: []
+  - unit_tests/prompt_assembly/test_bo_2000g_4.py
+implemented_by:
+  - unit_tests/prompt_assembly/_bo_2000g_4_support.py
+  - unit_tests/prompt_assembly/_bo_2000g_4_cases.py
 notes: |
   This is the behavioural half of the KI. A lint can pass on text the real check still
   refuses. The python-coder example is the case in point: a real id placed on body

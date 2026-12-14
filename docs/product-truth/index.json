@@ -339,11 +339,11 @@
         "PR"
       ],
       "impl_summary": {
-        "done": 2,
-        "in_progress": 2,
+        "done": 1,
+        "in_progress": 3,
         "not_started": 15,
         "total": 19,
-        "asof": "2026-08-25"
+        "asof": "2026-12-14"
       },
       "tags": [
         "build-pipeline",
@@ -2136,11 +2136,11 @@
       "path": "flows/leafcutter/how-acs-are-built.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
-        "done": 2,
-        "in_progress": 2,
+        "done": 1,
+        "in_progress": 3,
         "not_started": 15,
         "total": 19,
-        "asof": "2026-08-25"
+        "asof": "2026-12-14"
       },
       "expands": [
         "leafcutter/python-coder-internal"

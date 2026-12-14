@@ -50,12 +50,22 @@ amended_by:
   agent: it-po
   date: '2026-11-01'
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+- action: amended
+  agent: claude
+  date: '2026-12-14'
+  reason: "User-requested (BrainCandy): added risk_surface: contract_boundary and declared_files naming the guide this record creates. Without declared_files the generator cannot list a file that does not exist yet, so the ticket's files_touched did not name the guide (KI-ACD-023); without risk_surface the ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). Criteria, title, depends_on and req_status unchanged."
+risk_surface: contract_boundary
+declared_files:
+  - path: docs/how-to/name-a-files-component-in-its-module-docstring.md
+    state: to_be_created
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/04_TICKET-20261117-GE-117a-2.md
 notes: |
   Documentation AC satisfying GE-117a documentation_triggers [how-to]. Authors need a
   task guide for what to write in a module docstring. Keep it consistent with the
   actual declaration format the coder implements (GE-117a-1) and with the shared
   commit-time guardrail interaction documented on GE-117d — do not re-document the
   block flow here, link to it.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

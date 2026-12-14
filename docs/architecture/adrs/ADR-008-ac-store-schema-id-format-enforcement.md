@@ -2,9 +2,9 @@
 title: "ADR-008: AC Store — YAML Schema, ID Format, and Bidirectional Enforcement Model"
 description: "Defines the AC YAML schema, hierarchical ID format with parent derivation algorithm, status lifecycle, and stdlib-only commit-time enforcement model for the leafcutter AC Traceability Store."
 type: "adr"
-status: "accepted"
+status: "active"
 created: "2026-06-04"
-last_updated: "2026-06-18"
+last_updated: "2026-12-14"
 components:
   - build_pipeline
 ---
@@ -13,7 +13,28 @@ components:
 
 ## Status
 
-Accepted (2026-06-04)
+Accepted (2026-06-04). **Partially superseded on the id regex (2026-12-14, ACS-800d-5).**
+
+> **The `^[A-Z]{2,6}-[0-9]{3}$` regex quoted in this ADR is no longer the rule the
+> code applies.** It survives only as `_ID_REGEX` in
+> `templates/scripts/commit_guardian/_ac_schema_validators.py`, on a fallback path
+> that runs only when `jsonschema` cannot be imported.
+>
+> The live rule is the `id` pattern in `config/ac_store_schema.json`. It also accepts:
+>
+> | Shape | Example | Note |
+> |---|---|---|
+> | four-or-more digit roots | `BO-1700` | widened 2026-07-01 |
+> | compound family prefixes | `KM-DBF-001` | named in the schema's own field description |
+> | alpha sub-level with a trailing digit | `BP-800a2` | an L1 sibling of `BP-800a` |
+>
+> Parent derivation was taught these shapes in ACS-800d-5. Before that it read
+> `KM-KQS-001` as a child of an invented `KM-KQS` (KI-KM-007). The derivation now
+> matches the schema; the sections below do not.
+>
+> This ADR is left in place rather than rewritten because `ACS-800a`/`ACS-800e-4`
+> replace position-encoded ids with opaque UIDs and retire name-derived hierarchy.
+> **Treat `config/ac_store_schema.json` as authoritative for the id format.**
 
 ## Context
 
