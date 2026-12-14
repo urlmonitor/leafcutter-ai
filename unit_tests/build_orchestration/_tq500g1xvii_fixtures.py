@@ -46,7 +46,7 @@ def decl(*repls: tuple[str, str, str], name: str = PROP) -> dict:
 
 def spec(names: list[str], declared: dict | None) -> list[dict]:
     """T1's entry owes *names*; with *declared* it also carries ``declared_replacements``. T2's entry names nothing."""
-    t1 = {"name": ENTRY, "must_catch": list(names), "in_scope_files": [REFRESH]}
+    t1: dict = {"name": ENTRY, "must_catch": list(names), "in_scope_files": [REFRESH]}
     if declared is not None:
         t1["declared_replacements"] = declared
     return [t1, {"name": w.T2}]

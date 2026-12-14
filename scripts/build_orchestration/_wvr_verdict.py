@@ -66,8 +66,8 @@ def identity(entry: dict | None, undone: dict[str, bytes] | None = None) -> dict
         return {"alteration_id": alteration_id(shown), "source": UNDONE_SOURCE, "replacements": None}
     if entry is None:
         return dict(NO_IDENTITY)
-    shown = {key: entry.get(key) for key in NO_IDENTITY}
-    return {**shown, "declared_by": entry["declared_by"]} if entry.get("declared_by") else shown  # TQ-500g-1-xvii: additive
+    keys = {key: entry.get(key) for key in NO_IDENTITY}
+    return {**keys, "declared_by": entry["declared_by"]} if entry.get("declared_by") else keys  # TQ-500g-1-xvii: additive
 
 
 def label_rows(rows: list[dict], wrong_version: str, ident: dict) -> list[dict]:

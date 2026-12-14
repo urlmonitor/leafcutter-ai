@@ -153,7 +153,7 @@ def _add_python_wrong_version(proj: dbfx.Project) -> None:
     (proj.work / "fx_tests" / "test_py_gate.py").write_bytes(
         f"def test_py_unrelated():\n    # covers: {dbfx.AC_ID}\n    assert 1 + 1 == 2\n".encode("utf-8"))
     gitfx.commit_all(proj.work, "a python module and a test that never runs it")
-    spec = [{"name": dbfx.TEST, "requires_db": True, "must_catch": [dbfx.WV_DROP]},
+    spec: list[dict] = [{"name": dbfx.TEST, "requires_db": True, "must_catch": [dbfx.WV_DROP]},
             {"name": "test_py_unrelated", "must_catch": ["py gate wrong"]}]
     gitfx.write_ac_yaml(proj.ac_root, dbfx.AC_ID, spec)
     copy = proj.root / "altered" / "py_pymod.py"

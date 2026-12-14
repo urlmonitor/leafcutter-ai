@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -29,7 +30,7 @@ OTHER = "drop the _lc_obs_installed guard"
 UNLISTED = "invert refresh_due"
 OLD, NEW = "if _STATE.entered or _STATE.inherited:", "if _STATE.entered:"
 
-_BASE_AC = {
+_BASE_AC: dict[str, Any] = {
     "id": "BP-9999f-9", "title": "Fixture AC for the declared_replacements field", "component": "build-pipeline",
     "components": ["build_pipeline"], "status": "active", "readiness": "approved", "priority": "high",
     "level": "L2", "work_status": "todo", "assigned_agent": "python-coder", "estimated_complexity": "S",

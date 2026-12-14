@@ -26,6 +26,8 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import CodeType, FrameType
+from typing import Any, cast
 
 import pytest
 
@@ -53,7 +55,7 @@ def _noting_spawn(func):  # noqa: ANN001, ANN202 -- wraps callables of several s
 
 def _watch_spawns() -> None:
     """Note every child process a test starts (the trace cannot see the lines a child runs)."""
-    subprocess.Popen.__init__ = _noting_spawn(subprocess.Popen.__init__)
+    setattr(subprocess.Popen, "__init__", _noting_spawn(subprocess.Popen.__init__))  # noqa: B010 -- mypy refuses a method assignment
     for name in ("system", "posix_spawn", "posix_spawnp"):
         if hasattr(os, name):
             setattr(os, name, _noting_spawn(getattr(os, name)))
@@ -76,22 +78,22 @@ def _record(filename: str, line: int) -> bool:
     return True
 
 
-def _on_line(code: object, line: int) -> object:
+def _on_line(code: CodeType, line: int) -> object:
     """``sys.monitoring`` LINE callback: record target lines, switch every other location off."""
-    if _record(code.co_filename, line):  # type: ignore[attr-defined]
+    if _record(code.co_filename, line):
         return None
     return sys.monitoring.DISABLE
 
 
-def _global_trace(frame: object, _event: str, _arg: object) -> object:
+def _global_trace(frame: FrameType, _event: str, _arg: Any) -> Any:  # noqa: ANN401 -- the settrace protocol
     """``sys.settrace`` global function: trace only frames of target files."""
-    return _local_trace if _canonical(frame.f_code.co_filename) else None  # type: ignore[attr-defined]
+    return _local_trace if _canonical(frame.f_code.co_filename) else None
 
 
-def _local_trace(frame: object, event: str, _arg: object) -> object:
+def _local_trace(frame: FrameType, event: str, _arg: Any) -> Any:  # noqa: ANN401 -- the settrace protocol
     """``sys.settrace`` local function: record each line event."""
     if event == "line":
-        _record(frame.f_code.co_filename, frame.f_lineno)  # type: ignore[attr-defined]
+        _record(frame.f_code.co_filename, frame.f_lineno)
     return _local_trace
 
 
@@ -122,7 +124,7 @@ def _stop() -> None:
         sys.monitoring.free_tool_id(_TOOL_ID)
     elif _mode == "settrace":
         sys.settrace(None)
-        threading.settrace(None)  # type: ignore[arg-type]
+        threading.settrace(cast(Any, None))  # the stub omits None, which clears the hook at run time
 
 
 def pytest_configure(config: pytest.Config) -> None:

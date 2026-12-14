@@ -227,7 +227,7 @@ def _failed_marks(entries: list, verdict: dict, stored: dict[str, dict], root: P
         named = isinstance(e, dict) and e.get("source") == PINNED and isinstance(e.get("name"), str)
         key = norm_name(e["name"]) if named else ""
         pin = stored.get(key)
-        if not named or not usable(pin):
+        if not named or pin is None or not usable(pin):
             continue
         check = _run_check(words.get(key, set()))
         if check:
