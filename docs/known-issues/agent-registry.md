@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: 2026-08-18
+last_updated: 2026-12-14
 components:
   - agent_registry
 related_docs:
@@ -55,12 +55,13 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`agent-registry/resolved/`](agent-registry/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 4** (0 blocker, 0 high, 4 low) · **Resolved: 1**
+**Open: 5** (0 blocker, 1 high, 4 low) · **Resolved: 1**
 
 ## Open
 
 | Severity | Issue | File |
 |---|---|---|
+| `high` | KI-AR-006 — No agent is chartered to edit workflow-JS bodies (`templates/workflows-js/`), and open ACs assign that work to llm-expert, which declines it | [open-high-ki-ar-006.md](agent-registry/open-high-ki-ar-006.md) |
 | `low` | KI-AR-001 — `agent_registry.schema.json` is inert: nothing validates the registry against it | [open-low-ki-ar-001.md](agent-registry/open-low-ki-ar-001.md) |
 | `low` | KI-AR-002 — `_EXTERNAL_CALLERS` is a hardcoded two-item set, so documenting a real spawn relationship fails the build | [open-low-ki-ar-002.md](agent-registry/open-low-ki-ar-002.md) |
 | `low` | KI-AR-004 — architect-review's and conflict-resolver's Opus escalations were registered but never built, so large-impact reviews and structural conflicts have never escalated | [open-low-ki-ar-004.md](agent-registry/open-low-ki-ar-004.md) |
