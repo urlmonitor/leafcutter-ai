@@ -60,7 +60,10 @@ class TestFinalizeClosingCommit(_Case):
         # angle: failure
         """Each non-committed answer records no merge dispatch and reports status and reason_code."""
         control = self.run_confirmed(H.committed_answer())[1]
-        self.assertGreaterEqual(len(H.calls(control, H.MERGE)), 1, "control: a committed answer must merge")
+        # BO-3200c-2-i: a committed answer carries the run on to the merge gate, which the closure answer does
+        # not settle ("names a different gate ... treated as no answer"), so the control pauses there unmerged.
+        self.assertTrue(H.paused_at_merge_gate(control), f"control: a committed answer must reach the merge gate "
+                        f"{H.labels(control)} {control.result}")
         answers = (
             ("refused", "policy_protected_branch", "the branch is protected"),
             ("hook_failed", "check_failed", "a check failed"),
@@ -70,7 +73,8 @@ class TestFinalizeClosingCommit(_Case):
             with self.subTest(status=status):
                 _first, run = self.run_confirmed(H.refused_answer(status, code, reason))
                 self.assertEqual(H.calls(run, H.MERGE), [], "the run merged after a non-committed answer")
-                self.assertEqual(H.calls(run, H.MERGE_GATE), [])
+                # BO-3200c-2-i: the gate makes no live dispatch, so "not reached" is read from its pause record.
+                self.assertEqual(H.merge_gate_pauses(run), [], "the run reached the merge gate")
                 self.assertEqual((run.result or {}).get("status"), "halted", run.result)
                 text = H.report_text(run)
                 self.assertIn(status.replace("_", " "), text)

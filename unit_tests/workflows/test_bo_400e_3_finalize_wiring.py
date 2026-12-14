@@ -225,7 +225,9 @@ class TestCloserRunnerReplyIsChecked(_Case):
         with self.subTest(case="control: exit 0, string stdout"):
             run = self._resumed(lambda closed: _runner_reply(closed))
             self.assertEqual(len(H.calls(run, H.COMMIT)), 1, H.labels(run))
-            self.assertGreaterEqual(len(H.calls(run, H.MERGE)), 1, H.labels(run))
+            # BO-3200c-2-i: the run proceeds to the merge gate and pauses there; the closure answer names a
+            # different gate, so it does not settle the merge gate.
+            self.assertTrue(H.paused_at_merge_gate(run), f"{H.labels(run)} {run.result}")
         with self.subTest(case="exit_status 1 with well-formed stdout"):
             run = self._resumed(lambda closed: _runner_reply(closed, exit_status=1, stderr="boom"))
             self.assert_halted_before_merge(run, "exit_status 1")

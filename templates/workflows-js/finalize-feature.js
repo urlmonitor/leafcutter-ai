@@ -1629,14 +1629,9 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
     return holdHaltPayload(checkVerdict.hold, checkVerdict.ownFailures);
   }
 
-  // E2 has no prompt() global — implement the merge confirmation gate as an
-  // explicit agent turn. The agent presents the question to the user, waits
-  // for a response, and returns status: 'ok' (yes) or status: 'blocked' (no).
-  // This matches the E2 user-gate convention from the workflow-authoring-contract.
-  // ADR-024: resolveGate checks args.resume_answer before the live agent call.
-  const fzRunId = (args && typeof args === "object" && args.run_id)
-    ? args.run_id
-    : (BRANCH || "default-finalize-run");
+  // The merge confirmation gate is person-only (BO-3200c-2-i): only a resume answer with channel "person"
+  // for this gate settles it (ADR-024 pause/resume); there is no live agent turn to ask on the person's behalf.
+  const fzRunId = (args && typeof args === "object" && args.run_id) ? args.run_id : (BRANCH || "default-finalize-run");
   const _fzGateResult = await resolveGate(
     "step-4-merge-gate",
     // BO-3200c-2-i: person-only gate. No live agent dispatch exists, so no agent reply can reach the settle path.
@@ -1650,7 +1645,9 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
   if (_fzGateResult && _fzGateResult.status &&
       ["paused_awaiting_input", "pause_persist_failed", "nothing_to_resume", "unresumable_stale"].includes(_fzGateResult.status)) {
     await cleanupBaselineWorktree();
-    return _fzGateResult;
+    // The pause carries the run's report so far, so Step 3.5's per-record closure outcomes are not lost when the
+    // run stops here (a run resumed at the closure gate always pauses at this gate).
+    return { ..._fzGateResult, ...haltRefs(), closure_report: closureReport, tickets_closed: ticketsClosed };
   }
   // Only an explicit approval merges; blocked, cancel or anything else halts.
   const _fzAction = _fzGateResult && _fzGateResult.action;

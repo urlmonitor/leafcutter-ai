@@ -56,7 +56,8 @@ class TestOutcomesAtTheWorkflow(unittest.TestCase):
                 run = self._run(store, branch, derive)
                 _no_write(self, run, name)
                 self.assertEqual(H.calls(run, H.MERGE), [], f"{name}: the run carried on to the merge")
-                self.assertEqual(H.calls(run, H.MERGE_GATE), [], f"{name}: the merge gate ran")
+                # BO-3200c-2-i: the gate makes no live dispatch, so "not reached" is read from its pause record.
+                self.assertEqual(H.merge_gate_pauses(run), [], f"{name}: the merge gate ran")
                 self.assertEqual((run.result or {}).get("status"), "halted", run.result)
                 self.assertNotIn("3.5", H.completed_steps(run))
                 self.assertNotIn("closure completed", H.report_text(run))
@@ -83,7 +84,9 @@ class TestOutcomesAtTheWorkflow(unittest.TestCase):
             with self.subTest(branch=branch):
                 derived = store.derive(branch=branch)
                 self.assertEqual(derived.get("outcome"), "nothing_to_close", derived)
-                run = self._run(store, branch, derived)
+                # BO-3200c-2-i: the merge gate settles only on the person's own answer, so the run carries one.
+                run = H.run_finalize(branch, str(store.repo), derive=derived, extra=H.PERSON_MERGE_READ,
+                                     args=H.person_merge_args())
                 _no_write(self, run, branch)
                 self.assertGreaterEqual(len(H.calls(run, H.MERGE)), 1, H.labels(run))
                 self.assertNotEqual((run.result or {}).get("halted_at_step"), "3.5", run.result)
