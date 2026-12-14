@@ -1,0 +1,12 @@
+{
+  "adr_id": "ADR-080",
+  "affected_files": [
+    "config/ac_store_schema.json",
+    "scripts/ac_store/_ac_schema_test_spec_validators.py",
+    "scripts/build_orchestration/_wvr_scope.py",
+    "scripts/build_orchestration/_wvp_plan.py",
+    "scripts/build_orchestration/_wvw_write.py",
+    "scripts/build_orchestration/_wvr_verdict.py"
+  ],
+  "one_line_summary": "A test_spec entry's declared_replacements for its own must_catch name wins over pin and preparer, passes the pin checks, never falls back, and never enters the pin store."
+}

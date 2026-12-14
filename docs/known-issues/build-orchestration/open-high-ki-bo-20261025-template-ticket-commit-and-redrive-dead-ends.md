@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-25'
-last_updated: '2026-10-25'
+last_updated: '2026-10-30'
 components:
   - build_orchestration
   - build_pipeline
@@ -66,6 +66,16 @@ sources to git before running the build."}
 
 `git add -N` does not satisfy the guard. So the only ways forward are to commit the halted
 ticket's unfinished work, or to stash it.
+
+## Symptom 3 (added 2026-10-30): stale `.gemini/workflows/*.js` come back on every re-ready
+
+check-output-drift refused commits three times on this epic over nine untracked
+`.gemini/workflows/*.js` (build-epic, build-feature, build-ticket, commit, create-ticket,
+fast-lane-ship, finalize-feature, plan-feature, quick-fix): "this file is not something the build
+produces". Deleting them did not last: each `worktree.py ensure` copied them back. The source was
+an older copy of the same files in `.leafcutter/gemini/workflows/`, left by the workspace's first
+build, which the `.gemini -> gemini (copy)` shim copies over on every build. Deleting both copies
+ended it. The build never removes outputs it no longer produces from that folder.
 
 ## Workaround
 
