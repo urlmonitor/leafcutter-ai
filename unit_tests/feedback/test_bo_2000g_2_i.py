@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -166,8 +167,11 @@ def _masked(proc, value: str) -> str:
 def _assert_refused_like_control(tmp_path, field: str, control: str):
     project, out_root, cwd, tmpdir, sink = _layout(tmp_path)
     before = h.snapshot(project)
-    refused = h.submit(out_root, cwd, tmpdir, **{field: VALUE})
-    ctrl = h.submit(out_root, cwd, tmpdir, **{field: control})
+    # ``field`` names a submit_args keyword (phase / category); Any keeps mypy from matching it to env_extra.
+    probe: dict[str, Any] = {field: VALUE}
+    control_args: dict[str, Any] = {field: control}
+    refused = h.submit(out_root, cwd, tmpdir, **probe)
+    ctrl = h.submit(out_root, cwd, tmpdir, **control_args)
     assert ctrl.returncode != 0, f"control {field}={control!r} must itself be refused: {ctrl.stderr!r}"
     assert refused.returncode == ctrl.returncode, f"exit differs: {refused.returncode} vs {ctrl.returncode}"
     assert refused.stdout == "" and ctrl.stdout == "", f"a refusal printed on stdout: {refused.stdout!r}"
