@@ -88,7 +88,8 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Re-pointed resolution to the shared GE-124c-2-i resolver; added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/07_TICKET-20261117-GE-117b-1-ii.md
 notes: |
   Covers the multiple-ACs-per-symbol case the brief called out: one symbol may
   legitimately satisfy several criteria, so declared_refs is a list, and a satisfied
@@ -96,3 +97,4 @@ notes: |
   otherwise-valid ones is invalid — partial validity does not pass, otherwise a typo
   in one ref would slip through. The well-formatted-but-nonexistent single-ref case
   is GE-117b-2.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

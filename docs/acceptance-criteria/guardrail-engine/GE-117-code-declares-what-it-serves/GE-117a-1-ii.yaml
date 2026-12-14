@@ -88,7 +88,8 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale; scoped the suppression to the module-component surface only; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/03_TICKET-20261117-GE-117a-1-ii.md
 notes: |
   Defines the boundary with GE-100 (docstring PRESENCE/quality) without duplicating
   it. GE-117 layers ON TOP: presence is GE-100's job, so when there is no docstring
@@ -96,3 +97,4 @@ notes: |
   missing-docstring complaint — that would double-report the same defect. The second
   scenario confirms the layering direction: once a docstring exists, this check's
   own concern (does it name a resolvable component) applies.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

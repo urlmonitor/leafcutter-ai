@@ -102,7 +102,8 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Re-pointed resolution to the shared GE-124c-2-i resolver; added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/08_TICKET-20261117-GE-117b-2.md
 notes: |
   Pins the VALIDITY dimension the PO stressed on GE-117b: the reference must resolve
   to a REAL AC id, not merely be well-formatted text. Kept as its own L2 (not folded
@@ -110,3 +111,4 @@ notes: |
   check from the missing-vs-present parse, and it is the exact failure the brief
   named (a reference that is syntactically fine but dangling). Distinct verdict from
   missing so GE-117e can suggest the likely-intended id on invalid.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement
