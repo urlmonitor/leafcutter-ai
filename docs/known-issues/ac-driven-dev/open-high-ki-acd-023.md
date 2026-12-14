@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - ac_driven_dev
 related_docs:
@@ -22,9 +22,10 @@ related_docs:
 
 - **Severity:** high
 - **Status:** open
-- **Occurrences:** 3 (five records in one epic; 10 of 27 in a second; then a
-  "populated but wrong" pair on an unmodified record, 2026-09-21)
-- **First seen:** 2026-08-26 · **Last seen:** 2026-09-21
+- **Occurrences:** 4 (five records in one epic; 10 of 27 in a second; then a
+  "populated but wrong" pair on an unmodified record, 2026-09-21; then, in DIAGraph, 10 of 24
+  generated INF-121 tickets naming the planning doc that specifies them, 2026-12-14)
+- **First seen:** 2026-08-26 · **Last seen:** 2026-12-14
 - **Where:** `scripts/ac_store/generate_ticket_from_ac.py::_build_files_touched` — the
   prose-token extractor and its on-disk existence gate
 - **This is the entry that stopped a live drive.** See the 2026-08-31 recurrence at the end.
@@ -186,5 +187,31 @@ mis-fire on any other.
 A strict `xfail` in `tests/ac_store/test_tkt_600a_1_depends_on_and_files_touched.py` guards
 this: it turns the suite RED if prose-negation handling starts working, so the decision is
 re-opened deliberately rather than drifted into. It caught the withdrawn fix.
+
+**2026-12-14 — fourth occurrence (DIAGraph): `specifies` puts the planning doc on the surface.**
+
+This is the "populated but wrong" direction again. This time the cause is the relationship
+vocabulary itself, not prose. `specifies` is one of the five `_EDIT_SURFACE_RELATIONSHIPS`
+(`scripts/ac_store/_gtfa_constants.py:81-83`). An author naturally uses it for the planning doc
+that *specifies the AC*, not for a file the AC changes. The generator
+(`_gtfa_files_touched._build_files_touched`, `:294`) then lists that doc as the edit surface.
+
+- INF-121a-4-i (DIAGraph, at `8fd9feb80`) has no `declared_files`, and its prose names no path
+  that exists yet, so the prose tokens are dropped at the existence gate. Its one `doc_links`
+  entry is `relationship: specifies` to `docs/analysis/merge-plan-data-etl.md`, the merge plan
+  the AC was written from. The generated `files_touched` is exactly
+  `[docs/analysis/merge-plan-data-etl.md]`.
+- Of the 24 tickets generated for INF-121 (2026-11-26), 10 list a merge-plan doc. For 7 of them
+  it is the only entry. Most of the rest are empty.
+- Effect: for tickets 05 (INF-121a-4-i) and 06 (INF-121a-4-ii), `ac-fulfillment-gate` reported
+  "files_touched ∩ diff is empty" on 2026-12-14, because the coder correctly did not edit the
+  plan. That made `mark_ac_done` ineligible for both.
+
+Fix direction this adds: decide what `specifies` means. If it means "this doc specifies the
+AC", it is a reference and must leave `_EDIT_SURFACE_RELATIONSHIPS`. If it means "this AC
+specifies (writes) the doc", say so in the IT PO template and the schema's `doc_links`
+description, because authors read it the other way. In both cases a record whose only surface
+comes from a `specifies` link to a doc under `docs/analysis/` or `docs/plans/` should be flagged
+at generation time.
 
 ---
