@@ -2,7 +2,7 @@
 MODULE: worktree_readiness
 GOAL: Decide, from the finished workspace as it exists, whether the workspace
     maker may answer "ready" -- and if not, which ingredient is false
-    (BO-4300c-1, c-1-i, c-1-ii, c-1-iii, b-4).
+    (BO-4300c-1, c-1-i, c-1-ii, c-1-iii, b-4, b-4-i).
 BUSINESS CONTEXT: "Ready" used to mean "the maker ran its steps". It now means
     the workspace is an independent copy on its own (non-main) line of work,
     based on the fresh shared tip (or, for a resumed line, holding every
@@ -17,7 +17,8 @@ ARCHITECTURE: Stdlib-only; every git call goes through ``worktree_git.run_git``
     input for each stage comes from the install's own ``commit_guardian.json``
     (``stage_canaries``). Shims are installed by the install's own
     ``install_pre_commit_shims.py`` run as a separate process. No link is
-    created anywhere (the build is told to copy its shims). There is no flag or
+    created anywhere (the build is told to copy its shims, leaving a link the
+    checkout already holds to the shim's own output in place). There is no flag or
     environment switch that skips an ingredient. Canaries are ``run_canaries``
     (in the sibling ``worktree_canaries`` module, deployed beside this one):
     they leave the branch tip, index and tree exactly as before.
@@ -30,13 +31,13 @@ import logging
 import os
 import stat
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import workspace_root
 import worktree_answer as wa
 import worktree_git as wg
+import worktree_install as wi
 import worktree_log_root as wlr
 from worktree_canaries import (  # noqa: F401  (hooks_dir/install_dir re-exported for callers)
     declared_stages, hooks_dir, install_dir, install_shims, run_canaries,
@@ -49,8 +50,13 @@ PROTECTED_BRANCHES = ("main", "master")
 _EXCERPT_BYTES = 4096
 
 
-def run_install_build(workspace: Path, config_path: Path) -> dict[str, Any]:
+def run_install_build(workspace: Path, config_path: Path, project_root: Path | None = None) -> dict[str, Any]:
     """Run the workspace's own install build; never creates a link (BO-4300b-4).
+
+    What runs is ``worktree_install.install_command``: an adopter's declared
+    ``workspace_install_command``, else the package's ``scripts/build.py`` at its
+    real location (its submodule fetched first from *project_root*'s layout),
+    else a top-level ``scripts/build.py`` (BO-4300b-2-iii, -iv).
 
     Returns:
         ``{"ok": bool, "code": str | None, "excerpt": str}``. ``code`` is
@@ -59,17 +65,20 @@ def run_install_build(workspace: Path, config_path: Path) -> dict[str, Any]:
         the build's own stderr, one line per `` | `` -- also relayed to stderr,
         never stdout.
     """
-    build_script = workspace / "scripts" / "build.py"
-    if not build_script.is_file():
-        return {"ok": False, "code": "BOOTSTRAP_FAILED", "excerpt": "scripts/build.py is absent"}
+    try:
+        cmd = wi.install_command(workspace, config_path, project_root)
+    except wi.InstallSetupError as exc:
+        _log.warning("run_install_build: %s", exc)
+        return {"ok": False, "code": "BOOTSTRAP_FAILED", "excerpt": str(exc)[-(_EXCERPT_BYTES - 64):]}
+    build_script = cmd[1] if len(cmd) > 1 else cmd[0]
     if not config_path.is_file():
         return {"ok": False, "code": "NO_CONFIG", "excerpt": ""}
     try:
         proc = wlr.build_with_inherited_log_root(
-            [sys.executable, str(build_script), "--target-dir", str(workspace), "--config-path", str(config_path)],
+            cmd,
             Path(__file__).resolve().parents[1],
             cwd=str(workspace), capture_output=True, text=True, timeout=300, check=False,
-            env={**os.environ, "LEAFCUTTER_SHIM_STRATEGY": "copy"},
+            env={**os.environ, "LEAFCUTTER_SHIM_STRATEGY": "copy", "LEAFCUTTER_SHIM_KEEP_LINKS": "1"},
         )
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("run_install_build: failed to launch %s: %s", build_script, exc)
@@ -173,14 +182,56 @@ def is_link(path: Path) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & _REPARSE_POINT)
 
 
+def committed_inner_link(workspace: Path, path: Path) -> bool:
+    """True only for a link the project itself committed that stays on an ordinary file inside *workspace*.
+
+    All must hold (BO-4300b-4-i): a true symlink (a junction or other reparse
+    point never is); HEAD records *path* as a symlink (mode 120000) whose stored
+    target equals the one on disk; that target is relative; resolved from the
+    link's own folder it stays inside the workspace, through no further link;
+    and it is an ordinary file. The maker makes no link, and a machine without
+    link permission checks such a path out as an ordinary file, so this never
+    widens what BO-4300b-4 guarantees there.
+    """
+    try:
+        if not stat.S_ISLNK(path.lstat().st_mode):
+            return False
+        text = os.readlink(path)
+    except OSError:
+        return False
+    if os.path.isabs(text) or Path(text).drive:
+        return False
+    rel = path.relative_to(workspace).as_posix()
+    entry = wg.run_git(["ls-tree", "HEAD", "--", rel], workspace, encoding="utf-8").stdout.split()
+    if entry[:2] != ["120000", "blob"]:
+        return False
+    stored = wg.run_git(["cat-file", "blob", entry[2]], workspace, encoding="utf-8")
+    if stored.returncode != 0 or stored.stdout != text.replace(os.sep, "/"):
+        return False
+    target = os.path.normpath(os.path.join(os.path.realpath(str(path.parent)), text))
+    root = os.path.normcase(os.path.realpath(str(workspace)))
+    if os.path.realpath(target) != target or os.path.commonpath([root, os.path.normcase(target)]) != root:
+        return False
+    return not is_link(Path(target)) and Path(target).is_file()
+
+
 def install_paths_regular(workspace: Path) -> bool:
-    """True when nothing under the install and protection paths is a link (BO-4300b-4, lstat only)."""
+    """True when nothing under the install and protection paths is a link (BO-4300b-4, lstat only).
+
+    The one exception is a link the project committed into its own install
+    (``committed_inner_link``, BO-4300b-4-i): the maker's restore step puts such
+    a link back to keep the tree unchanged, so refusing it refused every such
+    project.
+    """
+    def refused(path: Path) -> bool:
+        return is_link(path) and not committed_inner_link(workspace, path)
+
     for rel in _INSTALL_PATHS:
         root = workspace / rel
-        if is_link(root):
+        if refused(root):
             return False
         for here, dirs, files in os.walk(root, followlinks=False):
-            if any(is_link(Path(here, name)) for name in (*dirs, *files)):
+            if any(refused(Path(here, name)) for name in (*dirs, *files)):
                 return False
     return True
 
@@ -279,7 +330,7 @@ def prove_ready(workspace: Path, hub: str, *, kind: str, branch: str, project_ro
     any ingredient is false, else ``{"checks", "bootstrap", "hooks_stages_declared"}``.
     """
     before = snapshot_tracked(workspace)
-    build = run_install_build(workspace, config_path)
+    build = run_install_build(workspace, config_path, project_root)
     boot: dict[str, Any] = {"build_ok": build["ok"], "restored_tracked": []}
     if not build["ok"]:
         boot["failure_excerpt"] = build["excerpt"]
@@ -340,6 +391,21 @@ def stored_checks(computed: dict[str, Any], marker: dict[str, Any]) -> dict[str,
 # DECISION HISTORY
 # - 2026-10-25 [python-coder/EPIC-WorkspaceMakerHardening/11]: (#EPIC-WorkspaceMakerHardening/11)
 #   prove_ready takes ``base_ref`` (the SHA the line was built from) so base_is_fresh never reads a moved ref. (ADR-018)
+# - 2026-11-17 [python-coder/BO-4300b-2-iii]: (#TICKETLESS reason=quick-fix-ac-first)
+#   run_install_build no longer hard-codes <workspace>/scripts/build.py (refused every adopter that keeps
+#   the package in a submodule, e.g. DIAGraph); it runs worktree_install.install_command, and prove_ready
+#   passes project_root so the package submodule can be fetched first. (ADR-018)
+# - 2026-11-23 [python-coder/BO-4300b-4-i]: (#TICKETLESS reason=quick-fix-ac-first)
+#   install_paths_regular accepts a link the project itself committed (HEAD mode 120000, same target)
+#   that is relative and resolves, through no further link, to an ordinary file inside the workspace
+#   (committed_inner_link). The restore step puts such a link back after the copy-mode build, so
+#   refusing it refused every adopter that tracks its shims as links (DIAGraph). Junctions, absolute,
+#   escaping and uncommitted links are still refused. (ADR-018)
+# - 2026-12-09 [python-coder/BO-4300b-4-ii]: (#TICKETLESS reason=quick-fix-ac-first)
+#   run_install_build also sets LEAFCUTTER_SHIM_KEEP_LINKS=1: the copy build leaves a link already
+#   leading to the shim's own output in place. A declared install command that edits that output after
+#   build.py (DIAGraph's overlay) otherwise edited a file the copied shim did not show, and once the
+#   restore put the committed link back the build record disagreed with it. (ADR-018)
 # ===========================================================================
 # - 2026-10-01 00:30 [python-coder/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05]:
 #   (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05)

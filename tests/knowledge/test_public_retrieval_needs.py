@@ -83,16 +83,34 @@ def test_host_needs_drives_exact_criteria_through_public_entry(harness, identifi
     asyncio.run(check())
 
 
+def _tq500f3_population():
+    """The L2/L3 descendants of TQ-500f-3 at HEAD, read from the real AC store."""
+    return [node for node in source_snapshot().nodes if node.canonical_id.startswith("TQ-500f-3-")
+            and node.properties["level"] in {"L2", "L3"}]
+
+
+def _fit_budget_to(harness, population) -> None:
+    """Set the result budget to exactly the subtree's size: the subtree fits, with no slack.
+
+    The subtree is the live AC store, so it grows as ACs are added under TQ-500f-3; a fixed
+    budget turned this fitting case into the over-budget case (tested separately below).
+    """
+    assert len(population) > 1, "TQ-500f-3 must keep more than one L2/L3 descendant for a population test"
+    retrieval = harness.config.retrieval.model_copy(update={"top_k": len(population)})
+    harness.config = harness.config.model_copy(update={"retrieval": retrieval})
+
+
 @pytest.mark.parametrize("harness", [False, True], indirect=True)
 def test_public_population_preserves_levels_root_and_work_status(harness):
     # covers: KM-500e-1-i
     # covers: KM-500e-2
     # angle: seam
     # angle: discrimination
-    """A fitting four-child subtree retains source-derived statuses and exact population."""
+    """A subtree that exactly fits the result budget retains source-derived statuses and exact population."""
     async def check():
         harness.operation = "get_ac_descendants"
-        harness.config = harness.config.model_copy(update={"retrieval": harness.config.retrieval.model_copy(update={"top_k": 6})})
+        expected = _tq500f3_population()
+        _fit_budget_to(harness, expected)
         question = "Count every L2 and L3 AC under TQ-500f-3, excluding only TQ-500f-3 itself, grouped by work status."
         selections = {"entity_types": ["ac"], "target_ids": ["TQ-500f-3"],
             "required_fields": ["work_status", "level"], "document_types": ["ac_yaml"], "relationships": ["all_descendants"]}
@@ -102,8 +120,6 @@ def test_public_population_preserves_levels_root_and_work_status(harness):
         answers = _answers(values)
         assert answers and all(answer["status"] == "fulfilled" for answer in answers), answers
         answer = answers[-1]
-        expected = [node for node in source_snapshot().nodes if node.canonical_id.startswith("TQ-500f-3-")
-                    and node.properties["level"] in {"L2", "L3"}]
         counts = {}
         for node in expected:
             status = node.properties["work_status"]
@@ -124,7 +140,7 @@ def test_public_ambiguous_needs_clarifies_and_resumes_original_question(harness)
     """A human-introduced root becomes a bounded candidate without rewriting the question."""
     async def check():
         question = "How many ACs concern test writing? Exclude parent requirements."
-        harness.config = harness.config.model_copy(update={"retrieval": harness.config.retrieval.model_copy(update={"top_k": 6})})
+        _fit_budget_to(harness, _tq500f3_population())
         pending = await harness.service().start_run(harness.question(question))
         response = controlled_needs(packet_request(pending), None, (), status="needs_resolution",
             completeness="exhaustive_count", hierarchy_scope="exclude_parents", scope_resolution="user_choice_missing",
