@@ -255,7 +255,8 @@ amended_by:
 superseded_by: null
 covered_by:
   - TQ-600a-2-i
-implemented_by: []
+implemented_by:
+  - scripts/suite_performance/pytest_shared_reference_layout.py
 change_target: pipeline
 risk_surface: internal
 notes: |

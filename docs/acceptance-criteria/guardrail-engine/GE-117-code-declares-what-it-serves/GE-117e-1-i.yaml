@@ -128,10 +128,12 @@ amended_by:
   - "2026-10-22 [it-po, user-approved (BrainCandy)]: aligned technical fields with the amended criteria. it_requirements[0] now names the AC source (branch.<branch>.leafcutterTicket, then that ticket's source_ac, single value or list) and the per-case behaviour. test_ge_117e_1_i_no_single_contextual_ac_inserts_nothing_and_asks now scripts the candidate-selection step for the two-id run (mirroring the component multi-match test) and adds runs for no recorded ticket, a missing ticket file and an unresolvable single id. readiness draft -> approved on the user's approval. criteria, title, depends_on and req_status untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/19_TICKET-20261117-GE-117e-1-i.md
 notes: |
   Pins the "infer vs prompt" boundary the PO flagged: the autofix may auto-insert
   only on a CONFIDENT single match (directory_patterns single-match for component; a
   single contextual AC). Ambiguous match, no match, or no confident AC context =>
   PROMPT, never guess and never fabricate. This keeps the autofix from silently
   inserting a wrong declaration (which would defeat the whole point of the guardrail).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

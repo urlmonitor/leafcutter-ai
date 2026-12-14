@@ -13,6 +13,8 @@ MARKERS: the layout is only READ, so every test is ``shared_layout_reader``; no
 DECISION HISTORY
 - 2026-10-12 [GE-132a-2/test-writer]: Initial RED authoring.
 - 2026-10-12 [GE-132a-2/BrainCandy]: Real-table assertions pinned to the decided disposition table.
+- 2026-11-17 [GE-127f-3/BrainCandy]: check-file-size now engages restructuring-specialist
+  (BrainCandy changed the table on 2026-11-17); every other row is unchanged.
 """
 
 from __future__ import annotations
@@ -46,13 +48,14 @@ from _ge_132a_2_fixture import (  # noqa: E402
     rule_of,
 )
 
-# The disposition table decided by BrainCandy, 2026-10-12.
+# The disposition table decided by BrainCandy, 2026-10-12; check-file-size changed by
+# BrainCandy on 2026-11-17 from python-coder to restructuring-specialist (GE-127f-3).
 ENGAGE_SPECIALIST_AGENTS = {
     "check-complexity": "restructuring-specialist",
     "check-ac-schema": "python-coder",
     "check-contract-shrinking": "python-coder",
     "check-exception-handling": "python-coder",
-    "check-file-size": "python-coder",
+    "check-file-size": "restructuring-specialist",
     "check-glossary-coverage": "glossary-triage",
     "check-sql-complexity": "sql-coder",
     "check-ticket-ac-limits": "python-coder",

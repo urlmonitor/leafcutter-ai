@@ -54,9 +54,11 @@ amended_by:
   reason: "BO-2500a-8-iv backfill batch B, user decision of 2026-11-02: a label, name or value must match something built, so test_required false changed to true. Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/23_TICKET-20261117-GE-117e-4.md
 notes: |
   Documentation AC satisfying GE-117e documentation_triggers [sequence-diagram]. The
   multi-step developer<->hook<->store interaction for recovery the PO flagged. Keep
   consistent with GE-117e-1 (autofix), GE-117e-1-i (prompt on ambiguity), and
   GE-117e-2 (deliberate opt-out).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement
