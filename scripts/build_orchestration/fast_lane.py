@@ -133,7 +133,7 @@ from _fl_red_baseline_support import (
     _classify_declared_reds,
     _classify_newly_added,
     _declared_names_preflight,
-    _detect_ambiguous_tag_identities,
+    _find_ambiguous_tags,
     _partition_newly_added,
     _red_baseline_verdict,
     _interpreter_unusable_verdict,
@@ -141,6 +141,8 @@ from _fl_red_baseline_support import (
     _resolve_git_baseline_context,
 )
 from _fl_heavy_lane_gate import heavy_lane_gate  # noqa: F401 — re-exported, used by main()
+from _fl_vitest_red import REASON_UNAVAILABLE, read_js_tags, split_js_tags  # TQ-500f-3-vii
+from project_python import project_import_refusal, resolve_project_python  # TQ-500f-3-vi
 from _fl_selection import _is_structural_parent, _topo_order_build_set, select_batch
 
 # ---------------------------------------------------------------------------
@@ -322,7 +324,15 @@ def verify_red_baseline(
             ``"no_red_outcome_among_new_tests"``,
             ``"baseline_partition_unavailable"`` (BO-2400a-3-i, -vii), or
             ``"declared_test_refused_absence_only_red"`` (TQ-500f-3-i), or
-            ``"test_interpreter_unusable"`` (pytest not importable).
+            ``"test_interpreter_unusable"`` (pytest not importable), or
+            ``"js_test_runner_unavailable"`` (TQ-500f-3-vii: vitest could
+            not judge the newly added .ts/.tsx covering files; the additive
+            ``refusal`` names the cause).
+
+        TQ-500f-3-vii: ``.ts`` / ``.tsx`` covering tests are run with vitest
+        (``_fl_vitest_red``), never pytest, at FILE level: their entries'
+        ``nodeid`` is the file path, a failed file is red, a passed file is
+        green, an unreported file is inconclusive.
 
         ``red``, ``green_at_baseline``, ``inconclusive`` (list[dict])
             Newly-added tests classified per BO-2400a-3-vi, each entry
@@ -337,10 +347,24 @@ def verify_red_baseline(
             TQ-500f-3-i — additive. Declared covering tests refused as
             absence-only red, each ``{"nodeid", "ac_id", "kind": "absence",
             "message"}``. Always ``[]`` when *ac_root* is omitted.
+
+        ``interpreter`` (str)
+            TQ-500f-3-vi — the PROJECT interpreter that judged the tests
+            (``project_python.resolve_project_python``: configured command,
+            else the worktree ``.venv``, else ``uv run``, else
+            ``sys.executable``). When it cannot import the project's own
+            package, the reason is ``"project_package_not_importable"`` and an
+            additive ``refusal`` names the interpreter and the package --
+            never ``"no_red_outcome_among_new_tests"``.
     """
-    unusable = _interpreter_unusable_verdict()
-    if unusable is not None:
-        return unusable
+    judge = resolve_project_python(test_root)
+    verdict = _interpreter_unusable_verdict(judge) or _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge)
+    verdict["interpreter"] = judge.display
+    return verdict
+
+
+def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
+    """verify_red_baseline's reader, run with the project interpreter *judge*."""
     batch_set = set(ac_ids)
     all_tags = _scan_test_root_for_covers_tags(test_root)
     linked_tags = [t for t in all_tags if t["ac_id"] in batch_set]
@@ -359,26 +383,31 @@ def verify_red_baseline(
     # H-2/H-4: pre-pytest fail-closed checks (never depend on a run outcome).
     declared_names: set[str] = set()
     if ac_root is not None:
-        if _detect_ambiguous_tag_identities(newly_added_tags):
-            return _red_baseline_verdict(gate_passed=False, reason="ambiguous_test_identity")
         declared_names, preflight_reason = _declared_names_preflight(
             ac_ids, ac_root, newly_added_tags
         )
         if preflight_reason is not None:
             return _red_baseline_verdict(gate_passed=False, reason=preflight_reason)
 
-    test_files = list({t["file"] for t in newly_added_tags + preexisting_tags})
+    # TQ-500f-3-vii: .ts/.tsx tags are judged by vitest, file by file; only .py tags reach pytest.
+    py_new, js_new = split_js_tags(newly_added_tags)
+    py_pre, js_pre = split_js_tags(preexisting_tags)
+    js = read_js_tags(js_new, js_pre, declared_names)
+    if js.refusal is not None:
+        return _red_baseline_verdict(gate_passed=False, reason=REASON_UNAVAILABLE, refusal=js.refusal)
+    pytest_results, kind_by_nodeid = _run_python_tests(py_new + py_pre, ac_root)
+    kind_by_nodeid = {**kind_by_nodeid, **js.kinds}
 
-    if ac_root is not None:
-        pytest_results, kind_by_nodeid = _run_pytest_and_parse_with_kind(test_files)
-    else:
-        pytest_results = _run_pytest_and_parse(test_files)
-        kind_by_nodeid = {}
+    if ac_root is not None and _find_ambiguous_tags(py_new, pytest_results):
+        # TQ-500f-3-iii: safety net kept -- a tag not tied to exactly one test is refused, never guessed.
+        return _red_baseline_verdict(gate_passed=False, reason="ambiguous_test_identity")
 
-    red, green_at_baseline, inconclusive = _classify_newly_added(
-        newly_added_tags, pytest_results
-    )
-    preexisting = _report_preexisting(preexisting_tags, pytest_results)
+    red, green_at_baseline, inconclusive = _classify_newly_added(py_new, pytest_results)
+    red, green_at_baseline, inconclusive = red + js.red, green_at_baseline + js.green, inconclusive + js.inconclusive
+    preexisting = _report_preexisting(py_pre, pytest_results) + js.preexisting
+    refusal = None if red or green_at_baseline else project_import_refusal(test_root, pytest_results, judge)
+    if inconclusive and refusal is not None:
+        return _red_baseline_verdict(gate_passed=False, reason="project_package_not_importable", inconclusive=inconclusive, preexisting=preexisting, refusal=refusal)
 
     if ac_root is not None:
         red, _refused, early_verdict = _classify_declared_reds(
@@ -388,6 +417,7 @@ def verify_red_baseline(
             green_at_baseline=green_at_baseline,
             inconclusive=inconclusive,
             preexisting=preexisting,
+            declared_nodeids=js.declared,
         )
         if early_verdict is not None:
             return early_verdict
@@ -409,11 +439,7 @@ def verify_red_baseline(
             preexisting=preexisting,
         )
 
-    reason = (
-        "all_new_tests_green_at_baseline"
-        if not inconclusive
-        else "no_red_outcome_among_new_tests"
-    )
+    reason = "no_red_outcome_among_new_tests" if inconclusive else "all_new_tests_green_at_baseline"
     return _red_baseline_verdict(
         gate_passed=False,
         reason=reason,
@@ -421,6 +447,19 @@ def verify_red_baseline(
         inconclusive=inconclusive,
         preexisting=preexisting,
     )
+
+
+def _run_python_tests(tags: list[dict], ac_root: Path | None) -> tuple[dict, dict]:
+    """One pytest run over the Python covering files: ``(results, kind_by_nodeid)``.
+
+    Defined in THIS module (see the ARCHITECTURE note) so the suite's
+    ``mock.patch("fast_lane._run_pytest_and_parse", ...)`` still reaches it.
+    The failure kinds are read only when *ac_root* opts into TQ-500f-3-i.
+    """
+    test_files = list({t["file"] for t in tags})
+    if ac_root is not None:
+        return _run_pytest_and_parse_with_kind(test_files)
+    return _run_pytest_and_parse(test_files), {}
 
 
 # ---------------------------------------------------------------------------
@@ -627,4 +666,10 @@ if __name__ == "__main__":
 #   the test suite (_load_ac, traverse_ac_tree, _run_pytest_and_parse)
 #   still resolves through this module's own namespace exactly as before.
 #   (#TICKETLESS reason=fast-lane-file-size-split)
+# - 2026-10-22 [python-coder/TQ-500f-3-vi]: verify_red_baseline judges with the
+#   project interpreter (project_python) and refuses an un-importable project
+#   package as project_package_not_importable; body moved to _judge_red_baseline.
+# - 2026-12-09 [python-coder/TQ-500f-3-vii]: _judge_red_baseline routes .ts/.tsx
+#   covers tags to vitest (_fl_vitest_red) and only .py tags to pytest (now via
+#   _run_python_tests); an unrunnable vitest is js_test_runner_unavailable.
 # ====================================================================

@@ -227,6 +227,14 @@ _DEFAULT_GUARDRAIL_GATES = "config/guardrail_gates.yaml"
 #: relative to the repo root.
 _DEFAULT_PHASE_DEFERRAL = "config/phase_deferral.yaml"
 
+#: The risk_surface a generated ticket records when its source AC names none
+#: (TKT-600a-5). ticket_frontmatter_guard requires the field; "internal" is the
+#: ADR-017 value for an internal-only change (config/guardrail_gates.yaml). The
+#: generator announces every use on stderr, naming the AC. Only the ticket's
+#: frontmatter takes it: the agents map is still computed from the AC's own
+#: axes, so the default never changes which phases the ticket runs.
+_DEFAULT_RISK_SURFACE = "internal"
+
 # ---------------------------------------------------------------------------
 # Type alias
 # ---------------------------------------------------------------------------

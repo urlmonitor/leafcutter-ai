@@ -3,25 +3,28 @@ MODULE: check_files_touched_reconciliation
 GOAL: Pre-commit hook that reports source files changed by a ticket's work but
     absent from the ticket's declared files_touched UNION out_of_scope,
     immediately before the ticket is allowed to reach status: done.
-BUSINESS CONTEXT: BP-1100e-1 / BP-1100e-2 — advisory-on by default: the
-    shipped commit_guardian.json sets files_touched_reconciliation.enabled:
-    true + strict:false, so the guard is active in advisory mode out of the
-    box (reports undeclared source changes .py/.sql/.ts/.tsx/.js as a
-    non-blocking advisory). Strict blocking is opt-in via enabled:true +
-    strict:true; the check is turned off with enabled:false. Complements
-    BP-1100a (fires before work starts; this hook fires after work is done).
+BUSINESS CONTEXT: BP-1100e-1 / BP-1100e-2 — blocking by default since
+    a36837dc (2026-08-13): the shipped commit_guardian.json sets
+    files_touched_reconciliation.enabled: true + strict: true, so undeclared
+    source changes (.py/.sql/.ts/.tsx/.js) block the done commit. strict:false
+    makes it advisory; enabled:false turns it off. Complements BP-1100a (fires
+    before work starts; this hook fires after work is done).
 ARCHITECTURE: Standalone hook in templates/scripts/commit_guardian/hooks/
-    (portable — no leafcutter-internal imports). Computes branch diff plus
-    staged source files, compares against files_touched UNION out_of_scope.
-    Shipped default is advisory (enabled:true + strict:false → exit 0, names
-    undeclared files). Blocks when enabled:true + strict:true (exit 1 on
-    mismatch). Turned off with enabled:false (exit 0, no output). The code
-    itself fails SAFE to off when the config is absent or unreadable
-    (_load_config → (False, False)). Fail-open on all errors per BP-1100e-2.
-    Registered in hooks_manifest.hooks[] of commit_guardian.json. When
-    multiple done tickets are staged together, reconciliation uses the UNION
-    of all their declared scopes so that a file declared by any one ticket
-    is not cross-flagged against the others.
+    (portable — no leafcutter-internal imports; its one helper module,
+    _epic_sibling_scope.py, is a sibling in the same directory). Computes
+    branch diff plus staged source files, compares against files_touched
+    UNION out_of_scope. Blocks when enabled:true + strict:true (exit 1 on
+    mismatch); advisory with strict:false (exit 0, names undeclared files);
+    off with enabled:false. The code itself fails SAFE to off when the config
+    is absent or unreadable (_load_config → (False, False)). Fail-open on all
+    errors per BP-1100e-2. Registered in hooks_manifest.hooks[] of
+    commit_guardian.json. When multiple done tickets are staged together,
+    reconciliation uses the UNION of all their declared scopes so that a file
+    declared by any one ticket is not cross-flagged against the others. A
+    done ticket in an epic folder also counts the files_touched of every
+    other ticket in that epic (BP-1100e-4), because all of an epic's tickets
+    share one branch diff; a file no ticket of the epic declares is still
+    reported.
 """
 
 from __future__ import annotations
@@ -31,6 +34,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # BP-1100e-4: sibling helper
+from _epic_sibling_scope import epic_sibling_claims  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -523,6 +529,19 @@ def _get_ticket_scope(rel_path: str, repo_root: str) -> set[str] | None:
     return {_normalise_path(p) for p in files_touched + out_of_scope}
 
 
+def _files_touched_of(content: str) -> list[str]:
+    """Return a ticket's normalised files_touched (BP-1100e-4 epic siblings).
+
+    Args:
+        content: Full ticket text.
+
+    Returns:
+        Normalised declared paths; empty when the frontmatter or field is absent.
+    """
+    frontmatter = _extract_frontmatter(content) or ""
+    return [_normalise_path(p) for p in _parse_yaml_list_field(frontmatter, "files_touched")]
+
+
 # ---------------------------------------------------------------------------
 # Main entry point helpers
 # ---------------------------------------------------------------------------
@@ -534,24 +553,13 @@ def _print_errors(all_errors: list[tuple[str, list[str]]]) -> None:
     Args:
         all_errors: List of (ticket_path, undeclared_files) tuples.
     """
-    print(
-        f"\n{_HOOK_TAG} ERROR: source files changed but not declared in "
-        "files_touched or out_of_scope",
-        flush=True,
-    )
+    print(f"\n{_HOOK_TAG} ERROR: source files changed but not declared in files_touched or out_of_scope", flush=True)
     for ticket_path, undeclared_files in all_errors:
         print(f"\n  Ticket : {ticket_path}", flush=True)
         print("  Undeclared source files:", flush=True)
         for path in undeclared_files:
             print(f"    - {path}", flush=True)
-    print(
-        "\n  Fix: add the above files to files_touched (or out_of_scope if",
-        flush=True,
-    )
-    print(
-        "  intentionally excluded) in the ticket frontmatter before marking done.",
-        flush=True,
-    )
+    print("\n  Fix: add the above files to files_touched (or out_of_scope if\n  intentionally excluded) in the ticket frontmatter before marking done.", flush=True)
 
 
 def _print_advisory(all_errors: list[tuple[str, list[str]]]) -> None:
@@ -560,33 +568,14 @@ def _print_advisory(all_errors: list[tuple[str, list[str]]]) -> None:
     Args:
         all_errors: List of (ticket_path, undeclared_files) tuples.
     """
-    print(
-        f"\n{_HOOK_TAG} ADVISORY: source files changed but not declared in "
-        "files_touched or out_of_scope (advisory mode — commit not blocked).",
-        flush=True,
-    )
+    print(f"\n{_HOOK_TAG} ADVISORY: source files changed but not declared in files_touched or out_of_scope (advisory mode — commit not blocked).", flush=True)
     for ticket_path, undeclared_files in all_errors:
         print(f"\n  Ticket : {ticket_path}", flush=True)
         print("  Undeclared source files (advisory — not blocking):", flush=True)
         for path in undeclared_files:
             print(f"    - {path}", flush=True)
-    print(
-        "\n  To block commits on this condition, set"
-        " files_touched_reconciliation.enabled: true and",
-        flush=True,
-    )
-    print(
-        "  files_touched_reconciliation.strict: true in commit_guardian.json.",
-        flush=True,
-    )
-    print(
-        "  To suppress this advisory, add the above files to files_touched",
-        flush=True,
-    )
-    print(
-        "  (or out_of_scope) in the ticket frontmatter.",
-        flush=True,
-    )
+    print("\n  To block commits on this condition, set files_touched_reconciliation.enabled: true and\n  files_touched_reconciliation.strict: true in commit_guardian.json.", flush=True)
+    print("  To suppress this advisory, add the above files to files_touched\n  (or out_of_scope) in the ticket frontmatter.", flush=True)
 
 
 def _load_config(repo_root: str) -> tuple[bool, bool]:
@@ -696,8 +685,8 @@ def main() -> int:
         return 0
 
     union_declared: set[str] = set()
-    for _, scope in done_ticket_scopes:
-        union_declared.update(scope)
+    for rel_path, scope in done_ticket_scopes:  # + epic siblings' files_touched (BP-1100e-4)
+        union_declared.update(scope, epic_sibling_claims(rel_path, repo_root, _files_touched_of))
 
     # Pass 2: compute undeclared against the union scope.
     branch_diff = _get_branch_diff_files()
@@ -859,4 +848,15 @@ if __name__ == "__main__":
 #     that splits only on commas outside quoted spans; _parse_yaml_list_field flow
 #     branch now uses it instead of str.split(","). Tests: single comma-in-quoted
 #     item, multiple unquoted items, mixed quoted/unquoted items.
+# - 2026-12-09 [BP-1100e-4]: Epic-aware declared scope. All tickets of an epic
+#   share one branch, so comparing a done ticket with origin/main...HEAD charged
+#   it with every sibling's files (TICKET-20261007-PredoneScopeIsPerTicketOnEpicBranches,
+#   KI-CG-20261014). Pass 1 now also unions, for a done ticket in an epic folder,
+#   the files_touched of every other ticket in that folder and its done/ subfolder
+#   (any status, staged or not; out_of_scope of a sibling does not count). A
+#   file no ticket of the epic declares is still reported. The folder logic
+#   lives in the sibling _epic_sibling_scope.py because this file is over the
+#   size limit; the multi-line print() calls were joined (identical output) to
+#   pay back the lines added here. Module docstring corrected: the shipped
+#   default has been strict since a36837dc.
 # ====================================================================

@@ -139,6 +139,12 @@
       "description": "Python module to verify after worktree bootstrap. Set to a module that exists in your project.",
       "default": "settings"
     },
+    "workspace_install_command": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "The command the workspace maker runs to build the install inside a new workspace, as an argument list (never a shell string), run with the workspace as its working directory. Placeholders {python}, {workspace}, {config_path} and {package_dir} are replaced in each word. Empty or absent means the package's own scripts/build.py at its real location: the workspace root when the project is the package, else the submodule or sub-folder holding scripts/build.py and templates/scripts/worktree.py (fetched first when it is a submodule). Set it when the install must go through a wrapper of the project's own (BO-4300b-2-iii, BO-4300b-2-iv).",
+      "default": []
+    },
     "docs_root": {
       "type": "string",
       "description": "Root directory for project documentation (relative to project root, with trailing slash). All docs-related paths in paths.json, commit guardian, and doc compliance derive from this value.",
@@ -271,6 +277,10 @@
           "type": "string",
           "description": "Connection string for the test database environment. Used in test setUp for DB-requiring tests. No default is shipped: a project must set its own address, e.g. postgresql://<user>:<password>@<host>:<port>/<database>."
         },
+        "test_command": {
+          "type": "string",
+          "description": "The command that runs the project's tests. The test-runner agent runs a named test file as <test_command> <file>, and falls back to python -m pytest <file> when it is unset."
+        },
         "naming_pattern": {
           "type": "string",
           "description": "Glob pattern that test files must match.",
@@ -280,6 +290,10 @@
           "type": "string",
           "description": "Human-readable reminder about test output constraints (never write to project dirs).",
           "default": "Never write to project dirs; use tmp_path or %TEMP%"
+        },
+        "python_command": {
+          "type": "string",
+          "description": "TQ-500f-3-vi. Distinct from test_command (a whole test command): this is the interpreter prefix the gates add '-m pytest -p <plugin> ...' to. The command that runs this project's Python, e.g. 'uv run python' or '.venv/bin/python' (shlex-split; a relative executable path resolves against the worktree root). The gates (red-baseline, done-proof, wrong-version) run the project's tests as '<python_command> -m pytest'. Unset: the worktree's .venv interpreter, else 'uv run' for a uv-managed project, else the interpreter running the gate."
         }
       },
       "additionalProperties": true

@@ -10,11 +10,14 @@ BUSINESS CONTEXT: Weakening is a runtime fact, so the decision comes from runnin
 ARCHITECTURE: The base side runs in an export of the base ref (``git archive`` read by ``tarfile``) in a
     temp dir that is always removed; the working tree, the index, the stash and the worktree list are never
     touched. Both sides go through ``_wvr_pytest.run_selected`` (``NodeSpec.cwd`` = the side's root, repo
-    relative file arguments, so node ids compare equal). ``consumer_sweep.check`` calls :func:`run_checks`.
+    relative file arguments, so node ids compare equal) with ONE interpreter resolved from the live repo
+    root; the base side also gets the export's import roots first on its path. ``consumer_sweep.check``
+    calls :func:`run_checks`.
 """
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import shutil
@@ -23,11 +26,13 @@ import tarfile
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import IO, cast
 
 import _cs_edits as edits_mod
 import _wvr_gate as gate_mod
 from _wvr_pytest import NodeSpec, PytestRun, run_selected
 from _wvr_scope import is_test_path
+from project_python import ProjectPython, resolve_project_python  # on sys.path via _wvr_pytest's _fl_common
 
 _LOG = logging.getLogger("consumer_sweep")
 _CONFIG_NAMES = frozenset({"pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini"})
@@ -85,12 +90,16 @@ def _runnable_test(rel: str, test_root_rel: str | None) -> bool:
 def _rmtree(path: Path) -> None:
     """Remove *path* completely (read-only files included); log, never raise, when it cannot."""
 
-    def _chmod_retry(func, name, _exc):  # noqa: ANN001 -- shutil's onexc protocol
+    def _chmod_retry(func, name, _exc):  # noqa: ANN001 -- shutil's onexc / onerror protocol
         os.chmod(name, 0o700)
         func(name)
 
+    # TQ-500g-3-v: onexc exists only from Python 3.12; 3.11 (which consumers declare) has onerror only.
     try:
-        shutil.rmtree(path, onexc=_chmod_retry)
+        if "onexc" in inspect.signature(shutil.rmtree).parameters:
+            shutil.rmtree(path, onexc=_chmod_retry)
+        else:
+            shutil.rmtree(path, onerror=_chmod_retry)
     except OSError as exc:
         _LOG.warning("the base export %s could not be removed: %s", path, exc)
 
@@ -123,16 +132,17 @@ def _export(root: Path, base_sha: str, dest: Path) -> None:
     cmd = ["git", "-C", str(root), "archive", "--format=tar", base_sha]
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # noqa: S603
+        stdout = cast(IO[bytes], proc.stdout)  # stdout=PIPE: Popen always opens this pipe, never None
         try:
-            _extract_stream(proc.stdout, dest)
-            while proc.stdout.read(65536):  # the tar's end padding: let git finish so its status is real
+            _extract_stream(stdout, dest)
+            while stdout.read(65536):  # the tar's end padding: let git finish so its status is real
                 pass
             proc.wait(timeout=120)
         finally:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=30)
-            proc.stdout.close()
+            stdout.close()
     except OSError as exc:
         _LOG.warning("git archive of %s failed: %s", base_sha, exc)
         raise
@@ -140,12 +150,22 @@ def _export(root: Path, base_sha: str, dest: Path) -> None:
         raise ExportError(proc.returncode)
 
 
-def _run_side(files: list[str], side_root: Path) -> PytestRun:
-    """One pytest run of repo-relative *files* with *side_root* as the working directory.
+def _export_import_roots(export: Path) -> tuple[Path, ...]:
+    """The export's own import roots (``src/`` when present, then the export itself).
+
+    They go ahead of the judge's site-packages, so an editable install of the project in the live repo's
+    ``.venv`` (a ``.pth`` entry pointing at the WORKING TREE's package) never stands in for the base copy.
+    """
+    return tuple(p for p in (export / "src", export) if p.is_dir())
+
+
+def _run_side(files: list[str], side_root: Path, judge: ProjectPython,
+              import_roots: tuple[Path, ...] = ()) -> PytestRun:
+    """One pytest run of repo-relative *files* with *side_root* as the working directory, run by *judge*.
 
     Exit status 5 (no test collected at all, e.g. files holding only fixtures) is a run with nothing in it.
     """
-    run = run_selected([NodeSpec(Path(f), (), side_root) for f in files])
+    run = run_selected([NodeSpec(Path(f), (), side_root) for f in files], judge=judge, import_roots=import_roots)
     if run.status == "crash" and run.returncode == _NO_TESTS:
         return PytestRun("ran", module_skipped=run.module_skipped)
     return run
@@ -217,7 +237,12 @@ def _not_ran(side: str, run: PytestRun, files: list[str]) -> list[dict]:
 
 
 def _run_both(root: Path, base_sha: str, files: list[str], entries: list[dict]) -> RunsResult:
-    """Export the base, run both sides, compare; the export is removed whatever happened."""
+    """Export the base, run both sides, compare; the export is removed whatever happened.
+
+    Both sides run with the interpreter resolved from the LIVE repo *root*: the export has no ``.git``
+    (nor the ``.venv``), so resolving from it fell back to the bare running interpreter.
+    """
+    judge = resolve_project_python(root)
     export = Path(tempfile.mkdtemp(prefix="leafcutter_cs_base_"))
     try:
         try:
@@ -226,10 +251,10 @@ def _run_both(root: Path, base_sha: str, files: list[str], entries: list[dict]) 
             detail = f"the base ref {base_sha} could not be exported for the base run: {exc}"
             return RunsResult([], [], [{"file": f, "detail": detail} for f in files], True)
         base_files = [f for f in files if (export / f).is_file()]
-        base = _run_side(base_files, export)
+        base = _run_side(base_files, export, judge, _export_import_roots(export))
     finally:
         _rmtree(export)
-    now = _run_side([f for f in files if (root / f).is_file()], root)
+    now = _run_side([f for f in files if (root / f).is_file()], root, judge)
     bad = [i for side, run, fs in (("base", base, base_files), ("working-tree", now, files)) if run.status != "ran"
            for i in _not_ran(side, run, fs)]
     if bad:
@@ -263,3 +288,22 @@ def run_checks(root: Path, base_sha: str, pairs: list[tuple[str, str]], test_roo
     if not files:
         return RunsResult()
     return _run_both(root, base_sha, files, entries)
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-11-23 [python-coder/TQ-500g-3-ii]: The base side resolved its
+#   interpreter from the git archive export, which has no .git, so it ran
+#   under sys.executable and crashed on the conftest import in any adopter
+#   whose deps live in a per-worktree .venv (DIAGraph): every changed existing
+#   test came back inconclusive and the gate could never pass. The interpreter
+#   is now resolved once from the live root and used for both sides; cwd stays
+#   the export, and the export's src/ and root go first on PYTHONPATH so a
+#   .venv editable install of the working tree's package cannot shadow the
+#   base code. Rejected: `uv run --project <export>` (a fresh env sync per
+#   check, uv-only, and no help for a configured or plain .venv interpreter).
+# - 2026-12-09 [python-coder/TQ-500g-3-v]: _rmtree passed onexc=, which only
+#   exists on Python 3.12+; on 3.11 the TypeError escaped and crashed the check.
+#   It now passes onexc where shutil.rmtree has it, else onerror.
+# ====================================================================
