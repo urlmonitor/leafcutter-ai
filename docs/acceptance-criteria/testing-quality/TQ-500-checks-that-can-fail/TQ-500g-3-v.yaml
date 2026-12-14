@@ -1,0 +1,56 @@
+id: TQ-500g-3-v
+components:
+  - testing_quality
+  - build_orchestration
+title: "The sweep check's base-export cleanup works on Python 3.11"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a consumer running the sweep check on Python 3.11, whose
+    shutil.rmtree accepts onerror but not onexc,
+  When the check removes the temporary export of the base ref,
+  Then the export is removed with read-only files handled through onerror,
+      and no TypeError escapes the cleanup,
+    And on Python 3.12 and later the cleanup keeps using onexc, so the
+      deprecated onerror is not used there.
+depends_on:
+  - TQ-500g-3
+doc_links:
+  - path: scripts/build_orchestration/_cs_runs.py
+    relationship: modifies
+    status: exists
+    relevance: "_rmtree passes onexc only where shutil.rmtree has it, else onerror."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-09
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_rmtree_cleanup_uses_onerror_where_onexc_does_not_exist
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With a Python 3.11-shaped shutil.rmtree, _rmtree removes the export and its handler works under the onerror protocol."
+  - name: test_rmtree_cleanup_still_uses_onexc_where_it_exists
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "With a Python 3.12-shaped shutil.rmtree, _rmtree passes onexc and not onerror."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-09): `shutil.rmtree(..., onexc=...)`
+  exists only on Python 3.12+, while consumers declare Python 3.11+; on 3.11
+  the TypeError crashed the sweep check.

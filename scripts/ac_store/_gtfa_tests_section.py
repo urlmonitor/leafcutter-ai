@@ -69,6 +69,10 @@ _TEST_ANGLES = _gtfa_constants._TEST_ANGLES
 _slugify_for_test = _gtfa_test_descriptors._slugify_for_test
 _derive_tests_from_criteria = _gtfa_test_descriptors._derive_tests_from_criteria
 _ensure_reachability_floor = _gtfa_test_descriptors._ensure_reachability_floor
+# TKT-500f-6-iv: frameworks whose tests are TypeScript spec files, and the
+# target_dir suffixes that already name a test file.
+_TS_FRAMEWORKS = frozenset({"vitest", "playwright"})
+_EXPLICIT_TEST_SUFFIXES = (".py", ".ts", ".tsx")
 
 
 class TestDesignPendingError(ValueError):
@@ -118,6 +122,35 @@ def _test_descriptors_from_spec(ac: AcRecord, ac_id: str) -> list[dict[str, Any]
     return descriptors
 
 
+def _spec_file_path(item: dict[str, Any], slug: str) -> str:
+    """The test file an authored ``test_spec`` entry asks test-writer to write (TKT-500f-6-iv).
+
+    A ``target_dir`` already naming a ``.py`` / ``.ts`` / ``.tsx`` file is used
+    as is. Otherwise a vitest entry gets ``<slug>.spec.tsx`` -- a rendered
+    (component / behavioral / integration / e2e) test needs JSX, which ``.ts``
+    rejects, while ``.tsx`` compiles any test but a ``<T>value`` cast -- and
+    ``<slug>.spec.ts`` only when its type is ``unit``; a playwright entry gets
+    ``<slug>.spec.ts`` (browser-driver specs hold no JSX). Every other
+    framework keeps ``test_<slug>.py``.
+
+    Args:
+        item: One entry from the AC's ``test_spec`` list.
+        slug: Slugified AC id.
+
+    Returns:
+        The repo-relative test file path.
+    """
+    target_dir = str(item.get("target_dir") or "").rstrip("/")
+    if target_dir.endswith(_EXPLICIT_TEST_SUFFIXES):
+        return target_dir
+    folder = target_dir or "unit_tests"
+    framework = item.get("framework")
+    if framework not in _TS_FRAMEWORKS:
+        return f"{folder}/test_{slug}.py"
+    plain_ts = framework == "playwright" or item.get("type") == "unit"
+    return f"{folder}/{slug}.spec.ts" if plain_ts else f"{folder}/{slug}.spec.tsx"
+
+
 def _spec_entry(
     item: dict[str, Any], name: str, slug: str, ac_id: str
 ) -> dict[str, Any]:
@@ -132,16 +165,9 @@ def _spec_entry(
     Returns:
         The descriptor dict for this entry.
     """
-    target_dir = str(item.get("target_dir") or "").rstrip("/")
-    if target_dir.endswith(".py"):
-        file_path = target_dir
-    elif target_dir:
-        file_path = f"{target_dir}/test_{slug}.py"
-    else:
-        file_path = f"unit_tests/test_{slug}.py"
     entry: dict[str, Any] = {
         "name": name,
-        "file": file_path,
+        "file": _spec_file_path(item, slug),
         "covers": item.get("covers") or [ac_id],
     }
     if item.get("description"):

@@ -1,0 +1,72 @@
+id: BO-4300c-2-i
+title: "An expected 'not a repository' answer adds no error line to the maker's output"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+criteria: |
+  Given a project whose parent folder is not itself a repository,
+  When the workspace maker is asked to make or locate a workspace for it,
+  Then its separate channel for the underlying tools' messages holds no
+    "not a git repository" line,
+  And the answer still reports the project's layout as 'dev',
+  And the channel that carries the answer still holds exactly the one answer.
+depends_on: [BO-4300c-2]
+doc_links:
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+  relevance: Component page for the one maker.
+- path: docs/testing/test-angles.md
+  relationship: describes
+  status: exists
+  relevance: Angle taxonomy used by this record's test_spec.
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300c-2
+  contract: The result contract (one JSON object on stdout, child-process output on stderr).
+package_surface: false
+it_requirements:
+- 'A git call that asks a yes/no question whose "no" is a non-zero exit (rev-parse --show-toplevel
+  in a folder that may not be a repository: layout_for''s probe of the project''s parent, the
+  --landing-root override check) runs through run_git(..., probe=True): its failure output is the answer,
+  not an error, and is logged at DEBUG instead of being forwarded to stderr. Every other git call keeps
+  forwarding its output to stderr unchanged.'
+- Proof runs the DEPLOYED maker as a separate process against real temporary repositories (BO-4300c-2's
+  proof rule); no mock of git, no import of the maker module.
+test_required: true
+test_spec:
+- name: test_ensure_and_locate_in_dev_layout_emit_no_not_a_repository_line
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: seam
+  description: In a dev-layout fixture project, ensure and locate answer ok with layout 'dev', stdout is
+    one JSON line, and stderr holds no "not a git repository" line.
+test_rationale: The line came from the maker's own expected probe, so only a real run of the deployed
+  maker in a project whose parent is not a repository shows it; a source grep would not.
+origin_agent: python-coder
+created: 2026-12-09
+amended_by: []
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/test_bo_4300c_2_i.py
+implemented_by:
+- templates/scripts/worktree_git.py
+- templates/scripts/worktree_layout.py
+notes: |
+  2026-12-09, DIAGraph consumer: every maker call printed `fatal: not a git repository (or any of
+  the parent directories): .git` on stderr, from layout_for() probing the project's parent. The shell
+  executor relays stdout and stderr merged, so the line sat in front of the answer and /build-feature
+  refused a successful ensure. The workflow half of the fix is BO-4300c-3-iii.
