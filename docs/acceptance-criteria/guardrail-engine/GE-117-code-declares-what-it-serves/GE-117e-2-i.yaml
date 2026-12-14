@@ -90,10 +90,12 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Named the concrete global-disable forms (config enabled/off switch, file-level marker) and stated that the config section offers no off switch; added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/21_TICKET-20261117-GE-117e-2-i.md
 notes: |
   Guards the opt-out against the two abuse modes the PO warned about: a reason-less
   marker (rubber-stamp) and a silent global disable that would defeat GE-117d's
   fail-closed default. The opt-out must be deliberate (reason required) and auditable
   (per-item, in-diff) — this L3 makes both anti-patterns fail-closed. Keeps the
   escape hatch from becoming an escape from the guarantee.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

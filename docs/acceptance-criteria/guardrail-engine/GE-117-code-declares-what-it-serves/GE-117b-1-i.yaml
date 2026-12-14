@@ -95,7 +95,8 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/06_TICKET-20261117-GE-117b-1-i.md
 notes: |
   Locks the deferred "public" definition (resolution #1) at its three boundaries:
   underscore-named symbol without __all__ is private (not required); a public-named
@@ -103,3 +104,4 @@ notes: |
   underscore-named symbol listed in __all__ IS public (required). This is the exact
   negative-space guarantee the PO asked for — private/internal helpers must NOT be
   forced to carry an AC. Determinable from ast alone (no MCP).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

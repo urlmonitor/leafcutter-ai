@@ -1,0 +1,109 @@
+id: AR-200c
+title: "Every specialist's limits are written down, not guessed at"
+component: agent-registry
+components:
+  - agent_registry
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  What each specialist may and may not do is stated -- for all of them.
+
+  Every specialist says plainly whether it is permitted to run commands, so
+  nothing has to infer a permission from silence. Silence is never read as a yes
+  and never read as a no, because there is no silence left to read.
+depends_on: [AR-200]
+documentation_triggers: [reference-doc]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260901-1620.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      The known issue this L1 homes; its Status line read "open -- no AC" until this
+      record. Its fix item 1 ("decide what the field means and make absent explicit")
+      is what this record asks for. Its fix item 2 (a mechanical check of workflow
+      dispatches) has since been built by BO-4300a-1-ia and is not this record's
+      subject.
+  - path: config/agent_registry.json
+    relationship: describes
+    status: exists
+    relevance: >-
+      The registry whose declarations this L1 makes complete. Measured on origin/main
+      a31aa4f77 (2026-12-14): 63 agent entries, 5 declare permits_shell
+      (status-checker false, worktree-agent true, command-step-runner true,
+      shell-runner true, test-breaker false); 58 leave it absent.
+  - path: config/agent_registry.schema.json
+    relationship: describes
+    status: exists
+    relevance: "Defines permits_shell; says false or absent means read-only for dispatch-permission gates."
+  - path: docs/architecture/components/agent-registry.md
+    relationship: describes
+    status: exists
+    relevance: "Component doc for the registry whose declarations this L1 makes complete."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "Field and placement conventions for this record."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-14
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: config
+risk_surface: contract_boundary
+notes: |
+  RE-FILED 2026-12-14 FROM PR #971. First drafted on 2026-09-16 on branch
+  acs/bo-3200f-chartered-executor (PR #971) together with BO-3200f and BO-3200g.
+  That PR was closed without merging: BO-3200f and BO-3200g are covered on main by
+  ADR-070 (shell-runner runs every workflow shell command) and by BO-4300a-1-ia
+  (done): every workflow step that runs a shell command goes to a permitted agent,
+  and a decline ends the run with an error that quotes it.
+  This record is the part main does not cover, re-written against main as it stands.
+
+  WHAT CHANGED SINCE THE FIRST DRAFT. In September, 2 of about 60 entries declared
+  the field and nothing checked workflow dispatches against it. Today 5 of 63 declare
+  it, and BO-4300a-1-ia (done) runs a repo-wide lint in which an agent with no stated
+  permission counts as not permitted. So the field now has a consistent reader, and
+  enforcement is no longer this record's concern. What is left is the record itself:
+  for 58 entries, including agents whose charters plainly run commands (commit,
+  test-runner, python-coder), "absent" cannot be told apart from "decided: no".
+  A person or agent reading one of those entries still has to guess.
+
+  NOT A BACKFILL TICKET BY DECREE. Populating the 58 entries is one way to satisfy
+  this. Another is a registry check that refuses an entry with no stated
+  permission. Whether to do one, the other or both is a decision for the BA and
+  the IT PO. The criteria is deliberately silent on which, and must stay silent.
+
+  PLACEMENT, AND A FIT TENSION RECORDED RATHER THAN PAPERED OVER. Placed under AR-200
+  by the user's decision on 2026-09-16 (no new L0). The fit is good against the
+  parent's folder name (capability matches obligation) and imperfect against the
+  parent's criteria body, which is written narrowly about a specialist being able
+  to record a verdict. Declaring what a specialist may do is the precondition for
+  checking any such match, but it is not verdict recording. Flagged for the user:
+  either AR-200's criteria is broadened by an explicit amendment, or this record is
+  re-homed.
+
+  WHY medium. On its own this changes no dispatch: the lint already treats absent as
+  not permitted. It earns its place as legibility. It stops the registry's most
+  consulted permission field from carrying a third state that every reader has to
+  resolve for itself.
+
+  DO NOT ABSORB: whether a given workflow dispatch goes to a permitted agent. That is
+  enforcement, and BO-4300a-1-ia owns it.
+
+  SIBLINGS. AR-200a (a specialist told to record a verdict can record one) and
+  AR-200b (a specialist told to use a tool is given it) are about a specialist being
+  equipped. This one is about the declaration being legible.

@@ -52,10 +52,12 @@ amended_by:
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/04_TICKET-20261117-GE-117a-2.md
 notes: |
   Documentation AC satisfying GE-117a documentation_triggers [how-to]. Authors need a
   task guide for what to write in a module docstring. Keep it consistent with the
   actual declaration format the coder implements (GE-117a-1) and with the shared
   commit-time guardrail interaction documented on GE-117d — do not re-document the
   block flow here, link to it.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

@@ -52,9 +52,11 @@ amended_by:
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/09_TICKET-20261117-GE-117b-3.md
 notes: |
   Documentation AC satisfying GE-117b documentation_triggers [how-to]. Must teach the
   same "public" definition encoded in GE-117b-1 and the multi-AC form from
   GE-117b-1-ii — keep the doc consistent with the implemented behavior. Link the
   block flow to GE-117d's how-to rather than re-documenting it.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

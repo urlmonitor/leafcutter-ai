@@ -57,9 +57,11 @@ created: 2026-07-02
 amended_by: []
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/17_TICKET-20261117-GE-117d-5.md
 notes: |
   Documentation AC satisfying GE-117d documentation_triggers [sequence-diagram]. The
   multi-actor commit-time interaction (developer -> hook -> component registry / AC
   store -> commit decision -> fix/opt-out loop) the PO flagged. Keep it consistent
   with the block behavior (GE-117d-1) and the routes out (GE-117e).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement
