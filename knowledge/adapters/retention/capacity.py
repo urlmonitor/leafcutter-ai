@@ -5,6 +5,7 @@ ARCHITECTURE: Reads whole-database usage through db._run, compares usage plus sn
 
 DECISION HISTORY
 ========================================
+- 2026-12-14 12:00 [python-coder]: Report the ceiling as the backend's published limits, the refusal point as undetermined (unknown without a ceiling), carry operator-recorded refusal usages, and never word usage under the limits as acceptance. (#KM-400f-3-i)
 - 2026-10-20 23:00 [python-coder]: Expose the whole-database measurement so the status operation reports the same counts. (#KM-400f-4)
 - 2026-10-20 18:00 [python-coder]: Preflight a read-only store before setup's schema writes, classify a read-only setup rejection, and count an already-stored generation as adding 0. (#KM-400f-3/02)
 - 2026-10-20 14:00 [python-coder]: Measure whole-database usage before the first write, refuse above the declared threshold on either axis, report an undeclared ceiling as unknown, and classify a read-only latch as a capacity condition. (#KM-400f-3)
@@ -45,6 +46,46 @@ class CapacityCeiling(Model):
     refuse_percent: int
     warn_percent: int
     source: str
+    recorded_refusals: list[tuple[int, int]] = []
+
+
+# Statement wording per verdict: usage under the published limits is never worded as acceptance.
+_VERDICT_WORDS = {"within_headroom": "under the published limits, which is not a determination that this publication will be accepted"}
+_RECORDED_REFUSAL_FLAG = "--capacity-recorded-refusal"
+
+
+def _refused_refusal(kind: str, detail: str) -> ValueError:
+    """Build the refusal of a malformed (``detail`` is the value) or ceiling-less (``orphan``) refusal declaration."""
+    if kind == "orphan":
+        return ValueError(
+            f"{detail} is declared without a capacity ceiling: declare all four capacity settings "
+            "with it, or drop it"
+        )
+    return ValueError(
+        f"{_RECORDED_REFUSAL_FLAG} value {detail!r} is malformed: expected NODES,RELATIONSHIPS "
+        "as two non-negative integers, for example 169568,251326"
+    )
+
+
+def parse_recorded_refusals(values: list[str] | None) -> list[tuple[int, int]]:
+    """Parse repeated ``NODES,RELATIONSHIPS`` declarations of usages at which the backend refused changes.
+
+    Args:
+        values: The raw flag values in declared order, or None.
+
+    Returns:
+        The (nodes, relationships) pairs in declared order.
+
+    Raises:
+        ValueError: A value is not two comma-separated non-negative integers; names the value.
+    """
+    parsed: list[tuple[int, int]] = []
+    for text in values or []:
+        parts = text.split(",")
+        if len(parts) != 2 or not all(p.strip().isdigit() for p in parts):
+            raise _refused_refusal("malformed", text)
+        parsed.append((int(parts[0]), int(parts[1])))
+    return parsed
 
 
 _RANGE_REFUSALS = {
@@ -70,6 +111,7 @@ def resolve_capacity(
     warn_percent: int | None,
     *,
     source: str,
+    recorded_refusals: list[tuple[int, int]] | None = None,
 ) -> CapacityCeiling | None:
     """Resolve the declared ceiling, refusing a partial or out-of-range declaration.
 
@@ -79,15 +121,20 @@ def resolve_capacity(
         refuse_percent: Percent of the ceiling above which publication is refused, or None.
         warn_percent: Percent of the ceiling above which publication warns, or None.
         source: Inspectable name of where the declaration was read from.
+        recorded_refusals: (nodes, relationships) usages at which this backend is recorded to have
+            refused changes below the published limits; reported, never used as a threshold.
 
     Returns:
         The ceiling, or None when nothing was declared (the ceiling is then unknown).
 
     Raises:
-        ValueError: When only some of the four settings were declared, or one is out of range.
+        ValueError: When only some of the four settings were declared, one is out of range, or
+            recorded refusals were declared with no ceiling to report them against.
     """
     values = (max_nodes, max_relationships, refuse_percent, warn_percent)
     if all(value is None for value in values):
+        if recorded_refusals:
+            raise _refused_refusal("orphan", _RECORDED_REFUSAL_FLAG)
         return None
     missing = [flag for flag, value in zip(_FLAGS, values) if value is None]
     if missing:
@@ -98,6 +145,7 @@ def resolve_capacity(
         refuse_percent=refuse_percent or 0,
         warn_percent=warn_percent or 0,
         source=source,
+        recorded_refusals=list(recorded_refusals or []),
     )
     if min(ceiling.max_nodes, ceiling.max_relationships) < 1:
         raise _refused_declaration("size", missing, source)
@@ -140,15 +188,38 @@ def _line(axis: str, figures: dict, tail: str) -> str:
     )
 
 
-def _statement(verdict: str, nodes: dict, links: dict) -> str:
-    """State the headroom result in words, with the measured figures for both axes."""
+def _refusals_sentence(refusals: list[tuple[int, int]]) -> str:
+    """Say which refusals this backend is recorded to have made below the published limits, or that none is."""
+    if not refusals:
+        return (
+            "no refusal by this backend is recorded, which is not evidence that the published "
+            "limits are the usage at which changes stop being accepted"
+        )
+    named = " and ".join(f"at {n:,} nodes with {r:,} relationships" for n, r in refusals)
+    return (
+        "this backend is recorded as having refused all changes below the published limits "
+        f"{named}, so the published limits are not its refusal point"
+    )
+
+
+def _statement(verdict: str, nodes: dict, links: dict, refusals: list[tuple[int, int]]) -> str:
+    """State the headroom result in words: its basis, the undetermined refusal point and the measured usage."""
     if verdict == "unknown":
         return (
             "capacity headroom unknown: the ceiling could not be determined, so no headroom check "
-            f"was satisfied; usage measured from the backend: {nodes['usage']:,} nodes, "
+            "was satisfied; the published limits are unknown and the refusal point is unknown; "
+            f"usage measured from the backend: {nodes['usage']:,} nodes, "
             f"{links['usage']:,} relationships"
         )
-    return f"capacity headroom {verdict.replace('_', ' ')} (usage measured from the backend)"
+    label = _VERDICT_WORDS.get(verdict, verdict.replace("_", " "))
+    return (
+        f"capacity headroom {label}: usage measured from the backend, {nodes['usage']:,} nodes and "
+        f"{links['usage']:,} relationships, was compared against the backend's published limits of "
+        f"{nodes['ceiling']:,} nodes and {links['ceiling']:,} relationships, "
+        "which are published limits and not a measured refusal point; "
+        "the usage at which this backend actually begins refusing changes is not determined; "
+        f"{_refusals_sentence(refusals)}"
+    )
 
 
 def _warnings(verdict: str, nodes: dict, links: dict) -> list[str]:
@@ -173,8 +244,9 @@ def assess(
         ceiling: Declared ceiling, or None when it could not be determined.
 
     Returns:
-        The headroom report: verdict, basis, ceiling_known, satisfied, warnings, statement and
-        the per-axis ``nodes`` / ``relationships`` figures.
+        The headroom report: verdict, basis, ceiling_known, ceiling_basis (``published_limits`` or
+        ``unknown``), refusal_point (``undetermined`` or ``unknown``), recorded_refusals, satisfied,
+        warnings, statement and the per-axis ``nodes`` / ``relationships`` figures.
     """
     limits = (None, None) if ceiling is None else (ceiling.max_nodes, ceiling.max_relationships)
     refuse = 100 if ceiling is None else ceiling.refuse_percent
@@ -182,13 +254,18 @@ def assess(
     links = _axis(usage[1], snapshot[1], limits[1], refuse)
     totals = [(usage[i] + snapshot[i], m) for i, m in enumerate(limits) if m is not None]
     verdict = _verdict(totals, ceiling)
+    refusals = [] if ceiling is None else list(ceiling.recorded_refusals)
+    known = ceiling is not None
     return {
         "verdict": verdict,
         "basis": "measured",
-        "ceiling_known": ceiling is not None,
+        "ceiling_known": known,
+        "ceiling_basis": "published_limits" if known else "unknown",
+        "refusal_point": "undetermined" if known else "unknown",
+        "recorded_refusals": [{"nodes": n, "relationships": r} for n, r in refusals],
         "satisfied": verdict in ("within_headroom", "warning"),
         "warnings": _warnings(verdict, nodes, links),
-        "statement": _statement(verdict, nodes, links),
+        "statement": _statement(verdict, nodes, links, refusals),
         "nodes": nodes,
         "relationships": links,
     }
