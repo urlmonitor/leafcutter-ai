@@ -137,3 +137,20 @@ tests:
 ## Comments
 
 _(Append-only log -- leave blank when authoring.)_
+
+### 2026-12-01 -- root cause fixed at the clone instead (branch fix/worktree-maker-pin-line-endings)
+
+The same failure reappeared on 2026-12-01 (`ensure --kind ac --slug unified-breadcrumbs`, DIAGraph,
+`core.autocrlf=true` in `~/.gitconfig`). It was fixed one step earlier than this ticket's design:
+`templates/scripts/worktree_ensure_steps.py` `clone_main_checkout` now clones with
+`-c core.autocrlf=input`, so the workspace's own config pins line endings before anything is checked
+out. The checkout then holds the hub's LF bytes, the build's LF output does not change any file's size,
+and `git status` and `git diff` agree again. `worktree_readiness.py` is untouched (no index write on any
+path). Recorded as AC `BO-4300c-1-iv`, proven by
+`unit_tests/build_orchestration/test_bo_4300c_1_iv.py` with the setting in an isolated global config
+(`GIT_CONFIG_GLOBAL`), which is where the reported setting lives.
+
+Left for whoever picks this ticket up: a setting passed at command scope (`git -c`, or
+`GIT_CONFIG_COUNT` as this ticket's Test Requirements use) outranks any repository config by git's
+design, so this ticket's AC-1 test as written would still go red. Decide whether command-scope
+overrides need covering at all; if so, the index refresh designed above is still the way to do it.
