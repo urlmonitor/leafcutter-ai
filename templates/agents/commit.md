@@ -299,20 +299,23 @@ dispatch plus the upstream gates (pr-reviewer, ac-validator, ac-fulfillment-gate
 and the commit-phase serialization lock held by ticket-supervisor.
 
 With a `ticket_path`, append a single audit entry to the ticket's `## Comments`
-section using the parser-strict heading schema from the `signoff` skill (§3):
+section using the parser-strict heading schema from the `signoff` skill (§3).
+The audit entry is a note, so its first body line is `feedback-id: (not-a-signoff)`
+(see the `signoff` skill, §3c Note entries (not-a-signoff)):
 
 ```
 ### YYYY-MM-DD HH:MM — commit (status: ok)
-feedback-id: <id, or the (submit-failed:<reason>:<category>) marker>
+feedback-id: (not-a-signoff)
 Auto-authorized commit gate: subject "<commit subject>"; files: <the explicit file list>.
 ```
 
-The `feedback-id:` line is required directly under **every** heading you add
+A `feedback-id:` line is required directly under **every** heading you add
 to the ticket, this audit entry and any later blocker entry included: the
 ticket is in the commit, and `check-feedback-id` refuses a staged heading
-without one. Obtain the id as the `signoff` skill's §2a says; when the writer
-cannot run, write its `(submit-failed:<reason>:<category>)` marker, never omit
-the line.
+without one. The audit entry carries the note value shown above. A later
+blocker entry signs off your phase, so obtain its id as the `signoff` skill's
+§2a says; when the writer cannot run, write its
+`(submit-failed:<reason>:<category>)` marker. Never omit the line.
 
 Then proceed directly to Step 4.
 

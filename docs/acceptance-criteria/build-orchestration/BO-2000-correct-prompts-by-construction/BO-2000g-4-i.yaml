@@ -7,7 +7,7 @@ component: build-orchestration
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -85,8 +85,10 @@ amended_by:
   agent: approve_acs
   date: '2026-11-16'
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/prompt_assembly/test_bo_2000g_4_i.py
+implemented_by:
+  - unit_tests/prompt_assembly/_bo_2000g_4_support.py
 notes: |
   Variant (b) is the KI's sharpest case: a REAL id is still refused because it sits on
   body line 3. It shows that the fix has to move the id to the first body line. Adding

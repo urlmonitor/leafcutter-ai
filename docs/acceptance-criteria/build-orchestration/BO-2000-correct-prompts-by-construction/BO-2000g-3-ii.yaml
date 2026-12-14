@@ -7,7 +7,7 @@ component: build-orchestration
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -105,8 +105,11 @@ amended_by:
   agent: approve_acs
   date: '2026-11-16'
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/prompt_assembly/test_bo_2000g_3_ii.py
+implemented_by:
+  - unit_tests/prompt_assembly/_bo_2000g_3_support.py
+  - templates/skills/signoff/SKILL.md
 notes: |
   Wrong versions this record catches:
   (1) Inferring the exemption from placeholders (`<agent-name>`, `ok|blocker|...`). Every
