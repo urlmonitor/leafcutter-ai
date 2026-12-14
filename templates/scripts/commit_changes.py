@@ -17,7 +17,8 @@ ARCHITECTURE: Stdlib only. The commit is built in a PRIVATE temporary index
     the shared index are re-synced to HEAD. Structural parents are derived with the
     canonical scripts/ac_store/ac_parent_id.py (never a private copy).
 
-CLI: commit_changes.py --message-file FILE PATH [PATH ...]   (cwd = workspace)
+CLI: commit_changes.py --message-file FILE [--workspace DIR] PATH [PATH ...]
+    (workspace = --workspace DIR, else the current directory)
 
 Answer keys (always present), reason_code families and answer_version: read from
     config/commit_step.json (validated at start; unusable -> refused +
@@ -42,6 +43,11 @@ DECISION HISTORY:
     git_unavailable and internal_error retired for step_vcs_error / step_index_locked;
     unexpected failures become refused + step_vcs_error, composed before anything
     is written to stdout.
+  - 2026-12-10 [python-coder/BO-4500a-5-xi]: --workspace DIR names the working tree
+    (an agent shell that starts in the main checkout was refused
+    policy_protected_branch), and the checks run with the workspace's .venv first
+    on PATH (a system-python check failed on a tree it would pass). DIAGraph run
+    wf_54e92369-bf9, ticket 03.
 """
 
 from __future__ import annotations
@@ -66,8 +72,10 @@ from commit_step_base import load_contract, lock_refusal, refuse_protected_branc
 from commit_step_parents import parent_candidates
 
 _USAGE = (
-    "usage: commit_changes.py --message-file FILE [--supervised (--run ID | --ac-id ID)] PATH [PATH ...]\n"
+    "usage: commit_changes.py --message-file FILE [--workspace DIR] [--supervised (--run ID | --ac-id ID)] PATH [PATH ...]\n"
     "  --message-file FILE   file holding the commit message (required)\n"
+    "  --workspace DIR       the working tree to commit in (default: the current directory);\n"
+    "                        relative PATHs are read against it\n"
     "  --supervised          no person present: checks get no terminal input and the commit\n"
     "                        is ended after commit_time_limit_seconds (config)\n"
     "  --run ID, --ac-id ID  the run or criterion a supervised call commits for (one required)\n"
@@ -85,10 +93,13 @@ class Request(NamedTuple):
     supervised: bool = False
     run: str | None = None
     ac_id: str | None = None
+    workspace: str | None = None
 
 
 _GIT_FATAL = re.compile(r"^fatal: ", re.MULTILINE)
-_VALUE_OPTIONS = {"--message-file": "message_file", "--run": "run", "--ac-id": "ac_id"}
+_VALUE_OPTIONS = {"--message-file": "message_file", "--run": "run", "--ac-id": "ac_id", "--workspace": "workspace"}
+_VENV_BIN_DIRS = (Path(".venv", "bin"), Path(".venv", "Scripts"))
+_VENV_PYTHONS = ("python", "python.exe")
 
 
 def _option(item: str, items: list[str]) -> tuple[str, str] | None:
@@ -120,13 +131,49 @@ def parse_args(argv: list[str]) -> Request:
         else:
             found = _option(item, items)
             if found is None:
-                raise StepRefusal("policy_unknown_option", f"unknown option {item!r}; only --message-file, --supervised, --run and --ac-id are accepted")
+                raise StepRefusal("policy_unknown_option", f"unknown option {item!r}; only --message-file, --workspace, --supervised, --run and --ac-id are accepted")
             values[found[0]] = found[1]
     if "message_file" not in values:
         raise StepRefusal("policy_message_missing", "a message file (--message-file FILE) is required")
     if not entries:
         raise StepRefusal("policy_no_explicit_paths", "an explicit list of files is required")
-    return Request(values["message_file"], entries, supervised, values.get("run") or None, values.get("ac_id") or None)
+    return Request(values["message_file"], entries, supervised, values.get("run") or None, values.get("ac_id") or None,
+                   values.get("workspace") or None)
+
+
+def _start_dir(workspace: str | None) -> Path:
+    """The directory the call works from: --workspace when given, else the current directory.
+
+    A build route's agent shell may start in a different checkout than the workspace it
+    commits for (DIAGraph run wf_54e92369-bf9: the step ran in the main checkout and was
+    refused policy_protected_branch), so the workspace is named, not inherited.
+    """
+    if workspace is None:
+        return Path.cwd()
+    path = Path(workspace)
+    if not path.is_dir():
+        raise StepRefusal("policy_path_not_found", f"workspace is not a directory: {workspace}")
+    return path.resolve()
+
+
+def with_project_interpreter(env: dict, root: Path) -> dict:
+    """Return *env* with the workspace's own ``.venv`` first on PATH, when it has one.
+
+    Project checks declared ``language: system`` with ``entry: python ...`` run whatever
+    ``python`` PATH names. An agent shell has the system interpreter there, which lacks the
+    project's packages, so such a check failed "input unreadable" on an unchanged tree
+    (DIAGraph ticket 03, check-page-meta-drift). The workspace's ``.venv`` is what a person
+    committing in that workspace has active; with no ``.venv`` the environment is unchanged.
+    """
+    for rel in _VENV_BIN_DIRS:
+        bin_dir = root / rel
+        if any((bin_dir / name).is_file() for name in _VENV_PYTHONS):
+            out = dict(env)
+            out["PATH"] = os.pathsep.join([str(bin_dir), *[p for p in env.get("PATH", "").split(os.pathsep) if p and p != str(bin_dir)]])
+            out["VIRTUAL_ENV"] = str(root / ".venv")
+            out.pop("PYTHONHOME", None)
+            return out
+    return env
 
 
 def _classify_entry(entry: str, cwd: Path, root: Path, tracked: set[str]) -> tuple[str | None, str]:
@@ -258,6 +305,7 @@ def _commit_in_private_index(root: Path, named: list[str], msg_file: str, scratc
     base_proc = _git(["rev-parse", "--verify", "-q", "HEAD"], root)
     base = base_proc.stdout.strip() if base_proc.returncode == 0 else None
     env, ignored = _scrub_environment(dict(os.environ))
+    env = with_project_interpreter(env, root)
     env["GIT_INDEX_FILE"] = str(scratch / "index")
     _git_out(["read-tree", base] if base else ["read-tree", "--empty"], root, env)
     parents = parent_candidates(named, root)
@@ -405,7 +453,7 @@ def _checked_run(request: Request) -> dict:
     message_file, entries = request.message_file, request.entries
     _check_message_file(message_file)
     limit = time_limit() if request.supervised else None
-    cwd = Path.cwd()
+    cwd = _start_dir(request.workspace)
     root = Path(_git_out(["rev-parse", "--show-toplevel"], cwd).strip())
     refuse_protected_branch(root)
     _refuse_held_index(root)
