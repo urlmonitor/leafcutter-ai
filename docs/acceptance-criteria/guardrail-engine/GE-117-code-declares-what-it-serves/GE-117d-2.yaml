@@ -79,6 +79,8 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by: []
 implemented_by:

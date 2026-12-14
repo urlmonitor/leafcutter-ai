@@ -136,6 +136,8 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Re-pointed AC-id resolution from 'extract scan_ac_store._load_ac_by_id' to the shared GE-124c-2-i entry point (the GE-124 tree requires all three traceability checks to share one resolver), set expects_from to GE-124c-2-i, defined 'changed symbol', added the store-unreachable state, and added change_target, declared_files, test_spec and test_rationale. Corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by:
   - GE-117b-1-i
