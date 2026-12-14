@@ -40,6 +40,7 @@ import importlib.util as _ilu
 import re
 import sys
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
@@ -72,7 +73,7 @@ def _load_check_ac_limits():
 _limits_mod = _load_check_ac_limits()
 
 # Every independent implementation of the derivation, asserted in lockstep.
-_IMPLEMENTATIONS: list[tuple[str, object]] = [
+_IMPLEMENTATIONS: list[tuple[str, Callable[[str], str | None]]] = [
     ("ac_parent_id.derive_parent_id", derive_parent_id),
     ("check_ac_limits._derive_parent_id", _limits_mod._derive_parent_id),
     ("scan_ac_store.derive_parent_id", scanner_derive_parent_id),
@@ -193,10 +194,12 @@ class TestAllImplementationsAgree(unittest.TestCase):
 class TestRealStoreHasNoPhantomParents(unittest.TestCase):
     """ACS-800d-5: verified against the real store, not a fixture."""
 
+    ids: set[str]
+
     @classmethod
     def setUpClass(cls) -> None:
         store = _REPO_ROOT / "docs" / "acceptance-criteria"
-        cls.ids: set[str] = set()
+        cls.ids = set()
         for path in store.rglob("*.yaml"):
             if path.name == "index.yaml":
                 continue
