@@ -1,0 +1,85 @@
+id: ACS-1100a-4-ii
+components:
+  - ac_store
+title: "Two figures claiming the same population and different totals are reported as a pair, without either having cited the other"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
+criteria: |
+  Given two records held in different components whose figures name the same population,
+  And whose written totals differ from one another,
+  And neither record's text refers to the other in any way,
+  When the reconciliation is run out of process against the store as committed,
+  Then the two records are reported together as a pair claiming one population with
+    differing totals, naming both records, both totals, and the population,
+  And a second pair of records naming the same population as each other, whose totals
+    agree, is not reported in that same run, so the check separates a real disagreement
+    from any two figures that merely share a population name,
+  And the pair is found from the population each record declares rather than from any
+    cross-reference between them, so a disagreement is surfaced even though neither author
+    knew the other figure existed,
+  And two records naming DIFFERENT populations are not reported as a pair even when their
+    totals differ, so the report is about a contested population and not about arithmetic
+    that happens to disagree.
+depends_on:
+  - ACS-1100a-4
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE L0 ASKED FOR THIS RECORD BY NAME. Its notes call the divergent pair of counts for one population 'the sharpest available in-house evidence for why this contract matters, and a regression case worth an L3 replay fixture'. This is that fixture."
+  - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "One half of the recorded divergent pair. TQ-400's own figure for the untagged-done population and KM-ADM-005's figure for the same population were produced days apart under different inclusion rules, with neither citing the other. Adjacent tree, not merged: TQ-400 owns whether done evidence still holds, this record owns whether two answers about one population agree."
+  - path: docs/acceptance-criteria/knowledge-management/KM-ADM-005.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The other half of the recorded divergent pair, and a shipped record that must be left working. Use both as the replay fixture rather than inventing a synthetic pair — the inclusion rules that made them differ are the interesting part and a synthetic pair will not reproduce them."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: ACS-1100a-4
+  contract: "The declared population name on each figure, which is the join key this pairing is derived from."
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  THE REPLAY FIXTURE THE L0 ASKED FOR. Two records reported different totals for the same
+  population, days apart, under different inclusion rules, and neither cited the other.
+  Nothing noticed, because nothing in the store joins two figures on the thing they are
+  figures about. That join is the whole content of this record.
+
+  USE THE REAL PAIR. The recorded divergence arose from differing inclusion rules, which is
+  precisely what a hand-written fixture will smooth over. A synthetic pair of numbers
+  reproduces the author's assumption about why they differ and proves nothing about the
+  case that actually occurred — the standing lesson in this repository about synthetic
+  fixtures reproducing the author's bias applies directly.
+
+  THIS IS A PAIRING, NOT AN ADJUDICATION. The record does not decide which of two totals is
+  right, and must not be built to. Reporting that one population has two answers is the
+  deliverable; choosing between them requires inclusion rules that only a human holds.
+
+  ANTI-VACUITY IS THE AGREEING PAIR, ASSERTED IN THE SAME RUN. Without it, "a divergent pair
+  is reported" is satisfied by reporting every pair of figures that share a population, which
+  would make the report unreadable and the check worthless. The different-populations clause
+  is the second falsifier, against a join that keys on nothing.
+
+  METHOD AND DENOMINATOR: the divergence cited above is a direct reading of the two named
+  records, recorded in ACS-1100's own notes; it is not a sample and no count is restated in
+  the criteria of this record.

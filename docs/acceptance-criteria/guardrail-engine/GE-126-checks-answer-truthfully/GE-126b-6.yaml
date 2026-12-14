@@ -1,0 +1,111 @@
+id: GE-126b-6
+components:
+  - commit_guardian
+  - precommit_hooks
+title: "The check that answers whether the guardrails are on names the working copy it judged, and can be told which one to judge"
+component: guardrail-engine
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b.yaml
+criteria: |
+  Given a working copy whose commit-time guardrails are genuinely installed and active,
+  And a second working copy, in the same run's reach, whose guardrails are genuinely not
+    installed,
+  When the activation check is invoked out of process from the first working copy's own
+    root, and again from a directory that lies inside neither working copy while being told
+    that the first working copy is the subject of the question,
+  Then both of those runs report the guardrails as active, and each names the working copy
+    it judged,
+  And the run made from outside reaches that verdict because it was told which working copy
+    to judge, rather than from whatever directory it was started in,
+  And a run made from that same outside directory, told that the second working copy is the
+    subject, reports the guardrails as not installed and names that working copy — so the
+    check is not answering "active" to everything it is handed,
+  And a run given no subject it can resolve reports that it could not determine which
+    working copy to judge, and does not report the guardrails as inactive,
+  And the working copy is resolved by the same shared means the rest of the check family
+    already uses, rather than by a walk this check carries privately.
+depends_on:
+  - GE-126b
+  - GE-126b-1
+doc_links:
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b.yaml
+    relationship: parent
+    status: exists
+  - path: templates/scripts/commit_guardian/verify_precommit_active.py
+    relationship: modifies
+    status: exists
+    relevance: "THE SUBJECT, VERIFIED ON THIS BRANCH 2026-09-01. Every check it performs is anchored on the process working directory (three separate Path.cwd() call sites) with no parameter by which a caller can name a target repository. Invoked from a directory that is not a working copy it reports the git hook as absent — a correctly installed repository judged as unprotected. Re-verified on origin/main 511e1f8b4 on 2026-12-14: still three Path.cwd() call sites and no target parameter."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-113-artifacts-cant-land-in-the-wrong-place/GE-113c-1-iv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "GE-113c-1-iv requires every guard to obtain the root through the one shared resolver, but its notes list verify_precommit_active under 'NOT IN THIS RECORD (flagged for a decision)': guards that take the root as the bare process cwd. This record is that decision for this one script, and adds the caller-named subject that GE-113c-1-iv does not ask for."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-5.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "SIBLING WITH A DIFFERENT SUBJECT. GE-126b-5 is about whether each check's refusal path has ever been exercised, and names verify_precommit_active only as a neighbour whose canary proves nothing per check. This record is about which working copy that script judges. This record was first drafted under the id GE-126b-5 on an unmerged branch; it was renumbered to b-6 when main had already used b-5."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-3.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE SAME FIX, A DIFFERENT SCRIPT, AND NEITHER CLOSES THE OTHER. GE-126b-3 joins the AC-governance check to the shared root resolution and deletes its private walk. Its notes say that check is one of several files still carrying a private walk while the majority of the family imports the shared means — this record names another of them. Read b-3 first and reuse its shape; do not re-derive it, and do not close either as a duplicate of the other."
+  - path: templates/scripts/commit_guardian/_resolve_root.py
+    relationship: related
+    status: exists
+    relevance: "The shared resolution the rest of the family already imports. The last criterion clause is about joining it rather than adding another private walk."
+  - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400e.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The never-cry-wolf property, stated for the done-proof sweep. This record applies the same property to the tool whose entire job is answering whether the guardrails are on. Adjacent, not a parent: TQ-400e governs demotions of finished work, this governs a false negative about guardrail installation."
+  - path: docs/known-issues/commit-guardian.md
+    relationship: context
+    status: exists
+    relevance: "KI-CG-018 is the same working-directory-dependence shape in a sibling check, with verbatim commands. Read before building; do not restate its measurements at higher confidence than it records."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "An activation verdict that names the working copy it was reached for, obtained through the family's shared root resolution, with a caller-supplied subject and a distinct could-not-resolve outcome."
+expects_from:
+  ac_id: GE-126b-1
+  contract: "The unconditional pre-exit statement of what was inspected, which this record supplies the working-copy identity for."
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE HARM IS THE FALSE ALARM, NOT A FALSE PASS — AND THAT IS WHY IT BELONGS HERE. This
+  check fails closed: run from the wrong place it says the guardrails are off. Nothing
+  merges that should not have. What it costs instead is trust, and it costs it at the worst
+  possible point. Observed on 2026-09-01: two consecutive agents in one session read this
+  check's output as evidence of a real guardrail failure and spent effort diagnosing their
+  own work. Both were right in the end, by luck rather than by the tool. A check whose whole
+  purpose is answering "are the protections on?" is the one place where an answer that
+  depends on where you were standing is least affordable.
+
+  ALREADY FIXED AND DELIBERATELY NOT RE-SPECIFIED: the worktree case in which the git
+  directory is a file rather than a directory is handled, via the commondir resolution.
+  Nothing here reopens it. The residue is that there is no way to name a target at all.
+
+  A NAMED SUBJECT IS THE POINT, NOT A BETTER GUESS. Improving the directory walk leaves the
+  answer a function of where the caller happened to be. The criterion asks for a subject the
+  caller states, because that is what makes the answer attributable — and it is what lets
+  the unhealthy control be judged from the same directory as the healthy one, which is the
+  only way to prove the check is discriminating rather than agreeing.
+
+  ANTI-VACUITY IS THE UNHEALTHY WORKING COPY, JUDGED FROM THE SAME OUTSIDE DIRECTORY IN THE
+  SAME SCENARIO. Without it, "a correctly installed repository is reported active" is
+  satisfied by a check that reports active unconditionally — which is strictly worse than
+  today's over-cautious answer, and is the cheapest way to close this record wrongly.
+
+  THE COULD-NOT-RESOLVE OUTCOME IS SEPARATE FROM "INACTIVE" ON PURPOSE. Collapsing them is
+  the present defect stated exactly: the check currently answers a question about guardrail
+  installation using evidence that only tells it where it was started.

@@ -1,0 +1,106 @@
+id: ACS-1100a-4
+components:
+  - ac_store
+title: "A figure recorded in the store names the population it was drawn from, and its total is re-derived rather than believed"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a.yaml
+criteria: |
+  Given a record in the requirements store whose text states a result against a total,
+  And that record names the population the total was drawn from, and the date it was
+    measured, in a field a tool reads rather than only in prose,
+  And a second record in the same store whose written total differs from the total
+    obtained by re-deriving the population it names,
+  When the reconciliation is run out of process against the store exactly as committed,
+  Then the second record is reported as a figure whose written total disagrees with the
+    total re-derived from the population it names, and the report states the written
+    total, the re-derived total, and the population name,
+  And the first record is reported as reconciled in that same run, so a run that reports
+    every figure as disagreeing does not satisfy this criterion,
+  And a record whose text states a result against a total but names no population at all
+    is reported as an unlabelled figure rather than passed over, and is distinguished in
+    the report from a figure whose named population disagrees,
+  And the total compared against is re-derived from the store on disk at the moment of the
+    run, never read from any total stored beside the figure, so a figure that was correct
+    when it was written and is stale now is reported rather than confirmed,
+  And two figures whose written totals are each internally plausible but which name
+    different populations are distinguished by the population they name, so agreement in
+    arithmetic is never accepted as agreement about what was counted.
+depends_on:
+  - ACS-1100a
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-2.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The independence rule this record enforces mechanically. ACS-1100a-2 requires the total to be established without the query's own filters; this record requires that the total actually written down can be re-derived and is compared. Neither closes the other: a-2 governs how a total is computed at the moment an answer is produced, this record governs whether a total already recorded in the store still holds."
+  - path: unit_tests/docs/test_artifact_graph_covers_scope.py
+    relationship: relates-to
+    status: exists
+    relevance: "THE SHIPPED HAND-TYPED FIGURE THIS RECORD EXISTS TO STOP ROTTING. KM-ADM-005's ratchet carries its population as a module constant and its figure as prose in an edge note. ACS-1100a's notes already state the intent: when this tree builds, generate the figure and leave the shipped note working. Use it as the worked example of a figure that must become re-derivable, not as a thing to delete."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "Where the machine-readable population/measurement field this criterion requires must be declared, and the enforcement-is-not-single-sourced warning that applies to adding it — a new field rule added to only the JSON schema is a partial gate."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "A per-figure reconciliation verdict — reconciled, disagreeing, unlabelled, or abstained — carrying the written total, the re-derived total and the population name, over the store as committed."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1100a-4-i
+  - ACS-1100a-4-ii
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  WHY THIS IS A RECONCILIATION AND NOT A SIXTH CHECKER. A gate cannot know whether a
+  figure is true. It can know whether the total written beside it still equals the total
+  obtained by re-deriving the population the figure names. That is a comparison of two
+  independently derived values, which is the only form of this rule that bites without
+  requiring anyone to be right.
+
+  THE MEASURED CASE, RECORDED HERE RATHER THAN IN THE CRITERIA. Two figures shipped in
+  this tree and passed both schema validation and the full pre-commit hook suite. In the
+  first, the numerator was re-measured while the denominator was carried over unchanged
+  from an earlier run. In the second, an entry count was written where a record count
+  belonged. Both are arithmetically well formed. They differ only in what they are a
+  fraction OF, which is exactly why an unlabelled denominator survives review — there is
+  nothing on the page for a reviewer to disagree with. Naming the population is what makes
+  the second kind detectable at all; re-deriving it is what makes the first kind detectable
+  later.
+
+  METHOD AND DENOMINATOR FOR THIS RECORD'S OWN CLAIMS: the two figures above were observed
+  in the ACS-1300 tree during authoring on 2026-09-01; the population is that tree's own
+  records and the observation is a direct reading of them, not a sample. No count appears
+  in the criteria of this record, deliberately — a criterion that carried a count would be
+  the defect it describes.
+
+  THE PRIOR ART IS NOT SUPERSEDED. KM-ADM-005 already satisfies the spirit of this
+  contract for one surface, in hand-written prose, and ACS-1100a's notes are explicit that
+  it must be left working. This record replaces the hand-typed constant with a generated
+  one; it does not re-asssert or delete the shipped note.
+
+  THE EXEMPTION AT ACS-1100a APPLIES UNCHANGED. The AC-tree child-limit counter keeps its
+  single shared implementation per ACS-100h-7a and is out of scope for the
+  independent-total rule. Nothing here licenses a second traversal for it.
+
+  ANTI-VACUITY IS INSIDE ONE INVOCATION, ON PURPOSE. The reconciled record and the
+  disagreeing record are asserted in the SAME run. Split apart, "a disagreeing figure is
+  reported" is satisfied by a checker that reports everything, and "a correct figure is
+  reconciled" is satisfied by one that reports nothing.

@@ -1,0 +1,72 @@
+id: ACS-1100a-4-i
+components:
+  - ac_store
+title: "A population the reconciliation cannot re-derive is an abstention, never a pass"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
+criteria: |
+  Given a record whose figure names a population for which the reconciliation holds no
+    rule, so the total cannot be re-derived,
+  And, in the same store, a record whose figure names a population the reconciliation can
+    re-derive and whose written total matches the re-derived one,
+  When the reconciliation is run out of process against that store,
+  Then the first record is reported as an abstention that names the population it could not
+    re-derive, and is reported neither as reconciled nor as disagreeing,
+  And the second record is reported as reconciled in the same run, so the abstention is
+    attributable to the unresolvable population and not to a run that abstained on
+    everything,
+  And the run's own summary states that it abstained on at least one figure, so a reader
+    who sees only the summary cannot conclude that every figure was checked,
+  And the outcome an automated caller observes distinguishes a run that abstained from a
+    run in which every figure reconciled, so the abstention survives being read by a script
+    that never sees the report text.
+depends_on:
+  - ACS-1100a-4
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100c.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The sibling L1 that owns halting on an unexplained gap. This record is narrower and must not be read as implementing it: an abstention is a declared inability to re-derive one population, not the unreconciled-gap halt ACS-1100c governs."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M5 and M6 are the two shapes this record forbids — a validator reporting success having checked nothing, and a scorer treating 'no answer' as an answer. The abstention outcome is what keeps an unresolvable population out of both."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1100a-4
+  contract: "The per-figure verdict set whose fourth outcome this record defines, and the run summary the abstention must appear in."
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  THIS IS THE CLAUSE THAT STOPS THE RECONCILIATION BECOMING ITS OWN LYING INPUT. A
+  reconciliation that silently treats an unrecognised population name as "nothing to check"
+  reproduces, one level up, the exact mechanism the parent record exists to close: a check
+  performing correctly against an input that does not say what it appears to say. The
+  fourth outcome has to exist before the other three can be trusted.
+
+  THE OUTCOME AN AUTOMATED CALLER SEES IS A SEPARATE CLAUSE FROM THE REPORT TEXT, and the
+  separation is deliberate. A well-worded abstention accompanied by the same successful
+  outcome a clean run produces leaves every caller exactly where it was. This repository
+  has shipped that shape before.
+
+  ANTI-VACUITY: the reconciled record is asserted in the SAME invocation as the abstention.
+  Without it, "an unresolvable population abstains" is satisfied by a run that abstains on
+  every figure it is given, which is a strictly worse answer than the one being replaced.

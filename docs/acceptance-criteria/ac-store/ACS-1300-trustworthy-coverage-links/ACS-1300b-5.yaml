@@ -1,0 +1,99 @@
+id: ACS-1300b-5
+components:
+  - ac_store
+title: "A commit whose test claims a record the record does not claim back is refused, whichever path the commit came from"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
+criteria: |
+  Given a commit whose staged test file carries a coverage tag naming a record that exists
+    in the store,
+  And that record's own list of what covers it does not name the staged test file,
+  And, in the same commit, a second staged test file whose coverage tag names a record
+    whose list already names that test file,
+  When the commit is attempted and the reconciliation runs over the staged set together
+    with the store on disk,
+  Then the commit is refused, and the refusal names the first record, the staged test file
+    claiming to cover it, and which of the two directions of the link is absent,
+  And neither the second record nor its test file is named in that refusal, so a
+    reconciliation that refuses every commit carrying a coverage tag does not satisfy this
+    criterion,
+  And the verdict is reached without reference to how the commit was produced, so a commit
+    made outside the ticket route is judged by the same rule as one made inside it,
+  And the reconciliation reports the absent link rather than writing it, so the store keeps
+    exactly one writer of what covers a requirement,
+  And a staged test whose tag names no record in the store is reported as naming an unknown
+    record, distinctly from a record whose list is merely missing the test, so the two are
+    never merged into one finding.
+depends_on:
+  - ACS-1300b
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-2.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE COMPLEMENT, AND THE BOUNDARY. ACS-1300b-2 routes a bypassing delivery path to the existing WRITER so the link gets recorded. This record adds no writer at all — it refuses a commit in which the two sides already disagree. b-2 depends on the set of bypassing paths being known and wired; this record holds even for a path nobody has enumerated yet, which is why it is worth having alongside b-1 and b-2 rather than instead of them."
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-1.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The enumeration of delivery paths that can finish work without recording the link. This record is deliberately path-independent and therefore does not consume that enumeration; it is the floor under b-1's list rather than a second copy of it."
+  - path: unit_tests/ac_store/test_find_nodeid_for_test.py
+    relationship: relates-to
+    status: exists
+    relevance: "THE LIVE INSTANCE, PRODUCED BY THE BRANCH THAT DOCUMENTED THE DECAY. This file carries coverage tags naming ACS-200f while that record's own list did not name the file, until it was corrected by hand (branch commit e47c5f8e4, which reached main in #676 as 9aa4cc76c). Every gate in the suite passed on the commit that introduced it. Use the pre-correction state as the fixture."
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300a-1-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "SEQUENCING. Tag-token normalisation lands there. Until it does, a multi-id or separator-suffixed tag resolves to no record and would surface here as 'names an unknown record' rather than as a missing link. That is the correct verdict for this record to give, but an implementer should know the two findings trade places once normalisation lands."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "The AC-store commit hooks validate only what is in that commit's index, not the store. This record deliberately reads the staged set AND the store on disk, because the fact being checked — the record's own list — is by construction usually not staged."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "A refusal naming each staged test whose coverage tag names a record that does not name it back, distinguishing an absent link from a tag naming no known record, computed from the staged set joined against the store on disk."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  WHY A RECONCILIATION AND NOT A WIDER WRITER. This L1's own notes warn against a parallel
+  writer, on the grounds that two writers of one field drift and the drift is invisible
+  because both write something plausible. That warning is honoured literally here: this
+  record writes nothing. It compares two independently maintained sides of one link — the
+  tag in the test and the list on the record — and refuses when they disagree. The
+  comparison is worth more than another writer precisely because it needs no knowledge of
+  how the commit was produced.
+
+  THE HOOKS' STRUCTURAL BLIND SPOT IS THE REASON THIS IS NOT ALREADY CAUGHT. The AC-store
+  commit hooks read that commit's index. The record's own coverage list is almost never in
+  the index when a test is added, so the fact that would falsify the commit is not among the
+  files any hook is given. Their silence has never been a pass here; it means they were
+  never handed the file. This record therefore has to read the store on disk as well as the
+  staged set, and an implementation that consults only the index reproduces the defect while
+  appearing to close it.
+
+  THE DEMONSTRATION IS THE STRONGEST PART OF THE CASE. The branch whose subject was coverage
+  links decaying produced a fresh instance of exactly that decay, and no gate noticed until a
+  human read the file. A defect that reappears inside the work to document it is not an
+  anecdote about carelessness; it is evidence that nothing mechanical was watching.
+
+  ANTI-VACUITY IS INSIDE ONE COMMIT. The already-linked test and the unlinked test are staged
+  together and the refusal must name one and not the other. Asserted separately, "a missing
+  link is refused" is satisfied by refusing every commit that contains a coverage tag, which
+  would be abandoned within a day.
