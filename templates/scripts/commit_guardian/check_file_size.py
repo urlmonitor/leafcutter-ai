@@ -97,6 +97,7 @@ Usage:
     poetry run python scripts/commit_guardian/check_file_size.py
 """
 
+import json
 import logging
 import subprocess
 import sys
@@ -389,7 +390,7 @@ def _print_asymmetry_advice() -> None:
     print(f"   {_NOT_REMEDIES_ADVICE}")
 
 
-def _print_demand(lines_to_remove: int) -> None:
+def _print_demand(lines_to_remove: int) -> int | None:
     """State how many measured lines must leave the file, and who takes them out.
 
     GE-127f-3: shared by both refusal printers. *lines_to_remove* is the refused
@@ -399,17 +400,40 @@ def _print_demand(lines_to_remove: int) -> None:
 
     Args:
         lines_to_remove: Measured lines that must leave the file (at least one).
+
+    Returns:
+        *lines_to_remove* when the demand is handed to the restructuring
+        specialist (it then belongs in the refusal record), None when the author
+        may clear it.
     """
     print(f"   Must leave the file: {lines_to_remove} measured line(s).")
     if lines_to_remove <= AUTHOR_CLEARABLE_DEMAND:
         print(f"   A demand of {lines_to_remove} measured line(s) is within {AUTHOR_CLEARABLE_DEMAND}: "
               "the author may take it out inside this change.")
-    else:
-        print(f"   A demand of {lines_to_remove} measured line(s) is above {AUTHOR_CLEARABLE_DEMAND}: "
-              "it is handed to a restructuring specialist, not to the author inside this change.")
+        return None
+    print(f"   A demand of {lines_to_remove} measured line(s) is above {AUTHOR_CLEARABLE_DEMAND}: "
+          "it is handed to a restructuring specialist, not to the author inside this change.")
+    return lines_to_remove
 
 
-def _print_grown_file(filepath: str, previous_length: int, current_length: int, limit: int) -> None:
+def _refusal_record_line(handed: list[tuple[str, int]]) -> str:
+    """The machine-readable demand handed to the restructuring specialist (GE-127f-3).
+
+    Read by remedy_handoff.py (its RECORD_LINE pattern), one entry per refused file
+    whose demand is above AUTHOR_CLEARABLE_DEMAND. A demand the author may clear is
+    never listed, so a refusal with none prints no record and no handoff is built.
+
+    Args:
+        handed: ``(path, lines_to_remove)`` pairs, in refusal order.
+
+    Returns:
+        ``FILE_SIZE_REFUSAL_RECORD: <JSON list of {path, lines_to_remove}>``.
+    """
+    record = [{"path": path, "lines_to_remove": lines} for path, lines in handed]
+    return f"FILE_SIZE_REFUSAL_RECORD: {json.dumps(record)}"
+
+
+def _print_grown_file(filepath: str, previous_length: int, current_length: int, limit: int) -> int | None:
     """Print the refusal block for a file that grew while already oversized.
 
     By construction this file also stands above its permitted length
@@ -437,6 +461,10 @@ def _print_grown_file(filepath: str, previous_length: int, current_length: int, 
         current_length: The length it stands at after the staged change.
         limit: The permitted length for this file's extension.
 
+    Returns:
+        The demand when it is handed to the restructuring specialist, else None
+        (GE-127f-3; see ``_print_demand``).
+
     Raises:
         AddedLineCountUnavailableError: the gross added-line count could not
             be re-established for this already-refused file. Left UNCAUGHT
@@ -459,7 +487,7 @@ def _print_grown_file(filepath: str, previous_length: int, current_length: int, 
         f"   Required length: {required} lines or below (the less demanding of the "
         "permitted length and previous length minus what this change added)."
     )
-    _print_demand(current_length - required)
+    handed = _print_demand(current_length - required)
     _print_measures_line()
     print()
     _print_file_description(filepath, current_length)
@@ -468,9 +496,10 @@ def _print_grown_file(filepath: str, previous_length: int, current_length: int, 
     print("   until the file is back at the required length stated above (never more).")
     _print_asymmetry_advice()
     print()
+    return handed
 
 
-def _print_too_large_file(filepath: str, lines: int, limit: int) -> None:
+def _print_too_large_file(filepath: str, lines: int, limit: int) -> int | None:
     """Print the refusal block for a file over its absolute limit.
 
     The block also states what ``lines`` measures, on the shared
@@ -483,11 +512,15 @@ def _print_too_large_file(filepath: str, lines: int, limit: int) -> None:
         filepath: The staged file's path.
         lines: The file's current length.
         limit: The permitted length for this file's extension.
+
+    Returns:
+        The demand when it is handed to the restructuring specialist, else None
+        (GE-127f-3; see ``_print_demand``).
     """
     print("❌ FILE TOO LARGE:")
     print(f"   {filepath}")
     print(f"   Lines: {lines} (Limit: {limit})")
-    _print_demand(lines - limit)
+    handed = _print_demand(lines - limit)
     _print_measures_line()
     print()
     _print_file_description(filepath, lines)
@@ -495,6 +528,7 @@ def _print_too_large_file(filepath: str, lines: int, limit: int) -> None:
     _print_asymmetry_advice()
     print("   You MUST split the file to make it easier and less token consuming for agents.")
     print("   (We enforce this check to force refactoring of older files over time).\n")
+    return handed
 
 
 def _classify_staged_extensions(staged_files: dict[str, bool]) -> tuple[list[str], list[str]]:
@@ -733,6 +767,33 @@ def _ensure_utf8_stdout() -> None:
         reconfigure(encoding="utf-8")
 
 
+def _print_refusals(grown_files: list, failed_files: list) -> list[tuple[str, int]]:
+    """Print every growth and crossing refusal block; return the demands handed on.
+
+    Args:
+        grown_files: ``(path, previous, lines)`` triples refused for growth.
+        failed_files: ``(path, lines, limit)`` triples refused for crossing.
+
+    Returns:
+        ``(path, lines_to_remove)`` for each refused file whose demand is handed to
+        the restructuring specialist (GE-127f-3), in refusal order.
+
+    Raises:
+        AddedLineCountUnavailableError: raised by ``_print_grown_file``; the caller
+            reports it as INDETERMINATE.
+    """
+    handed: list[tuple[str, int]] = []
+    for filepath, previous, lines in grown_files:
+        demand = _print_grown_file(filepath, previous, lines, get_limit_for_extension(filepath))
+        if isinstance(demand, int):
+            handed.append((filepath, demand))
+    for filepath, lines, limit in failed_files:
+        demand = _print_too_large_file(filepath, lines, limit)
+        if isinstance(demand, int):
+            handed.append((filepath, demand))
+    return handed
+
+
 def _print_outcome(
     previous_lengths: dict[str, int],
     kinds: tuple[list[str], list[str]],
@@ -757,13 +818,11 @@ def _print_outcome(
     print(f"📊 Compared {len(previous_lengths)} file(s) against their previous length.\n")
 
     try:
-        for filepath, previous, lines in grown_files:
-            _print_grown_file(filepath, previous, lines, get_limit_for_extension(filepath))
+        handed = _print_refusals(grown_files, failed_files)
     except AddedLineCountUnavailableError as exc:
         return _report_indeterminate(exc.reason)
-
-    for filepath, lines, limit in failed_files:
-        _print_too_large_file(filepath, lines, limit)
+    if handed:
+        print(_refusal_record_line(handed))
 
     for filepath, finding in backstop_files:
         print("\n".join(format_backstop_block(filepath, finding)))
@@ -1139,5 +1198,16 @@ DECISION HISTORY
   is an outcome only: this hook prints no refusal record, so nothing in a run acts on it yet
   (the check-file-size remedy declaration still names python-coder, per BrainCandy's
   2026-10-12 table). (#GE-127f-3)
+- 2026-11-17 [python-coder/GE-127f-3, wiring]: BrainCandy confirmed the cut-off of five and
+  asked for the disposition to be acted on. Both printers now return the demand when it is
+  handed to the specialist; _print_refusals collects those and _print_outcome prints ONE
+  `FILE_SIZE_REFUSAL_RECORD: [{"path", "lines_to_remove"}]` line (remedy_handoff.RECORD_LINE
+  shape) listing only them. A refusal whose demands the author may all clear prints no
+  record, so remedy_handoff.py builds no handoff and the step answers hook_failed with no
+  remedy (author clears); the record never carries an author-band entry, so "a record was
+  printed" keeps meaning "a specialist is asked". The check-file-size declaration in
+  precommit-autofix.json now names restructuring-specialist (BrainCandy, 2026-11-17). A
+  return value that is not an int (a test override of a printer) adds no entry.
+  (#GE-127f-3)
 ====================================================================
 """

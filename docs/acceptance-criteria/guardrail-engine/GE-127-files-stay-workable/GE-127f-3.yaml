@@ -149,8 +149,10 @@ superseded_by: null
 covered_by:
   - unit_tests/commit_guardian/test_ge_127f_3.py
   - unit_tests/commit_guardian/test_ge_127f_3_mutations.py
+  - unit_tests/commit_guardian/test_ge_127f_3_handoff.py
 implemented_by:
   - templates/scripts/commit_guardian/check_file_size.py
+  - templates/scripts/precommit-autofix.json
 change_target: code
 risk_surface: contract_boundary
 notes: |
