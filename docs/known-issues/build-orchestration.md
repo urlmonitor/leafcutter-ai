@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-11-04'
+last_updated: '2026-12-14'
 components:
   - build_orchestration
 related_docs:
@@ -68,7 +68,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`build-orchestration/resolved/`](build-orchestration/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 89** (4 blocker, 46 high, 39 low or medium) · **Resolved: 27** (recounted from the directory 2026-11-04 with `ls`, after three KI-BO-20261104 entries were filed and KI-BO-20260826-1214 was reopened out of `resolved/`; the 2026-11-02 open figure of 84 was already 1 short)
+**Open: 92** (4 blocker, 46 high, 42 low or medium) · **Resolved: 27** (recounted from the directory 2026-12-14 after KI-BO-20260908-1007 and KI-BO-20260908-1151 were re-filed; the 2026-11-04 figure of 89 open / 39 low or medium was already 1 short, missing `open-medium-ki-bo-20261030-maker-cannot-remove-a-half-removed-workspace.md`)
 
 ## Open
 
@@ -161,6 +161,8 @@ Fixed issues move to [`build-orchestration/resolved/`](build-orchestration/resol
 | `low` | KI-BO-20261104-changelog-step-writes-a-second-entry-for-the-ac — the changelog step's requirement is computed from releasable paths only (`fast-lane-ship.js`:1610-1614) and never looks for an entry already in the change, so `wf_39ec449a-05e` (TQ-200d-2-iii) left two entries for one AC and the AC's docs test failed | [open-low-ki-bo-20261104-changelog-step-writes-a-second-entry-for-the-ac.md](build-orchestration/open-low-ki-bo-20261104-changelog-step-writes-a-second-entry-for-the-ac.md) |
 | `low` | KI-BO-20261104-test-writer-names-drift-from-declared-test-spec-names — test-writer wrote three TQ-200d-1-iv tests under other names than `test_spec` declares; `verify_red_baseline` fails closed only when no declared name matches (`_fl_red_baseline_support.py`:501-524), so the drift surfaced as "declared test not found" in the wrong-version runs | [open-low-ki-bo-20261104-test-writer-names-drift-from-declared-test-spec-names.md](build-orchestration/open-low-ki-bo-20261104-test-writer-names-drift-from-declared-test-spec-names.md) |
 | `low` | KI-BO-20261104-shell-runner-yields-to-the-relayed-user-request — the Workflow harness relays the session user's request to every agent and says it wins over the computed task; shell-runner read a multi-step ask as conflicting with plan-feature's one-command branch probe and declined, and `detectCurrentBranch()` (`plan-feature.js`:2185) ended the run although the skill's §MP.4 calls the probe best-effort (run `wf_29b7efbb-aca`, 2026-11-04; a fresh run passed); graded medium | [open-low-ki-bo-20261104-shell-runner-yields-to-the-relayed-user-request.md](build-orchestration/open-low-ki-bo-20261104-shell-runner-yields-to-the-relayed-user-request.md) |
+| `low` | KI-BO-20260908-1007 — a record without `declared_files` still gets `files_touched` scraped from it_requirements prose, and `/build-feature` batches on that frontmatter list as if declared (`GE-122d-1` gets `scripts/build_phases.py` from a sentence saying it may not need touching); 2,230 of 2,465 records with a `test_spec` name no test file (re-filed 2026-12-14, reproduced at `3324a5d54`); graded medium | [open-low-ki-bo-20260908-1007.md](build-orchestration/open-low-ki-bo-20260908-1007.md) |
+| `low` | KI-BO-20260908-1151 — a hand-authored Agent Contracts block skips the generator's `genre \| path \| constraint` form, `documentation-expert`'s v2 behaviour never states it, and a malformed block passes every pre-commit hook until `documentation-verifier` Step 2 refuses it (re-filed 2026-12-14, reproduced at `3324a5d54`) | [open-low-ki-bo-20260908-1151.md](build-orchestration/open-low-ki-bo-20260908-1151.md) |
 
 ## Resolved
 
