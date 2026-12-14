@@ -13,7 +13,7 @@ related_docs:
   - docs/known-issues/build-orchestration.md
   - docs/known-issues/README.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261009-one-halted-ticket-stops-the-whole-epic-run.md
-  - docs/known-issues/build-pipeline/open-blocker-ki-bp-018.md
+  - docs/known-issues/build-pipeline/open-medium-ki-bp-018.md
   - docs/how-to/get-a-workspace.md
 ---
 
