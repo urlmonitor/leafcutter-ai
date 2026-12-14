@@ -5,11 +5,12 @@ type: reference
 category: reference
 status: active
 created: '2026-09-25'
-last_updated: '2026-09-27'
+last_updated: '2026-12-14'
 components:
   - build_orchestration
 related_docs:
   - docs/known-issues/build-orchestration.md
+  - docs/acceptance-criteria/build-orchestration/BO-3200-second-hand-answers/BO-3200c-2-i.yaml
   - docs/known-issues/ac-driven-dev/resolved/resolved-blocker-ki-acd-005.md
   - docs/known-issues/ac-driven-dev/resolved/resolved-blocker-ki-acd-004.md
   - docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
@@ -19,7 +20,7 @@ related_docs:
 # KI-BO-20260925-finalize-gate-accepts-agent-answers — finalize-feature's copy of the human-gate code still asks an agent to answer live and never checks the answer came from the person, so the merge-to-main gate can be passed by an agent reply
 
 - **Severity:** blocker. The gate in front of "merge PR to main" — the most destructive step in the package — has the same shape KI-ACD-005 fixed elsewhere.
-- **Status:** open — no AC. Code read and diffed 2026-09-25; **the end-to-end merge scenario is inferred, not reproduced.** Verify before fixing.
+- **Status:** **RESOLVED 2026-12-14** under AC `BO-3200c-2-i` (fix commit `3fead62e3`). See the Resolution section at the end. Original line, preserved: open — no AC. Code read and diffed 2026-09-25; **the end-to-end merge scenario is inferred, not reproduced.** Verify before fixing.
 - **Where:** `templates/workflows-js/finalize-feature.js:291-295` ("keep them in sync"), `:386-402` (`resolveGate` live path), `:372`, `:444` (pause store), `:2033-2067` (step-4 merge gate).
 
 ## Mechanism
@@ -68,3 +69,29 @@ A second divergence from plan-feature. It affects the headless path this entry's
 - **plan-feature was fixed; finalize was not.** BO-2300a-1-ii (PR #896, `06bfbddf`, merged 2026-09-25) moved plan-feature's six pause-store dispatches to a local `_shellPermittedAgentId = "worktree-agent"` (`plan-feature.js:1604`, `:1652`, `:1836`; dispatches `:1610`, `:1695`, `:1739`, `:1768`, `:1865`, `:1886`). finalize-feature.js got no equivalent change. This is the same hand-copied-twin failure as the table above.
 - **Why it is worse here than in plan-feature:** finalize has no persist-verify (see the table). If `status-checker` refuses the write at `:446`, `pauseAtGate` still returns `paused_awaiting_input` (`:447`) with no record on disk. The run then reports a pause that no later run can resume. That is inferred from the code path, not reproduced.
 - **Fix direction:** fold this into the shared gate module above, with one executor for all pause-store calls. Until then, apply the #896 change to `:374` and `:446`. The residual in `KI-BO-20260927-status-checker-runs-workflow-shell-commands` applies too: `worktree-agent`'s charter names worktree create/remove only, so it is a stopgap, not a chartered executor.
+
+## Resolution — 2026-12-14
+
+**Fixed by** AC `BO-3200c-2-i`, fix commit `3fead62e3` on branch `fastlane/bo-3200c-2-i`, a call-site
+fix in `templates/workflows-js/finalize-feature.js` only. Covered by
+`unit_tests/workflows/test_bo_3200c_2_i_finalize_merge_gate.py`. Both halves of this entry are closed:
+
+- **No live agent answers the merge gate.** The step-4 gate (`:1632-1664`) passes a live gate of
+  `async () => null` (`:1638`), so no agent is dispatched and no agent reply can reach the settle path.
+  `resolveGate` takes `{ personOnly: true }` (`:349-365`). An answer settles the gate only when its
+  `gate_id` is this gate's and its `channel` is exactly `"person"`. Any other answer, including one with
+  no channel, counts as no answer. It is logged as a WARNING and returned as `rejected_answer`
+  (`:400`). A person's decline halts with `reason: "user_declined_merge"` (`:1659`).
+- **The pause store is run by shell-runner and the write is confirmed.** `read-pause-record` (`:310-316`)
+  and `pause-persist` (`:444`) go through `shellStepDispatch` (ADR-070), not status-checker. At the
+  merge gate the write is read back (`pause-persist-verify`, `:451`). A failed, refused or unconfirmed
+  write returns `pause_persist_failed` naming the gate (`:442`), and the run does not merge.
+
+**Not done here** (the AC scoped them out, so they are not this entry's blocker):
+
+- The shared, build-inlined gate module from "Fix direction" was not built. `resolveGate` and
+  `pauseAtGate` are still hand copies in plan-feature and finalize (duplication cluster C3).
+- The pause-store command is still the cwd-relative `{{config.output_root}}/scripts/pause_store.py`
+  (`:315`, `:439`), not plan-feature's repo-anchored `buildPauseStoreCommand`.
+- finalize still does not clear the pause record after a resume.
+- The step-3.5 closure gate's pause write moved to shell-runner but is not read back.

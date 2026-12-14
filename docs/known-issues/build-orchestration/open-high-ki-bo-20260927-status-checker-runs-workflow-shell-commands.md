@@ -11,7 +11,7 @@ components:
 related_docs:
   - docs/known-issues/build-orchestration.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260901-1620.md
-  - docs/known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
+  - docs/known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
   - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-020.md
   - docs/known-issues/build-pipeline/open-high-ki-bp-008.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md

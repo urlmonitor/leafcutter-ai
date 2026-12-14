@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -56,7 +56,7 @@ criteria: |
 depends_on:
   - BO-3200c-2
 doc_links:
-  - path: docs/known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
     relationship: describes
     status: exists
     relevance: "The blocker this AC fixes: finalize's merge gate accepts a live agent reply with no channel check, and its pause-store dispatches go to status-checker with no persist verification."
@@ -171,8 +171,10 @@ amended_by:
   agent: approve_acs
   date: '2026-10-25'
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/workflows/test_bo_3200c_2_i_finalize_merge_gate.py
+implemented_by:
+  - templates/workflows-js/finalize-feature.js
 notes: |
   SCOPE — FINALIZE INSTANCE ONLY, BUILDABLE ON ITS OWN. A call-site fix in
   templates/workflows-js/finalize-feature.js. It does NOT introduce a shared gate module or a
