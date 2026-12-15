@@ -1,0 +1,47 @@
+id: ACS-1700c-2-i
+title: "A dispatch that cannot be made neither unblocks a violation nor breaks a clean run"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c-2.yaml"
+criteria: |
+  Given the connectedness gate finds an offending record and the requirement-owner
+    dispatch cannot be made because the dispatch target is unavailable,
+  When the run completes,
+  Then the commit is still blocked and the violation is still reported in full,
+  And a warning states that the owner could not be dispatched and names the records
+    that still need attention,
+  And given a run that finds no offending records while the dispatch target is
+    unavailable,
+  When that run completes, Then it does not fail and does not block.
+depends_on: [ACS-1700c-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The dispatch is a side effect of the verdict, never an input to it — in either direction."
+  - "Coverage must execute both halves against a real store fixture with the dispatch target made unavailable."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-2
+  contract: "The independence of the block decision from the dispatch outcome"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The second half matters as much as the first: a dispatch failure that fails an
+  otherwise clean CI run would get the whole gate reverted.
+change_target: code
+risk_surface: internal

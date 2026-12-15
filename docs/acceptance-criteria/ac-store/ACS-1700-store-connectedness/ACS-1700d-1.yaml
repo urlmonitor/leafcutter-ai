@@ -1,0 +1,48 @@
+id: ACS-1700d-1
+title: "The bulk run and the commit gate name the same offending records"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given one AC store state containing a mixture of records with a missing parent,
+    records whose parent omits them, and approved features that no plan phase
+    claims,
+  When the bulk remediation run reports what it would repair, and the commit gate
+    reports what it blocks on, over that same store state,
+  Then both name the identical set of record ids,
+  And both assign the identical rule label to each named record,
+  And given the bulk run then repairs one of those records,
+  When the commit gate runs again, Then it no longer names that record,
+  And it still names every record the bulk run did not repair.
+depends_on: [ACS-1700d, ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "ONE shared detection implementation serves the bulk path and the per-commit path (the violation set from ACS-1700a-1). A second, separate bulk scanner will drift and produce the worst possible outcome: 'clean in bulk, blocked at commit'."
+  - "Coverage must EXECUTE both entry points over the same on-disk fixture store and compare their two record sets directly. A test asserting that both call the same helper name does not satisfy this AC."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The single violation set both the bulk run and the gate consume"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  This is the anti-drift AC for the whole L1: everything else in ACS-1700d is about
+  how the repair is driven, this is about it being the same repair the gate demands.
+change_target: code
+risk_surface: contract_boundary

@@ -1,0 +1,43 @@
+id: RM-100f-5
+title: "Waiting on a parked lane is reported as a standstill, not as normal waiting"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given lane "platform" is paused and owns phase_8, which is not complete
+  And lane "product" is active and owns phase_2, which declares
+    depends_on: ["phase_8"]
+  When the roadmap health check is run
+  Then phase_2 is reported as at a standstill, naming phase_8, naming "platform", and
+    stating that the lane it waits on is paused so the wait will not end on its own
+  And this is reported as a more serious finding than ordinary blocked work, because
+    no amount of progress in an active lane can clear it
+  And when "platform" is set back to active, the standstill finding disappears on the
+    next run while phase_2 remains ordinarily blocked
+  And a phase waiting on an incomplete phase in an ACTIVE lane never produces this
+    finding
+depends_on:
+  - RM-100f
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-6
+  contract: "The blocked determination and the unmet prerequisite behind each blocked phase"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,53 @@
+id: ACS-1700d-2-ii
+title: "A plan edit is reviewed and landed in the same batch as the record edits"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-2.yaml"
+criteria: |
+  Given a batch that contains both records whose parent link must be repaired and
+    approved records that must be claimed on the plan,
+  When the run presents the batch for review,
+  Then the proposed plan change is shown alongside the proposed record changes as
+    one reviewable batch, not as a separate side effect,
+  And each proposed change states whether it edits a requirement record or the
+    plan,
+  And accepting the batch applies both kinds of change together, so the batch is
+    landable as one reviewable unit,
+  And rejecting the batch leaves both the records and the plan unchanged,
+  And the count of remaining batches the run reports includes the records awaiting
+    a plan claim.
+depends_on: [ACS-1700d-2, ACS-1700d-6]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The batch flow in ACS-1700d-2 was written as though every repair were a record edit. A plan edit that escaped the batch review would be the one change in the sweep nobody reviewed — on the single file every other tool reads."
+  - "Accept and reject must be atomic across both kinds of change: a half-applied batch leaves the plan claiming records whose parent repair was rejected."
+  - "Coverage must execute the run against a fixture containing both violation kinds in one batch and assert the accept and reject paths for the plan document and the record files together."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-6
+  contract: "The plan-side repair proposal that rides in the batch"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13) to satisfy the
+  requirement that a plan edit be reviewable in the same batch flow as the record
+  edits, rather than arriving as an unreviewed consequence of accepting a batch.
+change_target: code
+risk_surface: internal

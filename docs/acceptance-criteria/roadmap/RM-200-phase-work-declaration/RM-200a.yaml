@@ -1,0 +1,50 @@
+id: RM-200a
+title: "Choose the work a phase contains, deliberately"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Name the goals and features a phase covers — a choice, not a guess.
+
+  A phase names the work it has taken on at whichever level fits the plan: a whole
+  goal, a single feature inside a goal it does not otherwise claim, or a mixture of
+  both. Nothing is pulled into a phase because it merely looks related, and writing a
+  piece of work up in more detail never edits the plan.
+documentation_triggers:
+  - how-to
+  - reference-doc
+depends_on:
+  - RM-200
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Port target for RM-100d-3 (a phase states which requirement trees make up its work),
+  to be re-authored under a fresh RM-200a-* id by a later BA step. Load-bearing points
+  for that decomposition: the selection is a planning choice and is never inferred from
+  a shared product area, id prefix or title; the two granularities a phase may name are
+  whole goal and single feature, mixable in one phase; and splitting a named piece of
+  work into finer parts changes what is counted beneath it but never which roots the
+  phase named.

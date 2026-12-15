@@ -1,0 +1,59 @@
+id: RM-100d-3
+title: "A phase states which requirement trees make up its work"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 states its work by naming two requirement roots — one whole top-level
+    requirement, and one single feature belonging to a different top-level requirement
+    whose remaining features it does not name
+  When the roadmap is read
+  Then phase_2's work is exactly those two trees: the whole first requirement, and only
+    that one feature of the second, whose sibling features are no part of phase_2
+  And the work is taken only from what the phase named — no requirement joins a phase
+    because it shares a product area, an id prefix or a title with one that was named
+  And splitting a named feature into further sub-requirements changes what is counted
+    beneath it but never changes which roots the phase named, so re-describing a
+    requirement never requires an edit to the roadmap
+  And a phase may name roots at either granularity, whole top-level requirement or
+    single feature, and may mix both in one phase
+  And the phase states them in one place, a list of requirement ids named "ac_roots",
+    which is the only thing that decides what the phase contains
+depends_on:
+  - RM-100d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The resolved per-phase selection — each phase's named roots and the requirement leaves beneath them — consumed by the product-area grouping, the delivery-progress figure and the audit"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100d-3-i
+  - RM-100d-3-ii
+implemented_by: []
+notes: >-
+  Selection is a planning choice, deliberately independent of how requirements are
+  decomposed, so the schedule never mutates the specification. Hosted under RM-100d
+  because differentiation now derives from the selection; a dedicated L1 for the
+  selection capability is recommended — see the BA drift note.

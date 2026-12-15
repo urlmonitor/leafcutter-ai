@@ -1,0 +1,50 @@
+id: RM-100c-3
+title: "The two levels of outcome are documented so neither is mistaken for the other"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap holds one authoritative outcome and each lane may hold its own
+  When the roadmap reference documentation is read
+  Then it documents the roadmap-level outcome as the single authoritative statement
+    everyone aligns to
+  And it documents the per-lane outcome as optional, descriptive, and scoped to that
+    lane only
+  And it states explicitly that a lane outcome never overrides or substitutes for the
+    roadmap-level outcome, including for the primary lane
+  And it shows a worked example of a roadmap carrying both levels at once
+depends_on:
+  - RM-100c
+  - RM-100c-1
+  - RM-100c-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/roadmap-tracks.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100c-1
+  contract: "The precedence rule between the roadmap outcome and lane outcomes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: superseded into RM-100a-7. Four documentation L2s in this tree all authored sections of docs/reference/roadmap-tracks.md under the same agent; they are now one AC so the document has one owner and one sign-off. Every clause of this AC's criteria is carried into RM-100a-7 verbatim under its OUTCOMES heading, including the worked example."
+superseded_by: RM-100a-7
+covered_by: []
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the merge. Its criteria are live in RM-100a-7;
+  nothing specified here was dropped. RM-100c's reference-doc documentation_trigger is
+  satisfied by RM-100a-7 — see the note on RM-100c.

@@ -1,0 +1,46 @@
+id: UXP-900d
+title: "Trust the progress shown for each part of the plan"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  Delivery progress comes only from the work that part of the plan has claimed.
+
+  Everything shown about a step — how far along it is, and which parts of the product
+  it touches — is derived from the work that step has explicitly claimed, and from
+  nothing else; no older, unused declaration is read as a second source of truth. A
+  step that has claimed nothing yet says so in those words, which is a different
+  statement from a step that has claimed work and delivered none of it. Progress is
+  always described as delivery, never as "coverage" — that word means guarded by
+  tests and is reserved for it.
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900d-1
+  - UXP-900d-2
+  - UXP-900d-3
+  - UXP-900d-4
+  - UXP-900d-5
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers:
+  - reference-doc
+notes: |
+  Closes known defect 1: an older per-step product-area declaration is still being
+  read even though the agreed rule is that nothing may read it. Stated here as
+  required behaviour — the claimed work is the only source for both progress and
+  product areas.

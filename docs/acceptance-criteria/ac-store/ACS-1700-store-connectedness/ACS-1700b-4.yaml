@@ -1,0 +1,50 @@
+id: ACS-1700b-4
+title: "Only the plan's own declaration counts as a claim"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given a feature-level record being changed to approved that names a plan phase in
+    its own fields,
+  And no plan phase declares that record or the goal above it,
+  When the connectedness gate evaluates the approval claim,
+  Then the record is still reported as unclaimed and the commit is blocked,
+  And the phase named on the record itself is not accepted as evidence of a claim,
+  And given a feature record that names no phase in its own fields at all but whose
+    goal a plan phase declares,
+  When the gate evaluates it, Then it passes,
+  And no phase-naming field is required on any record for the check to pass.
+depends_on: [ACS-1700b, ACS-1700b-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "SINGLE DIRECTION: the phase-to-work mapping is read from the plan's declared selection of requirement-tree roots and from nowhere else. Do NOT introduce a second per-record field naming a phase, and do NOT read the existing optional per-record phase field as authoritative — a duplicated mapping is a mapping that drifts."
+  - "Coverage must execute the gate against a store containing a record whose own phase field disagrees with the plan, and assert the plan wins."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The approval-claim evaluation whose single input source this fixes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The AC schema already has an optional per-record roadmap_phase field, present on
+  a minority of records. This AC deliberately makes it non-authoritative for Rule B
+  rather than removing it, so the rule has exactly one source of truth and no
+  migration is required to switch the gate on.
+change_target: code
+risk_surface: contract_boundary

@@ -1,0 +1,52 @@
+id: ACS-1700a-7-i
+title: "A telemetry sink that cannot be written never changes the verdict"
+component: ac-store
+components:
+  - ac_store
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-7.yaml"
+criteria: |
+  Given the telemetry stream cannot be written — its location is not writable, or
+    writing it fails,
+  And the store contains one record whose parent is missing,
+  When the connectedness run completes,
+  Then the violation is still reported in full and the commit is still blocked,
+  And a warning names the telemetry failure, reported separately from the
+    connectedness findings,
+  And given a run over a clean store while the telemetry stream still cannot be
+    written,
+  When that run completes, Then it passes and does not block,
+  And in neither case does the run end in an unhandled failure.
+depends_on: [ACS-1700a-7]
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "Observability is a side effect of the verdict, never an input to it — the same independence ACS-1700c-2-i requires of the dispatch. A gate that fails a clean CI run because a log file was unwritable will be reverted."
+  - "The verdict must be decided and reported BEFORE the entry is emitted, so an emit failure cannot reach the decision."
+  - "Coverage must execute both halves against a real fixture with the sink location made unwritable."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-7
+  contract: "The telemetry emission whose failure must not reach the verdict"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Instance of the standing fail-open-on-INTERNAL-ERROR convention, applied to the
+  observability path. Orthogonal to the fail-CLOSED-on-a-real-violation posture of
+  ACS-1700a-2 — do not let an implementer collapse the two.
+change_target: code
+risk_surface: internal

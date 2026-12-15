@@ -1,0 +1,45 @@
+id: ACS-1700d-2-i
+title: "An interrupted bulk run resumes without repeating or double-applying repairs"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-2.yaml"
+criteria: |
+  Given a bulk remediation run that stopped after some batches were accepted and
+    others were rejected,
+  When the run is started again over the same store,
+  Then records repaired by the accepted batches are not offered again,
+  And records from the rejected batches are offered again,
+  And no repair is applied twice to the same record,
+  And the run needs no state left behind by the interrupted run to work this out.
+depends_on: [ACS-1700d-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Derive what remains from the CURRENT store state, not from a checkpoint file. A checkpoint can disagree with the store after a manual edit or a rejected batch, and then the run repairs the wrong records."
+  - "Coverage must execute the run, interrupt it after an accepted batch, then re-run against the resulting on-disk store and assert the offered set."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-2
+  contract: "The batch loop this resumption behaviour applies to"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A run over ~1,168 records will be interrupted at least once; resumability is a
+  requirement, not a nicety.
+change_target: code
+risk_surface: internal

@@ -1,0 +1,65 @@
+id: ACS-1700
+title: "Every requirement is connected — to what it belongs to, and to when it will be delivered"
+component: ac-store
+components:
+  - ac_store
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  No stranded requirements: everything belongs somewhere and is on the plan.
+
+  A requirement store is only worth trusting if you can walk it end to end. Today
+  large parts of it are stranded — pieces of detail whose bigger picture is missing
+  or has forgotten them, and agreed features that nobody has scheduled. Stranded
+  requirements make counts wrong, keep real work out of reports, and let agreed
+  things quietly never get built. This makes connectedness a condition of doing
+  business rather than a clean-up chore: the moment a requirement would be left
+  stranded, the work stops, the gap is named, and the person who owns requirements
+  is put on it — one record at a time as people write, and in a single sweep for
+  everything that is already stranded today.
+depends_on: []
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700a, ACS-1700b, ACS-1700c, ACS-1700d, ACS-1700e]
+implemented_by: []
+notes: |
+  PLACEMENT rationale (follows the ACS-800 / ACS-900 precedent): minted as a NEW
+  root L0 (ACS-1700 = next free hundred; 100-1600 are taken) rather than as L1s
+  under ACS-400. The four governance L0s in ac-store are deliberately
+  non-overlapping — do NOT cross-wire them:
+    - ACS-200  = test COVERAGE of live requirements.
+    - ACS-400  = WHO may edit a requirement DEFINITION (criteria-field authorship).
+    - ACS-900  = code-side LIFECYCLE of a RETIRED requirement.
+    - ACS-1700 = STRUCTURAL and PLANNING connectedness of a LIVE requirement
+                 (does it have a real parent, and is it on the plan).
+  ACS-400's value statement is authorship protection ("cannot be silently
+  rewritten by the wrong agent"); neither rule here is about who may write. ACS-300
+  is the COMPONENT registry, not the requirement hierarchy. This quadrant was empty.
+
+  USER-CONFIRMED enforcement posture (do NOT let the BA/IT-PO relax it to warn):
+  both rules BLOCK, run as BOTH a pre-commit hook AND a CI gate, and evaluate the
+  WHOLE store — not only the records touched by the commit. Where an existing
+  staged-files-only check deliberately fails OPEN when a parent record is missing,
+  the replacement must fail CLOSED. Separately and orthogonally, the standard
+  fail-open-on-INTERNAL-ERROR convention still applies (script crash / parse error
+  / git failure -> exit 0 + stderr warning). Do not collapse the two.
+
+  BACKLOG SCALE (context for sizing, NOT for the criteria text): at authoring time
+  188 records have no parent at all, 898 more have a parent that omits them from
+  its back-links, and 82 of 191 approved feature-level records have no roadmap
+  home — roughly 1,168 records. This is why ACS-1700d (bulk remediation) exists as
+  a first-class feature rather than an afterthought.
+change_target: code
+risk_surface: contract_boundary

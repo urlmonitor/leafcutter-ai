@@ -1,0 +1,55 @@
+id: RM-100g-6
+title: "A roadmap that names no requirements behaves exactly as it does today"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap in which no phase names any requirement roots, and a record of the
+    answer every existing roadmap query produced against it before naming was introduced
+  When each of those same queries is run again against the unchanged file
+  Then each answer names the same records and reports the same values as the recorded
+    one — the same phase ids, ticket ids, outcome text and counts, in the same order —
+    with a difference confined to the wording of a human-readable message not counting
+    as a failure, on the same terms as RM-100g-3
+  And no answer gains a delivery-progress figure, a product-area heading or a
+    claimed-work column
+  And the roadmap validates with no error and no warning about the absent names
+  And each phase reports no delivery signal at all, said in those terms, which a reader
+    can tell apart from a phase whose named work is nought per cent done
+  And a phase that names an empty list of roots behaves exactly as one that names none
+  And after loading, querying and auditing the file, it is byte-for-byte what it was —
+    no names are written back into it and no upgraded copy is produced
+depends_on:
+  - RM-100g
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100d-3
+  contract: "The resolved per-phase selection, which must resolve to empty and stay invisible when no phase names any roots"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: character-for-character comparison of query answers replaced with the same semantic-equivalence rule applied to RM-100g-3, which carried the identical defect. Leaving it here would have kept the prohibition on ever correcting message wording alive through this AC. The byte-for-byte guarantee on the FILE is unchanged — that is a legitimate byte-level property."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The review named only RM-100g-3 for the character-for-character defect, but this AC
+  carried the same clause for the same reason; both were corrected together so the
+  constraint cannot survive in one place after being removed from the other.

@@ -1,0 +1,53 @@
+id: ACS-1700a-3
+title: "A broken link anywhere in the store blocks, even in a record the commit never touched"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given an AC store in which one record's parent exists but omits it from its
+    children,
+  And a commit that changes only files unrelated to that record,
+  When the connectedness gate runs at commit time,
+  Then the commit is blocked,
+  And the report names that untouched offending record,
+  And given the same offending record is instead one the commit does change,
+  When the gate runs again,
+  Then the same verdict and the same named record are reported.
+depends_on: [ACS-1700a, ACS-1700a-1, ACS-1700d, ACS-1700d-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Whole-store scope is the point: a staged-files-only check can never converge, because a record that is never touched again is never checked again."
+  - "ADOPTION ORDER — this AC must not be switched on until the ACS-1700d bulk run has cleared the existing backlog, or every commit in the repository becomes unlandable. Two depends_on edges record that ordering mechanically: ACS-1700d (the sweep that clears the backlog) and ACS-1700d-7 (the per-rule setting that refuses promotion to blocking while violations remain)."
+  - "Coverage must execute the gate on a real store fixture with a violation in a file that is demonstrably not in the staged set, and assert the blocked verdict."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The whole-store violation set the gate blocks on"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Scale at authoring time (context only, kept out of criteria): roughly 1,086
+  Rule A violations exist today (188 parentless + 898 missing back-link), which is
+  precisely why ACS-1700d is a hard prerequisite rather than a nice-to-have.
+  AMENDED 2026-08-13 (adversarial-review remediation): the sweep this AC depends on
+  could not previously clear the Rule B half of the backlog at all, because every
+  ACS-1700d criterion was written record-side. ACS-1700d-6 now specifies the
+  plan-side repair, so the sweep this ordering rests on can actually finish.
+change_target: code
+risk_surface: contract_boundary

@@ -1,0 +1,52 @@
+id: RM-100d-1
+title: "Phases are told apart by the product areas of the work they name"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 names requirement roots whose requirements belong to the product areas
+    "roadmap" and "build_pipeline", and phase_5 names one root whose requirements all
+    belong to "knowledge_system"
+  When a reader groups the roadmap by product area
+  Then phase_2 appears under both "roadmap" and "build_pipeline", and phase_5 appears
+    under "knowledge_system"
+  And each grouping names the area and lists the phases that touch it, so a reader can
+    answer "what is this phase about" without opening the phase
+  And the areas are read from the requirements the phase names — the areas of every
+    requirement beneath its named roots, taken together and each listed once — so no
+    per-phase list of areas is consulted and none has to be kept up to date
+  And changing which roots a phase names is the only edit that changes which areas it
+    appears under: a phase that stops naming the last root belonging to an area stops
+    appearing under that area, and editing the legacy per-phase area list changes nothing
+  And a phase does not inherit an area from work that was finished in an earlier phase,
+    because only the requirements it names are read
+depends_on:
+  - RM-100d
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The phase-to-product-area grouping consumed by the roll-up views"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100d-1-i
+implemented_by: []

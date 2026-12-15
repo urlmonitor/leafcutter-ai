@@ -1,0 +1,71 @@
+id: RM-100f-8
+title: "An edit to the lanes or the claimed work reports everything it moved"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a plan in which phase_2 claims requirement roots A and B, and a proposed edit
+    that leaves phase_2 claiming A and C
+  When the roadmap audit is run over the plan as it stands and the plan as proposed
+  Then it reports what the edit moved: root C as newly claimed by phase_2, root B as
+    no longer claimed by any phase, and root A as unchanged
+  And the report names the requirements affected beneath each moved root, not only the
+    root ids, because a single root can carry dozens of records
+  And when root B holds a requirement that has already been approved, a stranded-
+    approval finding is reported naming that requirement, root B, and phase_2 as the
+    phase that dropped it
+  And that finding is advisory: the audit completes, the plan stays valid, and the
+    edit is not refused — reshaping a plan legitimately moves work in and out, so a
+    hard error would make the plan unmaintainable
+  And the same report is produced for an edit to the lanes: a lane added, a lane
+    removed and a lane whose status changed are each named, together with the phases
+    that lane owns
+  And an edit that changes neither the lanes nor any phase's claimed work produces an
+    empty report and no finding, so the report is silent on edits that move nothing
+  And the report is produced whenever the audit runs, so a lane or claimed-work edit
+    reaches the plan through the same review as any other change to the plan document
+    and is never applied without a record of what it moved
+depends_on:
+  - RM-100f
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The plan-edit change report — lanes added, removed or restatused, roots newly claimed or dropped, and the requirements beneath them — plus the stranded-approval findings, added to the audit's finding list"
+expects_from:
+  ac_id: RM-100d-3
+  contract: "The resolved per-phase selection for both the current and the proposed plan, whose difference is the change report"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Authored 2026-08-13 to close a review finding: under the new store rules the plan
+  gates approval of every feature in the store, so a one-line edit to a lane list or to
+  a phase's claimed roots can unblock or block dozens of records, and nothing specified
+  who may make that edit or what it must surface. Decision recorded here — no new
+  permission model is introduced. The plan document is an ordinary reviewed artifact and
+  is governed by the same review as any other change to it; what this AC adds is that
+  the edit cannot be silent, because the audit reports exactly which records it moved.
+  Stranding an already-approved feature is an advisory FINDING, not an error and not
+  silence: an error would block legitimate replanning, and silence is what makes the
+  blast radius invisible in the first place. Hosted under RM-100f because it is an audit
+  finding and the audit is this L1's surface; RM-100d, which owns the claimed-work list
+  itself, is at its child cap.

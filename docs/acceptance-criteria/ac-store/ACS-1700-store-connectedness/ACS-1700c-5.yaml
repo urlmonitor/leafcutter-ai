@@ -1,0 +1,64 @@
+id: ACS-1700c-5
+title: "The dispatch fires once and never re-triggers itself"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c.yaml"
+criteria: |
+  Given a connectedness run that has already dispatched the requirement owner
+    during this invocation,
+  When further offending or unclassified records are found later in the same
+    invocation,
+  Then they are added to the payload of that one dispatch and no second dispatch
+    is made, so one invocation dispatches at most once,
+  And given the dispatched requirement owner writes requirement records and commits
+    them, so the gate runs again on that commit,
+  When that run finds offending or unclassified records,
+  Then the run reports them and blocks or passes exactly as the rules require,
+  And no further dispatch is made, because this run is itself part of an
+    in-flight dispatch, and the run states that it suppressed the dispatch and
+    why,
+  And given a run that is not part of any in-flight dispatch,
+  When it finds offending records, Then it dispatches normally,
+  And a dispatch chain is never more than one dispatch deep.
+depends_on: [ACS-1700c, ACS-1700c-1, ACS-1700c-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/components/glossary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE LOOP THIS CLOSES: the gate is a pre-commit hook that dispatches the Product Owner; the PO writes AC YAML; those writes are staged; the gate fires again on the PO's own commit; ACS-1700e-3 blocks any commit touching a level-less record without adding a level — exactly the set the PO was dispatched onto. Unguarded, that is a self-sustaining dispatch cycle."
+  - "The guard must be a marker the dispatched agent's own process inherits (e.g. an environment marker set before dispatch and read at gate entry), not a file in the repository — a repository file would be staged, committed, or left behind by an interrupted run."
+  - "Maximum depth is ONE dispatch generation. Depth is a hard ceiling, not a tuning knob: two generations means the second generation can dispatch a third."
+  - "Suppression is REPORTED, never silent — a suppressed dispatch that looks like a clean run is how this guard turns into an invisible hole. The suppressed count is emitted on the run's telemetry entry (ACS-1700a-7)."
+  - "Coverage must EXECUTE a gate run inside a simulated in-flight dispatch and assert no dispatch is made while the block verdict is unchanged, then execute a run outside one and assert the dispatch is made."
+delivers_to:
+  agent: python-coder
+  contract: "The dispatch-chain guard state — in-flight marker plus depth — read at gate entry and reported in the run's output"
+expects_from:
+  ac_id: ACS-1700c-1
+  contract: "The dispatch this bounds to one per invocation and one generation deep"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700c-5-i]
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13). ACS-1700c-2-i covered
+  only the case where the dispatch CANNOT be made; nothing covered the case where it
+  succeeds and the dispatched agent's own commit re-enters the gate.
+  This AC does not weaken ACS-1700c-2: a suppressed dispatch never softens the block.
+change_target: code
+risk_surface: contract_boundary

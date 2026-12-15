@@ -1,0 +1,46 @@
+id: RM-100g-7
+title: "A phase's exit criteria stay hand-written and are never derived"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 states three exit criteria in words, one of them "two consecutive builds
+    produce no difference", and phase_2 also names two requirement roots
+  When the roadmap is loaded, validated and audited
+  Then phase_2's exit criteria are exactly those three statements as written — none is
+    generated from, replaced by, reordered against or reconciled with the requirements
+    the phase names
+  And a phase may state exit criteria while naming no roots, and may name roots while
+    stating no exit criteria, and neither combination produces an error or a finding
+  And meeting every exit criterion is not inferred from the named work being finished,
+    and the named work being finished is not inferred from the exit criteria being met —
+    the two are reported side by side and answered separately
+  And no finding is raised merely because an exit criterion has no matching requirement,
+    since a system-level gate has no requirement to match
+depends_on:
+  - RM-100g
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

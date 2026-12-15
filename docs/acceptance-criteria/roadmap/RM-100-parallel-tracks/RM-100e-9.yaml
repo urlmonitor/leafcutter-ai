@@ -1,0 +1,59 @@
+id: RM-100e-9
+title: "A phase's delivery progress counts the smallest units of the work it names"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 names two requirement roots, and beneath those roots there are 1
+    top-level item, 2 items beneath it and 6 smallest-unit items, all active and none
+    superseded
+  When phase_2's delivery progress is measured
+  Then the countable total is 6 — only the smallest units beneath the roots phase_2
+    itself names count, and the 3 items that have children beneath them are excluded
+  And requirements the phase does not name are not counted, even when they sit in the
+    same product area as one that it does, and even when they were finished in an
+    earlier phase
+  And every counted item falls into exactly one of four states: done, in progress,
+    blocked, or not started
+  And the four state counts sum to the countable total, so no item is counted twice and
+    none is missing
+  And the figure is presented as that phase's own delivery progress, with no qualifying
+    note that it is an approximation or a stand-in for a wider area, and it is never
+    labelled coverage
+depends_on:
+  - RM-100e
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The four disjoint delivery-progress counts consumed by the roadmap view and other surfaces"
+expects_from:
+  ac_id: RM-100d-3
+  contract: "The resolved per-phase selection whose leaves are the countable population for this phase"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100e-9-i
+implemented_by: []
+notes: >-
+  The delivery-progress metric has no dedicated L1 in the PO layer. Attached to RM-100e
+  because it is a reporting surface; a dedicated L1 is recommended — see the BA drift note.
+  Re-authored 2026-08-13: the figure is now literally per phase, computed over the phase's
+  named requirement roots, so the earlier area-level approximation caveat is removed.

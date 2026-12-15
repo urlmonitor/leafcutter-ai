@@ -1,0 +1,59 @@
+id: ACS-1700a-2
+title: "A parent that does not exist blocks the commit instead of being waved through"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given a detail-level record whose expected parent id matches no record anywhere
+    in the store,
+  When the connectedness gate runs at commit time,
+  Then the commit is blocked,
+  And the message names the offending record id and the id of the parent that is
+    missing,
+  And the record is not treated as passing on the grounds that its parent could not
+    be found or read,
+  And given a record with that parent id is then added to the store and lists the
+    offending record among its children,
+  When the gate runs again over that store state,
+  Then the commit is not blocked on account of this record.
+depends_on: [ACS-1700a, ACS-1700a-1, ACS-1700d, ACS-1700d-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "This is the FAIL-CLOSED reversal: the incumbent staged-files check deliberately exits clean when the parent file is absent. Absence of the parent is the violation, not a reason to skip."
+  - "Fail-closed on a MISSING PARENT is orthogonal to the fail-open-on-INTERNAL-ERROR convention (ACS-1700a-2-i). Do not collapse the two."
+  - "ADOPTION ORDER IS IN THE GRAPH, NOT IN A COMMENT: the depends_on edges to ACS-1700d (the sweep) and ACS-1700d-7 (the per-rule enforcement setting) are what prevent this behaviour being scheduled or switched to blocking over an uncleared backlog. The blocking verdict specified here is the behaviour AT the blocking setting."
+  - "Coverage must execute the gate against a real on-disk store fixture in which the parent file genuinely does not exist, and assert the blocked verdict."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The violation set, including entries of kind 'parent missing'"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700a-2-i]
+implemented_by: []
+notes: |
+  Scale at authoring time (context only, kept out of criteria): 188 records in the
+  store currently have no parent at all — every one of them is currently invisible
+  to the incumbent fail-open check. Enabling this AC before the ACS-1700d bulk run
+  has cleared them would block every commit.
+  AMENDED 2026-08-13 (adversarial-review remediation): the adoption ordering that
+  previously lived only in this note is now expressed as depends_on edges to
+  ACS-1700d and ACS-1700d-7 — tooling reads the graph, not the notes. The reference
+  to ACS-1700a-1-iii as a derivation defect that would inflate the count was removed:
+  that claim was verified false and that AC is now a documentation correction.
+change_target: code
+risk_surface: contract_boundary

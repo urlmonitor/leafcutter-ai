@@ -1,0 +1,43 @@
+id: UXP-900d-4
+title: "Progress is called delivery on this surface; the word coverage never appears for it"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the plan surface rendered on the stand-in plan with every step drawer opened in
+    turn,
+  When the visible text of the whole surface is collected,
+  Then no delivery figure, meter, legend or heading is labelled with the word "coverage"
+    or any grammatical form of it,
+  And every place a delivery figure is introduced uses delivery wording,
+  And the surface's own legend names the four delivery states in the same words the step
+    drawers use.
+depends_on:
+  - UXP-900d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a browser assertion over rendered text, not a source grep: drive the page
+  on /roadmap?mock=1, open each step drawer, collect the visible text of the surface, and
+  assert the word does not occur. Asserting on rendered text is what makes this survive a
+  refactor that moves the wording into a different module.

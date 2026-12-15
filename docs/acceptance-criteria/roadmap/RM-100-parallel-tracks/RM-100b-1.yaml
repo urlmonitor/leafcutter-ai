@@ -1,0 +1,56 @@
+id: RM-100b-1
+title: "Every active track contributes one co-equal current phase"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given three tracks: "product" (active), "technical" (active) and "platform" (paused)
+  And phase_2 is the only active phase of "product", phase_5 the only active phase
+    of "technical", and phase_8 the only active phase of "platform"
+  When the roadmap is loaded
+  Then the current set is [phase_2, phase_5] — exactly one entry per ACTIVE track
+  And the set is derived on read from the track statuses and phase statuses, and is
+    stored nowhere in the roadmap file
+  And phase_2 and phase_5 are co-equal: neither is described as the current phase and
+    neither is described as subordinate to the other
+  And phase_8 is absent, because its owning track is not active
+  And when "platform" is later set to active, the current set becomes
+    [phase_2, phase_5, phase_8] with no other edit to the roadmap
+depends_on:
+  - RM-100b
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The derived co-equal current-phase set, consumed by the cross-lane views and the legacy single-value reader"
+expects_from:
+  ac_id: RM-100a-3
+  contract: "Phase-to-track binding and the one-active-phase-per-track invariant"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: notes corrected. The previous note recorded an outstanding drift from the PO's L1 and quoted text that RM-100b no longer contains; the L1 was reworded to the co-equal-currents model on the same day. Criteria unchanged."
+superseded_by: null
+covered_by:
+  - RM-100b-1-i
+implemented_by: []
+notes: >-
+  This AC and RM-100b agree: the L1 now states that each stream contributes exactly one
+  current step and that they all count equally, and that naming a primary stream only
+  decides what is shown first. The co-equal current set specified here is the direct
+  expression of that benefit; the emphasis-and-ordering role of the primary track is
+  specified by RM-100b-3. There is no outstanding drift between this AC and its L1.

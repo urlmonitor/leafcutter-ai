@@ -1,0 +1,73 @@
+id: ACS-1700a-1
+title: "Store-wide scan reports both kinds of broken parent link"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given an AC store containing four records:
+    - a feature-level record whose expected parent id matches no record in the store,
+    - a detail-level record whose expected parent record exists but does not list it
+      among its children,
+    - a top-level goal record with no parent, and
+    - a detail-level record whose parent exists and lists it,
+  When the connectedness scan runs over every record in the store,
+  Then the first record is reported as a violation of kind "parent missing",
+  And the second record is reported as a violation of kind "back-link missing",
+  And the top-level goal record is reported as no violation, because top-level
+    records are roots and are exempt,
+  And the fourth record is reported as no violation,
+  And each reported violation names the offending record id, the id of the parent
+    it should have, and which of the two kinds it is.
+depends_on: [ACS-1700a]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "EXTEND the existing staged-files parent/back-link check rather than standing up a second traversal; the expected parent id must come from the store's single canonical parent-derivation routine, not from re-implemented id parsing."
+  - "Return the violation set as data (record id, expected parent id, violation kind) so the commit gate, the CI gate, and the bulk remediation run all consume one detection result."
+  - "The result carries THREE outcome kinds, not two: violation, advisory (ACS-1700a-1-v, a live record under a retired parent), and clean. Model the advisory in the same result rather than bolting a second channel on later."
+  - "Coverage must EXECUTE the scan against a real on-disk store fixture containing all four record shapes. A test that greps the scan's source for a string does not satisfy this AC."
+delivers_to:
+  agent: python-coder
+  contract: "The violation set (record id, expected parent id, violation kind) plus the non-blocking advisory set, consumed by the pre-commit gate, the CI gate, and the bulk remediation run"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1700a-1-i
+  - ACS-1700a-1-ii
+  - ACS-1700a-1-iii
+  - ACS-1700a-1-iv
+  - ACS-1700a-1-v
+implemented_by: []
+notes: |
+  This is the SHARED DETECTION CORE for Rule A. ACS-1700d-1 requires the bulk run
+  and the per-commit run to consume this same result; ACS-1700a-4 requires the two
+  enforcement surfaces to agree on it.
+  ANTI-DUPLICATION: an existing staged-files-only check already covers the
+  back-link direction for staged files (see ACS-100i-2, implemented by
+  check_ac_parent_covered_by.py, deriving the parent via derive_parent_id() in
+  scripts/ac_store/ac_parent_id.py). This AC extends that path to whole-store scope
+  and to the parent-missing kind; it does NOT restate the staged-file message
+  behaviour already specified by ACS-100i-2.
+  Backlog scale at authoring time (context only, deliberately kept out of criteria
+  so they stay durable): 2720 records, of which 188 have no parent at all and 898
+  have a parent that omits them.
+  BA NOTE (2026-08-13, adversarial-review remediation): two L3s were added under this
+  AC — ACS-1700a-1-iv pins the four-digit derivation behaviour that ACS-1700a-1-iii
+  had wrongly reported as broken, and ACS-1700a-1-v claims the previously unspecified
+  case of a parent that exists but has been retired.
+change_target: code
+risk_surface: contract_boundary

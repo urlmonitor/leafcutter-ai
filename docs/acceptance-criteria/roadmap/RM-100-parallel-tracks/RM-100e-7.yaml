@@ -1,0 +1,43 @@
+id: RM-100e-7
+title: "One phase can be inspected for what it waits on and what waits on it"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_5 declares depends_on: ["phase_2"], and phase_7 and phase_9 each
+    declare depends_on: ["phase_5"]
+  When a reader inspects phase_5
+  Then it is told phase_5 waits on phase_2, with phase_2's lane and status
+  And it is told phase_7 and phase_9 wait on phase_5, each with its lane and status
+  And each named phase is reported once, whether it is a direct prerequisite or a
+    direct dependent
+  And inspecting a phase that neither waits on anything nor is waited on returns both
+    lists empty rather than an error
+  And inspecting a phase id that does not exist fails with a message naming the
+    unknown id
+depends_on:
+  - RM-100e
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-4
+  contract: "The combined phase dependency graph, traversable in both directions"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

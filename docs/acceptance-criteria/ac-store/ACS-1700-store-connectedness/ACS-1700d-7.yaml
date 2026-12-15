@@ -1,0 +1,69 @@
+id: ACS-1700d-7
+title: "Each rule is switched on by a setting, and cannot be switched on over an uncleared backlog"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given each connectedness rule has a recorded enforcement setting that is one of
+    off, report-only, or blocking, and both rules start at report-only,
+  When the gate runs while a rule is set to report-only and that rule has
+    violations,
+  Then the violations are reported in full and named, and the commit is not blocked
+    on that rule's account,
+  And when the same rule is set to blocking and has violations,
+  Then the commit is blocked,
+  And when it is set to off, Then that rule is neither evaluated nor reported and
+    the run says so, so an unenforced rule is never mistaken for a clean one,
+  And the two rules carry their own settings, so one can be blocking while the
+    other is still report-only,
+  And given a rule is being changed to blocking while the store still contains
+    violations of that rule,
+  When the change is made, Then it is refused, and the refusal states how many
+    records of that rule are still outstanding and that the sweep must clear them
+    first,
+  And given the same change is made over a store with no outstanding violations of
+    that rule, Then it is accepted.
+depends_on: [ACS-1700d, ACS-1700d-1, ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE GAP THIS CLOSES: the adoption ordering existed only as prose in AC notes ('must not be switched on until the bulk run has cleared the backlog'). Tooling does not read notes. This AC turns 'do not switch it on yet' into a mechanism a person cannot forget."
+  - "The setting is recorded configuration read by the gate, not a code edit and not an environment variable an individual can set for themselves — a per-developer switch produces a gate that blocks in CI and passes locally."
+  - "Per-rule, not global: Rule A's backlog and Rule B's backlog clear at different times, and Rule B additionally waits on the plan-side declaration landing."
+  - "The refusal must be computed from a live whole-store run of that rule's own detection (ACS-1700a-1), not from a stored count — a stored count is stale the moment anyone commits."
+  - "report-only is the DEFAULT and the safe landing state: the whole feature can ship, be observed via its telemetry entry (ACS-1700a-7), and be switched to blocking later without a code change."
+  - "Coverage must EXECUTE the gate at each of the three settings over the same fixture store and assert the three different outcomes, then attempt the promotion to blocking over a dirty store and assert the refusal names the outstanding count."
+delivers_to:
+  agent: python-coder
+  contract: "The per-rule enforcement setting (off / report-only / blocking) read by both enforcement surfaces and by the promotion check"
+expects_from:
+  ac_id: ACS-1700d-1
+  contract: "The whole-store violation set the promotion check counts before allowing blocking"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700d-7-i]
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13). Placed under
+  ACS-1700d because that L1 owns adoption — the staged rollout is the other half of
+  the sweep, not a property of either rule.
+  ACS-1700a-2, ACS-1700a-3 and ACS-1700b-1 now carry depends_on edges to this AC and
+  to ACS-1700d, so the ordering the notes described is expressed in the graph.
+  Scale at authoring time (context only, kept out of criteria): roughly 1,086 Rule A
+  violations and 82 Rule B violations must clear before the corresponding rule can
+  be promoted to blocking.
+change_target: code
+risk_surface: contract_boundary

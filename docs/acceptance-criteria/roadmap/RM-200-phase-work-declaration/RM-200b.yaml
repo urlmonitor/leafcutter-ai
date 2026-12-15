@@ -1,0 +1,50 @@
+id: RM-200b
+title: "Trust the plan, because its mistakes are visible"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Pointing at work that does not exist is refused; overlaps and gaps are reported.
+
+  A phase that claims work nobody can find is rejected outright, with every bad
+  reference in the plan surfaced in one pass rather than one at a time. Work claimed
+  by two phases at once, and live work claimed by no phase at all, are raised as
+  things to look at rather than as blockers — so a plan being reshaped stays usable
+  while never hiding what it has got wrong.
+documentation_triggers:
+  - reference-doc
+depends_on:
+  - RM-200
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Port target for RM-100d-3-i (naming work that does not exist is refused, at the
+  granularity the plan allows), RM-100d-4 (the audit shows work claimed by two phases
+  and work claimed by none) and RM-100d-4-i (retired work is never called unclaimed,
+  and one shared root is one finding) — all three to be re-authored under fresh
+  RM-200b-* ids by a later BA step. The two severities are deliberately different:
+  an unresolvable reference, a reference at a granularity the plan does not allow, and
+  the same work named twice within one phase are validation failures; the same work
+  claimed by two different phases, and active work claimed by nobody, are advisory
+  findings that leave the plan valid. Findings are reported through the existing
+  single-run health check (RM-100f-1) — do not specify a second reporting surface here.

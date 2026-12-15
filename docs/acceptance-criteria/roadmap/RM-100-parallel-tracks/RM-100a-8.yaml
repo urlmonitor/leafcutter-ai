@@ -1,0 +1,54 @@
+id: RM-100a-8
+title: "Clearing the prerequisites makes a phase startable, and never starts it"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "technical" owns phase_5, which declares depends_on: ["phase_2"]
+  And phase_5 has status "planned"
+  When phase_2 is not complete
+  Then phase_5 is reported as not startable, and the reason given is the unmet
+    prerequisite phase_2
+  And when phase_2 is then marked complete and the roadmap is loaded again
+  Then phase_5 is reported as startable
+  And the stored status of phase_5 is still "planned" — nothing has begun it
+  And no track's current phase changes, and the co-equal current set is the same
+    before and after phase_2 completed
+  And phase_5 only becomes the "technical" lane's current phase after a human
+    edits its status to "active"
+depends_on:
+  - RM-100a
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The startable/not-startable determination per phase, consumed by the ready, blocked and audit surfaces"
+expects_from:
+  ac_id: RM-100a-4
+  contract: "The combined phase dependency graph with resolved prerequisite edges"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100a-8-i
+implemented_by: []
+notes: >-
+  Specifies gate-on-entry with no auto-advance. Part of the cross-track dependency
+  capability, which postdates the L0/L1 layer and has no dedicated L1 parent —
+  attached to RM-100a as the closest parent, consistent with RM-100a-4 and RM-100a-5.

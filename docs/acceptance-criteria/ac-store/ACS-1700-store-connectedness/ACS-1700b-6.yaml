@@ -1,0 +1,51 @@
+id: ACS-1700b-6
+title: "The schema reference states what approval requires of the plan"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given the approval-claim rule is enforced,
+  When a requirement author consults the AC store schema reference for the
+    readiness field,
+  Then it states that a feature-level record cannot reach approved unless a plan
+    phase claims it, directly or by claiming the goal above it,
+  And it states that draft and reviewed are exempt,
+  And it states that the claim is read from the plan phase's own declared
+    selection, and that a phase named on the record itself is not evidence of a
+    claim,
+  And it states that the check runs over the whole store, on both the commit gate
+    and the continuous-integration gate, and that it blocks,
+  And it tells the author the two ways to resolve a block — get the record claimed,
+    or leave it at reviewed.
+depends_on: [ACS-1700b, ACS-1700b-4]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the reference-doc entry in the parent L1's documentation_triggers."
+  - "The readiness field's reference entry is where an author looks when blocked; documenting the rule only in a separate governance page will not be found in time."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-4
+  contract: "The single-direction claim semantics this documents"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC produced for documentation_triggers: [reference-doc] on
+  ACS-1700b. Scoped to Rule B; ACS-1700a-5 documents Rule A.
+change_target: docs
+risk_surface: internal

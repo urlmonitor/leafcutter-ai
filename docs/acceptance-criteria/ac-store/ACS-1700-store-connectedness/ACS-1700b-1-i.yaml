@@ -1,0 +1,46 @@
+id: ACS-1700b-1-i
+title: "An unreadable plan declaration does not mass-report every approved feature as unclaimed"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b-1.yaml"
+criteria: |
+  Given the plan's declaration of which requirement trees each phase contains is
+    absent, empty, or cannot be read,
+  When the connectedness gate evaluates approval claims,
+  Then no approved feature record is reported as unclaimed on that basis,
+  And a warning is emitted naming the missing or unreadable declaration,
+  And the warning is reported separately from the connectedness violations,
+  And given the declaration becomes readable again,
+  When the gate runs, Then approval-claim checking resumes with no further action,
+  And any record genuinely unclaimed by the readable declaration is reported.
+depends_on: [ACS-1700b-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "This is the fail-open-on-INTERNAL-ERROR convention applied to Rule B's single input. Treating an unreadable declaration as 'no phase claims anything' would block every approved feature in the store at once — a self-inflicted outage, not an enforcement win."
+  - "Distinguish 'declaration unreadable' (internal failure, warn) from 'declaration readable and this record is not in it' (violation, block)."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The approval-claim verdict this edge case bounds"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Mirrors ACS-1700a-2-i for Rule B's single upstream input.
+change_target: code
+risk_surface: internal

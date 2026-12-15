@@ -1,0 +1,58 @@
+id: ACS-1700a-5
+title: "The schema reference states the parent-link rule an author must satisfy"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given the parent-link rule is enforced,
+  When a requirement author consults the AC store schema reference,
+  Then it states that every record below top level must have a parent that exists
+    and that lists the record among its children,
+  And it states that top-level records are exempt as roots, and that the exemption
+    is decided by the record's declared level rather than by the shape of its id,
+  And it states that the check runs over the whole store, on both the commit gate
+    and the continuous-integration gate, and that it blocks,
+  And it states that a parent that does not exist is a violation rather than a
+    skipped check,
+  And it names the two violation kinds the report distinguishes,
+  And it states that a parent which exists but has been retired is reported as an
+    advisory that does not block, and that the child still needs the back-link,
+  And it states that each rule is enforced according to its recorded setting, and
+    that a rule cannot be set to blocking while violations of it remain.
+depends_on: [ACS-1700a, ACS-1700a-2, ACS-1700a-1-v, ACS-1700d-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the reference-doc entry in the parent L1's documentation_triggers."
+  - "Update the Parent Derivation section in the same pass as ACS-1700a-1-iii, so the documented algorithm and the implemented one agree on root numbers longer than three digits. That AC is documentation-only — the implemented routine is already correct."
+  - "The retired-parent clause is the seam with ACS-900 (retirement lifecycle): say plainly that a live record under a retired parent is surfaced, not silently accepted and not blocked, so neither governance rule appears to own the other's ground."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-2
+  contract: "The final fail-closed enforcement behaviour this documents"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC produced for documentation_triggers: [reference-doc] on ACS-1700a.
+  Scoped to Rule A only; ACS-1700b-6 documents Rule B.
+  AMENDED 2026-08-13 (adversarial-review remediation): two clauses added — the
+  retired-parent advisory (ACS-1700a-1-v) and the per-rule enforcement setting
+  (ACS-1700d-7) — because an author who meets either behaviour without finding it
+  documented will read it as a bug in the gate.
+change_target: docs
+risk_surface: internal

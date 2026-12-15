@@ -1,0 +1,40 @@
+id: RM-100g-4
+title: "Nothing ever rewrites an installed project's roadmap file"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an installed project's single-flow roadmap file, and a record of its exact
+    contents
+  When the roadmap is loaded, every query is run, and the health check is run
+  Then the file's contents are byte-for-byte what they were before
+  And no lane declaration, no owning lane on a phase and no empty prerequisite list has
+    been added to it
+  And no separate migrated copy, backup or upgraded file is produced anywhere
+  And no tool is offered that converts an existing roadmap to the lane form —
+    adopting lanes is an edit the owner makes when they choose to
+depends_on:
+  - RM-100g
+  - RM-100g-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100g-4-i
+implemented_by: []

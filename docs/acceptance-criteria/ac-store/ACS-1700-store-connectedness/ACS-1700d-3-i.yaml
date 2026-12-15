@@ -1,0 +1,52 @@
+id: ACS-1700d-3-i
+title: "A record that cannot be repaired automatically is reported, never guessed at or dropped"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-3.yaml"
+criteria: |
+  Given an offending record whose correct parent cannot be determined
+    automatically — its declared level and its id shape imply different parents, or
+    the parent it needs does not exist and cannot be created without a decision,
+  When the bulk remediation run processes it,
+  Then no repair is proposed or applied for that record,
+  And it appears in the run's report as needing a human decision, with the reason
+    and the candidate resolutions,
+  And it is not silently omitted from the report,
+  And it is still reported as an offending record by the gate afterwards.
+depends_on: [ACS-1700d-3]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "A bulk repair that guesses at parentage silently corrupts the hierarchy across the whole store at once — the highest-blast-radius failure available to this feature."
+  - "Use ACS-1000 as one fixture: declared level L2 with a top-level-shaped id, so no parent id can be derived without a human decision."
+  - "Coverage must execute the run against a fixture containing such a record and assert both that nothing changed and that it appears in the report."
+delivers_to:
+  agent: product-owner
+  contract: "The needs-a-human-decision list from the bulk run, in the same shape as the gate's offending-record payload"
+expects_from:
+  ac_id: ACS-1700d-3
+  contract: "The run report this list is part of"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Overlaps by design with ACS-1700e-2 (quarantine) — the unrepairable set and the
+  unclassified set are largely the same records, and both must be surfaced rather
+  than skipped. Implement them against one list if that is natural, but they are
+  reported from two different runs.
+change_target: code
+risk_surface: contract_boundary

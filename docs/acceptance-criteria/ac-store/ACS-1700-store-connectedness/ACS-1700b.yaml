@@ -1,0 +1,84 @@
+id: ACS-1700b
+title: "Nothing gets approved without a place on the plan"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+child_limit_override: 6
+criteria: |
+  Approving a feature forces the question: when are we actually delivering it?
+
+  A feature can only be marked ready to build once some part of the plan has
+  claimed it — either the feature itself, or the goal it sits under. Anything still
+  being drafted or reviewed is untouched, so writing and thinking are never blocked;
+  the scheduling decision is simply forced at the moment of approval. The plan's own
+  statement of what it contains is the single place that answers this, so there is
+  nothing extra to keep in step and nothing that can disagree with itself.
+documentation_triggers: [component-diagram, reference-doc]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1700b-1
+  - ACS-1700b-2
+  - ACS-1700b-3
+  - ACS-1700b-4
+  - ACS-1700b-5
+  - ACS-1700b-6
+  - ACS-1700b-7
+implemented_by: []
+notes: |
+  Rule B. Load-bearing constraints for the BA/IT-PO:
+    - Applies to FEATURE-level (L1) records only, and only at the approved
+      readiness state. draft and reviewed are EXEMPT by design — authoring must
+      never be blocked; the gate bites at approval.
+    - "Claimed" is satisfied EITHER by the phase naming the L1 directly OR by the
+      phase naming its parent L0 (inheritance downward).
+    - SINGLE DIRECTION — read the mapping from the phase's own declared selection
+      of AC subtree roots. Do NOT introduce a second per-record field that names a
+      phase; a duplicated mapping is a mapping that drifts.
+    - Enforced at BOTH pre-commit and CI, WHOLE-STORE, and it BLOCKS.
+    - Depends on every record being classifiable — see ACS-1700e.
+  UPSTREAM DEPENDENCY (not yet wired as depends_on because its home is unsettled):
+  this rule can only read a phase's declared selection once the roadmap side exists
+  — currently specified by RM-100d-3 (a phase states which requirement trees make up
+  its work), with RM-100d-4 auditing double-claimed and unclaimed trees and RM-100d-5
+  covering generated work. Those three are parked under RM-100d pending a re-home
+  (RM-100 is at its seven-feature cap). Re-point this dependency once they land.
+  Scale at authoring time (context only, keep numbers out of criteria): 82 of 191
+  approved feature-level records have no roadmap home.
+
+  CORRECTION (BA, 2026-08-13): an earlier BA note here stated "this L1 is at the
+  seven-child cap". That was FACTUALLY WRONG and is retracted. check_ac_limits.py
+  caps L1->L2 children at FIVE (_MAX_L2_PER_L1); seven is the L0->L1 cap
+  (_MAX_L1_PER_L0), misapplied one level down. This L1 had seven L2 children and no
+  waiver, so the commit that landed this tree would have been hard-blocked.
+  CHILD LIMIT OVERRIDE — child_limit_override: 6, waiving the default cap of 5 for
+  this parent only. Six, not seven, because ACS-1700b-7 (component diagram) has been
+  superseded by ACS-1700a-6, which now carries both diagrams' content; a superseded
+  child does not consume a cap slot (ACS-100c-6) but is kept on disk and kept in this
+  covered_by list so it is not orphaned. Justification for the remaining six: five are
+  the rule itself — the block at approval (ACS-1700b-1), goal inheritance (-2), the
+  draft/reviewed exemption (-3), the single-direction claim source (-4) and the
+  combined single run (-5) — none of which is a separable feature benefit, and the
+  sixth (-6) is the reference doc this L1's own documentation_triggers require.
+  Splitting Rule B into two L1s would also push ACS-1700 to its own 7-L1 cap.
+  Retire this override when ACS-800e lands and child counting moves off id strings.
+  DOCUMENTATION COVERAGE: this L1's component-diagram trigger is satisfied by
+  ACS-1700a-6, which was extended to depict the plan-to-gate claim boundary when
+  ACS-1700b-7 was superseded into it.
+change_target: code
+risk_surface: contract_boundary

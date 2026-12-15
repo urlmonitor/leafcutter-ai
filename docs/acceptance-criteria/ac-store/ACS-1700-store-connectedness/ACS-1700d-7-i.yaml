@@ -1,0 +1,51 @@
+id: ACS-1700d-7-i
+title: "A missing or unreadable enforcement setting reverts to reporting, not to silence and not to blocking"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-7.yaml"
+criteria: |
+  Given the enforcement setting for a rule is absent, empty, or holds a value that
+    is none of the three recognised states,
+  And the store contains violations of that rule,
+  When the gate runs,
+  Then the rule is evaluated and its violations are reported,
+  And the commit is not blocked on that rule's account,
+  And a warning names the setting that could not be read and states which state was
+    assumed,
+  And the warning is reported separately from the connectedness findings,
+  And given the setting is restored to blocking over a clean store,
+  When the gate runs, Then blocking resumes with no further action.
+depends_on: [ACS-1700d-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "Two failure modes are being ruled out at once. Defaulting to off turns a deleted line of configuration into a silently disabled gate — the fail-open hole this whole L0 exists to close. Defaulting to blocking turns the same deleted line into an outage across every commit in the repository."
+  - "report-only is the only default that both keeps the finding visible and cannot take the repository down."
+  - "Coverage must execute the gate with the setting absent and with the setting holding an unrecognised value, asserting the reported-but-not-blocked outcome and the warning in both cases."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-7
+  contract: "The three-state enforcement setting whose absence this defines"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Instance of the standing fail-open-on-INTERNAL-ERROR convention applied to the
+  rollout switch, and deliberately weaker than fail-open-to-off: the finding is
+  still reported, so the store's state is never misrepresented as clean.
+change_target: code
+risk_surface: contract_boundary

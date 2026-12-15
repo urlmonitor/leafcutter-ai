@@ -1,0 +1,51 @@
+id: ACS-1700a-4
+title: "The commit gate and the integration gate return the same verdict for the same store"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given one fixed AC store state containing exactly one "parent missing" violation
+    and one "back-link missing" violation,
+  When the connectedness check runs as the commit-time gate, and then runs as the
+    continuous-integration gate over that same store state,
+  Then both runs report the same set of offending record ids,
+  And both runs report the same violation kind for each offending record,
+  And both runs reach the same block-or-pass decision,
+  And given a store state with no violations,
+  When both gates run over it,
+  Then both pass.
+depends_on: [ACS-1700a, ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Both surfaces must invoke the ONE shared detection implementation from ACS-1700a-1. No rule logic may be re-expressed in the CI configuration — a re-expressed rule is a rule that drifts."
+  - "Register the commit-time surface per the project hook convention: a config key plus a hooks_manifest entry in commit_guardian.json."
+  - "Coverage must EXECUTE both surfaces over the same fixture store and compare their two reports. A test asserting that both call sites mention the same function name does not satisfy this AC."
+delivers_to:
+  agent: python-coder
+  contract: "One connectedness verdict (offending records, violation kinds, block decision) rendered identically by the commit-time gate and the CI gate"
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The shared whole-store violation set both surfaces render"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700a-4-i]
+implemented_by: []
+notes: |
+  Surface parity for Rule B is not restated here — ACS-1700b-5 requires Rule B to be
+  decided by this same run, so it inherits this parity rather than duplicating it.
+change_target: code
+risk_surface: contract_boundary

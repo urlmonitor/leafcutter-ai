@@ -1,0 +1,77 @@
+id: ACS-1700d
+title: "Clear the whole backlog of stranded requirements in one run"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+child_limit_override: 7
+criteria: |
+  Fix everything already stranded in a single sweep, not one commit at a time.
+
+  The store already carries a large backlog of requirements with no parent and
+  features with no place on the plan. You can point the same repair at the whole
+  backlog and work it as one job, in reviewable batches, with a record of what
+  changed — instead of waiting for it to trickle out over hundreds of unrelated
+  commits, or having the new rule block every one of them until it does.
+documentation_triggers: [how-to]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1700d-1
+  - ACS-1700d-2
+  - ACS-1700d-3
+  - ACS-1700d-4
+  - ACS-1700d-5
+  - ACS-1700d-6
+  - ACS-1700d-7
+implemented_by: []
+notes: |
+  Shared with BOTH ACS-1700a and ACS-1700b. This is the ADOPTION feature: without
+  it, turning on a whole-store blocking rule against a ~1,168-record backlog makes
+  every subsequent commit unlandable. Scale at authoring time (context only, keep
+  numbers out of criteria): 188 parentless + 898 missing-back-link + 82 approved
+  features with no roadmap home.
+  BA/IT-PO: the bulk run and the per-commit run must share ONE detection
+  implementation — a second, separate bulk scanner would drift from the gate and
+  produce "clean in bulk, blocked at commit". Batch size, ordering, and a
+  changed-record report are L2 concerns.
+  BA NOTE (2026-08-13): the adoption ordering is now explicit in the graph —
+  ACS-1700a-2, ACS-1700a-3 and ACS-1700b-1 all carry depends_on edges to this L1 and
+  to the enablement switch (ACS-1700d-7), so no blocking gate can be scheduled before
+  the sweep and none can be switched on while its own backlog is outstanding.
+
+  BA NOTE (2026-08-13, adversarial-review remediation): TWO L2s were added.
+  ACS-1700d-6 specifies the plan-side repair. Everything previously under this L1 was
+  written record-side, but the 82 unclaimed approvals are not repairable record-side
+  at all — the fix is an edit to the plan document, or a destructive downgrade of the
+  records. Neither was specified, so this L1 could not clear the Rule B backlog as
+  written, and ACS-1700a-3's ordering guarantee rested on a sweep that could not
+  finish. ACS-1700d-7 turns the adoption ordering from a comment into a mechanism.
+
+  CHILD LIMIT OVERRIDE — child_limit_override: 7, waiving the default L1->L2 cap of 5
+  for this parent only. Justification: the sweep is one operator-facing job and its
+  seven children are its inseparable stages — detect the same set the gate blocks on
+  (-1), work it in reviewable batches (-2), report what changed (-3), change nothing
+  else (-4), the how-to the L1's own documentation_triggers require (-5), repair the
+  plan side (-6), and switch enforcement on afterwards (-7). Splitting the record-side
+  repair from the plan-side repair would create two features that must be adopted in
+  lockstep and would let one ship without the other — the exact failure the review
+  found. Splitting the switch off would re-create the problem it solves: an adoption
+  control living apart from the adoption it controls. Retire this override when
+  ACS-800e lands and child counting moves off id strings.
+change_target: code
+risk_surface: internal

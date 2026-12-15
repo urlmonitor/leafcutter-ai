@@ -1,0 +1,49 @@
+id: RM-100f-7
+title: "A how-to explains what each overcommitment warning means and what to do"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the health check now reports lane findings alongside the ones it already had
+  When the how-to guide for reading the health check is read
+  Then each lane finding is listed with an example of its output, what it means, and
+    the concrete edit that clears it
+  And it distinguishes the findings that mean the roadmap is malformed and must be
+    fixed from the findings that are advisory judgements about flow
+  And it explains how to read the parallelism count, giving the case where several
+    lanes are running yet only one can move
+  And it explains why waiting on a paused lane is called out separately from ordinary
+    blocked work
+depends_on:
+  - RM-100f
+  - RM-100f-1
+  - RM-100f-2
+  - RM-100f-4
+  - RM-100f-5
+  - RM-100f-6
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/read-roadmap-health-check.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100f-2
+  contract: "The final set of lane health findings and their output shape"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

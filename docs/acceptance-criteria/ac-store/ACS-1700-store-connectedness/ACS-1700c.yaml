@@ -1,0 +1,62 @@
+id: ACS-1700c
+title: "A broken link puts someone on the job, not just a message on the screen"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Violations hand themselves straight to the requirement owner to fix.
+
+  When a requirement is found stranded or unscheduled, the check does not stop at
+  reporting it. It puts the person who owns requirements to work on exactly the
+  offending records there and then — the same way missing terminology is already
+  picked up and triaged automatically. You end up with a fix in motion instead of
+  another line in a backlog nobody reads.
+documentation_triggers: [sequence-diagram, how-to]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1700c-1
+  - ACS-1700c-2
+  - ACS-1700c-3
+  - ACS-1700c-4
+  - ACS-1700c-5
+implemented_by: []
+notes: |
+  Shared remedy for BOTH ACS-1700a and ACS-1700b — do not duplicate it into either.
+  PRECEDENT to reuse rather than reinvent: the glossary-coverage pre-commit hook
+  already auto-dispatches its triage agent on detection. Model the dispatch
+  mechanism, the offending-record payload, and the block/dispatch ordering on it.
+  Auto-dispatch does NOT soften the block (ACS-1700a/b still fail the commit and
+  the CI gate); the dispatch is what makes the block actionable.
+  Agent assignment line for the IT-PO: the agent dispatched is the Product Owner —
+  it is the PO's records (parentage and plan placement) that are being repaired.
+  BA NOTE (2026-08-13): a THIRD dispatch trigger was added at L2 — a non-empty
+  unclassified list (ACS-1700e-2) dispatches the PO on the same path as a rule
+  violation. ACS-1700c-1-i's "clean run" therefore means no violations AND no
+  unclassified records. The retired-parent advisory (ACS-1700a-1-v) is deliberately
+  NOT a fourth trigger.
+  BA NOTE (2026-08-13, adversarial-review remediation): RE-ENTRANCY is now specified
+  at ACS-1700c-5. The loop it closes: this dispatch runs from a PRE-COMMIT hook, the
+  dispatched Product Owner writes AC YAML, those writes are staged, the gate fires
+  again, and ACS-1700e-3 blocks any commit touching a level-less record without a
+  level — exactly the set the owner was dispatched onto. The guard is dispatch-once
+  per invocation plus a one-generation depth ceiling, with the terminating escalation
+  in ACS-1700c-5-i. This L1 now has five L2 children — exactly the cap, no waiver
+  needed, and no room for a sixth: further behaviour must land as an L3.
+change_target: code
+risk_surface: internal

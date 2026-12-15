@@ -1,0 +1,50 @@
+id: ACS-1700e-2-i
+title: "A declared level that contradicts the id shape is reported as a classification conflict"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e-2.yaml"
+criteria: |
+  Given a record whose declared level and id shape disagree — a detail-level record
+    carrying a top-level-shaped id,
+  When the connectedness check classifies it,
+  Then the declared level is used to decide whether the record needs a parent,
+  And the disagreement is reported as a classification conflict naming both the
+    declared level and the level the id shape implies,
+  And the conflict is reported even when the record breaks neither connectedness
+    rule,
+  And the conflict is reported separately from the unclassified list, because the
+    record does have a level.
+depends_on: [ACS-1700e-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Use ACS-1000 as the fixture — a live instance inside the governance component itself."
+  - "Declared wins over inferred: a declared level is a human statement, an inferred one is a guess. But the guess disagreeing is itself signal, so it is reported rather than discarded."
+  - "Coverage must execute the classifier against the real ACS-1000 record and assert both the level used and the conflict entry."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700e-2
+  contract: "The classification report this conflict entry is part of"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Same fixture as ACS-1700a-1-ii, different observable output: there, the Rule A
+  verdict for the record (a parent-missing violation); here, the classification
+  conflict entry, which is emitted even for a record that breaks no rule.
+change_target: code
+risk_surface: internal

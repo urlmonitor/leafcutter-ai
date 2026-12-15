@@ -1,0 +1,50 @@
+id: ACS-1700b-5
+title: "Both connectedness rules are decided in one run, each violation labelled by rule"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given an AC store containing one record whose parent omits it and one approved
+    feature record that no plan phase claims,
+  When the connectedness gate runs at commit time,
+  Then a single run reports both records,
+  And each reported record is labelled with the rule it violates — parent link or
+    plan claim,
+  And the run blocks once, naming both records rather than stopping at the first,
+  And the continuous-integration gate over the same store state reports the
+    identical labelled set and reaches the same decision.
+depends_on: [ACS-1700b, ACS-1700b-1, ACS-1700a-4]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "One gate run evaluates both rules, so surface parity is established once (ACS-1700a-4) rather than separately per rule. Two independent gates would drift and would double the whole-store read cost."
+  - "The run must not short-circuit on the first violation — an author who fixes one record and hits the next on the following commit will disable the gate."
+  - "Coverage must execute both surfaces over one fixture store containing both violation kinds and compare the two labelled reports."
+delivers_to:
+  agent: python-coder
+  contract: "One combined connectedness verdict in which every offending record carries its rule label"
+expects_from:
+  ac_id: ACS-1700a-4
+  contract: "The two-surface parity guarantee this rule's verdict inherits"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Cross-L1 link by design: Rule B does not restate the surface-parity behaviour of
+  ACS-1700a-4, it is decided by the same run and inherits it.
+change_target: code
+risk_surface: contract_boundary

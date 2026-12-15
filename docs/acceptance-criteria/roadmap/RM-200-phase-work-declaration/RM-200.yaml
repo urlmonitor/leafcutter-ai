@@ -1,0 +1,74 @@
+id: RM-200
+title: "Every phase states the work it contains"
+component: roadmap
+components:
+  - roadmap
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Every phase states the work it contains — one place, one answer.
+
+  A phase names the work it has taken on as a deliberate planning choice, instead of
+  leaving everyone to guess it from similar names, shared subject matter or where
+  something happens to sit. That single statement is what tells you how much of the
+  phase is delivered and what the phase is about, so there is no second list for
+  anyone to keep up to date and nothing that can quietly disagree with itself.
+  Because the statement is kept apart from how the work is written up, re-describing
+  a piece of work in more or less detail never rewrites the plan — the schedule can
+  never change the specification. Plans that have not claimed anything yet carry on
+  behaving exactly as they do today.
+depends_on: []
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-200a
+  - RM-200b
+  - RM-200c
+  - RM-200d
+  - RM-200e
+implemented_by: []
+notes: |
+  PO note (2026-08-13) — why this is its own goal, not an eighth feature of RM-100.
+  A phase's statement of the work it contains is the single upstream that BOTH the
+  per-phase delivery-progress figure (RM-100e-9) and the per-phase product-area
+  differentiation (RM-100d-1/-2) derive from, and it is also what the store-governance
+  rule ACS-1700b reads to decide whether an approved feature has a place on the plan.
+  It therefore stands on its own rather than sitting beneath the parallel-tracks goal,
+  which is already at its seven-feature cap (RM-100a..g).
+
+  Content to be ported (separate BA step, NOT part of this run): six existing records
+  under RM-100d already specify these behaviours and must be re-authored under fresh
+  RM-200* ids, with the originals then marked superseded —
+    RM-100d-3 and its notes    -> RM-200a
+    RM-100d-3-i                -> RM-200b
+    RM-100d-4, RM-100d-4-i     -> RM-200b
+    RM-100d-5, RM-100d-5-i     -> RM-200c
+  Nothing under RM-100 was edited, moved or superseded when this goal was created;
+  RM-100d's parking note is left exactly as it stands until the port lands.
+
+  KNOWN LIMITATION (recorded, deliberately NOT in scope here): an acceptance
+  criterion's parent is inferred from its id naming convention, so a criterion cannot
+  be re-homed under a different parent without being renumbered — in other words, AC
+  trees are not currently refactorable, and every re-home is a port-and-supersede
+  rather than a move. That is exactly why the six records above cannot simply be
+  relocated into this folder. ACS-800 (stable AC identity) is the existing capability
+  that would remove this constraint. No criteria are authored here to fix it.

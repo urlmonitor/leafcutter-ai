@@ -1,0 +1,50 @@
+id: ACS-1700a-1-ii
+title: "Root exemption is decided by the declared level, not by the shape of the id"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-1.yaml"
+criteria: |
+  Given a record that declares itself detail-level but carries a top-level-shaped id,
+    and that has no parent record anywhere in the store,
+  When the connectedness scan classifies it,
+  Then it is NOT treated as an exempt root,
+  And it is reported as a "parent missing" violation,
+  And given a record that declares itself top-level while carrying a child-shaped id,
+  When the scan classifies that record,
+  Then it IS treated as an exempt root and no violation is reported for it.
+depends_on: [ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Use ACS-1000 as the test fixture — it is a live, real instance of this shape inside the governance component itself (declared level L2, top-level-shaped id, no parent)."
+  - "An exemption keyed on id shape would let every record of this shape escape Rule A silently — the exact fail-open hole this L0 exists to close."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The classification step whose exemption rule this constrains"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Live instance: ACS-1000 (docs/acceptance-criteria/ac-store/
+  ACS-1000-leaf-traversal-correctness/ACS-1000.yaml) is level: L2 with an L0-shaped
+  id and no parent record.
+  RELATED BUT DISTINCT: ACS-1700e-2-i covers the same fixture from the
+  classification side (the level/id-shape disagreement is itself reported as a
+  classification conflict). This AC covers only the Rule A verdict for it.
+change_target: code
+risk_surface: internal

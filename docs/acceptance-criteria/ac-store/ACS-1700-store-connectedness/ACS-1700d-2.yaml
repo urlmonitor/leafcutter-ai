@@ -1,0 +1,54 @@
+id: ACS-1700d-2
+title: "The backlog is worked in reviewable batches the operator accepts or rejects"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given a store containing more offending records than one batch holds,
+  When the operator starts the bulk remediation run with a chosen batch size,
+  Then the run presents the proposed repairs one batch at a time, each batch no
+    larger than the chosen size,
+  And each batch is reviewable before it is applied, showing for every record the
+    violation and the exact change proposed,
+  And accepting a batch applies only that batch's changes,
+  And rejecting a batch leaves those records unchanged and the run continues with
+    the next batch,
+  And the run reports how many batches remain after each one.
+depends_on: [ACS-1700d, ACS-1700d-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Batch size is an operator input with a sane default, not a hard-coded constant — the reviewability of a batch is a human judgement about diff size."
+  - "Each accepted batch must be independently committable, so a reviewer can land progress without holding the whole backlog in one change."
+  - "A batch may contain BOTH requirement-record repairs and plan repairs — see ACS-1700d-2-ii. Do not build the batch loop as though every proposed change were a record edit."
+  - "Coverage must execute the run against a fixture store large enough to require several batches, and assert accept and reject paths both behave as specified."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-1
+  contract: "The offending-record set the batches are drawn from"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700d-2-i, ACS-1700d-2-ii]
+implemented_by: []
+notes: |
+  Scale at authoring time (context only, kept out of criteria): roughly 1,168
+  records need repair, so a single all-or-nothing change is not reviewable by
+  anyone.
+  AMENDED 2026-08-13 (adversarial-review remediation): ACS-1700d-2-ii added, so that
+  a plan edit is reviewed inside this batch flow rather than arriving as an
+  unreviewed side effect of accepting a batch.
+change_target: code
+risk_surface: internal

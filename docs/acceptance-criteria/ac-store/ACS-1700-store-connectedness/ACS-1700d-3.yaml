@@ -1,0 +1,47 @@
+id: ACS-1700d-3
+title: "The run leaves a record of every change it made and every one it did not"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given a bulk remediation run has completed one or more batches,
+  When the operator reads the run's report,
+  Then it lists every record the run changed, with the rule it resolved and the
+    specific change made to that record,
+  And it lists every offending record the run did not change, with the reason,
+  And the count of offending records the gate reports after the run equals the
+    count before the run minus the number of records the report says were changed,
+  And the report is written where it can be read after the run has finished.
+depends_on: [ACS-1700d, ACS-1700d-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The reconciliation clause is the test that the report is real: a report generated from intent rather than from the changes actually written will not reconcile against a re-run of the gate."
+  - "Coverage must execute a run over a fixture store, then re-run the gate and assert the arithmetic holds against the report's own numbers."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-2
+  contract: "The per-batch applied changes the report is built from"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700d-3-i]
+implemented_by: []
+notes: |
+  Reconciling report counts against a fresh gate run is the local instance of the
+  project rule that a claim about bulk data must be verified against the real store
+  rather than self-reported.
+change_target: code
+risk_surface: internal

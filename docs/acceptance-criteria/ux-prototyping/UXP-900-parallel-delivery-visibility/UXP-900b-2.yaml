@@ -1,0 +1,46 @@
+id: UXP-900b-2
+title: "Finished steps ahead of the current step collapse to a slim tick"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in lane "Platform / AC-Driven Build", whose first step
+    "AC Store Foundation" is complete and sits before the lane's current step
+    "Read-Side: Store as SSOT",
+  When that lane row renders,
+  Then "AC Store Foundation" is rendered as a slim tick that occupies materially less
+    horizontal width than a full step card and shows a completion mark in place of the
+    step's title, delivery meter and wait chips,
+  And the tick carries an accessible name giving that step's title and its complete state,
+  And the lane's current step and every step positioned after it are rendered as full
+    step cards.
+depends_on:
+  - UXP-900b
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900b-2-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 by measuring the bounding-box width of the
+  "AC Store Foundation" element against the width of the "Read-Side: Store as SSOT" card
+  in the same row, and by reading the tick's accessible name — both are real browser
+  measurements, not source inspection.

@@ -1,0 +1,49 @@
+id: ACS-1700d-5
+title: "A how-to walks an operator through clearing the backlog"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given an operator is about to clear the existing backlog of disconnected records,
+  When they follow the how-to guide,
+  Then it explains how to see the size and composition of the backlog before
+    starting,
+  And it gives the steps to run the repair in batches, review a batch, and accept
+    or reject it,
+  And it explains how to read the change report and how to reconcile it against a
+    fresh check,
+  And it states that the blocking whole-store gate should be switched on only after
+    the backlog is cleared, and explains what happens if it is switched on first,
+  And it explains what to do with records the run reports as needing a human
+    decision.
+depends_on: [ACS-1700d, ACS-1700d-3]
+doc_links:
+  - path: docs/how-to/ac-traceability-store.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the how-to entry in the parent L1's documentation_triggers."
+  - "The adoption-ordering paragraph is load-bearing, not background: enabling the gate before the sweep makes every commit in the repository unlandable."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-3
+  contract: "The batch workflow and change report this guide describes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC produced for documentation_triggers: [how-to] on ACS-1700d.
+change_target: docs
+risk_surface: internal
