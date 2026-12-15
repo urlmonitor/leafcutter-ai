@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-25
-last_updated: 2026-11-16
+last_updated: 2026-12-15
 components:
   - feedback_collector
 related_docs:
@@ -56,11 +56,14 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`feedback-collector/resolved/`](feedback-collector/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 0** (0 blocker, 0 high, 0 low) · **Resolved: 3**
+**Open: 2** (0 blocker, 1 high, 1 low) · **Resolved: 3**
 
 ## Open
 
-None.
+| Severity | Issue | File |
+|---|---|---|
+| `high` | KI-FC-20261215-workspace-copy-reads-repo-config — in a package workspace, `scripts/feedback` is a real copy, so `submit_feedback.py` looks for the sink declaration in `<workspace>/config` and refuses every submission while the location query reports OK | [open-high-ki-fc-20261215-workspace-copy-reads-repo-config.md](feedback-collector/open-high-ki-fc-20261215-workspace-copy-reads-repo-config.md) |
+| `low` | KI-FC-20261116-it-po-in-no-allowed-writers — `it-po` is in no category's `allowed_writers`, so its ticket comments can only record `feedback-id: (submit-failed)` | [open-low-ki-fc-20261116-it-po-in-no-allowed-writers.md](feedback-collector/open-low-ki-fc-20261116-it-po-in-no-allowed-writers.md) |
 
 ## Resolved
 
