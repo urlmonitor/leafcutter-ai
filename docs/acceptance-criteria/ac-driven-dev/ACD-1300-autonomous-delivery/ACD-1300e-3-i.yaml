@@ -10,7 +10,6 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-declares_side_effect: true
 roadmap_phase: phase_1
 criteria: |
   Given five separate planning runs, each with no person attached, each reaching the same
@@ -170,6 +169,17 @@ amended_by:
       git --git-common-dir subshell; added declared_files; test_intent clause texts rewritten to
       the normalised outcome clauses, test names dropped from the reasons. criteria and test_spec
       untouched.
+  - reason: derived-field-correction
+    date: '2026-12-14'
+    by: BrainCandy
+    note: >-
+      declares_side_effect: true removed, criteria unchanged (BO-2900g-2-iii, KI-CG-014). The
+      derivation's only Then-clause match was "persist" inside the quoted status in 'none of the
+      five ends as "pause persist failed"', a negated statement, so it now derives false and the
+      authored true would be rejected as a disagreement. This is NOT a judgement that the record
+      has no durable effect: "a record present on disk for each run id" is one, which the
+      derivation does not recognise (KI-CG-015, under-matching). When the derivation learns that
+      phrasing this record should derive true again with no criteria change.
 superseded_by: null
 covered_by: []
 implemented_by: []

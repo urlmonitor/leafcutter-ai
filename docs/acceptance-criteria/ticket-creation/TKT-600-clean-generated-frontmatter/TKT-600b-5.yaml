@@ -130,7 +130,10 @@ test_rationale: >-
   bug-hiding bias and passed while the code was broken.
 origin_agent: BrainCandy
 created: 2026-09-21
-amended_by: []
+amended_by:
+  - reason: "declares_side_effect: true removed, criteria unchanged (BO-2900g-2-iii, KI-CG-014). Its only Then-clause match was the negated 'no ticket file is written'. The derivation now reads negation and derives false, so the authored true would be rejected as a disagreement the next time this file is staged."
+    by: BrainCandy
+    at: 2026-12-14
 superseded_by: null
 covered_by:
   - unit_tests/ac_store/test_tkt_600b_5.py::TestNullAssignedAgentIsRefused::test_null_assigned_agent_is_refused_with_a_diagnosed_error
@@ -143,7 +146,6 @@ implemented_by:
   - scripts/ac_store/_gtfa_cli.py
 change_target: code
 risk_surface: contract_boundary
-declares_side_effect: true
 notes: |
   WHY REFUSAL AND NOT A DEFAULT. Three candidate behaviours were considered for a null
   work agent: silently omit it, substitute the python-coder default that an ABSENT

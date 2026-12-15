@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - commit_guardian
 related_docs:
@@ -16,12 +16,12 @@ related_docs:
 # KI-CG-014 — `declares_side_effect` derivation is negation-blind, so an AC asserting that nothing is written is forced to declare that something is
 
 > One known issue, split out of `docs/known-issues/commit-guardian.md` on
-> 2026-09-14. Index: [commit-guardian.md](../commit-guardian.md).
+> 2026-09-14. Index: [commit-guardian.md](../../commit-guardian.md).
 > Filename severity is the three-level index bucket (`high`); the
 > original grading is the `**Severity:**` line below, unchanged.
 
 - **Severity:** medium → **high** (see "Second and third sightings" below)
-- **Status:** open
+- **Status:** **resolved 2026-12-14** (BO-2900g-2-iii) — see "Resolution" at the end of this entry
 - **Occurrences:** 4 (a fourth negated instance, `GE-125d-3`, on 2026-08-31)
 - **First seen:** 2026-08-25 · **Last seen:** 2026-08-31
 - **Where:** `templates/scripts/commit_guardian/_ac_schema_validators.py` — `_DURABLE_EFFECT_RE` and `derive_declares_side_effect()` (line numbers moved in #594/#618)
@@ -184,3 +184,36 @@ reporting it as a verdict) — the proxy is "does the Then clause contain a writ
 verdict claimed is "this AC has a durable side effect", and negation is the gap between them.
 
 ---
+
+## Resolution (2026-12-14, BO-2900g-2-iii)
+
+`derive_declares_side_effect()` in
+`templates/scripts/commit_guardian/_ac_side_effect_validators.py` now ignores a
+`_DURABLE_EFFECT_RE` match when a negator (`no`, `not`, `never`, `nothing`, `none`,
+`neither`, `nor`, `without`, `cannot`, any `…n't`) precedes it inside the same statement. A
+statement starts after the last clause punctuation (`, ; : . ( ) —`), line-initial Gherkin
+keyword, or joining conjunction (`and`, `but`, `then`, `while`, `whereas`). `or` is not a
+boundary, so "no file or record is written" stays negated. A record is marked only when at least
+one match is affirmative.
+
+**Measured over the real store** (the 60-character window this entry used is no longer the
+method; the count is now "records whose every match is negated"): **138 → 110** records marked.
+All 28 flips are True → False, and in each one every match sits in a negated statement.
+`ACS-1100b-2` and `ACS-1100a-3` both flip to `False`, as the correction above requires.
+
+**Five records carried an authored `true` that rested only on a negated clause** and would have
+been rejected the next time they were staged: `ACD-1300e-3-i`, `BO-2000g-2-i`, `BP-900g-10`, `INF-400c-4-v` and `TKT-600b-5`.
+Their authored field was removed in the same change, each with an `amended_by` entry.
+`ACD-1300e-3-i` is flagged in its note as a KI-CG-015 false negative ("a record present on
+disk" is a real durable effect the matcher does not recognise).
+
+**Tests:** `unit_tests/commit_guardian/test_bo_2900g_2_iii.py` — negated clauses verbatim from
+`TKT-600b-5`, `ACS-1100b-2`, `BO-2000g-2-i` and `ACS-500e-1-i` are accepted with the field absent
+or authored `false`; the same phrasing without the negator is still demanded; a negator in an
+earlier statement does not cancel a later write (mutation-checked: removing the statement
+boundary turns this test red); and the real `check_ac_schema.py` run as a subprocess raises no
+`declares_side_effect` demand on the negated record and does on the affirmative one.
+
+**Not fixed here, still open elsewhere:** the Given-clause window
+(KI-CG-20261005-side-effect-derivation-reads-the-given) and under-matching of outcome-state
+phrasing (KI-CG-015).
