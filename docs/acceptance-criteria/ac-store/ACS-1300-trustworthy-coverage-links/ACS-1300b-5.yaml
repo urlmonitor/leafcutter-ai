@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: draft
 priority: medium
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
@@ -30,7 +30,13 @@ criteria: |
     exactly one writer of what covers a requirement,
   And a staged test whose tag names no record in the store is reported as naming an unknown
     record, distinctly from a record whose list is merely missing the test, so the two are
-    never merged into one finding.
+    never merged into one finding,
+  And an unknown-record finding on its own does not refuse the commit: a commit whose only
+    staged coverage tag names no record in the store goes ahead with that unknown record
+    reported, while a commit carrying both that tag and the missing link above is still
+    refused for the missing link, so neither a reconciliation that refuses on an unknown
+    record nor one that lets an unknown record excuse a missing link satisfies this
+    criterion.
 depends_on:
   - ACS-1300b
 doc_links:
@@ -76,7 +82,7 @@ it_requirements:
   - "THIS CHECK WRITES NOTHING. No store file is opened for writing and nothing is staged, on any path. The ticket-route writer stays the only writer of covered_by; the refusal says which link is missing and stops there."
   - "THE VERDICT DEPENDS ONLY ON THE STAGED CONTENT AND THE STORE. It must not read COMMIT_AGENT_MODE or any other environment marker, the branch name, ticket frontmatter, or whether the working copy is a ticket worktree, to decide whether or how to judge."
   - "THE STAGED SET COMES FROM THE FILES THE COMMIT PATH HANDS THE HOOK or from the shared authored-change derivation (_authored_change.get_authored_change), recorded as such in change_set_source; never from a private git diff. During a merge, test files carried in from the other line are not the author's change and are not judged."
-  - "TWO FINDING KINDS, NEVER MERGED. A missing link (the record exists; its coverage list does not name the staged test file; the absent direction is the record's list) refuses the commit. A tag naming no record in the store is reported as an unknown record, labelled as its own kind. The criteria do not say that an unknown record alone refuses the commit (see the caveat in the 2026-12-15 amended_by note); whatever the implementer chooses, it must not change the verdict or wording of the missing-link finding. Until ACS-1300a-1-i's tag-token normalisation lands, a multi-id or suffixed tag shows up as an unknown record. That is the expected verdict for now."
+  - "TWO FINDING KINDS, NEVER MERGED. A missing link (the record exists; its coverage list does not name the staged test file; the absent direction is the record's list) refuses the commit. A tag naming no record in the store is reported as an unknown record, labelled as its own kind, and does not refuse on its own: a run whose only finding is an unknown record exits 0 with that finding reported on its output, while a run that also finds a missing link exits non-zero for the missing link and reports the unknown record beside it. The exit status is decided by missing-link findings alone; the presence or absence of an unknown-record finding must not change the verdict or wording of the missing-link finding. The could-not-check refusal (GE-120, below) is a separate outcome and is not an unknown-record finding. Until ACS-1300a-1-i's tag-token normalisation lands, a multi-id or suffixed tag shows up as an unknown record. That is the expected verdict for now."
   - "THE HOOK FIRES ON EVERY FILE TYPE THE DONE-PROOF SCANNER READS (*.py, *.ts, *.tsx outside its excluded directories), not on a test-file name pattern, so a tag in a file the scanner reads cannot slip past the trigger."
   - "A RUN THAT COULD NOT LOOK MUST NOT PASS (GE-120). An unreadable store root or an unreadable staged file gives a stated could-not-check refusal that names what could not be read, never a silent exit 0."
   - "Must finish in under 10 seconds against the full store on a developer machine for a commit staging up to 20 test files, and must not run any tests: the join is a static tag read."
@@ -97,6 +103,9 @@ test_intent:
   - clause: a staged test whose tag names no record in the store is reported as naming an unknown record, distinctly from a record whose list is merely missing the test, so the two are never merged into one finding
     needs_test: true
     reason: The two finding kinds come from different lookups, and merging them is a plausible wrong version that only an observed report with both kinds present can catch.
+  - clause: 'an unknown-record finding on its own does not refuse the commit: a commit whose only staged coverage tag names no record in the store goes ahead with that unknown record reported, while a commit carrying both that tag and the missing link above is still refused for the missing link, so neither a reconciliation that refuses on an unknown record nor one that lets an unknown record excuse a missing link satisfies this criterion'
+    needs_test: true
+    reason: The exit status is computed from which finding kinds are present, and both plausible wrong versions (refusing on any finding, or passing whenever an unknown record is present) are only caught by observing the exit status of both commits.
 test_spec:
   - name: test_acs_1300b_5_commit_refused_naming_record_test_file_and_absent_direction
     target_dir: unit_tests/commit_guardian/
@@ -179,11 +188,36 @@ test_spec:
       Stage test file C, whose tag names an id no record in the fixture store carries, alongside A.
       The output holds one missing-link finding for (R1, A) and one unknown-record finding for C's
       id. The two kinds are labelled differently, C's id never appears as a missing link, and R1
-      never appears as an unknown record. Assert nothing about the exit status of a commit that
-      carries only C. The criteria leave that open; see the amended_by caveat.
+      never appears as an unknown record. This combined run exits non-zero, refused for the
+      missing link on (R1, A) only. The exit status of a commit that carries only C is pinned by
+      test_acs_1300b_5_unknown_record_alone_goes_ahead_but_does_not_excuse_a_missing_link.
     must_catch:
       - "report a tag naming no record as a missing link on a record that does not exist"
       - "drop tags that name no record silently"
+  - name: test_acs_1300b_5_unknown_record_alone_goes_ahead_but_does_not_excuse_a_missing_link
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: boundary
+    surface_invoked: "templates/scripts/commit_guardian/check_coverage_link_reciprocity.py, run as a subprocess against a temporary git repository's staged set; also through a real git commit with the check installed as the repository's pre-commit hook"
+    proves_clause: 'an unknown-record finding on its own does not refuse the commit: a commit whose only staged coverage tag names no record in the store goes ahead with that unknown record reported, while a commit carrying both that tag and the missing link above is still refused for the missing link, so neither a reconciliation that refuses on an unknown record nor one that lets an unknown record excuse a missing link satisfies this criterion'
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Same fixture store as the first entry, with test file C whose tag names an id no record in
+      the store carries. Case 1, unknown record alone: stage C only. The check run out of process
+      exits 0 and its output carries one unknown-record finding naming C's id and C's path and no
+      missing-link finding; through a real git commit with the check installed as
+      .git/hooks/pre-commit, the commit succeeds and HEAD moves. Case 2, both kinds: stage C and A
+      together. The check exits non-zero, the refusal names R1, A's path and the absent direction
+      exactly as in the first entry, and C's unknown record is reported beside it; through a real
+      git commit, the commit is refused and HEAD does not move. The missing-link finding text in
+      case 2 is compared with the one from a run staging A alone and must be identical, so the
+      unknown record changes neither the verdict nor the wording.
+    must_catch:
+      - "refuse the commit whenever any finding is reported, including an unknown record alone"
+      - "pass the commit whenever an unknown-record finding is present, letting it excuse a missing link"
+      - "suppress or reword the missing-link finding when an unknown record is reported beside it"
   - name: test_acs_1300b_5_store_on_disk_is_read_when_the_record_is_not_staged
     target_dir: unit_tests/commit_guardian/
     framework: unittest
@@ -264,6 +298,32 @@ amended_by:
     say a tag naming no record is reported distinctly but do not say whether that finding
     alone refuses the commit; the test contract asserts the distinct report only and leaves
     the exit status of an unknown-record-only commit open.'
+- reason: user-decision-unknown-record-does-not-refuse-criteria-changed-reapproval-required
+  by: business-analyst
+  at: 2026-12-15
+  note: 'CRITERIA CHANGED ON AN ALREADY-APPROVED RECORD; readiness demoted approved
+    to draft so the approval gate is re-run rather than silently inherited. ONE CLAUSE
+    ADDED, nothing removed or weakened. It answers the IT PO caveat above with the
+    user''s decision of 2026-12-15: an unknown-record finding on its own does not refuse
+    the commit; it is reported and the commit goes ahead. A missing link still refuses,
+    including when an unknown-record finding is reported beside it. The clause carries
+    its own falsifiers (a check that refuses on an unknown record, and a check that lets
+    an unknown record excuse a missing link). it_requirements, test_intent and test_spec
+    are UNCHANGED and now lag the criteria: the "two finding kinds" it_requirement and
+    the unknown-record test_spec entry still say the exit status of an unknown-record-only
+    commit is left open. The IT PO should close that at re-enrichment and add test_intent
+    and test_spec for the new clause.'
+- reason: it-po-technical-layer-follows-the-unknown-record-decision
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer only; criteria, title and readiness unchanged. The "TWO FINDING
+    KINDS" it_requirement now pins the exit status: an unknown record alone exits 0 and is
+    reported, a missing link refuses whether or not an unknown record is reported beside it,
+    and the unknown record changes neither the verdict nor the wording of the missing-link
+    finding. The unknown-record test_spec entry no longer leaves the exit status open. Added
+    one test_intent entry and one test_spec entry for the new sixth clause, covering both
+    commits out of process and through a real git commit. The other test_spec entries are
+    unchanged.'
 superseded_by: null
 covered_by: []
 implemented_by: []

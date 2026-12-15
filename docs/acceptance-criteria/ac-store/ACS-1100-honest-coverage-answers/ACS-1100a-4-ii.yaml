@@ -36,15 +36,15 @@ doc_links:
   - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100.yaml
     relationship: relates-to
     status: exists
-    relevance: "THE L0 ASKED FOR THIS RECORD BY NAME. Its notes call the divergent pair of counts for one population 'the sharpest available in-house evidence for why this contract matters, and a regression case worth an L3 replay fixture'. This is that fixture."
+    relevance: "THE L0 ASKED FOR THIS RECORD. Its notes first described the TQ-400 / KM-ADM-005 figures as a divergent pair for one population and asked for an L3 replay fixture. Corrected 2026-12-15: the L0 now records them as figures about two different populations that look alike, and states that no real one-population divergent pair has been found."
   - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml
     relationship: relates-to
     status: exists
-    relevance: "One half of the recorded divergent pair. TQ-400's own figure for the untagged-done population and KM-ADM-005's figure for the same population were produced days apart under different inclusion rules, with neither citing the other. Adjacent tree, not merged: TQ-400 owns whether done evidence still holds, this record owns whether two answers about one population agree."
+    relevance: "One half of a pair that LOOKS divergent but is not. TQ-400's figure counts untagged records among done L2/L3 records only; KM-ADM-005's counts them among every done record at any level. They were produced days apart, with neither citing the other, and they are figures about two different populations (1911 finished records against 1823 finished L2/L3 records on one snapshot). Adjacent tree, not merged: TQ-400 owns whether done evidence still holds, this record owns whether two answers about one population agree."
   - path: docs/acceptance-criteria/knowledge-management/KM-ADM-005.yaml
     relationship: relates-to
     status: exists
-    relevance: "The other half of the recorded divergent pair, and a shipped record that must be left working. Use both as the replay fixture rather than inventing a synthetic pair — the inclusion rules that made them differ are the interesting part and a synthetic pair will not reproduce them."
+    relevance: "The other half of that pair, and a shipped record that must be left working. Its notes already say the two figures have different denominators and inclusion rules. Labelled with their true populations, the two real records are a real instance of the different-populations clause (not reported as a pair), not of a contested population."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
@@ -133,32 +133,47 @@ test_spec:
     must_catch:
       - "compare totals across records without keying on the population"
       - "normalise population names loosely so that different populations collide"
-  - name: test_acs_1100a_4_ii_real_tq400_and_km_adm_005_pair_is_reported
+  - name: test_acs_1100a_4_ii_real_tq400_and_km_adm_005_different_populations_are_not_paired
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: integration
     angle: real_artifact
-    proves_clause: the two records are reported together as a pair claiming one population with differing totals, naming both records, both totals, and the population
+    proves_clause: two records naming DIFFERENT populations are not reported as a pair even when their totals differ, so the report is about a contested population and not about arithmetic that happens to disagree
     code_file: scripts/ac_store/reconcile_figures.py
     to_be_created: true
     description: >-
-      THE REPLAY FIXTURE THE L0 ASKED FOR. Copy the real
-      docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml and
+      THE REPLAY FIXTURE THE L0 ASKED FOR, AIMED AT THE CLAUSE IT ACTUALLY INSTANTIATES. Copy the
+      real docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml and
       docs/acceptance-criteria/knowledge-management/KM-ADM-005.yaml into a temporary store at their
-      own component paths, byte for byte. Then add only a figures entry to each copy, carrying the
-      denominator each record's own notes state, under one shared population name: TQ-400's done
-      L2/L3 records and KM-ADM-005's done records, read from the copied text at test time, never
-      typed into the test. contested_populations names TQ-400 and KM-ADM-005 with their two
-      different totals, although neither record cites the other. The test does not decide which
-      total is right.
+      own component paths, byte for byte. Then add only a figures entry to each copy, labelled with
+      its true population: KM-ADM-005's figure under finished-records (the parent's population
+      table name for every work_status done record at any level), TQ-400's figure under a distinct
+      name for done L2/L3 records only, such as finished-l2-l3-records. The two names are
+      different strings that share words. The verdict each figure receives (reconciled,
+      disagreeing or abstained) is the parent's concern and is not asserted here. Each copy's denominator (641 and 607 at the time of
+      writing) is read from the copied notes text at test time, never typed into the test. In the
+      same run the store also holds the constructed divergent pair X and Y on population P1 from
+      the first entry. The report's contested_populations holds exactly one item, for P1;
+      summary.contested_populations is 1; neither TQ-400 nor KM-ADM-005 appears in any
+      contested item, although their totals differ and neither record cites the other. The
+      X / Y control proves the run was capable of reporting a pair, so an empty report cannot pass.
+      The test does not decide which total is right and does not label both copies with one
+      population name, because the measurement (1911 done records against 1823 done L2/L3 records
+      on one snapshot) says they are two populations.
+    must_catch:
+      - "compare totals across records without keying on the population"
+      - "match population names on shared words so that done records and done L2/L3 records collide"
 test_rationale: >-
   The pairing is a store-wide join, so every entry runs the reconciliation as a separate process
   over a temporary store and reads the contested_populations list. The two falsifiers the notes
   name, an agreeing pair on one population and a differing pair on two populations, are asserted
   in the same run as the divergent pair, together with a linked decoy that separates a join on the
-  declared population from a join on cross-references. The real-artifact entry replays the
-  recorded TQ-400 / KM-ADM-005 divergence from the shipped records rather than a synthetic pair,
-  as the notes require.
+  declared population from a join on cross-references. No real pair of figures about one
+  population with divergent totals has been found, so the contested-population case is proved on
+  a constructed pair. The real-artifact entry replays the shipped TQ-400 and KM-ADM-005 records,
+  each labelled with its true population (done L2/L3 records against every done record), as the
+  real instance of the different-populations clause, with the constructed divergent pair present
+  in the same run as the control that shows the run could report a pair.
 origin_agent: business-analyst
 created: 2026-09-01
 amended_by:
@@ -180,22 +195,57 @@ amended_by:
     the two real records state their denominators under different inclusion rules (done L2/L3
     records against all done records); the replay gives both one population name because ACS-1100
     calls them one population, and that labelling is a BA decision rather than a measured fact.'
+- reason: factual-correction-tq400-and-km-adm-005-are-two-populations
+  by: business-analyst
+  at: 2026-12-15
+  note: 'Prose only; criteria, title, readiness, priority and the IT PO fields unchanged.
+    Answers the IT PO caveat above: the two records are NOT one population. KM-ADM-005
+    counts every work_status done record at any level, TQ-400 counts done L2/L3 records
+    only (1911 against 1823 on one snapshot), and ACS-1100''s note that called them one
+    population is corrected in the same pass. Rewrote the three doc_link relevances
+    (ACS-1100, TQ-400, KM-ADM-005) and the first two notes paragraphs ("Two records
+    reported different totals for the same population" and "USE THE REAL PAIR"): the pair
+    is a worked example of two figures with different populations that look alike, and no
+    real one-population divergent pair has been found. KNOCK-ON FOR THE IT PO: the
+    real-artifact test_spec entry test_acs_1100a_4_ii_real_tq400_and_km_adm_005_pair_is_reported
+    gives both copies one population name and expects them to be reported as a pair, which
+    now contradicts these notes. It should be reworked at re-enrichment, for example into a
+    replay of the different-populations clause with each copy labelled with its true
+    population.'
+- reason: it-po-real-artifact-replay-moved-to-the-different-populations-clause
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer only; criteria, title and readiness unchanged. Answers the BA
+    knock-on above. The real-artifact test_spec entry is renamed
+    test_acs_1100a_4_ii_real_tq400_and_km_adm_005_different_populations_are_not_paired and now
+    proves the fourth clause (two records naming different populations are not reported as a
+    pair): each copy is labelled with its true population, neither appears in
+    contested_populations, and the constructed divergent pair in the same run is the control.
+    test_rationale rewritten to match. The other four test_spec entries, test_intent and
+    it_requirements are unchanged; the first clause stays proved by the constructed pair.'
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
 notes: |
-  THE REPLAY FIXTURE THE L0 ASKED FOR. Two records reported different totals for the same
-  population, days apart, under different inclusion rules, and neither cited the other.
-  Nothing noticed, because nothing in the store joins two figures on the thing they are
-  figures about. That join is the whole content of this record.
+  WHAT THE L0'S PAIR ACTUALLY IS (corrected 2026-12-15). TQ-400 and KM-ADM-005 reported
+  different totals, days apart, and neither cited the other. They were first recorded as
+  two totals for the same population. They are not: KM-ADM-005 counts every work_status
+  done record at any level, TQ-400 counts done L2/L3 records only, and on one snapshot
+  those are 1911 and 1823 records. The pair is a worked example of two figures with
+  different populations that look alike. Nothing in the store could tell a reader that,
+  because no figure declares what it is a fraction of, and nothing joins two figures on the
+  thing they are figures about. That join is the whole content of this record.
 
-  USE THE REAL PAIR. The recorded divergence arose from differing inclusion rules, which is
-  precisely what a hand-written fixture will smooth over. A synthetic pair of numbers
-  reproduces the author's assumption about why they differ and proves nothing about the
-  case that actually occurred — the standing lesson in this repository about synthetic
-  fixtures reproducing the author's bias applies directly.
+  NO REAL ONE-POPULATION DIVERGENT PAIR HAS BEEN FOUND. The real pair therefore cannot be
+  the positive case for a contested population: giving both records one population name
+  would assert something the measurement contradicts. Labelled with their true
+  populations, the two records are a real instance of the different-populations clause
+  (not reported as a pair). The contested-population case is proved on a constructed pair
+  until a real one is found. The standing lesson about synthetic fixtures reproducing the
+  author's bias still applies, which is why the real records belong in the tests for the
+  clause they actually instantiate.
 
   THIS IS A PAIRING, NOT AN ADJUDICATION. The record does not decide which of two totals is
   right, and must not be built to. Reporting that one population has two answers is the
@@ -206,6 +256,6 @@ notes: |
   would make the report unreadable and the check worthless. The different-populations clause
   is the second falsifier, against a join that keys on nothing.
 
-  METHOD AND DENOMINATOR: the divergence cited above is a direct reading of the two named
-  records, recorded in ACS-1100's own notes; it is not a sample and no count is restated in
-  the criteria of this record.
+  METHOD AND DENOMINATOR: the TQ-400 / KM-ADM-005 figures cited above are a direct reading of
+  the two named records, recorded in ACS-1100's own notes; they are two populations, not a
+  divergence. It is not a sample and no count is restated in the criteria of this record.
