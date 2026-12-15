@@ -1,0 +1,183 @@
+id: INF-400d-4-ii
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "Creating a test file outright is gated exactly as changing one is"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a session in which no README has been read,
+  When the read-guard process is handed the payload for a whole-file write that
+    creates `unit_tests/hooks/test_readme_read_guard_test_roots.py` with 9,000
+    characters of content,
+  Then the process terminates with the status that refuses the tool call and names
+    `unit_tests/README.md`,
+  And when the created file carries 60 characters of content instead, the process
+    terminates with the status that permits the call — the same size boundary that
+    governs an edit governs a creation,
+  And a whole-file write of 9,000 characters to `scripts/build.py` terminates with
+    the status that permits the call.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The size carve-out reads only the two fields an edit payload carries. A
+      whole-file write carries neither, so both read as empty, the difference reads
+      as zero, and the carve-out fires. The write payload's own content field is
+      never consulted. This is the defect the AC closes.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      Same shape as KI-TQ-010: for four gated directories the guard's permitting
+      status on a whole-file write has been indistinguishable from a pass since the
+      guard shipped, and nothing announced the difference.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `deployed` angle, mandatory here because the fix changes a hook
+      that ships through build.py and must be proved in the layout the harness runs.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "The fix must close the hole for EVERY entry in GATED_PREFIXES, not only the two
+     test roots. `.claude/agents/`, `.claude/skills/`, `.claude/hooks/` and
+     `alembic/versions/` have all been open to whole-file writes since the guard
+     shipped. A fix conditioned on the path being under a test root is a non-fix: it
+     leaves the same silence next door and makes the eventual repair look done."
+  - "Sizing follows from that scope: this is not a two-line change to a constant.
+     The size carve-out must be given a size for a payload that carries no
+     old_string/new_string pair, and that decision changes the behaviour of four
+     directories that have been silently permissive for months. Treat any regression
+     in those four as in scope for this AC."
+  - "The size rule for a creation must be derived from the payload's own content
+     field, and must be consistent with the rule applied to an edit — a creation and
+     an edit of the same magnitude must produce the same outcome. Do not introduce a
+     separate write-only threshold."
+  - "The exemption must remain data-driven (derived from measured payload size),
+     never from the tool name or a named directory."
+  - "The guard must remain fail-open: a payload whose shape the guard cannot measure
+     must exit 0, not 2."
+  - "`templates/hooks/readme_read_guard.py` is canonical; the harness runs the copy
+     reached via `.claude/hooks/` (a symlink into `.leafcutter/hooks/` in this
+     workspace). Edit only the canonical copy, and assert byte-equality before
+     drawing any conclusion from a run against the deployed one."
+test_spec:
+  - name: test_large_write_into_gated_test_root_refused_and_names_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Guard run as a process with a Write payload creating
+      unit_tests/hooks/test_readme_read_guard_test_roots.py with 9,000 characters
+      of content, no marker recorded, exits 2 and names unit_tests/README.md.
+  - name: test_small_write_into_gated_test_root_permitted
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      The same creation carrying 60 characters of content exits 0 — the size
+      boundary that governs an edit governs a creation.
+  - name: test_large_write_into_ungated_scripts_permitted
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      A 9,000-character whole-file write to scripts/build.py exits 0.
+  - name: test_ungated_write_clause_red_when_gated_prefixes_replaced_with_empty_string
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      NAMED MUTATION (third clause). Replace the gated-prefix entries with a single
+      empty string in the copy under test so every path matches. The
+      scripts/build.py write must exit 2 and
+      test_large_write_into_ungated_scripts_permitted must go RED, then green again
+      on revert. A clause still green is reading the constant rather than running
+      the guard.
+  - name: test_large_write_into_preexisting_gated_alembic_versions_refused
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      A 9,000-character whole-file write into alembic/versions/ — gated since the
+      guard shipped and never enforced against a Write — exits 2. Fails if the fix
+      was narrowed to the two test roots.
+  - name: test_deployed_guard_refuses_large_write_into_gated_dir
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: deployed
+    description: >-
+      Resolve .claude/hooks/readme_read_guard.py through the symlink, assert it is
+      byte-identical to templates/hooks/readme_read_guard.py, then run THAT copy
+      against the 9,000-character creation payload and assert exit 2.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` and `tests/` present in GATED_PREFIXES and a decision path that
+    exits 2 for a substantive EDIT beneath either root. This AC extends that same
+    decision path to a whole-file Write payload, which carries a `content` field
+    and neither `old_string` nor `new_string`.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THIS IS A LIVE HOLE, NOT A HYPOTHETICAL. Measured 2026-09-01 in this worktree
+  against the unmodified guard: a whole-file write of 9,000 characters into an
+  already-gated directory returns the permitting status. The size carve-out sits
+  above the README lookup and reads only the two fields that an edit payload
+  carries; a write payload has neither, so both read as empty, the computed
+  difference is zero, the carve-out matches, and the guard exits before it ever
+  looks for a README. Every gated directory in the repository has been open to
+  whole-file writes since the guard shipped, and the guard's silence has been
+  indistinguishable from a pass the entire time.
+
+  WHY IT MATTERS MORE FOR THE TEST ROOTS THAN ANYWHERE ELSE. The single most
+  consequential act in a test directory is authoring a new test, and authoring is
+  the one act this hole exempts. Extending the gate to the test roots without
+  closing it produces a gate that stops an agent from fixing a typo in an old test
+  and waves through a whole new negative control that can never fail. That is not a
+  weaker version of the intended behaviour; it is the inverse of it.
+
+  SCOPE NOTE FOR THE IMPLEMENTER. Closing this changes behaviour for the four
+  directories already gated, not only for the two being added. That is intended.
+  Nothing in this AC or its parent narrows the fix to the test roots, and a fix that
+  did would leave the same silence in place next door.
+
+  ARRIVAL COLOUR. The first clause is red on arrival for two independent reasons —
+  the roots are not gated, and writes are exempt — so it stays red until both are
+  addressed. Do not read a red here as evidence that only one of them is unfixed;
+  check the already-gated directories too. The third clause asserts an absence.
+
+  NAMED MUTATION FOR THE THIRD CLAUSE. Replace the gated-prefix entries with a
+  single empty string so every path matches; the `scripts/build.py` write must then
+  return the refusing status. A clause that stays green is reading the constant
+  rather than running the guard.

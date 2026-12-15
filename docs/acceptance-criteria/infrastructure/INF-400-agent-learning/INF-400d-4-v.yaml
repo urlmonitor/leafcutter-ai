@@ -1,0 +1,178 @@
+id: INF-400d-4-v
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "Adding a README inside a test root changes which guide is demanded, and says so"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a session in which `unit_tests/README.md` has been read and a substantive
+    edit to `unit_tests/commit_guardian/test_check_ac_schema.py` is consequently
+    permitted,
+  When a README is added at `unit_tests/commit_guardian/` and the same edit payload
+    is handed to the read-guard process again,
+  Then the process terminates with the status that refuses the tool call and names
+    the newly added README, not the one at the root of `unit_tests/`,
+  And an edit to `unit_tests/ac_store/test_done_proof.py`, which the new README does
+    not sit above, continues to terminate with the permitting status,
+  And a listing can be produced, from the guard itself, naming every README beneath
+    the two test roots that stands between a file and its root README, so that a
+    reader can tell which guide each part of the tree currently demands.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The guard walks upward from the file and stops at the first README it finds,
+      so the required file is decided by the tree's shape at the moment of the edit,
+      not by anything written down.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      A gate that still fires, still blocks and still looks alive while delivering
+      different content than the one it was built to deliver is the register's
+      recurring shape, one level up from the code.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `real_artifact` angle for the descriptor that asserts the
+      shadowing listing is empty against the repository as it actually stands today
+      — the verified precondition the rest of this AC protects.
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "Nearest-ancestor resolution must not be replaced by an all-ancestors demand or
+     by a per-root cache of the first README found. The obligation added here is
+     visibility, not prohibition — nothing may start refusing an edit in a subtree
+     that no README stands above."
+  - "The shadowing listing must be computed by the guard's own nearest-README walk,
+     not by a separate directory scan written for the report. A second traversal can
+     agree with itself while the guard's walk drifts."
+  - "The listing must be delivered to its caller (return value or stdout) and must
+     not be persisted to a repository file. `declares_side_effect: false` on this AC
+     depends on that; a durable report requires re-enrichment to
+     `declares_side_effect: true` first."
+  - "The walk runs on every gated Edit and Write; adding the listing capability must
+     not make the per-call path walk more directories than it does today."
+  - "The guard must remain fail-open; an unreadable directory during the walk must
+     exit 0."
+test_spec:
+  - name: test_nested_readme_shadows_the_root_readme_and_is_named
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With unit_tests/README.md marked read and the payload for
+      unit_tests/commit_guardian/test_check_ac_schema.py exiting 0, add a README at
+      unit_tests/commit_guardian/ and re-run; exit is 2 and stderr names the newly
+      added README, not the root one.
+  - name: test_sibling_subtree_unaffected_by_the_nested_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      In the same state, a substantive edit to unit_tests/ac_store/test_done_proof.py
+      — which the new README does not sit above — still exits 0.
+  - name: test_sibling_clause_red_when_all_ancestor_readmes_demanded
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      NAMED MUTATION (second clause). In the copy under test, make the guard demand
+      every README between the file and the repository root rather than only the
+      nearest — or have it cache the first README found anywhere under a gated root
+      and reuse it for the whole root. Under either injection the
+      unit_tests/ac_store/ edit must exit 2 and
+      test_sibling_subtree_unaffected_by_the_nested_readme must go RED, then green
+      again on revert.
+  - name: test_shadowing_readme_listing_names_the_nested_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The listing of every README beneath the two test roots that stands between a
+      file and its root README names unit_tests/commit_guardian/README.md while it
+      exists, and is empty once it is removed.
+  - name: test_shadowing_readme_listing_is_empty_against_the_real_repo_today
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Run the listing against the repository's actual unit_tests/ and tests/ trees
+      and assert it is empty — the verified precondition that the root guide is
+      currently demanded for every test edit. This test is the thing that will fail
+      the day someone adds a subtree README, which is the whole point.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` present in GATED_PREFIXES and a decision path in which a recorded
+    marker for the NEAREST-ancestor README turns a substantive edit's exit status
+    from 2 to 0. This AC varies only the shape of the README tree between the file
+    and the root, and asserts which README the nearest-ancestor walk selects.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  VERIFIED PRECONDITION. Neither test root contains a nested README today —
+  confirmed against origin/main at authoring time, one README per root and nothing
+  below. So the root README is the nearest ancestor for every file beneath it, and
+  the gate as specified in INF-400d-4 delivers the falsifiability guide to every
+  test edit. That property is not written down anywhere and nothing preserves it.
+
+  THE FAILURE THIS PREVENTS. Someone adds a README to a test subfolder — a perfectly
+  ordinary thing to do, and the kind of thing this repository's own knowledge
+  conventions actively encourage — and from that moment every file beneath it is
+  gated on the new file instead. The falsifiability guide stops being demanded for
+  that subtree. Nothing announces it. The gate still fires, still blocks, still
+  looks alive; it is simply delivering different content than the one the change was
+  built to deliver. Measured 2026-09-01: adding a nested README while the root
+  marker is fresh flips the payload from permitting to refusing, and the refusal
+  names the nested file.
+
+  Two ways to read that. It is correct — a nearer README is more specific, and the
+  guard's whole design is nearest-ancestor. It is also a silent change to what the
+  gate enforces. Both are true, which is why the obligation here is visibility
+  rather than prohibition: the third clause makes the current shape of the tree
+  answerable on demand, so the shadowing is a thing someone can see rather than a
+  thing someone would have to already suspect.
+
+  ARRIVAL COLOUR. The first two clauses are red on arrival because nothing under
+  `unit_tests/` is gated. The third is red because nothing can produce the listing.
+
+  THE SECOND CLAUSE ASSERTS AN ABSENCE — that a sibling subtree is unaffected by the
+  new README. NAMED MUTATION: make the guard demand every README between the file
+  and the repository root rather than only the nearest, or have it cache the first
+  README it finds anywhere under a gated root and reuse it for the whole root. Under
+  either, the `unit_tests/ac_store/` edit must return the refusing status and the
+  clause must go red.
+
+  A NOTE FOR WHOEVER WRITES THE NESTED README. Nothing here stops you. If a subtree
+  needs its own guide, give it one — and make it point at the root guide, because
+  the guard will stop demanding the root guide the moment yours exists.

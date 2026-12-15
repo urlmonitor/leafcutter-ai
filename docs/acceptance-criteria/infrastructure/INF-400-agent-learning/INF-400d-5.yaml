@@ -1,0 +1,267 @@
+id: INF-400d-5
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "An operator can tell the test-root gate is switched on, without waiting to be stopped by it"
+component: infrastructure
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which the read guard is wired to run before file changes,
+  When an operator asks the guard, in the working copy they are actually using,
+    whether it is enforcing the two test roots,
+  Then it answers with one of two outcomes for each root: enforcing, or not
+    enforcing with a stated reason,
+  And it reaches that answer by putting a probe payload for a file under that root
+    through the same decision path an ordinary tool call takes, so an answer of
+    enforcing means a refusal was actually produced and not that a directory name
+    was found in a list,
+  And when the guard's own code raises partway through that decision, the answer for
+    that root is not enforcing, with the failure stated — never enforcing and never
+    silence,
+  And the answer names the README each root currently requires and whether the file
+    is present, so a root gated on a README that does not exist is reported as not
+    enforcing rather than as enforcing,
+  And the answer distinguishes the copy of the guard it examined from the copy the
+    canonical source holds, and says so when the two differ.
+depends_on:
+  - INF-400d
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The final catch-all in `main()` returns the permitting status for every
+      unexpected failure. That is the right call for a hook that gates all editing,
+      and it is the reason the permitting status carries no information on its own.
+  - path: .claude/settings.json
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      Where the guard is bound to the pre-change event. The binding resolves the
+      hook directory by walking up from the working directory, so a working copy
+      lacking that directory silently has no guard at all — one of the reasons a
+      root can read as not enforcing.
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      KI-TQ-010's whole subject is a check that cannot fail being read as a check
+      that passed. A fail-open gate is the same statement about a gate.
+  - path: docs/architecture/agent_knowledge_plane.md
+    relationship: describes
+    status: exists
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `deployed` angle, which is not optional for this AC: which copy
+      of the guard is live IS its subject. It also supplies `reachability`, the
+      angle that distinguishes an answer produced by probing from an answer produced
+      by reading a constant.
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "REPORTING ONLY. Nothing in this AC may change what the guard permits or
+     refuses, and the guard must remain fail-open. The liveness answer is an
+     observation of the decision path, never a second decision."
+  - "The answer must be derived from spawning the guard AS A PROCESS with a probe
+     payload and interpreting its exit status (2 = enforcing, 0 = not enforcing),
+     never from importing the guard and reading GATED_PREFIXES, and never from a
+     textual scan. An answer assembled from the constant would have reported
+     `.claude/hooks/` enforcing every day for months while it was inert — measured
+     2026-09-01 in this worktree."
+  - "There are at least three independent, layout-dependent ways a listed prefix
+     fails to fire, and the reason text must distinguish them rather than collapsing
+     them into one message: (a) the resolved path lands inside the repo root but
+     under a different prefix — `.claude/hooks/x.py` resolves to
+     `.leafcutter/hooks/x.py`, so `relative_to()` SUCCEEDS and the `startswith`
+     comparison is what fails; (b) the resolved path lands outside any git root, so
+     `_find_repo_root` returns None and the guard exits 0 before `_is_gated` is
+     reached at all; (c) the resolved path is inside a different git root, so
+     `relative_to()` raises ValueError and `_is_gated` returns False from its except
+     branch. Only (c) is the except branch; do not assume the ValueError path is the
+     one in play."
+  - "The answer must be total: for each root, exactly one of `enforcing` or
+     `not enforcing` plus a stated reason. Silence, an empty result, an exception
+     escaping to the caller, and an unlabelled failure are all defects — the whole
+     point is that the permitting status carries no information on its own."
+  - "The answer must name which copy of the guard it examined, by absolute
+     symlink-resolved path, and must compare it against the canonical
+     `templates/hooks/readme_read_guard.py`, reporting a divergence when the two
+     differ. This is a direct consequence of a logged incident
+     (KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy): a proof aimed at the
+     canonical copy while the harness ran the deployed one reported green and nearly
+     caused four correct tests to be rewritten."
+  - "The probe must not leave residue. It must not write into the repository, must
+     not record markers, and must not append to the bypass record introduced by
+     INF-400d-4-vi. The answer is delivered to its caller (stdout / return value)
+     and not persisted; `declares_side_effect: false` depends on that, and a durable
+     report requires re-enrichment to `declares_side_effect: true` first."
+  - "If the answer is realised as a new file, it must be reachable in the DEPLOYED
+     layout, not only the source tree. A new file under `templates/hooks/` is picked
+     up automatically by `build_hooks`, which glob-copies every
+     `templates/hooks/*.py`; a file placed anywhere else needs an explicit entry in
+     its build phase's deploy map (CLAUDE.md, 'New Hook / Gate Dependencies Must Be
+     in the Build Deploy-Manifest')."
+  - "INF-400d now holds 5 of its 5 permitted L2 children and carries no
+     `child_limit_override`. Any further L2 under this L1 requires a tree split
+     first, not a sixth child."
+test_spec:
+  - name: test_answer_reports_enforcing_for_both_roots_in_a_plain_layout
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      In a fixture working copy where unit_tests/ and tests/ are plain directories
+      each holding a README, and the guard is wired, the answer is `enforcing` for
+      both roots.
+  - name: test_answer_is_produced_by_running_a_probe_payload_through_the_guard_process
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: reachability
+    surface_invoked: "readme_read_guard.py spawned as a subprocess with a probe payload on stdin"
+    description: >-
+      Assert the guard was actually executed to reach the verdict — the answer must
+      carry the observed exit status of the probe (2 for enforcing), and no
+      `enforcing` verdict may be produced without one. Proves the reporter probes
+      rather than inspects.
+  - name: test_grep_only_answer_ruled_out_by_a_listed_prefix_that_cannot_fire
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      Negative control for the anti-grep clause. Point the reporter at a working
+      copy holding a listed gated prefix that cannot match any real resolved path.
+      A constant-reading implementation answers `enforcing`; the required
+      implementation answers `not enforcing` with the mismatch stated. Reproduces
+      the live `.claude/hooks/` condition in a controlled tree.
+  - name: test_answer_is_not_enforcing_with_stated_failure_when_the_guard_raises
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: failure
+    description: >-
+      Inject a raise partway through the guard's decision path. The answer for that
+      root is `not enforcing` with the failure stated — never `enforcing`, never
+      empty, and no exception escapes to the caller.
+  - name: test_root_whose_readme_is_missing_reports_not_enforcing
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: failure
+    description: >-
+      Remove a root's README. The guard permits the change because it cannot point
+      at a file, so the answer for that root must be `not enforcing` — the case that
+      looks like success and is the one a list of gated directories cannot see.
+  - name: test_answer_names_the_required_readme_and_its_presence_for_each_root
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      For each root the answer names the README currently required and whether that
+      file is present.
+  - name: test_answer_examines_the_deployed_copy_the_harness_runs
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: deployed
+    description: >-
+      The answer names the absolute, symlink-resolved path of the guard it
+      examined, and in this workspace that path is under `.leafcutter/hooks/` —
+      the copy reached through `.claude/hooks/` — not `templates/hooks/`.
+  - name: test_answer_flags_divergence_between_deployed_and_canonical_copies
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: deployed
+    description: >-
+      With the deployed and canonical copies byte-identical the answer says so;
+      after modifying the deployed copy in a fixture, the answer reports the two
+      differ. Without this, the answer can reproduce exactly the error logged as
+      KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    A per-root liveness answer, delivered to its caller (stdout / return value, not
+    persisted), holding for each of `unit_tests/` and `tests/`: a verdict of
+    exactly `enforcing` or `not enforcing`; a stated reason whenever the verdict is
+    `not enforcing`; the observed exit status of the probe payload that produced
+    the verdict; the repo-relative path of the README that root currently requires
+    and whether it exists; and the absolute symlink-resolved path of the guard copy
+    examined together with whether it diverges from
+    templates/hooks/readme_read_guard.py. Consumed by INF-400d-5-i, which asserts
+    the reason text under a symlinked root and under a working copy with no wiring.
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    The two test roots present in the guard's gated set, and a decision path that
+    produces a refusal for a substantive change to a file beneath either of them
+    when the root's README has not been read. This AC observes that path; it does
+    not create it.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by:
+  - INF-400d-5-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  WHY THIS IS NOT OPTIONAL POLISH. The guard returns the permitting status on every
+  unexpected failure, and it must keep doing so: a pre-change hook that refuses when
+  it errors blocks all editing everywhere, including the edit that would repair it.
+  Fail-open is correct and this AC does not propose changing it. But it means the
+  permitting status is produced by at least five different situations — the change
+  was allowed, the guard crashed, the guard is not wired in this working copy, the
+  path did not resolve into the gated set, the README could not be found — and an
+  operator watching edits go through cannot tell which. A gate that never fires and
+  a gate that passed look identical from outside. That is the defect family this
+  whole change exists to teach, sitting inside the thing built to teach it.
+
+  IT IS NOT HYPOTHETICAL IN THIS REPOSITORY. Measured 2026-09-01 in this worktree:
+  a substantive change to a file under `.claude/hooks/` — a directory the guard has
+  listed as gated since it shipped — returns the permitting status. The cause is
+  that `.claude/hooks` is a symlink to `../.leafcutter/hooks`, the guard resolves
+  the path before comparing, and the resolved path no longer starts with the listed
+  prefix. All three `.claude/` prefixes are inert in this layout. The constant
+  naming them is correct and greppable and has been the whole time. Nobody noticed,
+  because there was nothing to notice: no message, no refusal, no record. Add two
+  more prefixes to that same list and the honest position is that nobody yet knows
+  whether they fire either.
+
+  THE SECOND CLAUSE IS THE ANTI-GREP CLAUSE AND IT BINDS HARDEST HERE. An answer
+  assembled by reading the guard's gated set and reporting its contents would have
+  said `.claude/hooks/` was enforcing every day for months. The answer must come
+  from putting a payload through the decision and observing what comes out.
+
+  THE FIFTH CLAUSE COVERS THE CASE THAT LOOKS LIKE SUCCESS. When no README can be
+  found the guard permits the change, because it cannot enforce what it cannot
+  point at. A root whose README has been renamed or deleted is therefore wide open
+  while every list of gated directories still names it.
+
+  THE SIXTH CLAUSE EXISTS BECAUSE OF A LOGGED INCIDENT. This repository keeps a
+  canonical copy of the hook under `templates/` and a deployed copy the harness
+  actually runs, and a mutation proof aimed at the canonical copy while the running
+  code came from the deployed one reported green and nearly caused four correct
+  tests to be rewritten. An answer that does not say which copy it looked at can
+  reproduce that exact error.
+
+  SCOPE. Reporting only. Nothing here changes what the guard permits or refuses.

@@ -1,0 +1,281 @@
+id: INF-400d-4
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "A test file cannot be changed until that test root's own README has been read"
+component: infrastructure
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a repository whose working tree holds a README at the root of `unit_tests/`
+    and a README at the root of `tests/`, and no README anywhere beneath either root,
+  And a session in which neither of those two READMEs has been read,
+  When the read-guard process is handed, on standard input, the tool payload for an
+    edit that replaces a 400-character region of
+    `unit_tests/commit_guardian/test_check_ac_schema.py` with 900 characters,
+  Then the process terminates with the status that refuses the tool call, and the
+    text it writes to its error stream names `unit_tests/README.md` as the file to
+    read and names the file the agent was about to change,
+  And the same payload aimed at `tests/ac_store/test_scan_ac_store.py` terminates
+    with the refusing status and names `tests/README.md`, not `unit_tests/README.md`,
+  And once `unit_tests/README.md` has been read in that session, the first payload
+    terminates with the status that permits the tool call, while the payload aimed at
+    `tests/` still terminates with the refusing status — reading one root's README
+    never unlocks the other,
+  And once `tests/README.md` has also been read, both payloads terminate with the
+    permitting status,
+  And a payload identical in every respect except that it aims at `scripts/build.py`
+    terminates with the permitting status, both before and after either README has
+    been read.
+depends_on:
+  - INF-400d
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The guard being extended. It is the canonical source; the copy the harness
+      actually runs is reached through `.claude/hooks/`, which in this workspace is a
+      symlink into `.leafcutter/hooks/`. Read `GATED_PREFIXES`, the trivial-edit
+      early return, `_in_skip_list`, `_find_nearest_readme`, the per-session marker
+      cache with its 24-hour fallback scan, and the bare fail-open `except` at the
+      bottom of `main()` before touching anything.
+  - path: templates/hooks/readme_marker_recorder.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The companion recorder. It fires on Read, keys the marker on the README's
+      sha256, and declines to record a partial read of a file over 800 lines. The
+      rewritten `unit_tests/README.md` is close to that threshold, so the recorder's
+      coverage rule is part of this AC's behaviour, not a detail beside it.
+  - path: unit_tests/README.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      The content being made load-bearing — the falsifiability guide. On origin/main
+      at authoring time this was still a one-line stub; the rewritten version is what
+      the gate exists to deliver.
+  - path: tests/README.md
+    relationship: relates-to
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      KI-TQ-010 and its 2026-08-31 siblings are why the guide exists. A guide nobody
+      is obliged to read is advice competing with habit.
+  - path: docs/architecture/agent_knowledge_plane.md
+    relationship: describes
+    status: exists
+  - path: .claude/settings.json
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      The PreToolUse `Edit|Write` binding. It resolves the hook by walking up from
+      `$PWD` to the first `.claude/hooks` directory and runs the copy it finds
+      there, with a 10-second timeout. The reachability descriptor below invokes
+      the guard through this exact command string rather than by calling the
+      script directly, because a guard whose constant is correct and whose binding
+      is absent is the commonest form of this failure in this repository.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      The set-cover taxonomy the `angle` values in `test_spec` come from. The
+      `deployed` angle is mandatory for anything that ships through `build.py`,
+      which this hook does.
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "The guard must remain fail-open: any unexpected exception, and any condition
+     the guard cannot evaluate, must exit 0. No change made for this AC may cause a
+     PreToolUse hook to refuse a tool call because the guard itself failed."
+  - "`templates/hooks/readme_read_guard.py` is the only copy to edit. The harness
+     runs the copy reached through `.claude/hooks/`, which in this workspace is a
+     symlink into `.leafcutter/hooks/`. `build.py`'s `build_hooks` phase deploys
+     every `templates/hooks/*.py` by wildcard glob, so an edit to this existing hook
+     needs no deploy-manifest entry — but it does need a build before the deployed
+     copy changes."
+  - "Any behavioural result taken from the deployed copy is uninterpretable unless
+     the deployed and canonical copies are first shown to be byte-identical. A
+     mutation applied to `templates/` while the test exercises the deployed copy
+     fails in the GREEN direction and is indistinguishable from a dead test
+     (KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy)."
+  - "The guard runs on every Edit and Write tool call. Its per-call wall time must
+     stay in the tens of milliseconds and must never approach the 10-second timeout
+     declared for it in the PreToolUse binding; adding two gated prefixes must not
+     introduce a directory walk proportional to the size of the test roots."
+  - "The refusal message must be actionable without further lookup: it must name the
+     repo-relative path of the file being changed and the repo-relative path of the
+     README that must be read."
+  - "INF-400d now holds 5 of its 5 permitted L2 children (`_MAX_L2_PER_L1 = 5` in
+     `check_ac_limits.py`) and carries no `child_limit_override`. Any further L2 under
+     this L1 requires a tree split first, not a sixth child."
+test_spec:
+  - name: test_substantive_edit_under_unit_tests_exits_2_and_names_root_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Guard run as a process with a 400->900 char edit payload for
+      unit_tests/commit_guardian/test_check_ac_schema.py and no marker recorded
+      exits 2; stderr names unit_tests/README.md and the file being changed.
+  - name: test_substantive_edit_under_tests_names_its_own_root_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The same payload aimed at tests/ac_store/test_scan_ac_store.py exits 2 and
+      stderr names tests/README.md, not unit_tests/README.md.
+  - name: test_reading_one_root_readme_does_not_unlock_the_other
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With only unit_tests/README.md marked read, the unit_tests payload exits 0
+      while the tests/ payload still exits 2 in the same session.
+  - name: test_both_roots_permitted_after_both_readmes_read
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With both root READMEs marked read, both payloads exit 0.
+  - name: test_ungated_scripts_path_permitted_before_and_after
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      An identical 400->900 payload aimed at scripts/build.py exits 0 both before
+      and after either README has been read.
+  - name: test_ungated_clause_red_when_gated_prefixes_replaced_with_empty_string
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      NAMED MUTATION (parent, last clause). Replace the two new GATED_PREFIXES
+      entries with a single empty string in the copy under test; every relative
+      path then starts with it. The scripts/build.py payload must exit 2 and
+      test_ungated_scripts_path_permitted_before_and_after must go RED, then go
+      green again on revert. A clause still green under the injection is reading
+      the constant, not running the guard.
+  - name: test_guard_reached_through_settings_json_pretooluse_command
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: reachability
+    surface_invoked: ".claude/settings.json PreToolUse Edit|Write -> .claude/hooks/readme_read_guard.py"
+    description: >-
+      Extract the PreToolUse Edit|Write command string from .claude/settings.json,
+      run it with the blocking payload on stdin from inside a fixture working copy,
+      and assert exit 2. Proves the binding the harness uses reaches the guard, not
+      merely that the script blocks when called directly.
+  - name: test_marker_written_by_real_recorder_unblocks_the_guard
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: seam
+    description: >-
+      Run readme_marker_recorder.py as a process with a real Read payload for the
+      root README, then run readme_read_guard.py with the blocking edit payload in
+      the same session; exit flips 2 -> 0. Proves producer and consumer agree on
+      the marker file location and the {abs_path: sha256} key, rather than each
+      being tested against a hand-written cache.
+  - name: test_deployed_hook_copy_blocks_and_matches_canonical_bytes
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: deployed
+    description: >-
+      Resolve .claude/hooks/readme_read_guard.py through the symlink, assert it is
+      byte-identical to templates/hooks/readme_read_guard.py, and then run THAT
+      copy as a process against the blocking payload asserting exit 2. A divergence
+      between the copies fails the test rather than being silently tolerated.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    `unit_tests/` and `tests/` present in GATED_PREFIXES in
+    templates/hooks/readme_read_guard.py, plus a decision path in which the payload
+    {"tool_input": {"file_path": "<abs path under either root>", "old_string":
+    "<>=200 chars>", "new_string": "<len delta >=100>"}} on stdin to
+    `python <guard>` exits 2 and writes the repo-relative path of the required
+    README to stderr, when no marker for that README's current sha256 is present in
+    <repo>/.claude/.cache/readme_markers/. Consumed by INF-400d-4-i .. -vi, each of
+    which varies exactly one factor of this path, and observed (never changed) by
+    INF-400d-5.
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by:
+  - INF-400d-4-i
+  - INF-400d-4-ii
+  - INF-400d-4-iii
+  - INF-400d-4-iv
+  - INF-400d-4-v
+  - INF-400d-4-vi
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  WHY HERE. INF-400d is the L1 for domain context files, and its own criteria say
+  that when an agent works in a domain "it reads these files and immediately knows
+  the local conventions, the common patterns, and the pitfalls to avoid."
+  `unit_tests/README.md` is exactly such a file, and today that sentence is a hope.
+  This AC and INF-400d-5 are what make it true for the two test roots. INF-400d had
+  three children (d-1, d-2, d-3) against the cap of five in `check_ac_limits.py`
+  (`_MAX_L2_PER_L1 = 5`) and carries no `child_limit_override`, so the two slots
+  taken here are the last two. Anything further under this L1 needs a split first.
+
+  THE CLAUSES ARE ABOUT THE PROCESS, NOT THE CONSTANT. Every Then clause is phrased
+  as the outcome of running the guard against a tool payload, because an assertion
+  that the string `unit_tests/` appears in `GATED_PREFIXES` passes on a guard that
+  is never invoked, one whose wiring does not match, and one whose path resolution
+  disagrees with the constant. That third case is not hypothetical here. Measured on
+  2026-09-01 in this worktree: `.claude/hooks` is a symlink to `../.leafcutter/hooks`,
+  the guard calls `Path(...).resolve()` before comparing, the relative path therefore
+  reads `.leafcutter/hooks/...`, and `_is_gated` returns False. All three `.claude/`
+  prefixes have been inert in this layout while the constant listing them was
+  correct and greppable the whole time. The two test roots are ordinary directories,
+  so they will not inherit that fault — which is precisely why nobody would notice
+  it here either, and why INF-400d-5 exists.
+
+  MEASURED BASELINE (2026-09-01, this worktree, guard copied to a temp repo with the
+  two roots added to `GATED_PREFIXES`, one payload per line, exit status shown):
+    substantive edit under unit_tests/, no marker ...... 2
+    substantive edit under tests/, no marker ........... 2
+    same, after unit_tests/README.md read .............. 0 (unit_tests), 2 (tests)
+    after the README's text is changed ................. 2
+    edit under scripts/ ................................ 0
+  The block/allow behaviour is real once the prefixes are present; the four L3
+  children below cover the places where it is not.
+
+  NAMED MUTATION FOR THE LAST CLAUSE (the only clause here that asserts an absence,
+  and it is green on arrival because nothing under `scripts/` is gated today).
+  Replace the two new entries in `GATED_PREFIXES` with a single empty string. Every
+  relative path starts with the empty string, so `_is_gated` becomes universally
+  true and the `scripts/build.py` payload must return the refusing status. If the
+  clause stays green under that injection, it is asserting nothing and the test is
+  reading the constant rather than running the guard.
+
+  ONE THING THIS AC DOES NOT DO. It does not make the guard fail closed. A
+  PreToolUse hook that errors and refuses would block every edit everywhere,
+  including the edit that fixes it. The fail-open behaviour stays; INF-400d-5 is how
+  an operator finds out the gate is live rather than quietly absent.

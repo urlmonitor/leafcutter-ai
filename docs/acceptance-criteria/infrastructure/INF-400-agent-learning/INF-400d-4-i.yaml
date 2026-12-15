@@ -1,0 +1,171 @@
+id: INF-400d-4-i
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "A one-line correction to a test still goes through; the carve-out that allows it is the existing one"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a session in which no README has been read,
+  When the read-guard process is handed the payload for an edit to
+    `unit_tests/ac_store/test_done_proof.py` that replaces a 50-character region with
+    an 80-character one,
+  Then the process terminates with the status that permits the tool call,
+  And when the same file receives an edit replacing a 400-character region with a
+    900-character one, the process terminates with the status that refuses it,
+  And the boundary between the two outcomes is the one already applied to the
+    directories gated before this change — the size thresholds are not re-tuned for
+    the test roots, and no second threshold is introduced that applies only to them.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The early return governing this behaviour sits above the README lookup and
+      below the gated check, so it decides the outcome before any marker is
+      consulted. It reads the payload's replaced-region length and the size of the
+      change; both thresholds already exist and neither is being changed here.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      The carve-out is where the gate's silence is legitimate. Everything the
+      register records about a check that cannot fire applies to a carve-out that
+      quietly widens, so the first clause needs a negative control rather than a
+      green.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `boundary` angle used throughout this AC's test_spec — the AC is
+      entirely about a size limit and its empty/one/many/limit shape.
+assigned_agent: python-coder
+estimated_complexity: XS
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "No new threshold constant may be introduced. The carve-out must continue to be
+     governed by the single pair of thresholds already applied to every gated
+     directory; a second branch that happens to carry the same numbers is a
+     violation, because it can drift."
+  - "The exemption must remain data-driven — derived from the payload's measured
+     sizes — never from the path being under a test root or any other named
+     directory."
+  - "The guard must remain fail-open; nothing in this AC may cause a refusal
+     originating from the guard's own failure."
+  - "Behavioural results taken from the deployed copy are only interpretable after
+     the deployed and canonical copies are shown to be byte-identical
+     (KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy)."
+test_spec:
+  - name: test_small_edit_under_unit_tests_permitted_without_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      Guard run as a process with a 50->80 char edit payload for
+      unit_tests/ac_store/test_done_proof.py and no marker recorded exits 0.
+  - name: test_substantive_edit_same_file_refused
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      The same file with a 400->900 char payload and no marker recorded exits 2.
+  - name: test_small_edit_clause_red_when_trivial_carveout_removed
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: >-
+      NAMED MUTATION (first clause). Delete the trivial-edit early return from the
+      copy under test, or set its replaced-region threshold to 0 so the condition
+      can never hold. The 50->80 payload must exit 2 and
+      test_small_edit_under_unit_tests_permitted_without_readme must go RED, then
+      go green again on revert. A clause still green under the injection is
+      observing that nothing is gated, not that the carve-out fires.
+  - name: test_same_size_boundary_applies_to_test_roots_and_preexisting_gated_dirs
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      Run the identical payload pair (50->80 and 400->900) against a file under
+      alembic/versions/ and a file under unit_tests/ in the same fixture repo and
+      assert the two exit-status sequences are equal. This is the executable form
+      of "the thresholds are not re-tuned for the test roots".
+  - name: test_parity_clause_red_when_test_root_specific_threshold_added
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: >-
+      NAMED MUTATION (third clause). Add a branch applying a lower replaced-region
+      threshold when the path is under a test root, low enough to change the 50->80
+      outcome. test_same_size_boundary_applies_to_test_roots_and_preexisting_gated_dirs
+      must go RED, and green again on revert. Without this, "the same thresholds"
+      is a statement about source text satisfiable by copying the numbers into a
+      second branch.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` present in GATED_PREFIXES, so that a 400->900 char edit payload
+    for a file beneath it exits 2 when the root README is unread. This AC varies
+    only the payload's size and asserts the pre-existing trivial-edit carve-out
+    still decides the outcome above the README lookup.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE DECISION, STATED RATHER THAN INHERITED. The existing carve-out applies to the
+  test roots unchanged, and that is a choice with a reason: a gate whose toll is
+  collected on a typo fix gets routed around, and the route already exists as an
+  environment variable any agent can set. Most edits to a test file that are not
+  worth reading a guide for are small. Most edits that change what a test asserts
+  are not. The carve-out is a poor proxy for that distinction but it is a cheap one,
+  and it fails in the safe direction for the case this whole change exists to catch:
+  rewriting a test's assertions is never a 50-to-80-character edit.
+
+  Accepting the carve-out has a consequence worth naming rather than discovering: an
+  agent can weaken a test in several small steps and never be asked to read
+  anything. Nothing here prevents that. It is left open deliberately, because
+  closing it means gating every keystroke.
+
+  MEASURED ON ARRIVAL. Both halves of this clause return the permitting status today
+  — the first because the carve-out fires, the second because nothing under
+  `unit_tests/` is gated at all. The second half turns red the moment INF-400d-4
+  lands; the first half is green before and after, which is exactly why it needs the
+  injection below.
+
+  NAMED MUTATION FOR THE FIRST CLAUSE (asserts an absence — that a small edit is not
+  blocked — and is green on arrival). Delete the trivial-edit early return from the
+  guard, or set its replaced-region threshold to 0 so the condition can never hold.
+  The 50-to-80-character payload must then return the refusing status. A clause that
+  stays green under that deletion is not observing the carve-out at all; it is
+  observing that nothing is gated yet, and it will keep passing after the carve-out
+  is accidentally removed.
+
+  NAMED MUTATION FOR THE THIRD CLAUSE (asserts that no test-root-specific threshold
+  exists). Add a branch that applies a different replaced-region threshold when the
+  path is under a test root, and set it low enough to change the first clause's
+  outcome. The clause must go red. Without this, "the same thresholds" is a
+  statement about the source text that a reader can satisfy by copying the numbers
+  into a second branch.
