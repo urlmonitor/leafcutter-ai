@@ -1,0 +1,537 @@
+id: GE-126a-1-ic
+title: "A dry run over unstaged paths gives the commit's verdict for every whole-set check, the self_derived ones included"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And those paths hold content that a whole-set check refuses when exactly those paths are
+    staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then for every whole-set check that applies to those paths, the verdict the dry run gives
+    equals the verdict the same check gives when exactly those paths are staged and
+    committed,
+  And a commit-time run that names no paths still judges exactly the staged set, so the
+    verdict of an ordinary commit is unchanged by this work.
+
+  Scope note: a whole-set check is a registered check whose verdict depends on the change set
+  as a whole (a relation between paths committed together, paths outside its own trigger
+  filter, or deletions), the self_derived checks included, as recorded on its hook manifest
+  entry. This is a slice of GE-126a-1-i's per-check parity clause; the family-wide form is held
+  by GE-126a-1-id.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A test that searches check sources for argument handling does not cover
+  this (CLAUDE.md, "Gate / Workflow ACs — Verify Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+  - GE-126a-1-ia
+doc_links:
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[]: every whole-set entry flips to pass_filenames: true with require_serial: true, whole-set group membership, and a trigger filter wide enough to hand every path its rule reads."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+    relevance: "Decisions 4, 5 and 8: the self_derived checks take their change set from get_authored_change(); with no handed paths that change set is git diff --cached byte for byte, and handed paths never widen a merge commit beyond the authored change."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Edit templates/ only; parity is asserted against the deployed layout and the generated .pre-commit-config.yaml."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: templates/scripts/commit_guardian/_authored_change.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_contract_shrinking.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_structural_change.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_adr_coverage.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_commit_scope.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_folder_density.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_doc_frontmatter.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_adr_collision.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_identifier_uniqueness.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_pattern_refs.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_build_epic_gate_verdicts.py
+    state: existing
+  - path: templates/scripts/commit_guardian/transform_doc_index.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_duplicate_code.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_presence_only_assertions.py
+    state: existing
+it_requirements:
+  - >-
+    WHOLE-SET RULE (decision on cross-file checks, carried from GE-126a-1-i). A check whose verdict
+    depends on the change set as a whole falls in this group: a relation between paths committed
+    together (two ADRs claiming one number, duplicate identifiers, clones between staged files),
+    paths outside its own trigger filter (pre-done scope reconciliation of files_touched against
+    everything committed, commit scope, structural change, diff coverage, ADR coverage, folder
+    density), or deletions (contract shrinking, the AC pattern-reference deletion rule, the docs
+    index trigger). The self_derived checks also belong here, because each judges the authored change
+    as a whole. Such a check judges the union of the paths it is handed and the staged set, through
+    GE-126a-1-ia's shared resolver. Its entry carries pass_filenames: true, require_serial: true,
+    whole-set group membership and a trigger filter wide enough that every path its rule reads is
+    handed to it.
+  - >-
+    THIS RECORD'S MEMBERS (confirmed classification, IT PO 2026-11-17, from reading each script):
+    check-structural-change, check-adr-coverage, check-commit-scope, check-predone-scope,
+    check-folder-density, check-decision-number-uniqueness, check-identifier-uniqueness,
+    check-ac-pattern-refs, transform-doc-index, check-diff-coverage, check-duplicate-code,
+    check-build-epic-gate-verdicts, and the checks that use the shared authored-change source:
+    check-contract-shrinking, check-doc-frontmatter and check-presence-only-assertions.
+    check-presence-only-assertions moved in from GE-126a-1-ib3 (main-loop decision 2026-11-17): a check
+    that uses the shared authored-change source is whole-set. check-build-epic-gate-verdicts is
+    recorded self_derived but reads git diff --cached itself; it stays a whole-set member and takes its
+    staged set through the shared resolver like the other handed whole-set checks.
+    The list is a build-planning scope only; group membership stays data on each manifest entry. Five
+    checks the planning classification put here were moved to the per-file group by the user's
+    decision (GE-126a-1-ib2): check-ac-tree-limits, check-ac-parent-covered-by, check-ac-circular-deps,
+    check-done-proof and check-ticket-ac-limits. check-duplicate-code moved in from the per-file group
+    (jscpd is run over the staged files together, so a clone between two of them is a relation between
+    paths committed together). check-diff-coverage and check-duplicate-code are enabled false and are
+    reported as not run by pre-commit run from their enabled value, never as parity.
+  - >-
+    THE AUTHORED-CHANGE MEMO IS KEYED BY cwd ONLY. _authored_change.get_authored_change() memoises one
+    result per resolved cwd per process (_CACHE). Once handed paths extend the authored change outside a
+    merge, a handed-path result must never be served to a no-paths call in the same process, nor one
+    handed set's result to a different handed set: the memo key (or the point where handed paths are
+    applied) must cover the handed paths.
+  - >-
+    THE PRE-DONE SCOPE FILTER IS TOO NARROW. check-predone-scope (hooks/check_files_touched_reconciliation.py)
+    compares the branch diff plus the staged source files against the files_touched of the done tickets
+    staged together, but its manifest filter selects tickets only (^tickets/.*\.md$). Once it is handed
+    paths, its filter must hand it every source path its rule reads, or a dry run naming a source file
+    never reaches it and the verdict differs from the commit's.
+  - >-
+    CONTENT SOURCE (user decision 2026-11-17). A handed path is judged on its working-copy content,
+    never on its index blob or its HEAD blob; with no handed paths the staged content is judged as
+    before.
+  - >-
+    check-diff-coverage HAS NO STAGED-SET READ TO CONVERT. It delegates to diff-cover against the compare
+    branch, which already reads the branch diff together with the working copy, and it ignores argv. It
+    is not in declared_files. Its entry still carries the whole-set group and require_serial so the
+    manifest is truthful, and the record states, not hides, that its commit-time verdict already sees
+    unstaged changes.
+  - >-
+    TWO WRONG change_set_source RECORDS, BOTH MEMBERS OF THIS RECORD (corrected by GE-120e-2-ii, not
+    here): check-build-epic-gate-verdicts is recorded self_derived but reads git diff --cached itself and
+    does not consume get_authored_change(); check-presence-only-assertions is recorded
+    handed_by_commit_path but uses the shared authored-change source. This record converts both under
+    the whole-set rule, leaves their change_set_source values for GE-120e-2-ii to correct, and must not
+    change the merge scoping of either: check-presence-only-assertions keeps scanning the merge-scoped
+    authored change from get_authored_change() during a merge, and check-build-epic-gate-verdicts keeps
+    judging the staged code it judges today.
+  - >-
+    WHY THE WHOLE-SET RULE GIVES THE COMMIT'S VERDICT DESPITE pre-commit BATCHING. pre-commit splits a
+    handed list into several invocations. Without require_serial it makes parallel chunks, at least one
+    per worker once there are more than four files per worker. With require_serial it still splits at
+    its per-invocation command-line length cap (about 128 KiB on POSIX, less on Windows). At commit
+    time every handed path is also staged, so "handed plus staged" is the whole staged set in every
+    invocation, and the commit verdict is unchanged however pre-commit batches. In a dry run with
+    nothing staged, require_serial gives one invocation holding the whole named list below the cap, so
+    the verdict equals the commit's. Above the cap a dry run cannot see the whole set through argv.
+    Measure that limit and hand it on in the delivers_to contract; it must never be reported as parity.
+  - >-
+    NO-PATHS CLAUSE IS ADR-038 DECISION 5's REGRESSION BUDGET. With no handed paths, every converted
+    check judges exactly the staged set, byte for byte as before. The checks that use the shared
+    authored-change source (check-contract-shrinking, check-doc-frontmatter and
+    check-presence-only-assertions) keep taking their change set from
+    _authored_change.get_authored_change(). Handed paths extend it outside a
+    merge and must never widen a merge commit beyond the authored change (ADR-038 decisions 4 and 8).
+  - >-
+    DELETIONS: MEASURE BEFORE CLAIMING. pre-commit drops a named path that does not exist on disk, and
+    nobody has measured how a dry run can name a deletion. Measure it and record the result in the
+    delivers_to contract. A deletion-judging check is held to dry-run parity only for what that
+    measurement shows can be named.
+  - >-
+    A DRY RUN CHANGES NOTHING IT WAS NOT HANDED (user decision 2026-11-17 on transform hooks). A check
+    run with handed paths leaves the git index exactly as it found it (no git add, no stash) and touches
+    no path it was not handed. transform-doc-index, the transform hook of this group, today regenerates
+    docs/INDEX.md from the docs tree and git-adds it whenever a docs page is staged. In a dry run it may
+    rewrite a handed file but must stage nothing and must not write docs/INDEX.md unless that path was
+    handed; its commit-time regeneration and re-staging is unchanged.
+  - >-
+    ONE SOURCE FOR THE GENERATED CONFIG. require_serial and every widened filter live on the manifest
+    entry; run build.py and confirm that both deployed manifest copies and the generated config carry
+    them and that check-hook-parity passes. argv must reach each script unchanged through run_hook.py.
+  - >-
+    REGRESSION GUARDS STAY GREEN UNCHANGED: GE-120e-2-i (unit_tests/portability/test_ge_120e_2_i.py),
+    GE-120e-3 (the self_derived differential pair), and GE-126a-1 / GE-126a-2-i.
+  - >-
+    LATENCY. require_serial removes pre-commit's parallelism for these entries. Commit-time wall clock
+    for the full hook run on a commit of 500 staged paths must not grow by more than 10% against main.
+    Measure it and report the figure in the ticket.
+  - >-
+    Any module a check newly imports is added to the build deploy manifest in the same change and is
+    exercised from a consumer layout (CLAUDE.md, "New Hook / Gate Dependencies"). Error handling
+    follows the four CLAUDE.md rules; if the staged set cannot be listed, the result is a
+    could-not-check outcome, never an empty set that prints Passed.
+test_intent:
+  - clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    needs_test: true
+    reason: A cross-file check that sees only part of the set, or only the empty staged set, gives a different verdict from the commit, and only a genuine cross-file violation shows it.
+  - clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    needs_test: true
+    reason: The union rule or a change to the authored-change source could widen or narrow what an ordinary commit is judged on, merges included.
+test_spec:
+  - name: test_ge126a1_ic_every_whole_set_check_dry_run_verdict_equals_commit_verdict
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every deployed hooks_manifest entry whose recorded group is whole-set and whose stages include pre-commit, a
+      scratch repo holds that check's genuine cross-file violation as unstaged changes (structural change without the
+      components registry, a done ticket naming an undeclared source file, a deleted test beside a production edit, a
+      sixteenth non-markdown file in one directory, two ADRs claiming one number). Arm one is pre-commit run --files over
+      exactly those paths, arm two stages them and runs the pre-commit stage; per hook id the status and whether it refused
+      are equal.
+    proves_clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a whole-set check that sees only the handed paths and not the staged set, so a violation that needs both halves of the set passes
+      - a whole-set check that sees only the empty staged set during a dry run and prints Passed
+      - an entry whose files filter hands only the paths matching its old trigger, while the script's rule reads paths outside it (the pre-done scope check with its tickets-only filter)
+      - a whole-set entry left without require_serial, so pre-commit splits the named list into parallel chunks and each chunk gives a different verdict
+      - a whole-set check judged per-file because the group was guessed from the manifest instead of read from the script
+  - name: test_ge126a1_ic_handed_plus_staged_union_gives_the_commit_verdict_under_any_split
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For a cross-file violation spanning paths a and b, three arms agree per check: both unstaged and handed, a staged and b
+      handed, and both staged and committed; the refusal names the same paths in each.
+    proves_clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - the union rule is replaced by handed-only, so the split arm gives Passed
+      - the union rule is replaced by staged-only, so the all-unstaged arm gives Passed
+      - a path that is both handed and staged is counted twice and trips a count-based limit such as folder density
+  - name: test_ge126a1_ic_no_paths_run_judges_exactly_the_staged_set_for_every_whole_set_check
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every whole-set member run through its manifest entry with no argv, a staged violation is refused with the recorded
+      refusal token and a staged-clean set beside an unstaged violation is passed; pre-commit run with nothing named gives the
+      same verdicts as the direct run.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a converted whole-set check that reads the working copy when handed nothing
+      - a converted whole-set check that treats an empty argv as nothing to inspect and passes while a violation is staged
+  - name: test_ge126a1_ic_self_derived_checks_keep_the_authored_change_in_a_real_merge
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      In a real two-parent merge in the scratch repo, the deployed check-contract-shrinking, check-doc-frontmatter and
+      check-presence-only-assertions with no argv still judge only the authored change (a carried-in test deletion, a
+      carried-in frontmatter fault and a carried-in presence-only assertion raise no objection, an authored one does),
+      exactly as before this work; the three are the checks that consume the shared authored-change source, and the test
+      reads that set from the deployed manifest's records when it runs, never from a list in the test.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/_authored_change.py
+    must_catch:
+      - the self_derived checks stop calling get_authored_change and judge the raw staged diff, so carried-in work is flagged during a merge
+      - check-presence-only-assertions is converted by widening its scan diff to the raw git diff --cached during a merge, so a carried-in presence-only assertion is flagged
+      - the memoised authored change ignores the handed paths, or a handed-path run poisons the cache for the no-paths run in the same process
+  - name: test_ge126a1_ic_handed_paths_never_widen_a_merge_commit_beyond_the_authored_change
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      During a merge, pre-commit hands every staged path including carried-in ones to a self_derived whole-set entry; the
+      check still raises no objection to the carried-in test deletion and still refuses the authored one. The same two
+      arms run for check-presence-only-assertions (a carried-in presence-only assertion line raises no objection, an
+      authored one is refused) and, for check-build-epic-gate-verdicts, the check keeps judging the staged code it judges
+      today under a merge, since its merge handling must not change.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+    must_catch:
+      - handed paths are unioned into the authored change during a merge, so carried-in deletions are judged
+      - check-presence-only-assertions unions the handed paths into its merge-scoped diff, so a carried-in presence-only assertion is judged
+      - a derivation failure widens to the handed paths instead of reporting could-not-check
+  - name: test_ge126a1_ic_deletion_naming_by_a_dry_run_is_measured_not_assumed
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: >-
+      A throwaway system hook echoing its argv is run by pre-commit run --files over a tracked file deleted in the working
+      copy; the test records whether the deleted path is handed or dropped, and then asserts check-contract-shrinking's
+      dry-run verdict equals the commit's only in the handed case and states outside-parity in the dropped case.
+    proves_clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  - name: test_ge126a1_ic_whole_set_entries_run_in_one_serial_invocation
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: >-
+      Every whole-set entry carries require_serial true in the generated config, and a dry run naming dozens of paths below
+      the command-line length cap gives the same verdict as the commit; a dry run above the cap is reported as outside parity
+      and never as parity.
+    proves_clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+  - name: test_ge126a1_ic_whole_set_check_refuses_through_a_real_git_commit
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: >-
+      With pre-commit installed in the scratch repo, a real git commit that stages a new top-level package without
+      docs/components.json is refused by check-structural-change through the installed hook shim, and the dry run over the
+      same unstaged paths reports the same check Failed.
+    proves_clause: for every whole-set check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/check_structural_change.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/_authored_change.py
+  - templates/scripts/commit_guardian/check_contract_shrinking.py
+  - templates/scripts/commit_guardian/check_structural_change.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - unit_tests/portability/_deployed_check_harness.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py
+file_findings:
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reading the scripts behind its 82 entries gives 13 whole-set (check-structural-change, check-adr-coverage, check-commit-scope, check-predone-scope, check-folder-density, check-decision-number-uniqueness, check-identifier-uniqueness, check-ac-pattern-refs for its deletion rule, transform-doc-index and check-diff-coverage from manifest text only, plus the three self_derived check-contract-shrinking, check-doc-frontmatter and check-build-epic-gate-verdicts) and 9 that read no change set (ensure-precommit-config, check-build-drift, check-output-drift, check-hook-parity, check-hook-trigger-reachability, check-negative-control-liveness, check-file-size-rule-parity, check-product-truth-validate and check-product-truth-generate, of which only check-hook-parity was opened and the other eight are classified from manifest text only), and 5 entries run at stages other than pre-commit and are out of reach of pre-commit run.
+    decision: null
+  - file: templates/scripts/commit_guardian/_authored_change.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the one shared source the three self_derived checks consume and it takes no handed paths, derives from git diff --cached with merge, revert and cherry-pick scoping, and memoises one result per cwd, so adding handed paths needs a cache key or an application point outside the memo.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_contract_shrinking.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads the staged diff through get_authored_change (with a HOOK_TEST_DIFF seam) and blocks only when a test weakening and a production change are present together, so its verdict depends on the set as a whole and on deletions.
+    decision: null
+  - file: templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It computes the branch diff plus the staged source files and compares them with the files_touched of the done tickets staged together, so it is whole-set and its manifest filter (tickets only) is narrower than the source paths its rule reads.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_structural_change.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It judges the change as a whole from several index reads (git diff --cached --name-status, --name-only, --numstat, a diff of docker-compose files and a diff per path, plus git show HEAD:<path>) and tests each return code, so for handed paths every one of those reads must see the handed paths unioned with the staged set and their working-copy content, and a failed read must give could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_adr_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It reads the staged names and then separate index diffs of pyproject.toml, of each staged file and of docs/components.json, so a path outside its own trigger is read from the index and a handed unstaged path would show an empty diff, which means the change must derive those diffs from the working copy against HEAD for handed paths and keep the staged diffs for no-paths runs."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_commit_scope.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists the change through a _run helper over git diff --cached --name-only and then scans the staged ticket markdown files for their declared scope, so its verdict compares the ticket with everything committed and the change must give it the handed paths unioned with the staged set and a could-not-check outcome when git cannot list them."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_folder_density.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It counts countable files per folder BEFORE from git ls-tree -r HEAD and AFTER from git ls-files (the index), and a handed unstaged new path is not in the index, so the change must add each handed path to AFTER exactly once (a path both handed and staged must not count twice), and its listings already log and re-raise on a git failure, which must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_doc_frontmatter.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It takes its change set from the shared get_authored_change() (merge-scoped) and falls back to git diff --cached --name-status only when that import is unavailable, so handed paths must extend the authored change outside a merge only, never widen a merge commit beyond the authored change, and a derivation failure must give could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_adr_collision.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists added and renamed ADRs from git diff --cached --name-only --diff-filter=AR through a _git helper returning the return code, stdout and stderr, and compares their numbers with each other and with origin/main, so the relation between two ADRs claiming one number needs the handed paths unioned with the staged set and a failed listing must give could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_identifier_uniqueness.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _get_staged_paths() returns the change set from git diff --cached --name-only, or None when git cannot list it, and run_uniqueness_pass judges identifiers across the collection, so the change must feed it the handed paths unioned with the staged set through the resolver and keep None as could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_pattern_refs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It reads staged AC records from git diff --cached --diff-filter=AM and deleted ones from git diff --cached --diff-filter=D (with HOOK_TEST_FILES and HOOK_DELETED_FILES seams), recovering a deleted record's id from HEAD, so a handed path can only be judged as a deletion when the measured dry-run behaviour of a deleted path shows it can be named, and that measurement bounds its parity."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_build_epic_gate_verdicts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It reads the change itself from git diff --cached --name-status -z --no-renames (reporting a failure) and each staged blob with git show :<path>, so for a handed path it must read the working copy instead, with no handed paths it keeps judging the staged code it judges today, and the converted check leaves its change_set_source value for GE-120e-2-ii to correct."
+    decision: null
+  - file: templates/scripts/commit_guardian/transform_doc_index.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged docs pages from git diff --cached --name-only --diff-filter=ACDMR as a trigger, regenerates docs/INDEX.md from the whole docs tree and runs git add on it in _restage_index, so in a dry run it must rewrite only a handed file, stage nothing and write docs/INDEX.md only when that path was handed, with its commit-time regeneration and re-staging unchanged."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_duplicate_code.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its get_staged_source_files lists staged files from git diff --cached --diff-filter=ACM, copies them to a temporary directory and runs jscpd over them together, so its verdict is a relation between paths committed together and must see the handed paths unioned with the staged set, and the entry is enabled false so a test reports it as not run rather than as parity."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_presence_only_assertions.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It scans a diff text from _get_scan_diff(), which is the merge-scoped get_authored_change() diff during a merge (a derivation failure gives None, never the unscoped diff) and otherwise git diff --cached, which exits 1 on failure and honours HOOK_TEST_DIFF, so handed paths must extend that diff outside a merge with the working-copy change against HEAD and must never widen a merge beyond the authored change."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/_authored_change.py
+  - templates/scripts/commit_guardian/check_ac_limits.py
+  - templates/scripts/commit_guardian/hooks/check_ac_limits.py
+  - templates/scripts/commit_guardian/check_contract_shrinking.py
+  - templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+  - templates/scripts/commit_guardian/check_structural_change.py
+  - templates/scripts/commit_guardian/check_adr_coverage.py
+  - templates/scripts/commit_guardian/check_commit_scope.py
+  - templates/scripts/commit_guardian/check_folder_density.py
+  - templates/scripts/commit_guardian/check_doc_frontmatter.py
+  - templates/scripts/commit_guardian/check_adr_collision.py
+  - templates/scripts/commit_guardian/check_identifier_uniqueness.py
+  - templates/scripts/commit_guardian/check_ac_pattern_refs.py
+  - templates/scripts/commit_guardian/check_build_epic_gate_verdicts.py
+  - templates/scripts/commit_guardian/check_hook_parity.py
+  - templates/scripts/commit_guardian/transform_doc_index.py
+  - templates/scripts/commit_guardian/check_duplicate_code.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py
+
+delivers_to:
+  agent: python-coder
+  contract: >-
+    For GE-126a-1-id and GE-120e-2-ii. hooks_manifest.hooks[] in
+    templates/scripts/commit_guardian/commit_guardian.json with every whole-set entry (the self_derived
+    ones included) at pass_filenames: true, require_serial: true, group membership whole-set, and a
+    trigger filter wide enough to hand every path its rule reads; each such check judging the handed
+    paths plus the staged set through templates/scripts/commit_guardian/_change_set_input.py, the ones
+    that use the shared authored-change source (check-contract-shrinking, check-doc-frontmatter and
+    check-presence-only-assertions) still via get_authored_change() with their merge scoping unchanged.
+    check-build-epic-gate-verdicts and check-presence-only-assertions converted with their
+    change_set_source values untouched, for GE-120e-2-ii to correct. Every check that reads no change set left at
+    pass_filenames: false with its change_set_source untouched. Recorded in this record's ticket: the
+    measured way (if any) a dry run can name a deletion, the measured per-invocation length cap above
+    which a whole-set dry run cannot see the whole set, and the commit-time latency figure.
+    transform-doc-index: in a dry run it may rewrite the handed working-copy file, stages nothing, and
+    writes no path it was not handed (docs/INDEX.md included).
+expects_from:
+  ac_id: GE-126a-1-ia
+  contract: >-
+    templates/scripts/commit_guardian/_change_set_input.py with the whole-set rule (handed paths plus
+    the staged set) and a could-not-check outcome; the manifest-entry field recording group
+    membership; require_serial emitted by scripts/build_precommit.py and compared by
+    check_hook_parity.py.
+origin_agent: it-po
+created: 2026-11-17
+amended_by:
+  - reason: final-gate decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Approved by the user at the final gate: five checks (check-ac-tree-limits,
+      check-ac-parent-covered-by, check-ac-circular-deps, check-done-proof, check-ticket-ac-limits) moved
+      to the per-file group (GE-126a-1-ib2) with their declared files check_ac_limits.py and
+      hooks/check_ac_limits.py and the test-designer's two consistent findings on those files;
+      check-duplicate-code moved in after the IT PO read its script; declared_files extended to every
+      whole-set script that must change; it_requirements added for the confirmed member list, the
+      cwd-only authored-change memo key, the too-narrow pre-done scope filter, the working-copy content
+      rule, transform-doc-index's dry-run limits, check-diff-coverage's missing staged-set read and two
+      observed wrong change_set_source records.
+  - reason: follow-up decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. check-presence-only-assertions moved in from GE-126a-1-ib3 (checks that use
+      the shared authored-change source are whole-set): check_presence_only_assertions.py added to
+      declared_files, the check added to the member list, the no-paths requirement and delivers_to,
+      and the wrong-record requirement restated with both checks as members of this record and their
+      correction left to GE-120e-2-ii. check-build-epic-gate-verdicts is no longer called self_derived
+      in the member list. No test_spec entry or file finding of GE-126a-1-ib3 named the moved check, so
+      nothing else moved; test_spec here is unchanged.
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  IT PO SPLIT OF GE-126a-1-i (2026-11-17, approved by the user at the IT PO gate), third of
+  four. Criteria are a slice of GE-126a-1-i's: its Given generalised from the feedback-id
+  ticket to a genuine violation of a whole-set check (the coverage note's "the fixture must
+  hold a genuine violation"), its When verbatim, its per-check parity clause narrowed to the
+  whole-set group, and its no-paths clause verbatim. No behaviour beyond GE-126a-1-i's.
+
+  The deletion and length-cap measurements live here because the checks they bound
+  (contract shrinking, and every require_serial entry) are converted here. GE-126a-1-id
+  carries them into the parity statement for GE-126a-4-i.
+
+  ------------------------------------------------------------------------------
+  FINAL-GATE DECISIONS APPLIED, 2026-11-17 (IT PO).
+  CLASSIFICATION CONFIRMED BY READING (decision 10). The test-designer had classified two of
+  this group's members from manifest text only. transform-doc-index: reads git diff --cached
+  with the ACDMR filter (deletions included) as a trigger and regenerates docs/INDEX.md from
+  the whole docs tree: whole-set, confirmed. check-diff-coverage: reads no staged set at all; it
+  runs diff-cover against the compare branch, which sees the branch diff and the working copy:
+  kept in this group as a whole-diff check, with no staged-set read to convert. One change:
+  check-duplicate-code joins from the per-file group.
+  DECLARED FILES. check_doc_frontmatter.py holds the self_derived check's change-set read;
+  frontmatter_validators.py mentions get_authored_change() only in its decision history and is
+  not declared. check_diff_coverage.py is not declared (see it_requirements). The newly declared
+  scripts have no file finding yet, so a file-aware re-run should add them; the two findings on
+  check_ac_limits.py and hooks/check_ac_limits.py moved to GE-126a-1-ib2 with those files.

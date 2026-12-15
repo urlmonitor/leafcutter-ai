@@ -1,0 +1,438 @@
+id: GE-126a-1-ib1
+title: "A dry run over unstaged paths gives the commit's verdict for every per-file documentation and diagram check"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And one of those paths holds content that a per-file documentation or diagram check
+    refuses when that path is staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then for every per-file documentation or diagram check that applies to those paths, the
+    verdict the dry run gives equals the verdict the same check gives when exactly those
+    paths are staged and committed,
+  And a commit-time run that names no paths still judges exactly the staged set, so the
+    verdict of an ordinary commit is unchanged by this work.
+
+  Scope note: a per-file documentation or diagram check is one of GE-126a-1-ib's per-file
+  checks (a registered check that reads a change set and whose verdict on a path depends only
+  on that path's content, as recorded on its hook manifest entry, other than the feedback-id
+  and secrets checks of GE-126a-1-ia) whose rule judges documentation pages, architecture
+  diagrams, or the component registry and scaffolds those pages describe. This is a slice of
+  GE-126a-1-ib's per-check parity clause, itself a slice of GE-126a-1-i's; the family-wide
+  form is held by GE-126a-1-id.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A test that searches check sources for argument handling does not cover
+  this (CLAUDE.md, "Gate / Workflow ACs — Verify Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+  - GE-126a-1-ia
+doc_links:
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+    relevance: "The KI records a text scan, not a measurement: 75 of 82 manifest entries are pass_filenames: false and 59 of those scripts contain a staged-set read."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[]: every per-file entry of this slice flips to pass_filenames: true and records per-file group membership; its files/types filter must select every path its script inspects."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+    relevance: "Decision 5: on an ordinary commit the authored change equals git diff --cached byte for byte. The no-paths clause keeps that regression budget."
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Edit templates/ only; parity is asserted against the deployed layout and the generated .pre-commit-config.yaml."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: templates/scripts/commit_guardian/check_doc_length.py
+    state: existing
+  - path: templates/scripts/commit_guardian/transform_doc_frontmatter.py
+    state: existing
+  - path: templates/scripts/commit_guardian/transform_description_field.py
+    state: existing
+  - path: templates/scripts/commit_guardian/transform_component_vocab.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_adr_cross_reference.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_mermaid_complexity.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_mermaid_parent_link.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_mermaid_drift.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_diagram_naming.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_agent_diagrams.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_components_integrity.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_architecture_scaffolds.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_doc_links.py
+    state: existing
+it_requirements:
+  - >-
+    THIS RECORD'S SLICE (confirmed classification, IT PO 2026-11-17, from reading each script): the
+    per-file entries check-doc-length, transform-doc-frontmatter, transform-description-field,
+    transform-component-vocab, check-adr-cross-reference, check-mermaid-complexity,
+    check-mermaid-parent-link, check-mermaid-drift, check-diagram-naming, check-agent-diagrams,
+    check-components-integrity, check-architecture-scaffolds and check-doc-links. The slice is a
+    build-planning scope only. Group membership stays data on each manifest entry (GE-126a-1-ia), and
+    the family-wide held-to set is the manifest read when GE-126a-1-id's test runs, never this list.
+    check-mermaid-drift and check-diagram-naming are enabled false: they are converted like the rest,
+    and a test reports them as not run by pre-commit run from their enabled value, never as parity.
+  - >-
+    PER-FILE RULE. Each converted check judges exactly the paths it is handed, at their working-copy
+    content, and reads the staged set only when it is handed none, through GE-126a-1-ia's shared
+    resolver and no private branch of its own. Its entry is flipped to pass_filenames: true and
+    records per-file group membership. The entry's files/types filter must select every path the
+    script's own rule inspects, or the commit verdict changes silently.
+  - >-
+    CONTENT SOURCE (user decision 2026-11-17). A handed path is judged on its working-copy content,
+    never on its index blob or its HEAD blob. check-components-integrity today compares the staged
+    version (git show :docs/components.json) against HEAD: for a handed path it must compare the
+    working copy against HEAD. With no handed paths it keeps judging the staged content as before.
+  - >-
+    TWO INPUTS ON argv MUST BE SEPARATED WHEN pass_filenames FLIPS (test-designer finding). Today
+    check_architecture_scaffolds.py reads sys.argv[1] as a commit-message file for its bypass token.
+    Once its entry is pass_filenames: true, pre-commit puts the handed paths on argv, so a handed path
+    would be read as a commit-message file. The handed paths and the commit-message input must be
+    separated so that no handed path is ever read as a message file and the bypass token keeps working
+    exactly as today. The same finding applies to check_paths_integrity.py, which GE-126a-1-ib4 owns.
+  - >-
+    NO-PATHS CLAUSE IS ADR-038 DECISION 5's REGRESSION BUDGET. With no handed paths, every converted
+    check judges exactly the staged set, byte for byte as before.
+  - >-
+    A DRY RUN CHANGES NOTHING IT WAS NOT HANDED (user decision 2026-11-17 on transform hooks). A check
+    run with handed paths leaves the git index exactly as it found it (no git add, no stash) and
+    touches no path it was not handed. The transform hooks of this slice (transform-doc-frontmatter,
+    transform-description-field, transform-component-vocab) may rewrite the handed working-copy files
+    in a dry run, as a normal pre-commit fixer does, but must stage nothing; their commit-time
+    re-staging of the fix is unchanged.
+  - >-
+    ONE SOURCE FOR THE GENERATED CONFIG. Every flip and widened filter lives on the manifest entry;
+    run build.py and confirm that both deployed manifest copies and the generated config carry them
+    and that check-hook-parity passes. argv must reach each script unchanged through run_hook.py.
+  - >-
+    REGRESSION GUARDS STAY GREEN UNCHANGED: GE-120e-2-i (unit_tests/portability/test_ge_120e_2_i.py)
+    and GE-126a-1 / GE-126a-2-i (an argv-named record is judged, and a run that names nothing passes).
+  - >-
+    Any module a check newly imports is added to the build deploy manifest in the same change and is
+    exercised from a consumer layout (CLAUDE.md, "New Hook / Gate Dependencies"). Error handling
+    follows the four CLAUDE.md rules; a check that cannot list its paths gives a could-not-check
+    outcome, never Passed.
+test_intent:
+  - clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    needs_test: true
+    reason: Per-check parity over this slice is the record's whole guarantee, and a check left reading the staged set would still print Passed on an unstaged violation.
+  - clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    needs_test: true
+    reason: A converted check that demands paths or reads the working copy when none are named would change every ordinary commit's verdict.
+test_spec:
+  - name: test_ge126a1_ib1_every_doc_and_diagram_check_dry_run_verdict_equals_commit_verdict
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every deployed hooks_manifest entry whose recorded group is per-file, whose hook id is in this record's slice and
+      whose stages include pre-commit, a scratch repo holds that check's own genuine violation as an unstaged change. Arm
+      one is pre-commit run --files over the path, arm two stages the same path and runs the pre-commit stage; per hook id
+      the status (Passed, Failed, Skipped) and whether it refused are equal, and the refusal names the path.
+    proves_clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a check flipped to pass_filenames true in the manifest whose script still lists its input from git diff --cached, so the dry run prints Passed on the unstaged violation
+      - a check that judges the handed path from the index or HEAD blob instead of its working-copy content
+      - an entry whose files or types filter is narrower than the script's own rule, so pre-commit never hands the violating path and the dry run reports Skipped or Passed
+      - a check that ignores argv and judges the whole tree, which also agrees with a commit on a clean file
+      - a per-file check left at pass_filenames false because the classification was guessed from the manifest instead of read from the script
+  - name: test_ge126a1_ib1_slice_members_are_read_from_the_manifest_and_each_has_a_violating_fixture
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      The members are the per-file group read from the deployed manifest's group field when the test runs, intersected
+      with this record's slice; a member with no violating fixture row fails the test by hook id (never skipped), an entry
+      that pre-commit run does not run (stage other than pre-commit, or enabled false) is reported as not run by its stages
+      or enabled value, and the measured member count is printed and never asserted as a number.
+    proves_clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+  - name: test_ge126a1_ib1_no_paths_run_judges_exactly_the_staged_set
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every member of this slice, run through its manifest entry with no argv: a staged violation is refused with the
+      refusal token the fixture row records, and a staged-clean path beside an unstaged violation elsewhere is passed;
+      pre-commit run with nothing named gives the same verdicts as the direct run.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a converted check that reads the working copy when it is handed nothing
+      - a converted check that demands paths and passes vacuously when none are handed
+      - a files filter widened or narrowed so the paths pre-commit hands at commit time differ from the staged paths the script judged before
+  - name: test_ge126a1_ib1_dry_run_over_transform_hooks_stages_nothing
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: >-
+      For every member of this slice whose tier is transform, a dry run over the unstaged path leaves git ls-files --stage
+      and git diff --cached empty of change and rewrites no path other than the one handed; whether the handed path itself
+      may be rewritten in the working copy is asserted as recorded in the delivers_to contract (it may, by the user's
+      decision of 2026-11-17).
+    proves_clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+  - name: test_ge126a1_ib1_converted_checks_import_cleanly_from_a_consumer_layout
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: >-
+      Every member's deployed script, run as python -I from the consumer layout with PYTHONPATH scrubbed and no templates/
+      or scripts/ source tree beside it, handed one clean path, exits 0 and shows no ModuleNotFoundError or ImportError, so
+      the shared resolver and any newly imported helper are really deployed.
+    proves_clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - the resolver or a helper a converted check newly imports is missing from the deployed layout, so the hook dies with ModuleNotFoundError only in a consumer install
+  - name: test_ge126a1_ib1_converted_check_refuses_through_a_real_git_commit
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: >-
+      With pre-commit installed in the scratch repo, a real git commit of a docs page over the configured length limit is
+      refused by check-doc-length through the installed hook shim (non-zero exit, check named), and pre-commit run --files
+      over the same unstaged path reports the same check Failed.
+    proves_clause: for every per-file documentation or diagram check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/check_doc_length.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/check_lint_gate.py
+  - templates/scripts/commit_guardian/check_root_files.py
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/_lint_git.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - unit_tests/portability/_deployed_check_harness.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+  - docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+  - templates/scripts/commit_guardian/check_doc_length.py
+file_findings:
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reading the scripts behind its 82 hooks_manifest entries gives 48 per-file (listed here by surface for the proposed split, ib1 doc and diagram - check-doc-length, transform-doc-frontmatter, transform-description-field, transform-component-vocab, check-adr-cross-reference, check-mermaid-complexity, check-mermaid-parent-link, check-mermaid-drift, check-diagram-naming, check-agent-diagrams, check-components-integrity, check-architecture-scaffolds, check-doc-links; ib2 AC, ticket and registry - check-ac-tree-limits, check-ac-governance, check-ac-parent-covered-by, check-ac-circular-deps, check-ac-schema, check-done-proof, check-ticket-ac-status-parity, check-ticket-ac-limits, check-ticket-test-requirements, check-surface-components-e2, check-surface-components-e3, check-agent-registry, check-agent-spawn-consistency, check-agent-verification-consistency, transform-agent-registry, check-doc-types-agents; ib3 code quality - check-complexity, check-sql-complexity, check-file-size, check-lint-gate, check-placeholder-defaults, check-presence-only-assertions, check-duplicate-code, check-test-fixture-bloat, check-debug-scripts, check-root-files, check-infra-docs, check-workflow-meta, check-reachability; ib4 misc - check-paths-integrity, check-roadmap-schema, regenerate-roadmap-mirror, check-glossary-coverage, check-eval-staleness, precommit-canary-pre-commit), of which 33 scripts were opened and 15 (the transform-*, regenerate-roadmap-mirror, check-components-integrity, check-mermaid-drift, check-diagram-naming, check-duplicate-code, check-surface-components-e2, check-surface-components-e3, check-test-fixture-bloat, check-sql-complexity, check-ticket-test-requirements and precommit-canary-pre-commit) are classified from manifest text only and are provisional, while 5 more entries (check-exception-handling, check-description-field, check-proof-promise-claim, check-ticket-signoff-parity, check-test-ac-tags) are already pass_filenames true and need only a parity check.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_doc_length.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists its input in get_staged_files() from git diff --cached --name-status and already refuses with PreviousLengthSourceError instead of returning an empty mapping when git fails, so the change must keep that could-not-check behaviour while it takes handed paths through the shared resolver and judges their working-copy content."
+    decision: null
+  - file: templates/scripts/commit_guardian/transform_doc_frontmatter.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged docs from git diff --cached --diff-filter=AM (returning [] when git fails), rewrites each file in place and runs git add on it, so a dry run must still rewrite the handed working-copy file but stage nothing, and a failed listing must become could-not-check instead of []."
+    decision: null
+  - file: templates/scripts/commit_guardian/transform_description_field.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged docs from git diff --cached --diff-filter=AM (returning [] when git fails), rewrites each file in place and runs git add on it, so a dry run must still rewrite the handed working-copy file but stage nothing, and a failed listing must become could-not-check instead of []."
+    decision: null
+  - file: templates/scripts/commit_guardian/transform_component_vocab.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --diff-filter=AM (HOOK_TEST_STAGED_FILES seam, [] when git fails), rewrites the file and runs git add on it (and returns an empty vocabulary set when docs/components.json cannot be read), so a dry run must rewrite only the handed working-copy file and stage nothing, and a failed listing must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_adr_cross_reference.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists ADR files from git diff --cached --name-status in _get_staged_files() (returning [] on a non-zero git exit) and reads each page from disk, and its main(argv) already parses an argument list, so the change must route paths through the resolver and turn the failed listing into could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_mermaid_complexity.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged markdown from git diff --cached --diff-filter=ACM in get_staged_md_files() (returning [] on CalledProcessError) and reads each page from the working copy, so only the listing needs the resolver and a failed listing must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_mermaid_parent_link.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --name-status in _get_staged_files() (returning [] on CalledProcessError) and reads the page, its parent and its diagrams from disk, so only the listing needs the resolver and a failed listing must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_mermaid_drift.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --name-only in _get_staged_files() and judges each docs/architecture page from its on-disk content, so only the listing needs the resolver, and the entry is enabled false so a test must report it as not run by pre-commit run rather than as parity."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_diagram_naming.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --name-only in _get_staged_files() and judges each docs/architecture page from its on-disk content, so only the listing needs the resolver, and the entry is enabled false so a test must report it as not run by pre-commit run rather than as parity."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_agent_diagrams.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _staged_files() runs git diff --cached --name-only --diff-filter=ACMR with check=False and returns whatever stdout holds, so a git failure reads as an empty set and passes, and that must become could-not-check while the on-disk registry hash comparison stays as it is."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_components_integrity.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It uses git diff --cached --name-only only as a trigger (a warning and no check when git fails) and compares git show :docs/components.json (the index blob) with git show HEAD:docs/components.json, so for a handed path it must compare the working copy of docs/components.json with HEAD and with no handed paths keep comparing the staged blob."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_architecture_scaffolds.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged names from git diff --cached --name-only (failure handled by catching CalledProcessError and FileNotFoundError) and reads sys.argv[1] as a commit-message file for its bypass token, so handed paths would be misread as a message file and the change must separate the two inputs."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_doc_links.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged .py and .sql files from git diff --cached --name-status in get_staged_files() and returns [] on CalledProcessError, which prints nothing-to-inspect on a git failure, so the change must route paths through the resolver and give could-not-check instead; the manifest files filter must also select the .py and .sql paths it inspects."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/check_doc_length.py
+  - templates/scripts/commit_guardian/check_adr_cross_reference.py
+  - templates/scripts/commit_guardian/check_infra_docs.py
+  - templates/scripts/commit_guardian/check_agent_diagrams.py
+  - templates/scripts/commit_guardian/check_agent_registry.py
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/hooks/check_agent_verification_consistency.py
+  - templates/scripts/commit_guardian/check_mermaid_parent_link.py
+  - templates/scripts/commit_guardian/check_paths_integrity.py
+  - templates/scripts/commit_guardian/check_architecture_scaffolds.py
+  - templates/scripts/commit_guardian/check_glossary_coverage.py
+  - templates/scripts/commit_guardian/check_placeholder_defaults.py
+  - templates/scripts/commit_guardian/check_doc_types_agents.py
+  - templates/scripts/commit_guardian/check_roadmap_schema.py
+  - templates/scripts/commit_guardian/check_mermaid_complexity.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py
+  - templates/scripts/commit_guardian/check_exception_handling.py
+  - templates/scripts/commit_guardian/check_description_field.py
+  - templates/scripts/commit_guardian/check_workflow_meta.py
+  - templates/scripts/commit_guardian/check_eval_staleness.py
+  - templates/scripts/commit_guardian/check_reachability.py
+  - templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+  - templates/scripts/commit_guardian/check_complexity.py
+  - templates/scripts/commit_guardian/check_debug_scripts.py
+  - templates/scripts/commit_guardian/check_doc_links.py
+  - templates/scripts/commit_guardian/check_root_files.py
+  - templates/scripts/commit_guardian/check_lint_gate.py
+  - templates/scripts/commit_guardian/hooks/check_ac_limits.py
+  - templates/scripts/commit_guardian/check_ac_limits.py
+  - templates/scripts/commit_guardian/check_ac_parent_covered_by.py
+  - templates/scripts/commit_guardian/check_ac_circular_deps.py
+  - templates/scripts/commit_guardian/check_ac_governance.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - templates/scripts/commit_guardian/check_done_proof.py
+  - templates/scripts/commit_guardian/check_file_size.py
+  - templates/scripts/commit_guardian/transform_doc_frontmatter.py
+  - templates/scripts/commit_guardian/transform_description_field.py
+  - templates/scripts/commit_guardian/transform_component_vocab.py
+  - templates/scripts/commit_guardian/check_mermaid_drift.py
+  - templates/scripts/commit_guardian/check_diagram_naming.py
+  - templates/scripts/commit_guardian/check_components_integrity.py
+delivers_to:
+  agent: python-coder
+  contract: >-
+    For GE-126a-1-id and GE-120e-2-ii. hooks_manifest.hooks[] in
+    templates/scripts/commit_guardian/commit_guardian.json with every per-file change-set-reading entry
+    of this slice at pass_filenames: true, group membership per-file, and a files/types filter covering
+    every path its script inspects; each such check obtaining its paths only through
+    templates/scripts/commit_guardian/_change_set_input.py and judging a handed path at its working-copy
+    content. Transform hooks of this slice: in a dry run they may rewrite the handed working-copy file
+    and stage nothing, and touch no path they were not handed. check_architecture_scaffolds.py with
+    the handed paths and its commit-message input separated, so no handed path is read as a message
+    file.
+expects_from:
+  - ac_id: GE-126a-1-ia
+    contract: >-
+      templates/scripts/commit_guardian/_change_set_input.py with the per-file rule (handed paths, else
+      the staged set), the working-copy content rule for a handed path, and a could-not-check outcome,
+      and the manifest-entry field recording group membership.
+origin_agent: it-po
+created: 2026-11-17
+amended_by:
+  - reason: final-pass record of the commit-message argv finding
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added an it_requirement from the test-designer's finding on
+      check_architecture_scaffolds.py: it reads sys.argv[1] as a commit-message file, so the handed
+      paths and the commit-message input must be separated when its entry flips to pass_filenames:
+      true; the same line added to delivers_to. The sibling case check_paths_integrity.py is recorded
+      on GE-126a-1-ib4. test_spec and file_findings are the test-designer's output and are unchanged.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  IT PO SPLIT OF GE-126a-1-ib BY SURFACE (2026-11-17, approved by the user at the final gate),
+  first of four. Criteria are a slice of GE-126a-1-ib's: its Given and When verbatim except
+  "a per-file check" narrowed to "a per-file documentation or diagram check", its per-check
+  parity clause narrowed the same way, and its no-paths clause verbatim, exactly as GE-126a-1-ib
+  narrowed GE-126a-1-i's. The coverage note is verbatim. No behaviour beyond GE-126a-1-ib's.
+
+  TEST DESIGN IS SLICED, NOT NEWLY DESIGNED. test_spec, test_design_authorship,
+  test_design_opened_files, file_findings and file_findings_opened_files were sliced from
+  GE-126a-1-ib's test design by the IT PO: the per-file descriptions narrowed to this slice,
+  names re-prefixed ib1, proves_clause re-pointed to the narrowed clause, the transform test's
+  open question replaced by the user's decision. One adaptation the test-designer should
+  confirm: GE-126a-1-ib's single reachability test used check-root-files, which is in
+  GE-126a-1-ib3; here it is re-pointed to check-doc-length, a member of this slice. The
+  per-script declared_files have no file finding yet (the test-designer's commit_guardian.json
+  finding grounds the classification), so a file-aware re-run should add them.
+
+  CLASSIFICATION CONFIRMED BY READING (IT PO, 2026-11-17, decision 10). Of this slice, the
+  test-designer had classified from manifest text only: transform-doc-frontmatter,
+  transform-description-field and transform-component-vocab (each reads git diff --cached,
+  fixes each staged file in place and git-adds it: per-file transform, confirmed),
+  check-components-integrity (reads the staged set as a trigger and the staged blob of
+  docs/components.json against HEAD: per-file, confirmed), check-mermaid-drift and
+  check-diagram-naming (each judges every staged docs/architecture page on its own: per-file,
+  confirmed; both enabled false).

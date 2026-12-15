@@ -1,0 +1,488 @@
+id: GE-126a-1-ib2
+title: "A dry run over unstaged paths gives the commit's verdict for every per-file acceptance-criterion, ticket and registry check"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And one of those paths holds content that a per-file acceptance-criterion, ticket or
+    registry check refuses when that path is staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then for every per-file acceptance-criterion, ticket or registry check that applies to
+    those paths, the verdict the dry run gives equals the verdict the same check gives when
+    exactly those paths are staged and committed,
+  And a commit-time run that names no paths still judges exactly the staged set, so the
+    verdict of an ordinary commit is unchanged by this work.
+
+  Scope note: a per-file acceptance-criterion, ticket or registry check is one of
+  GE-126a-1-ib's per-file checks (a registered check that reads a change set and whose verdict
+  on a path depends only on that path's content, as recorded on its hook manifest entry, other
+  than the feedback-id and secrets checks of GE-126a-1-ia) whose rule judges acceptance-criterion
+  records, tickets, or the agent, skill and document-type registries. This is a slice of
+  GE-126a-1-ib's per-check parity clause, itself a slice of GE-126a-1-i's; the family-wide form
+  is held by GE-126a-1-id.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A test that searches check sources for argument handling does not cover
+  this (CLAUDE.md, "Gate / Workflow ACs — Verify Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+  - GE-126a-1-ia
+doc_links:
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+    relevance: "The KI records a text scan, not a measurement: 75 of 82 manifest entries are pass_filenames: false and 59 of those scripts contain a staged-set read."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20260909-gate-ticket-test-requirements.md
+    relationship: context
+    status: exists
+    relevance: "Where the dormant check-ticket-test-requirements gate is tracked. It is excluded from this record's conversion because it inspects nothing at commit time today and converting it would change an ordinary commit's verdict."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[]: every per-file entry of this slice flips to pass_filenames: true and records per-file group membership; its files/types filter must select every path its script inspects."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+    relevance: "Decision 5: on an ordinary commit the authored change equals git diff --cached byte for byte. The no-paths clause keeps that regression budget."
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Edit templates/ only; parity is asserted against the deployed layout and the generated .pre-commit-config.yaml."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_governance.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_parent_covered_by.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_circular_deps.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_schema.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_ac_limits.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_surface_components_e2.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_surface_components_e3.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_agent_registry.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_agent_verification_consistency.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_doc_types_agents.py
+    state: existing
+it_requirements:
+  - >-
+    THIS RECORD'S SLICE (confirmed classification, IT PO 2026-11-17, from reading each script): the
+    per-file entries check-ac-tree-limits, check-ac-governance, check-ac-parent-covered-by,
+    check-ac-circular-deps, check-ac-schema, check-done-proof, check-ticket-ac-status-parity,
+    check-ticket-ac-limits, check-surface-components-e2,
+    check-surface-components-e3, check-agent-registry, check-agent-spawn-consistency,
+    check-agent-verification-consistency and check-doc-types-agents. The slice is a build-planning
+    scope only. Group membership stays data on each manifest entry (GE-126a-1-ia), and the family-wide
+    held-to set is the manifest read when GE-126a-1-id's test runs, never this list.
+    check-surface-components-e2 is enabled false: it is converted like the rest, and a test reports it
+    as not run by pre-commit run from its enabled value, never as parity.
+  - >-
+    FIVE CHECKS MOVED IN FROM THE WHOLE-SET GROUP (user decision 2026-11-17, on the test-designer's
+    file findings): check-ac-tree-limits (check_ac_limits.py), check-ac-parent-covered-by,
+    check-ac-circular-deps, check-done-proof and check-ticket-ac-limits (hooks/check_ac_limits.py).
+    Each takes its paths from the staged set but reads the rest of the store or the ticket from disk
+    for context, so its verdict on a path depends only on that path plus repository context read
+    fresh: they follow the per-file rule, not GE-126a-1-ic's union rule.
+  - >-
+    PER-FILE RULE. Each converted check judges exactly the paths it is handed, at their working-copy
+    content, and reads the staged set only when it is handed none, through GE-126a-1-ia's shared
+    resolver and no private branch of its own. Its entry is flipped to pass_filenames: true and
+    records per-file group membership. The entry's files/types filter must select every path the
+    script's own rule inspects, or the commit verdict changes silently. How check_ac_governance
+    resolves an argv target does not change (GE-126a-1).
+  - >-
+    CONTENT SOURCE (user decision 2026-11-17). A handed path is judged on its working-copy content,
+    never on its index blob or its HEAD blob. The registry checks that read "the staged version" of a
+    registry (check-agent-spawn-consistency's header says it reads the staged registry) must read the
+    working copy of a handed registry path. With no handed paths they keep judging the staged content
+    as before.
+  - >-
+    NO-PATHS CLAUSE IS ADR-038 DECISION 5's REGRESSION BUDGET. With no handed paths, every converted
+    check judges exactly the staged set, byte for byte as before, including the merge narrowing of
+    the AC checks that read through _staged_ac_yaml_paths.py (GE-126a-1-ia reroutes that helper).
+  - >-
+    check-ticket-test-requirements IS EXCLUDED FROM THIS CONVERSION (main-loop decision 2026-11-17,
+    consistent with the user's approval). It reads neither argv nor the staged set today: its main()
+    reads one path per line from stdin, which pre-commit never feeds, so at commit time it inspects
+    nothing. Converting it to the per-file rule would make ordinary commits start judging staged code
+    tickets, which changes the verdict of an ordinary commit and so breaks the no-paths clause. This
+    record does not edit its script and does not touch its manifest entry: pass_filenames stays false
+    and no per-file group membership is recorded on it, so neither this slice's test nor GE-126a-1-id's
+    family-wide test holds it to dry-run parity. The dormant gate is tracked by the open known issue
+    docs/known-issues/commit-guardian/open-high-ki-cg-20260909-gate-ticket-test-requirements.md (fix the
+    wiring and grandfather the existing tickets before it judges anything); its truthful change_set_source
+    record is GE-120e-2-ii's shipped-manifest work.
+  - >-
+    A DRY RUN CHANGES NOTHING. A check run with handed paths leaves the git index and the working copy
+    exactly as it found them: no git add, no stash, and no rewrite of a path it was not handed. No
+    transform hook is in this slice: transform-agent-registry is not a member (it regenerates
+    config/agent_registry.json from every agent template on disk). Its manifest entry and its dry-run
+    rule (stage nothing, write no path it was not named) are owned by GE-126a-1-ib4, which flips it to
+    pass_filenames: true so that it receives the named paths as its dry-run signal; this record does not
+    touch that entry.
+  - >-
+    ONE SOURCE FOR THE GENERATED CONFIG. Every flip and widened filter lives on the manifest entry;
+    run build.py and confirm that both deployed manifest copies and the generated config carry them
+    and that check-hook-parity passes. argv must reach each script unchanged through run_hook.py.
+  - >-
+    REGRESSION GUARDS STAY GREEN UNCHANGED: GE-120e-2-i (unit_tests/portability/test_ge_120e_2_i.py)
+    and GE-126a-1 / GE-126a-2-i (an argv-named record is judged, and a run that names nothing passes).
+  - >-
+    Any module a check newly imports is added to the build deploy manifest in the same change and is
+    exercised from a consumer layout (CLAUDE.md, "New Hook / Gate Dependencies"). Error handling
+    follows the four CLAUDE.md rules; a check that cannot list its paths gives a could-not-check
+    outcome, never Passed. check_surface_components_e2 and check_surface_components_e3 return an empty
+    list today when git diff fails; that becomes could-not-check.
+test_intent:
+  - clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    needs_test: true
+    reason: Per-check parity over this slice is the record's whole guarantee, and a check left reading the staged set would still print Passed on an unstaged violation.
+  - clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    needs_test: true
+    reason: A converted check that demands paths or reads the working copy when none are named would change every ordinary commit's verdict.
+test_spec:
+  - name: test_ge126a1_ib2_every_ac_ticket_and_registry_check_dry_run_verdict_equals_commit_verdict
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every deployed hooks_manifest entry whose recorded group is per-file, whose hook id is in this record's slice and
+      whose stages include pre-commit, a scratch repo holds that check's own genuine violation as an unstaged change. Arm
+      one is pre-commit run --files over the path, arm two stages the same path and runs the pre-commit stage; per hook id
+      the status (Passed, Failed, Skipped) and whether it refused are equal, and the refusal names the path.
+    proves_clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a check flipped to pass_filenames true in the manifest whose script still lists its input from git diff --cached, so the dry run prints Passed on the unstaged violation
+      - a check that judges the handed path from the index or HEAD blob instead of its working-copy content
+      - an entry whose files or types filter is narrower than the script's own rule, so pre-commit never hands the violating path and the dry run reports Skipped or Passed
+      - a check that ignores argv and judges the whole tree, which also agrees with a commit on a clean file
+      - a per-file check left at pass_filenames false because the classification was guessed from the manifest instead of read from the script
+  - name: test_ge126a1_ib2_slice_members_are_read_from_the_manifest_and_each_has_a_violating_fixture
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      The members are the per-file group read from the deployed manifest's group field when the test runs, intersected
+      with this record's slice; a member with no violating fixture row fails the test by hook id (never skipped), an entry
+      that pre-commit run does not run (stage other than pre-commit, or enabled false) is reported as not run by its stages
+      or enabled value, and the measured member count is printed and never asserted as a number.
+    proves_clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+  - name: test_ge126a1_ib2_no_paths_run_judges_exactly_the_staged_set
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      For every member of this slice, run through its manifest entry with no argv: a staged violation is refused with the
+      refusal token the fixture row records, and a staged-clean path beside an unstaged violation elsewhere is passed;
+      pre-commit run with nothing named gives the same verdicts as the direct run.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a converted check that reads the working copy when it is handed nothing
+      - a converted check that demands paths and passes vacuously when none are handed
+      - a files filter widened or narrowed so the paths pre-commit hands at commit time differ from the staged paths the script judged before
+  - name: test_ge126a1_ib2_agent_registry_family_judges_the_handed_registry_not_the_index
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      An unstaged edit of config/agent_registry.json that makes one spawn edge asymmetric: check-agent-spawn-consistency
+      reads Failed naming the pair in the dry run and in the staged arm, so a check that reads the staged registry (its
+      header says it does) cannot pass on the unstaged edit.
+    proves_clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    must_catch:
+      - the check reads the staged registry blob, so the dry run reports Passed on the asymmetric unstaged registry
+      - the check is handed the registry path but still lists its input from git diff --cached
+  - name: test_ge126a1_ib2_converted_checks_import_cleanly_from_a_consumer_layout
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: >-
+      Every member's deployed script, run as python -I from the consumer layout with PYTHONPATH scrubbed and no templates/
+      or scripts/ source tree beside it, handed one clean path, exits 0 and shows no ModuleNotFoundError or ImportError, so
+      the shared resolver and any newly imported helper are really deployed.
+    proves_clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - the resolver or a helper a converted check newly imports is missing from the deployed layout, so the hook dies with ModuleNotFoundError only in a consumer install
+  - name: test_ge126a1_ib2_converted_check_refuses_through_a_real_git_commit
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: >-
+      With pre-commit installed in the scratch repo, a real git commit of an acceptance-criterion record that breaks the
+      store schema is refused by check-ac-schema through the installed hook shim (non-zero exit, check named), and
+      pre-commit run --files over the same unstaged path reports the same check Failed.
+    proves_clause: for every per-file acceptance-criterion, ticket or registry check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/check_ac_schema.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/check_lint_gate.py
+  - templates/scripts/commit_guardian/check_root_files.py
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/_lint_git.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - unit_tests/portability/_deployed_check_harness.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+  - docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+  - templates/scripts/commit_guardian/check_ac_schema.py
+file_findings:
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reading the scripts behind its 82 hooks_manifest entries gives 48 per-file (listed here by surface for the proposed split, ib1 doc and diagram - check-doc-length, transform-doc-frontmatter, transform-description-field, transform-component-vocab, check-adr-cross-reference, check-mermaid-complexity, check-mermaid-parent-link, check-mermaid-drift, check-diagram-naming, check-agent-diagrams, check-components-integrity, check-architecture-scaffolds, check-doc-links; ib2 AC, ticket and registry - check-ac-tree-limits, check-ac-governance, check-ac-parent-covered-by, check-ac-circular-deps, check-ac-schema, check-done-proof, check-ticket-ac-status-parity, check-ticket-ac-limits, check-surface-components-e2, check-surface-components-e3, check-agent-registry, check-agent-spawn-consistency, check-agent-verification-consistency, check-doc-types-agents (check-ticket-test-requirements is excluded from this record as dormant and transform-agent-registry reads no change set, so neither is a member here; the five whole-set checks the first reading placed elsewhere, check-ac-tree-limits, check-ac-parent-covered-by, check-ac-circular-deps, check-done-proof and check-ticket-ac-limits, are members here); ib3 code quality - check-complexity, check-sql-complexity, check-file-size, check-lint-gate, check-placeholder-defaults, check-presence-only-assertions, check-duplicate-code, check-test-fixture-bloat, check-debug-scripts, check-root-files, check-infra-docs, check-workflow-meta, check-reachability; ib4 misc - check-paths-integrity, check-roadmap-schema, regenerate-roadmap-mirror, check-glossary-coverage, check-eval-staleness, precommit-canary-pre-commit), of which 33 scripts were opened and 15 (the transform-*, regenerate-roadmap-mirror, check-components-integrity, check-mermaid-drift, check-diagram-naming, check-duplicate-code, check-surface-components-e2, check-surface-components-e3, check-test-fixture-bloat, check-sql-complexity, check-ticket-test-requirements and precommit-canary-pre-commit) are classified from manifest text only and are provisional, while 5 more entries (check-exception-handling, check-description-field, check-proof-promise-claim, check-ticket-signoff-parity, check-test-ac-tags) are already pass_filenames true and need only a parity check.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_limits.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads its staged list from git diff --cached (or HOOK_TEST_FILES) but loads the whole AC store from disk for tree context, so it judges each staged AC file against disk and is per-file rather than whole-set, and belongs with the GE-126a-1-ib group.
+    decision: null
+  - file: templates/scripts/commit_guardian/hooks/check_ac_limits.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It takes ticket paths from git diff --cached (or HOOK_TEST_DIFF) and then reads each ticket from disk to count its acceptance criteria, so its verdict on a ticket depends only on that ticket and it is per-file, belonging with the GE-126a-1-ib group.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_governance.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It takes its records from HOOK_TEST_FILES or git diff --cached --diff-filter=AM and compares the on-disk registry with git show HEAD:, so the change must route the staged-set branch through the resolver, leave how an argv target resolves untouched (GE-126a-1), and turn a non-zero git listing into could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_parent_covered_by.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It takes its records from HOOK_TEST_FILES or git diff --cached --diff-filter=AM with a merge probe that narrows the list to the authored change, and reads the rest of the store from disk, so a handed path must be judged on its working copy against fresh store context while the no-paths merge narrowing stays byte for byte and a git failure becomes could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_circular_deps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It takes its records from HOOK_TEST_FILES or git diff --cached --diff-filter=AM and builds its dependency graph from the whole store on disk, so a handed path is judged against fresh store context and a non-zero git exit must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_schema.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It reads staged names from HOOK_TEST_STAGED_FILES or git diff --cached --diff-filter=AM with a merge probe, a second git diff --cached --diff-filter=M for modified records and prior versions from HEAD through git cat-file --batch, so the change must route the listings through the resolver, keep the merge narrowing and HEAD comparison for no-paths runs, and give could-not-check when a listing fails."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_done_proof.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its precommit mode takes its records from _get_staged_ac_yaml_paths(project_root) in _staged_ac_yaml_paths.py (which GE-126a-1-ia reroutes) and its argparse parser takes no positional paths today, so main(argv) must accept handed paths for that mode only and leave the ci and ci-changed modes and the exemption-inventory report as they are."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged ticket markdown from git diff --cached --diff-filter=ACM in its own helper and reads each ticket from disk, so only the listing needs the shared resolver and a failed listing must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_surface_components_e2.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged markdown from HOOK_TEST_FILES or git diff --cached --diff-filter=AM filtered by path prefix, honours HOOK_NO_GIT and returns [] when git fails or exits non-zero, which prints nothing-to-inspect, so that must become could-not-check, and the entry is enabled false so a test reports it as not run rather than as parity."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_surface_components_e3.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from HOOK_TEST_FILES or git diff --cached --diff-filter=AM and gives an empty list when git exits non-zero, which prints nothing-to-inspect, so the change must route the listing through the resolver and give could-not-check instead."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_agent_registry.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --name-only --diff-filter=ACRM and already prints a COULD NOT CHECK STAGED FILES message when git cannot be invoked, so the could-not-check shape exists and must be kept while the listing moves to the resolver."
+    decision: null
+  - file: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --diff-filter=ACRM and reads the registry with git show :0:config/agent_registry.json (the index blob, with a disk fallback only when git show fails), so a handed registry path must be read from the working copy and with no handed paths the staged blob is still read."
+    decision: null
+  - file: templates/scripts/commit_guardian/hooks/check_agent_verification_consistency.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It names agent templates by identity from git diff --cached --diff-filter=ACRM and reads each through git show :0:<path> (the staged blob, skipping fail-open with a warning when git show fails), so a handed template must be read from the working copy and a failed listing must become could-not-check."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_doc_types_agents.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists staged files from git diff --cached --name-only --diff-filter=ACRM and locates the repository root through a git rev-parse whose non-zero exit it already tests, so the change must route the listing through the resolver and judge a handed path at its working-copy content."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/check_doc_length.py
+  - templates/scripts/commit_guardian/check_adr_cross_reference.py
+  - templates/scripts/commit_guardian/check_infra_docs.py
+  - templates/scripts/commit_guardian/check_agent_diagrams.py
+  - templates/scripts/commit_guardian/check_agent_registry.py
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/hooks/check_agent_verification_consistency.py
+  - templates/scripts/commit_guardian/check_mermaid_parent_link.py
+  - templates/scripts/commit_guardian/check_paths_integrity.py
+  - templates/scripts/commit_guardian/check_architecture_scaffolds.py
+  - templates/scripts/commit_guardian/check_glossary_coverage.py
+  - templates/scripts/commit_guardian/check_placeholder_defaults.py
+  - templates/scripts/commit_guardian/check_doc_types_agents.py
+  - templates/scripts/commit_guardian/check_roadmap_schema.py
+  - templates/scripts/commit_guardian/check_mermaid_complexity.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py
+  - templates/scripts/commit_guardian/check_exception_handling.py
+  - templates/scripts/commit_guardian/check_description_field.py
+  - templates/scripts/commit_guardian/check_workflow_meta.py
+  - templates/scripts/commit_guardian/check_eval_staleness.py
+  - templates/scripts/commit_guardian/check_reachability.py
+  - templates/scripts/commit_guardian/check_ticket_ac_status_parity.py
+  - templates/scripts/commit_guardian/check_complexity.py
+  - templates/scripts/commit_guardian/check_debug_scripts.py
+  - templates/scripts/commit_guardian/check_doc_links.py
+  - templates/scripts/commit_guardian/check_root_files.py
+  - templates/scripts/commit_guardian/check_lint_gate.py
+  - templates/scripts/commit_guardian/hooks/check_ac_limits.py
+  - templates/scripts/commit_guardian/check_ac_limits.py
+  - templates/scripts/commit_guardian/check_ac_parent_covered_by.py
+  - templates/scripts/commit_guardian/check_ac_circular_deps.py
+  - templates/scripts/commit_guardian/check_ac_governance.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - templates/scripts/commit_guardian/check_done_proof.py
+  - templates/scripts/commit_guardian/check_file_size.py
+  - templates/scripts/commit_guardian/check_surface_components_e2.py
+  - templates/scripts/commit_guardian/check_surface_components_e3.py
+delivers_to:
+  agent: python-coder
+  contract: >-
+    For GE-126a-1-id and GE-120e-2-ii. hooks_manifest.hooks[] in
+    templates/scripts/commit_guardian/commit_guardian.json with every per-file change-set-reading entry
+    of this slice at pass_filenames: true, group membership per-file, and a files/types filter covering
+    every path its script inspects; each such check obtaining its paths only through
+    templates/scripts/commit_guardian/_change_set_input.py and judging a handed path at its working-copy
+    content. transform-agent-registry is not touched here: its entry is owned by GE-126a-1-ib4.
+    check-ticket-test-requirements excluded: its script and its manifest
+    entry are left exactly as they are (pass_filenames: false, no per-file group membership).
+expects_from:
+  - ac_id: GE-126a-1-ia
+    contract: >-
+      templates/scripts/commit_guardian/_change_set_input.py with the per-file rule (handed paths, else
+      the staged set), the working-copy content rule for a handed path, and a could-not-check outcome,
+      the manifest-entry field recording group membership, and _staged_ac_yaml_paths.py routed through
+      the resolver with its merge narrowing kept.
+  - ac_id: GE-126a-1
+    contract: >-
+      The resolved-target collection for check_ac_governance (argv-named records are judged, not
+      counted). check_ac_governance is converted here, and how it resolves an argv target does not
+      change.
+origin_agent: it-po
+created: 2026-11-17
+amended_by:
+  - reason: follow-up decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. check-ticket-test-requirements excluded from this record's conversion
+      (it inspects nothing at commit time today, so converting it would change an ordinary commit's
+      verdict): its script removed from declared_files, its name removed from the slice, the open
+      question replaced by the exclusion and its reason, and the open KI
+      open-high-ki-cg-20260909-gate-ticket-test-requirements.md cited (doc_links and it_requirements)
+      as where the dormant gate is tracked. The open question on transform-agent-registry's dry-run
+      staging is now owned by GE-126a-1-ib4. test_spec names neither check, so it is unchanged.
+  - reason: final-pass decision on the transform-agent-registry dry-run signal
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. The it_requirement and delivers_to no longer say transform-agent-registry
+      stays at pass_filenames: false for GE-120e-2-ii to record as reads_no_change_set: GE-126a-1-ib4
+      now flips it to pass_filenames: true (the named paths are its dry-run signal) and owns its entry,
+      and its change_set_source stays handed_by_commit_path. It is still not a member of this slice.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  IT PO SPLIT OF GE-126a-1-ib BY SURFACE (2026-11-17, approved by the user at the final gate),
+  second of four. Criteria are a slice of GE-126a-1-ib's: its Given and When verbatim except
+  "a per-file check" narrowed to "a per-file acceptance-criterion, ticket or registry check",
+  its per-check parity clause narrowed the same way, and its no-paths clause verbatim, exactly
+  as GE-126a-1-ib narrowed GE-126a-1-i's. The coverage note is verbatim. No behaviour beyond
+  GE-126a-1-ib's.
+
+  TEST DESIGN IS SLICED, NOT NEWLY DESIGNED. test_spec, test_design_authorship,
+  test_design_opened_files, file_findings and file_findings_opened_files were sliced from
+  GE-126a-1-ib's test design by the IT PO: the per-file descriptions narrowed to this slice,
+  names re-prefixed ib2, proves_clause re-pointed to the narrowed clause. The two findings on
+  check_ac_limits.py and hooks/check_ac_limits.py were moved here from GE-126a-1-ic together
+  with those declared files (decision 4), unchanged. One adaptation the test-designer should
+  confirm: GE-126a-1-ib's single reachability test used check-root-files, which is in
+  GE-126a-1-ib3; here it is re-pointed to check-ac-schema, a member of this slice. The
+  per-script declared_files other than the two moved ones have no file finding yet, so a
+  file-aware re-run should add them.
+
+  CLASSIFICATION CONFIRMED BY READING (IT PO, 2026-11-17, decision 10). Of this slice, the
+  test-designer had classified from manifest text only: check-surface-components-e2 and
+  check-surface-components-e3 (each judges every staged surface file on its own: per-file,
+  confirmed) and check-ticket-test-requirements (per-file by its rule, but it reads stdin, so it
+  inspects nothing at commit time today; see it_requirements). One change from the
+  test-designer's list: transform-agent-registry leaves this slice. It reads no change set at
+  all; it regenerates config/agent_registry.json from every agent template on disk, writes it
+  and git-adds it. It belongs with the checks that read no change set (GE-120e-2-ii records it
+  reads_no_change_set). OPEN FOR THE USER: it still git-adds the registry when a dry run names
+  an agent template, so a dry run stages a file. No record in this tree owns that today.
+
+  FOLLOW-UP, 2026-11-17 (see amended_by). The open item above is now owned by GE-126a-1-ib4.
+  check-ticket-test-requirements, listed above as part of this slice, is excluded from it.

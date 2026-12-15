@@ -7,7 +7,7 @@ title: "Feedback submission resolves its config and validates writers correctly 
 component: infrastructure
 level: L1
 status: active
-work_status: done
+work_status: todo
 criteria: |
   When an agent submits feedback from a deployed project (via .leafcutter/),
   the submission succeeds — config files are found at the correct deployed path,
@@ -23,7 +23,10 @@ doc_links:
     status: exists
 origin_agent: business-analyst-v3
 created: 2026-06-08
-amended_by: []
+amended_by:
+  - reason: "work_status done -> todo. Its child INF-100c-5 was reopened because it gained todo children INF-100c-5-vi and INF-100c-5-vii (KI-FC-20261116-it-po-in-no-allowed-writers: it-po, an agent sent to write ticket comments, is refused as a feedback writer). Criteria and covered_by unchanged."
+    by: business-analyst
+    at: 2026-11-17
 superseded_by: null
 covered_by:
   - INF-100c-1

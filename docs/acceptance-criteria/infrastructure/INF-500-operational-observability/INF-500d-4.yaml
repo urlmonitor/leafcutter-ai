@@ -7,7 +7,7 @@ component: infrastructure
 level: L2
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 readiness: approved
 priority: medium
 roadmap_phase: phase_1
@@ -174,6 +174,9 @@ amended_by:
   - reason: "work_status todo -> done. The last open child, INF-500d-4-ix (rule-copies parity), is done in the same commit, proven by unit_tests/feedback/test_inf_500d_4_ix.py. All nine children (-i to -ix) are done, and the four end-to-end scenarios are proven by unit_tests/portability/test_inf_500d_4_e2e.py. Criteria unchanged."
     by: orchestrator
     at: 2026-10-14
+  - reason: "work_status done -> todo. New todo child INF-500d-4-xi (the sink location query refuses a stale log-root declaration instead of printing the dead path with exit 0) was added from KI-BP-20261116-tracked-sink-declaration-stays-stale, so the composite cannot be done until -xi is built. Criteria unchanged."
+    by: business-analyst
+    at: 2026-11-17
 superseded_by: null
 covered_by:
   - INF-500d-4-i
@@ -186,6 +189,8 @@ covered_by:
   - INF-500d-4-viii
   - INF-500d-4-ix
   - INF-500d-4-x
+  - INF-500d-4-xi
+  - INF-500d-4-xii
   - INF-500d-4-xiii
   - unit_tests/portability/test_inf_500d_4_e2e.py
   - unit_tests/portability/_inf_500d_4_e2e_helpers.py

@@ -1,0 +1,265 @@
+id: GE-126a-1-id
+title: "Every check registered in the hook manifest gives the same verdict in a dry run over unstaged paths as when those paths are committed"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And one of those paths is a ticket whose newly added sign-off heading carries no
+    feedback-id line, content that the feedback-id check refuses when that ticket is
+    staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then for every registered check that applies to those paths, the verdict the dry run
+    gives equals the verdict the same check gives when exactly those paths are staged and
+    committed,
+  And the same dry run over the same paths with the feedback-id line added reports every
+    one of those checks as passed,
+  And the checks held to this are every check registered in the hook manifest, read when
+    the comparison runs, so a check registered later is held to it by being registered
+    and not by being added to a list.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A second fixture, an unstaged source file holding an AWS-key-shaped
+  literal (the secrets check), must give the same result, so the pair is not satisfied by
+  repairing the one check named in the Given. A test that searches check sources for
+  argument handling does not cover this (CLAUDE.md, "Gate / Workflow ACs — Verify
+  Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+  - GE-126a-1-ia
+  - GE-126a-1-ib1
+  - GE-126a-1-ib2
+  - GE-126a-1-ib3
+  - GE-126a-1-ib4
+  - GE-126a-1-ic
+doc_links:
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+    relevance: "The reproduction this record closes family-wide, and the DIAGraph session that lost about eight refusal rounds to it."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: context
+    status: exists
+    relevance: "hooks_manifest.hooks[] of the deployed copy is the held-to set, read when the comparison runs; stages on each entry decides whether pre-commit run runs it at all. Read, not modified, by this record."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/managing-pre-commit-hooks.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Every parity assertion is made against the deployed layout and the generated .pre-commit-config.yaml, never the templates/ copy."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: unit_tests/commit_guardian/test_ge_126a_1_id_dry_run_parity.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE HELD-TO SET IS THE DEPLOYED MANIFEST, READ WHEN THE TEST RUNS. The parity comparison iterates
+    hooks_manifest.hooks[] of the deployed manifest. An entry whose stages exclude pre-commit is
+    reported as "not run by pre-commit run", decided from its stages value and never from its id. No
+    entry count is written in code, tests or docstrings (GE-126 L0; GE-120e-2).
+  - >-
+    PARITY IS JUDGED PER CHECK, OUT OF PROCESS, ON THE DEPLOYED LAYOUT. Compare each hook id's
+    pre-commit result (Passed, Failed or Skipped, plus whether it refused) between the two arms, never
+    only the overall exit code. Run the fixture config with fail_fast off.
+  - >-
+    A CHECK THAT FAILS PARITY IS NEVER EXCLUDED TO MAKE THE RUN GREEN. It is a defect of the record that
+    owns its group (GE-126a-1-ia, -ib1, -ib2, -ib3, -ib4 or -ic) and is reported there; no allow-list of exempt hook ids
+    exists. This record lands last so that no build carries a red family-wide test.
+  - >-
+    BOUNDS ARE STATED, NOT HIDDEN. Repository-state checks see every working-copy change, so the fixture
+    holds no changed path other than the named ones. Deletions are held to parity only as far as
+    GE-126a-1-ic's measurement shows a dry run can name them. A whole-set dry run above the measured
+    per-invocation length cap is reported as outside parity, never as parity.
+  - >-
+    The test must reuse the shared deployed reference layout and must not spawn its own build.py
+    (CLAUDE.md, "Tests must not spawn their own build.py"), unless it mutates the package, in which case
+    it declares itself a mutator.
+  - >-
+    LATENCY, MEASURED ONCE EVERYTHING HAS LANDED. Commit-time wall clock for the full hook run on a
+    commit of 500 staged paths must not grow by more than 10% against the main before GE-126a-1-ia.
+    Report the figure in the ticket.
+  - >-
+    --all-files IS MEASURED. Record whether `pre-commit run --all-files` now makes every
+    change-set-reading check examine every tracked file, for GE-126a-4-i.
+test_intent:
+  - clause: for every registered check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    needs_test: true
+    reason: Per-check parity across the family is the whole guarantee, and repairing only the one named check would satisfy every other clause.
+  - clause: the same dry run over the same paths with the feedback-id line added reports every one of those checks as passed
+    needs_test: true
+    reason: The clean control stops an implementation passing by refusing every handed path unconditionally.
+  - clause: the checks held to this are every check registered in the hook manifest, read when the comparison runs, so a check registered later is held to it by being registered and not by being added to a list
+    needs_test: true
+    reason: A hand-written list of the checks known today would let a planted new manifest entry escape the comparison.
+test_spec:
+  - name: test_ge126a1_id_every_manifest_check_gives_the_same_verdict_dry_run_and_commit
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      On the deployed layout of the shared_reference_layout fixture (marker shared_layout_reader, no build.py spawn), a
+      scratch repo holds the unstaged ticket with a sign-off heading lacking its feedback-id line and nothing else changed.
+      Arm one is pre-commit run --files over that path, arm two stages it and runs the pre-commit stage, fail_fast off; per
+      hook id of the deployed manifest the status (Passed, Failed, Skipped) and whether it refused are equal, and
+      check-feedback-id is Failed in both with the path named.
+    proves_clause: for every registered check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - only the overall exit code is compared, so one check that disagrees is hidden behind another that fails in both arms
+      - a check that reads the staged set and prints Passed on the unstaged ticket is excluded or allow-listed to make the run green
+      - the unstaged-ticket fixture is satisfied by repairing only check-feedback-id while check-secrets and the other per-file and whole-set checks still disagree
+      - the comparison runs with fail_fast on, so every failure after the first is hidden
+  - name: test_ge126a1_id_clean_control_reports_every_applicable_check_passed
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      The same dry run with the feedback-id line added reports every check that applies to the path as Passed (a check that
+      does not apply is reported Skipped or not run, by its files filter or stages, never counted as passed), so no refusal is
+      produced by merely handing a path.
+    proves_clause: the same dry run over the same paths with the feedback-id line added reports every one of those checks as passed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - an implementation that refuses every handed path unconditionally
+      - a check that fails on any handed path because it cannot find the content it expects in the index
+      - an applicable check counted as passed because it was Skipped
+  - name: test_ge126a1_id_a_check_registered_later_is_held_by_registration_alone
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      A mutator-declared test (marker shared_layout_mutator, private layout copy) appends to the deployed manifest one new
+      entry whose script lists its input from git diff --cached while recorded pass_filenames true, and rebuilds the
+      generated config in process; the parity comparison names that hook id as disagreeing without any edit to the test's own
+      code, and an entry whose stages exclude pre-commit is reported as not run by pre-commit run from its stages value.
+    proves_clause: the checks held to this are every check registered in the hook manifest, read when the comparison runs, so a check registered later is held to it by being registered and not by being added to a list
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - a hand-written list of hook ids that never contains the planted entry
+      - the comparison iterates the templates/ manifest instead of the deployed manifest copy
+      - a not-run entry is decided by its id instead of its stages value
+      - the held-to set is counted against a hard-coded number of entries
+  - name: test_ge126a1_id_pre_commit_run_files_is_refused_through_the_real_cli
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: >-
+      The real pre-commit CLI is invoked as a subprocess in the scratch repo (pre-commit run --files tickets/T1.md, the
+      reproduction in the known-issue) and exits non-zero with Check Feedback ID in Signoff Comments reported Failed and the
+      ticket path named; the same command before this work printed Passed.
+    proves_clause: for every registered check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/check_feedback_id.py
+  - name: test_ge126a1_id_all_files_run_over_an_unstaged_violation_is_measured
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: >-
+      pre-commit run --all-files in the scratch repo holding an unstaged violation in a tracked ticket is run and the test
+      records, per change-set-reading hook id, whether the violation was examined; the recorded answer is what the parity
+      statement delivered to GE-126a-4-i states, and a hook that does not examine it is named, never summarised as a count.
+    proves_clause: for every registered check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/check_feedback_id.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - unit_tests/portability/_deployed_check_harness.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+  - docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+file_findings: []
+file_findings_opened_files: []
+
+delivers_to:
+  agent: documentation-expert
+  contract: >-
+    For GE-126a-4-i. The measured parity statement, recorded in this record's ticket. It says whether
+    `pre-commit run --files <paths>` gives the commit's per-check verdict, and states its bounds:
+    repository-state checks see every working-copy change, so the named paths must be the only ones;
+    deletions, as GE-126a-1-ic measured; whole-set checks above pre-commit's per-invocation length cap,
+    as GE-126a-1-ic measured; fail_fast hiding every failure after the first. It also says whether
+    `pre-commit run --all-files` now makes every change-set-reading check examine every tracked file.
+expects_from:
+  - ac_id: GE-126a-1-ia
+    contract: >-
+      The check-feedback-id and check-secrets entries at pass_filenames: true through
+      templates/scripts/commit_guardian/_change_set_input.py, and require_serial carried from the
+      manifest into .pre-commit-config.yaml.
+  - ac_id: GE-126a-1-ib1
+    contract: >-
+      Every per-file documentation and diagram entry at pass_filenames: true with group membership
+      per-file.
+  - ac_id: GE-126a-1-ib2
+    contract: >-
+      Every per-file acceptance-criterion, ticket and registry entry at pass_filenames: true with group
+      membership per-file.
+  - ac_id: GE-126a-1-ib3
+    contract: >-
+      Every per-file code-quality entry at pass_filenames: true with group membership per-file.
+  - ac_id: GE-126a-1-ib4
+    contract: >-
+      Every remaining per-file entry (roadmap, path registry, glossary, evaluations, pre-commit canary) at
+      pass_filenames: true with group membership per-file.
+  - ac_id: GE-126a-1-ic
+    contract: >-
+      Every whole-set entry at pass_filenames: true and require_serial: true, and the measured deletion
+      naming and per-invocation length cap recorded in its ticket.
+origin_agent: it-po
+created: 2026-11-17
+amended_by:
+  - reason: re-pointed after the GE-126a-1-ib split
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. GE-126a-1-ib was split by surface (user approved) into GE-126a-1-ib1, -ib2,
+      -ib3 and -ib4. depends_on and expects_from GE-126a-1-ib replaced by the four children; one
+      it_requirement re-pointed the same way. Notes left as written (historical).
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  IT PO SPLIT OF GE-126a-1-i (2026-11-17, approved by the user at the IT PO gate), fourth of
+  four. Criteria are GE-126a-1-i's Given and When verbatim, its per-check parity clause
+  verbatim (now the first Then), its clean-control clause verbatim (kept with the parity
+  clause because "every one of those checks" refers to it), and its manifest-read clause
+  verbatim. The coverage note is verbatim.
+
+  AGENT. python-coder: the out-of-process harness against the deployed layout and the four
+  measurements (latency, --all-files, and the two GE-126a-1-ic hands on) are code and
+  measurement work. The only declared file is the parity test, because a check that fails
+  parity is fixed in the record that owns its group, not here. If the user prefers, test-writer
+  is the alternative owner.
+
+  DOWNSTREAM. GE-120e-2-ii and GE-126a-4-i depend on this record, so neither starts before the
+  whole family has been converted and the family-wide comparison is green.

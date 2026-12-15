@@ -1,0 +1,226 @@
+id: INF-500d-4-xii
+components:
+  - feedback_collector
+  - knowledge_system
+  - documentation_system
+title: "A reader of the pre-drive sink check is told the location query itself refuses a stale log-root declaration"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an installed project whose log-root declaration names the operational log
+    root /workspaces/dia-graph/debugging/logs,
+  And the enduring project root that should hold it, /workspaces/dia-graph, does not
+    exist on this machine,
+  When a reader follows the "Feedback sink reachable" check in the Pre-Drive Checklist
+    of the repository CLAUDE.md step by step,
+  Then the section states that the location query itself refuses a stale log-root
+    declaration, with nothing on stdout, an error line naming the declaration as stale
+    and a non-zero exit,
+  And the section names the location-query step, not the writability step, as the
+    step at which a stale declaration fails,
+  And the section's listed cause "the enduring root is gone" states that the location
+    query refuses that declaration, not only the writers.
+
+  Given an installed project whose enduring project root exists,
+  And the log directory beneath it has not been created yet,
+  When a reader follows the same CLAUDE.md check,
+  Then the section states that this install passes the location-query step and the
+    check as a whole, because a missing log directory under a live enduring root is a
+    fresh install.
+
+  Given the implementation record of
+    docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md,
+  When a reader reads its entry on the extended location-query refusal (section 6),
+  Then the entry states that the location query refuses a declaration whose enduring
+    root is gone, for each of root, feedback, telemetry and knowledge,
+  And the entry no longer states that the query does not test staleness.
+
+  Given the "Asking without filing" entry of docs/architecture/feedback-lifecycle.md,
+  When a reader reads the conditions under which the location query refuses,
+  Then a stale declaration, one whose enduring root is gone, is listed among them.
+
+  Given the repository CLAUDE.md and every document under docs/, templates/skills/ and
+    templates/agents/,
+  When they are searched for a statement that the location query does not test or
+    does not check staleness,
+  Then no such statement is found.
+depends_on:
+  - INF-500d-4
+  - INF-500d-4-xi
+doc_links:
+  - path: docs/acceptance-criteria/infrastructure/INF-500-operational-observability/INF-500d-4-xi.yaml
+    relationship: describes
+    status: exists
+    relevance: "The behaviour this record documents: the location query refuses a stale declaration, and still answers a fresh install whose log directory is missing under a live enduring root."
+  - path: CLAUDE.md
+    relationship: modifies
+    status: exists
+    relevance: "Pre-Drive Checklist, 'Feedback sink reachable'. Today the stale case is caught only by the manual nearest-existing-directory / test -w step, and the 'enduring root is gone' cause names only the writers."
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: modifies
+    status: exists
+    relevance: "Implementation record, bullet '§6 query refusal extended' (around lines 286-287), ends 'It does not test staleness.'"
+  - path: docs/architecture/feedback-lifecycle.md
+    relationship: modifies
+    status: exists
+    relevance: "'Asking without filing' (around line 165-167) lists the query's refusal conditions as a missing declaration or key, or an unusable stream; stale is absent."
+  - path: templates/skills/building-epics/SKILL.md
+    relationship: related
+    status: exists
+    relevance: "Section 1.0 carries the shell copy of the pre-drive probe. Checked 2026-11-17: its prose makes no claim about staleness and its snippet already fails on an empty query answer, so it does not go stale. Not to be edited by this record (see notes)."
+  - path: templates/agents/epic-supervisor.md
+    relationship: related
+    status: exists
+    relevance: "Check 7 carries the same probe snippet as building-epics section 1.0; same finding, not to be edited by this record."
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+    relationship: modifies
+    status: exists
+    relevance: "Mechanism item 5 reads 'The location query does not check staleness.' and the front-matter description line says the query 'still prints the stale path with exit 0'. It is under docs/, so the fifth scenario's search finds item 5 unless it is reworded as history once INF-500d-4-xi lands; the description line is reworded the same way (user decision, 2026-11-17). The KI stays open."
+  - path: docs/architecture/components/feedback-collector.md
+    relationship: describes
+    status: exists
+    relevance: "Component view of the location query ('Prints one absolute path and creates nothing'); read for consistent wording, not edited."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: CLAUDE.md
+    state: existing
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    state: existing
+  - path: docs/architecture/feedback-lifecycle.md
+    state: existing
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+    state: existing
+it_requirements:
+  - "Build after INF-500d-4-xi is done, and document the query as built: the stderr wording, the exit status and the four names stated in the docs must match the merged INF-500d-4-xi behaviour (checked against its covers-tagged tests or a run of the query), not this record's or -xi's criteria text."
+  - "The source is the repository-root CLAUDE.md. templates/CLAUDE.md.template carries no Pre-Drive Checklist and no 'Feedback sink reachable' section, so nothing under templates/ is edited for the CLAUDE.md change; no build output (.claude/, the deployed .leafcutter/) is edited either (ADR-001)."
+  - "Edits are confined to: the CLAUDE.md 'Feedback sink reachable' section (its commands comment, the nearest-existing-directory paragraph and the 'enduring root is gone' cause); the ADR-069 implementation-record bullet '§6 query refusal extended'; the feedback-lifecycle.md bullet 'Asking without filing'; and, in the KI-BP-20261116 file, its mechanism item 5 and its front-matter description line (plus the last_updated bump the frontmatter hook requires). ADR-069's decision text and every other section stay unchanged."
+  - "The manual nearest-existing-directory / test -w step stays in CLAUDE.md as the writability check under a live enduring root (it still catches an unwritable location such as a WSL2 NTFS permissions issue); only the claim about where staleness is caught moves to the location-query step."
+  - "The inline probe snippets pinned by INF-500d-4-ix, templates/skills/building-epics/SKILL.md section 1.0 and templates/agents/epic-supervisor.md check 7, are not edited, neither the snippet nor the surrounding prose; nor is any other copy of the stale rule (emit_event.py, inline_work_guard.py)."
+  - "The KI-BP-20261116 file is amended, not closed. Two passages are reworded as dated history naming INF-500d-4-xi as the fix: mechanism item 5 ('The location query does not check staleness ... prints the stale path with exit 0') and the front-matter description line, which says sink_resolution.py --print-location feedback 'still prints the stale path with exit 0'. After the change neither passage reads as a current statement that the location query does not check or test staleness or that it answers a stale declaration with exit 0. The file stays open, in place and under its current filename and severity, because its other two fix directions (untrack the declaration, do not inherit a dead root) are not addressed."
+  - "Terminology matches ADR-069 and feedback-lifecycle.md: 'stale' means the enduring root is gone (the log root's parent, or the project above it when that parent is debugging); a missing log directory under a live enduring root is a fresh install, never called stale."
+  - "Every documentation hook passes on the commit with no SKIP: check-doc-length (growth ratchet), check-doc-frontmatter (last_updated bumped on each touched doc that carries it), check-doc-links, check-adr-cross-reference, check-glossary-coverage (novel terms go through glossary triage, never a hand edit) and the transform-doc-index / transform-doc-frontmatter transforms. documentation-verifier is run on every touched doc."
+  - "The fifth scenario's search scope is the repository CLAUDE.md and every file under docs/, templates/skills/ and templates/agents/, except the requirement records under docs/acceptance-criteria/, which quote the forbidden statement as the text to remove (this record's own criteria do). After the change the search finds no statement, in any tense or phrasing that reads as current, that the location query does not test or check staleness."
+test_intent:
+  - clause: the section states that the location query itself refuses a stale log-root declaration, with nothing on stdout, an error line naming the declaration as stale and a non-zero exit
+    needs_test: false
+    reason: Whether prose states a behaviour is judged by review and documentation-verifier, and the behaviour itself is tested under INF-500d-4-xi.
+  - clause: the section names the location-query step, not the writability step, as the step at which a stale declaration fails
+    needs_test: false
+    reason: Which step the prose names is a reading judgement that a string test would only restate.
+  - clause: 'the section''s listed cause "the enduring root is gone" states that the location query refuses that declaration, not only the writers'
+    needs_test: false
+    reason: The wording of one listed cause is a review judgement with no executable behaviour behind it.
+  - clause: the section states that this install passes the location-query step and the check as a whole, because a missing log directory under a live enduring root is a fresh install
+    needs_test: false
+    reason: The fresh-install verdict is tested as behaviour under INF-500d-4-xi and INF-500d-4-ix, so a doc test would only restate the prose.
+  - clause: the entry states that the location query refuses a declaration whose enduring root is gone, for each of root, feedback, telemetry and knowledge
+    needs_test: false
+    reason: The content of one implementation-record entry is a review judgement, and the four-name refusal is tested under INF-500d-4-xi.
+  - clause: the entry no longer states that the query does not test staleness
+    needs_test: false
+    reason: The repo-wide search clause of the last scenario already covers this file, so a separate test would duplicate it.
+  - clause: a stale declaration, one whose enduring root is gone, is listed among them
+    needs_test: false
+    reason: Whether a list of conditions is complete is a review judgement with no executable behaviour.
+  - clause: no such statement is found
+    needs_test: true
+    reason: A repo-wide search is mechanical and repeatable, and it is the only guard against the stale claim returning in a doc or template that this record does not edit, as the KI file shows.
+test_spec:
+  - name: test_no_current_document_says_the_location_query_does_not_test_staleness
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "New file unit_tests/feedback/test_inf_500d_4_xii.py, no build and no fixture. A scanner function takes a repository root and walks CLAUDE.md plus every .md file under docs/, templates/skills/ and templates/agents/, skipping only paths whose repo-relative POSIX path starts with docs/acceptance-criteria/ (prefix test, so the exclusion cannot widen). It joins hard-wrapped lines per blank-line-separated paragraph, keeps paragraphs that mention the location query (location query, --print-location, handle_print_location) and applies a closed list of negated-staleness patterns: does or did not test or check or detect or report staleness or stale, never tests or checks staleness, tests shape but not staleness, not tested for staleness, never calls enduring_root_exists. Asserts zero hits on the real repository. Vacuity guards: the scan must have read at least the four declared files plus CLAUDE.md, templates/skills/building-epics/SKILL.md and templates/agents/epic-supervisor.md, and a minimum file count. Discrimination in the same test on a tmp tree: a planted ADR-style paragraph, a hard-wrapped one, a differently phrased one (tests shape but not staleness) and one under docs/known-issues are each detected; the same text under docs/acceptance-criteria/ is not; a paragraph that says the query refuses a stale declaration is not flagged. The statement is prose, so this scan is the unavoidable form of the clause; the behaviour itself is proved behaviourally by INF-500d-4-xi."
+    proves_clause: no such statement is found
+    code_file: CLAUDE.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - CLAUDE.md
+  - docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  - docs/architecture/feedback-lifecycle.md
+  - docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+file_findings:
+  - file: CLAUDE.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries the Feedback sink reachable section whose commands comment, directory paragraph and enduring-root cause the criteria change.
+    decision: null
+  - file: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its implementation record holds the section 6 query refusal bullet (lines 286-287) that ends with the sentence the criteria remove.
+    decision: null
+  - file: docs/architecture/feedback-lifecycle.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Asking without filing bullet (lines 165-168) lists the query refusal conditions without stale, which the criteria add.
+    decision: null
+  - file: docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its mechanism item 5 (line 37) says the location query does not check staleness, the statement the search scenario forbids.
+    decision: null
+file_findings_opened_files:
+  - CLAUDE.md
+  - docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  - docs/architecture/feedback-lifecycle.md
+  - docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+delivers_to: null
+expects_from:
+  ac_id: INF-500d-4-xi
+  contract: "The location query's stale refusal as implemented: nothing on stdout, one stderr ERROR line naming the declaration file and the stale cause, the same non-zero exit as every other refusal, for all four names; a missing log directory under a live enduring root still answered with exit 0."
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+  - reason: "IT PO, final-gate decision: widened the KI-BP-20261116 edit to reword both mechanism item 5 and the front-matter description line as dated history once INF-500d-4-xi lands; the KI stays open and the docs/acceptance-criteria/ exclusion from the search is kept. Criteria, readiness and every other field unchanged."
+    by: it-po
+    at: 2026-11-17
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Approved by the user as the documentation follow-on that INF-500d-4-xi's notes name.
+  Build it only after INF-500d-4-xi is done: until then the current texts are correct.
+
+  Scope check of 2026-11-17 (against the files at HEAD of
+  ac/ki-20261116-feedback-and-dryrun):
+  - CLAUDE.md "Feedback sink reachable": the commands comment says each query prints
+    one path or nothing plus an ERROR, without naming staleness; the stale case is
+    described only under the nearest-existing-directory step ("The enduring root
+    itself must exist. If it does not, the declaration is stale and the check fails");
+    the "enduring root is gone" cause names only the writers. All three go stale.
+  - ADR-069 implementation record, "§6 query refusal extended": ends "It does not test
+    staleness." Goes wrong outright.
+  - docs/architecture/feedback-lifecycle.md "Asking without filing": its refusal list
+    omits stale. Not false in wording, but incomplete once -xi lands; added as the
+    fourth scenario.
+  - templates/skills/building-epics/SKILL.md section 1.0 and
+    templates/agents/epic-supervisor.md check 7: the prose says the probe reports an
+    undeclared location and makes no staleness claim; the snippet tests
+    [ -n "$SINK_PATH" ] and [ -d "$HOLDER" ], so after -xi it fails at the query (empty
+    SINK_PATH) and its own holder test becomes a second guard. Neither goes stale.
+    Their snippets are inline copies of the stale rule pinned by INF-500d-4-ix, and
+    INF-500d-4-xi meets its fourth scenario "with no edit to the snippet"; do not edit
+    them under this record.
+  - A grep of docs/, templates/skills/, templates/agents/ and CLAUDE.md for
+    "staleness" found the ADR-069 sentence as the only statement about the query.
+
+  The manual nearest-existing-directory / test -w step stays in CLAUDE.md: it still
+  catches an unwritable location (for example a WSL2 NTFS permissions issue) under a
+  live root. Only the claim about where staleness is caught moves to the query step.
