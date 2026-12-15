@@ -1,0 +1,297 @@
+id: ACS-1300b-5
+components:
+  - ac_store
+title: "A commit whose test claims a record the record does not claim back is refused, whichever path the commit came from"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
+criteria: |
+  Given a commit whose staged test file carries a coverage tag naming a record that exists
+    in the store,
+  And that record's own list of what covers it does not name the staged test file,
+  And, in the same commit, a second staged test file whose coverage tag names a record
+    whose list already names that test file,
+  When the commit is attempted and the reconciliation runs over the staged set together
+    with the store on disk,
+  Then the commit is refused, and the refusal names the first record, the staged test file
+    claiming to cover it, and which of the two directions of the link is absent,
+  And neither the second record nor its test file is named in that refusal, so a
+    reconciliation that refuses every commit carrying a coverage tag does not satisfy this
+    criterion,
+  And the verdict is reached without reference to how the commit was produced, so a commit
+    made outside the ticket route is judged by the same rule as one made inside it,
+  And the reconciliation reports the absent link rather than writing it, so the store keeps
+    exactly one writer of what covers a requirement,
+  And a staged test whose tag names no record in the store is reported as naming an unknown
+    record, distinctly from a record whose list is merely missing the test, so the two are
+    never merged into one finding.
+depends_on:
+  - ACS-1300b
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-2.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE COMPLEMENT, AND THE BOUNDARY. ACS-1300b-2 routes a bypassing delivery path to the existing WRITER so the link gets recorded. This record adds no writer at all — it refuses a commit in which the two sides already disagree. b-2 depends on the set of bypassing paths being known and wired; this record holds even for a path nobody has enumerated yet, which is why it is worth having alongside b-1 and b-2 rather than instead of them."
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-1.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The enumeration of delivery paths that can finish work without recording the link. This record is deliberately path-independent and therefore does not consume that enumeration; it is the floor under b-1's list rather than a second copy of it."
+  - path: unit_tests/ac_store/test_find_nodeid_for_test.py
+    relationship: relates-to
+    status: exists
+    relevance: "THE LIVE INSTANCE, PRODUCED BY THE BRANCH THAT DOCUMENTED THE DECAY. This file carries coverage tags naming ACS-200f while that record's own list did not name the file, until it was corrected by hand (branch commit e47c5f8e4, which reached main in #676 as 9aa4cc76c). Every gate in the suite passed on the commit that introduced it. Use the pre-correction state as the fixture."
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300a-1-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "SEQUENCING. Tag-token normalisation lands there. Until it does, a multi-id or separator-suffixed tag resolves to no record and would surface here as 'names an unknown record' rather than as a missing link. That is the correct verdict for this record to give, but an implementer should know the two findings trade places once normalisation lands."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "The AC-store commit hooks validate only what is in that commit's index, not the store. This record deliberately reads the staged set AND the store on disk, because the fact being checked — the record's own list — is by construction usually not staged."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "A refusal naming each staged test whose coverage tag names a record that does not name it back, distinguishing an absent link from a tag naming no known record, computed from the staged set joined against the store on disk."
+expects_from: null
+declared_files:
+  - path: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+it_requirements:
+  - "A COMMIT-TIME CHECK IN THE COMMIT-GUARDIAN FAMILY, because a git pre-commit hook is the one point every commit passes whatever produced it. It is registered as a hooks_manifest entry in templates/scripts/commit_guardian/commit_guardian.json, run through run_hook.py like check-done-proof, and carries a change_set_source value (GE-120e-2). The file name check_coverage_link_reciprocity.py is the working name the tests are written against; renaming it requires amending this record."
+  - "TAG RECOGNITION COMES FROM THE CANONICAL SEAM. The staged test files are read through done_proof._scan_single_test_file (Python) and done_proof._scan_single_ts_file (.ts/.tsx), which apply test_enforcement.COVERS_TAG_RE (scripts/ac_store/test_enforcement.py, line 58 on this branch) to both comment forms. The ac_store directory is reached the way check_done_proof.py already reaches it (_ac_store_locator.ensure_ac_store_on_syspath). DISQUALIFIED: check_test_ac_tags.COVERS_REGEX (matches only a prefix and three digits) and check_ac_coverage._COVERS_REGEX (collapses suffixed ids to the L0 root and is blind to //); either would name the wrong record. This check must not become a further tag rule (TQ-100b-5)."
+  - "BOTH SIDES ARE READ: THE STAGED TEST FILES AND THE STORE ON DISK. The record's coverage list is read from the whole store, not only from AC YAML in the index, because when a test is added the record is usually not staged. When the record file is itself staged, its staged content is the side compared, because that is what the commit will contain. The store is read through the shared AC store index (_ac_store_index, disk-cached across hook processes) rather than a new directory walk."
+  - "A COVERAGE ENTRY MATCHES A STAGED TEST FILE ON ITS PATH PORTION. Both :: and a single : introduce a class-and-function suffix (the dialect rule measured in ACS-1300a-1); a child record id is not a claim on a file; paths compare repo-root-relative in forward-slash form. If the ACS-1300a-1 entry classifier has landed, reuse it; do not write a second one."
+  - "THIS CHECK WRITES NOTHING. No store file is opened for writing and nothing is staged, on any path. The ticket-route writer stays the only writer of covered_by; the refusal says which link is missing and stops there."
+  - "THE VERDICT DEPENDS ONLY ON THE STAGED CONTENT AND THE STORE. It must not read COMMIT_AGENT_MODE or any other environment marker, the branch name, ticket frontmatter, or whether the working copy is a ticket worktree, to decide whether or how to judge."
+  - "THE STAGED SET COMES FROM THE FILES THE COMMIT PATH HANDS THE HOOK or from the shared authored-change derivation (_authored_change.get_authored_change), recorded as such in change_set_source; never from a private git diff. During a merge, test files carried in from the other line are not the author's change and are not judged."
+  - "TWO FINDING KINDS, NEVER MERGED. A missing link (the record exists; its coverage list does not name the staged test file; the absent direction is the record's list) refuses the commit. A tag naming no record in the store is reported as an unknown record, labelled as its own kind. The criteria do not say that an unknown record alone refuses the commit (see the caveat in the 2026-12-15 amended_by note); whatever the implementer chooses, it must not change the verdict or wording of the missing-link finding. Until ACS-1300a-1-i's tag-token normalisation lands, a multi-id or suffixed tag shows up as an unknown record. That is the expected verdict for now."
+  - "THE HOOK FIRES ON EVERY FILE TYPE THE DONE-PROOF SCANNER READS (*.py, *.ts, *.tsx outside its excluded directories), not on a test-file name pattern, so a tag in a file the scanner reads cannot slip past the trigger."
+  - "A RUN THAT COULD NOT LOOK MUST NOT PASS (GE-120). An unreadable store root or an unreadable staged file gives a stated could-not-check refusal that names what could not be read, never a silent exit 0."
+  - "Must finish in under 10 seconds against the full store on a developer machine for a commit staging up to 20 test files, and must not run any tests: the join is a static tag read."
+  - "Error handling follows the four CLAUDE.md rules. The deployed copy is the one exercised. done_proof.py and test_enforcement.py are already in the ac_store deploy map for check_done_proof, and a new import must be declared in the deploy list in the same change (CLAUDE.md, 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
+test_intent:
+  - clause: the commit is refused, and the refusal names the first record, the staged test file claiming to cover it, and which of the two directions of the link is absent
+    needs_test: true
+    reason: The refusal and its three named facts are produced by the new join of staged tags against the store, and a check that reads only the index would stay silent.
+  - clause: neither the second record nor its test file is named in that refusal, so a reconciliation that refuses every commit carrying a coverage tag does not satisfy this criterion
+    needs_test: true
+    reason: This is the anti-vacuity control inside one commit; without it a check that refuses every tagged commit satisfies the first clause.
+  - clause: the verdict is reached without reference to how the commit was produced, so a commit made outside the ticket route is judged by the same rule as one made inside it
+    needs_test: true
+    reason: A check that skips or softens on a ticket-route marker would pass any single-route test, so the same staged set has to be judged under both routes and the verdicts compared.
+  - clause: the reconciliation reports the absent link rather than writing it, so the store keeps exactly one writer of what covers a requirement
+    needs_test: true
+    reason: An auto-repairing check would also make the refusal disappear on the next attempt, so the store bytes and the index must be observed unchanged after the run.
+  - clause: a staged test whose tag names no record in the store is reported as naming an unknown record, distinctly from a record whose list is merely missing the test, so the two are never merged into one finding
+    needs_test: true
+    reason: The two finding kinds come from different lookups, and merging them is a plausible wrong version that only an observed report with both kinds present can catch.
+test_spec:
+  - name: test_acs_1300b_5_commit_refused_naming_record_test_file_and_absent_direction
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: criterion
+    surface_invoked: "templates/scripts/commit_guardian/check_coverage_link_reciprocity.py, run as a subprocess against a temporary git repository's staged set; also through a real git commit with the check installed as the repository's pre-commit hook"
+    proves_clause: the commit is refused, and the refusal names the first record, the staged test file claiming to cover it, and which of the two directions of the link is absent
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+    description: >-
+      Temporary git repository with a store under docs/acceptance-criteria/ holding record R1
+      (covered_by does not name test file A) and record R2 (covered_by names test file B), and a
+      test tree holding A (# covers: R1) and B (# covers: R2). Commit the store first, then stage A
+      and B only, leaving R1 unstaged. Run the check out of process: it exits non-zero, and its
+      output names R1, A's repo-relative path, and states that the absent side is R1's coverage
+      list. Repeat through a real git commit with the check installed as .git/hooks/pre-commit:
+      the commit is refused and HEAD does not move.
+  - name: test_acs_1300b_5_linked_record_and_its_test_are_absent_from_the_refusal
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: neither the second record nor its test file is named in that refusal, so a reconciliation that refuses every commit carrying a coverage tag does not satisfy this criterion
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      In the same invocation as the refusal, assert that neither R2's id nor B's path appears in any
+      finding. A second variant gives R2's coverage entry for B in the single-colon dialect
+      (B.py:Class::test_name) and in the double-colon dialect. Both still count as linked and are
+      not reported, so a parser that splits only on :: fails here. A third variant tags B with a
+      suffixed id (for example R2a-1, with that record present and naming B) to catch a truncating
+      tag rule that attributes it to the parent record.
+    must_catch:
+      - "refuse every commit whose staged files carry any coverage tag"
+      - "split coverage entries only on :: so the single-colon dialect reads as a missing link"
+      - "recognise tags with a truncating rule that attributes a suffixed id to its L0 parent"
+  - name: test_acs_1300b_5_same_verdict_inside_and_outside_the_ticket_route
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the verdict is reached without reference to how the commit was produced, so a commit made outside the ticket route is judged by the same rule as one made inside it
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Judge the same staged set three ways: plainly on a branch named main with a clean
+      environment; with the ticket-route markers set (COMMIT_AGENT_MODE=1 in the environment, a
+      branch named like a ticket branch); and from a linked worktree (git worktree add) holding the
+      same staged files. All three give the same exit status and the same set of findings, compared
+      as sets of (kind, record id, path).
+    must_catch:
+      - "skip or soften the check when COMMIT_AGENT_MODE is set"
+      - "judge only commits made from a ticket worktree"
+  - name: test_acs_1300b_5_store_bytes_and_index_unchanged_after_the_refusal
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the reconciliation reports the absent link rather than writing it, so the store keeps exactly one writer of what covers a requirement
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Hash every file under the fixture store and record git diff --cached --name-only before the
+      refusing run, then compare after it: every hash and the staged list are identical, and
+      running the check a second time refuses again with the same findings.
+    must_catch:
+      - "append the missing test file to the record's covered_by and then pass"
+      - "stage a corrected record as a side effect of the run"
+  - name: test_acs_1300b_5_unknown_record_tag_reported_distinctly_from_missing_link
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: boundary
+    proves_clause: a staged test whose tag names no record in the store is reported as naming an unknown record, distinctly from a record whose list is merely missing the test, so the two are never merged into one finding
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Stage test file C, whose tag names an id no record in the fixture store carries, alongside A.
+      The output holds one missing-link finding for (R1, A) and one unknown-record finding for C's
+      id. The two kinds are labelled differently, C's id never appears as a missing link, and R1
+      never appears as an unknown record. Assert nothing about the exit status of a commit that
+      carries only C. The criteria leave that open; see the amended_by caveat.
+    must_catch:
+      - "report a tag naming no record as a missing link on a record that does not exist"
+      - "drop tags that name no record silently"
+  - name: test_acs_1300b_5_store_on_disk_is_read_when_the_record_is_not_staged
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: seam
+    proves_clause: the commit is refused, and the refusal names the first record, the staged test file claiming to cover it, and which of the two directions of the link is absent
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      THE HOOKS' STRUCTURAL BLIND SPOT, AS A TEST. With R1 not staged (the usual case), the refusal
+      still names R1, which proves the store on disk was read. Then stage a corrected R1 whose
+      covered_by names A, and the same commit passes, which proves the staged record content takes
+      precedence over the committed one. An implementation that reads only AC YAML in the index
+      passes the second half and fails the first.
+    must_catch:
+      - "consult only the AC YAML files present in the index"
+  - name: test_acs_1300b_5_real_find_nodeid_pre_correction_state_is_refused
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    proves_clause: the commit is refused, and the refusal names the first record, the staged test file claiming to cover it, and which of the two directions of the link is absent
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Copy the real unit_tests/ac_store/test_find_nodeid_for_test.py and the real ACS-200f.yaml and
+      ACS-200f-2.yaml into a temporary repository at their repository paths. From the copied
+      ACS-200f's covered_by, remove only the entry naming that test file; this rebuilds the state
+      before commit e47c5f8e4 without reading history, which a shallow CI clone may lack. Stage the
+      test file. The check refuses and names ACS-200f and the test file. It does not name
+      ACS-200f-2, whose real covered_by already names the file, so the real file supplies its own
+      linked control.
+  - name: test_acs_1300b_5_deployed_hook_is_registered_and_fires
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: deployed
+    surface_invoked: ".leafcutter/scripts/commit_guardian/check_coverage_link_reciprocity.py and its hooks_manifest entry in the shared reference layout"
+    proves_clause: the commit is refused, and the refusal names the first record, the staged test file claiming to cover it, and which of the two directions of the link is absent
+    code_file: templates/scripts/commit_guardian/check_coverage_link_reciprocity.py
+    to_be_created: true
+    description: >-
+      Mark the test shared_layout_reader and use the shared_reference_layout fixture. The deployed
+      commit_guardian.json carries a hooks_manifest entry whose entry runs the deployed script and
+      which declares a change_set_source value. Running that deployed script against the fixture
+      repository of the first entry refuses with the same finding, which proves its done_proof and
+      test_enforcement imports resolve in the deployed layout.
+test_rationale: >-
+  The defect is a fact that is true of the store and false of the staged set, so every entry
+  builds a real temporary git repository, stages files and runs the check as a separate process
+  over that repository. An imported join over in-memory dictionaries would pass without proving
+  that the record on disk was read at all. The anti-vacuity control (an already-linked test in the
+  same commit) is asserted in the same run as the refusal, as the notes require. The seam entry
+  pins the on-disk read against an index-only implementation, and the real-artifact entry replays
+  the live instance from the branch that documented the decay, so a synthetic fixture cannot be
+  the only evidence.
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: it-po-technical-layer-added-so-the-approval-can-be-committed
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title, readiness, priority and the approval
+    entry unchanged. Added declared_files (a new commit-guardian check, working name
+    check_coverage_link_reciprocity.py, and its registration in commit_guardian.json),
+    twelve it_requirements (tag recognition through done_proof._scan_single_test_file /
+    _scan_single_ts_file and COVERS_TAG_RE only, both sides read with the staged record
+    taking precedence, path-portion matching with the : and :: dialects, no writes,
+    route-independent verdict, staged set from the handed files or _authored_change, two
+    finding kinds, trigger on the scanner file types, could-not-check refuses, latency,
+    error handling and deploy), test_intent for all five outcome clauses, eight test_spec
+    entries (out of process over a real temporary git repository, including a real git commit,
+    a seam test for the on-disk read, a real-artifact replay of the ACS-200f / test_find_nodeid_for_test.py
+    instance and a deployed-layout run) and test_rationale. CAVEAT FOR THE BA: the criteria
+    say a tag naming no record is reported distinctly but do not say whether that finding
+    alone refuses the commit; the test contract asserts the distinct report only and leaves
+    the exit status of an unknown-record-only commit open.'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  WHY A RECONCILIATION AND NOT A WIDER WRITER. This L1's own notes warn against a parallel
+  writer, on the grounds that two writers of one field drift and the drift is invisible
+  because both write something plausible. That warning is honoured literally here: this
+  record writes nothing. It compares two independently maintained sides of one link — the
+  tag in the test and the list on the record — and refuses when they disagree. The
+  comparison is worth more than another writer precisely because it needs no knowledge of
+  how the commit was produced.
+
+  THE HOOKS' STRUCTURAL BLIND SPOT IS THE REASON THIS IS NOT ALREADY CAUGHT. The AC-store
+  commit hooks read that commit's index. The record's own coverage list is almost never in
+  the index when a test is added, so the fact that would falsify the commit is not among the
+  files any hook is given. Their silence has never been a pass here; it means they were
+  never handed the file. This record therefore has to read the store on disk as well as the
+  staged set, and an implementation that consults only the index reproduces the defect while
+  appearing to close it.
+
+  THE DEMONSTRATION IS THE STRONGEST PART OF THE CASE. The branch whose subject was coverage
+  links decaying produced a fresh instance of exactly that decay, and no gate noticed until a
+  human read the file. A defect that reappears inside the work to document it is not an
+  anecdote about carelessness; it is evidence that nothing mechanical was watching.
+
+  ANTI-VACUITY IS INSIDE ONE COMMIT. The already-linked test and the unlinked test are staged
+  together and the refusal must name one and not the other. Asserted separately, "a missing
+  link is refused" is satisfied by refusing every commit that contains a coverage tag, which
+  would be abandoned within a day.

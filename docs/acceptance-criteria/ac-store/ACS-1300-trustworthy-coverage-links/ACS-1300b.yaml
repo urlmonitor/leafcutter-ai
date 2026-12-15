@@ -44,6 +44,7 @@ covered_by:
   - ACS-1300b-2
   - ACS-1300b-3
   - ACS-1300b-4
+  - ACS-1300b-5
 implemented_by: []
 change_target:
   - code
