@@ -41,6 +41,7 @@ from _acd_2500b_approval_fixtures import (  # noqa: E402
     goal,
     holds_module,
     json_of,
+    legacy_spec,
     read_bytes,
     reviewed_intent,
     run_approve,
@@ -95,11 +96,11 @@ def _refused_everywhere(verdicts: dict[str, tuple[bool, str]]) -> bool:
 def _store_with_pending(tmp_path: Path):
     """The AC scenario: R is pending (four fields + marker); S is complete (five fields, no marker)."""
     pending = valid_record(
-        "ZZR-1a-1", readiness="reviewed", package_surface=True, test_required=False,
+        "ZZR-1a-1", readiness="reviewed", package_surface=True, test_spec=legacy_spec(),
         it_requirements=_four_fields(), **MARKER,
     )
     complete = valid_record(
-        "ZZR-1a-2", readiness="reviewed", package_surface=True, test_required=False,
+        "ZZR-1a-2", readiness="reviewed", package_surface=True, test_spec=legacy_spec(),
         it_requirements={**complete_impl_spec(), "reference_file_path": NAMED_FILE},
     )
     return build(tmp_path, [goal("ZZR-1", ["ZZR-1a-1", "ZZR-1a-2"]), pending, complete])
@@ -250,7 +251,7 @@ def test_approval_hold_order_and_marker_boundaries():
 
     holds = holds_module()
     spec = {**complete_impl_spec(), "reference_file_path": NAMED_FILE}
-    base = {"package_surface": True, "test_required": False}
+    base = {"package_surface": True, "test_spec": legacy_spec()}
     rows = {
         "marker alone": (valid_record("ZZR-2a-1", readiness="reviewed", it_requirements=_four_fields(), **base, **MARKER), REFERENCE_PENDING),
         "named, marker cleared": (valid_record("ZZR-2a-2", readiness="reviewed", it_requirements=spec, **base), None),
