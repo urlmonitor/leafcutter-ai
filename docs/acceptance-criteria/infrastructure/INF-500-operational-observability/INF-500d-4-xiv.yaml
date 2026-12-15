@@ -1,0 +1,143 @@
+id: INF-500d-4-xiv
+components:
+  - infrastructure
+  - feedback_collector
+title: "The feedback readers run from a copied install read the same declared sink the writers use"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a project P whose output root O is a directory directly under P,
+  And O/config/knowledge_sink.json declares a feedback_sink under an operational log
+    root R outside P,
+  And P/config/ holds no knowledge_sink.json,
+  And P/scripts/feedback/ is an ordinary directory holding a copy of O/scripts/feedback/,
+    as the workspace maker's copy build produces,
+  And the declared feedback_sink holds feedback records,
+  When each feedback reader (aggregate.py, list_tags.py, link_feedback.py,
+    resolve_feedback.py) is run from P/scripts/feedback/ with no explicit input path,
+  Then it reads the records in the declared feedback_sink under R,
+  And a reader that changes records (link_feedback.py, resolve_feedback.py) changes
+    them in that sink,
+  And nothing is created under P.
+
+  Given the same copied layout,
+  When the output root has a name other than .leafcutter,
+  Then each reader still reads the declared sink.
+
+  Given a copied layout where no install under P holds a declaration, or more than one
+    does,
+  When a reader runs from its copy,
+  Then it refuses as it does today for a missing declaration, naming every declaration
+    path it checked, and reads or writes nothing.
+
+  Given the layouts that already work today (each reader run from its place under O,
+    or reached through a link into O, at the top-level directory or deeper),
+  When each reader runs,
+  Then it resolves exactly the declaration it resolves today, with today's refusal text,
+  And this holds even when O's own declaration is missing and another install under P
+    holds one: the reader refuses as today and never reads or changes that other
+    install's sink.
+depends_on:
+  - INF-500d-4-v
+  - INF-500d-4-xiii
+doc_links:
+  - path: docs/known-issues/feedback-collector/resolved/resolved-high-ki-fc-20261215-workspace-copy-reads-repo-config.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/infrastructure/INF-500-operational-observability/INF-500d-4-xiii.yaml
+    relationship: related
+    status: exists
+    relevance: "The same copy rule for the three writers; its it_requirements record the three review rounds that shaped the rule."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/scripts/feedback/feedback_reader.py
+    state: existing
+  - path: templates/scripts/feedback/feedback_sink.py
+    state: existing
+  - path: templates/scripts/feedback/aggregate.py
+    state: existing
+  - path: templates/scripts/feedback/list_tags.py
+    state: existing
+  - path: templates/scripts/feedback/link_feedback.py
+    state: existing
+  - path: templates/scripts/feedback/resolve_feedback.py
+    state: existing
+  - path: unit_tests/feedback/test_inf_500d_4_xiv_copied_readers.py
+    state: existing
+it_requirements:
+  - "ONE RULE, SHARED WITH THE WRITERS. Use feedback_sink.is_copy / config_dir_for / installs_under from INF-500d-4-xiii; do not write a second copy rule for the readers. The readers already resolve through feedback_reader.resolve, so the change belongs there and in how each reader derives the root it passes in (today Path(__file__).resolve().parents[2], which follows links and so cannot tell a copy from a link)."
+  - "ONLY A COPY LOOKS ELSEWHERE, with the same definition of a copy as INF-500d-4-xiii (no link between P and the script, top-level directory without config/, project root not an output root)."
+  - "An explicit input path (--jsonl or the reader's equivalent) is used as given and skips all resolution, as today."
+  - "File-size ratchet: never SKIP check-file-size; put shared logic in feedback_sink.py or feedback_reader.py."
+  - "Edit the templates only. scripts/feedback/ in a workspace is untracked build output."
+  - "Must handle errors gracefully per the project error handling policy."
+test_spec:
+  - name: test_copied_readers_read_the_declared_sink
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "Build an install with _inf_500d_4_helpers.deploy_install and declare(), seed the declared feedback_sink with records, copy O/scripts/feedback to P/scripts/feedback as an ordinary directory. Run each of the four readers from the copy with no input path. Assert each reports the seeded records, link_feedback and resolve_feedback change the record in the declared sink, and nothing is created under P."
+    must_catch:
+      - "the copy resolving its root to P and refusing for a missing declaration, the shipped defect"
+  - name: test_copied_readers_find_an_output_root_not_named_leafcutter
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "Repeat a read with the output root renamed (for example P/.tools)."
+    must_catch:
+      - "a hardcoded .leafcutter"
+  - name: test_copied_readers_refuse_when_no_or_several_installs_hold_a_declaration
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "With no candidate, and separately with two declared installs under P, run a reader from the copy. Assert a non-zero exit, a refusal naming every checked declaration path, and the sinks unchanged."
+    must_catch:
+      - "picking one of several candidates"
+  - name: test_linked_readers_never_take_another_installs_declaration
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Linked layout (P/scripts/feedback a link into O, and separately P/scripts a link to O/scripts), O's declaration removed, P/.other declaring a different sink with records. Run a reader through the link and directly from O. Assert it refuses as today and the .other sink is neither read nor changed."
+    must_catch:
+      - "searching sibling installs from a link or from O"
+test_rationale: "The defect exists only in a copied layout, so the tests build one from the deploy_install helper and replace the link with an ordinary-directory copy, as the workspace maker does. Each reader runs as a subprocess from its copy and the assertion reads the reader's output and the sink file. No build.py is spawned."
+delivers_to: null
+expects_from:
+  ac_id: INF-500d-4-xiii
+  contract: "feedback_sink.is_copy(script, project_root), feedback_sink.installs_under(project_root) and feedback_sink.config_dir_for(config_dir, copy_root), the copy rule shared by the writers."
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by:
+  - reason: "Authored at BrainCandy's request on 2026-12-15 (\"fix the feedback readers as you fixed the other problem\"), readiness approved on that request. INF-500d-4-v, which owns the readers, is done, but the readers still derive their install by following a link, so a copied install refuses."
+    by: BrainCandy
+    at: 2026-12-15
+superseded_by: null
+covered_by:
+- unit_tests/feedback/test_inf_500d_4_xiv_copied_readers.py
+implemented_by:
+- templates/scripts/feedback/feedback_sink.py
+- templates/scripts/feedback/feedback_reader.py
+- templates/scripts/feedback/aggregate.py
+- templates/scripts/feedback/list_tags.py
+- templates/scripts/feedback/link_feedback.py
+- templates/scripts/feedback/resolve_feedback.py
+change_target:
+  - code
+  - infrastructure
+risk_surface: contract_boundary
+notes: |
+  Left open by INF-500d-4-xiii, whose it_requirements put the readers out of scope.
+  In a maker workspace, python3 scripts/feedback/list_tags.py (or aggregate, link,
+  resolve) resolves its output root to the workspace itself and refuses for a missing
+  declaration.

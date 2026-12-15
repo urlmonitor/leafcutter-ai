@@ -192,6 +192,7 @@ covered_by:
   - INF-500d-4-xi
   - INF-500d-4-xii
   - INF-500d-4-xiii
+  - INF-500d-4-xiv
   - unit_tests/portability/test_inf_500d_4_e2e.py
   - unit_tests/portability/_inf_500d_4_e2e_helpers.py
 implemented_by:

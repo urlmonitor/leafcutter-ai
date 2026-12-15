@@ -150,6 +150,22 @@ def config_dir_for(config_dir: Path, copy_root: Path | None) -> Path:
     return found[0] / "config" if len(found) == 1 else config_dir
 
 
+def reader_root(script: str) -> tuple[Path, Path | None]:
+    """Return ``(output_root, copy_root)`` for a feedback reader at ``<root>/scripts/feedback/<name>.py``.
+
+    Today the output root is the resolved script's ``parents[2]``. Only a COPY
+    (:func:`is_copy`) looks further, exactly as ``submit_feedback.py`` does
+    (:func:`config_dir_for`): the one install under the project that holds a
+    declaration. *copy_root* is the project root for a copy, else ``None``; the
+    reader hands it to ``feedback_reader.resolve`` so a refusal can name every
+    declaration checked (AC INF-500d-4-xiv).
+    """
+    project = Path(os.path.abspath(script)).parents[2]
+    copy_root = project if is_copy(script, project) else None
+    resolved = Path(script).resolve().parents[2]
+    return config_dir_for(resolved / "config", copy_root).parent, copy_root
+
+
 def _ambiguous_refusal(output_root: Path, project_root: Path | None) -> tuple[str, str] | None:
     """Return ``(checked paths, condition)`` when several installs compete for a copy, else None.
 
@@ -164,6 +180,12 @@ def _ambiguous_refusal(output_root: Path, project_root: Path | None) -> tuple[st
         return None
     paths = ", ".join(str(declaration_path(root)) for root in [output_root, *found])
     return f"any of {paths}", f"ambiguous: {len(found)} installs under {project_root} each hold one"
+
+
+def ambiguity(output_root: Path, copy_root: Path | None) -> tuple[str, str, str] | None:
+    """Return ``(checked paths, condition, advice)`` for a copy with several competing installs, else None."""
+    refusal = _ambiguous_refusal(output_root, copy_root)
+    return None if refusal is None else (refusal[0], refusal[1], _advice(True))
 
 
 def _advice(ambiguous: bool) -> str:
@@ -205,4 +227,5 @@ def resolve_feedback_sink(output_root: Path, project_root: Path | None = None) -
 
 # DECISION HISTORY
 # ================================================================================
+# - 2026-12-15 15:00 [python-coder]: Added reader_root / ambiguity for the feedback readers (AC INF-500d-4-xiv): reader_root gives a reader its output root by the same copy rule submit_feedback uses (is_copy, config_dir_for), ambiguity gives feedback_reader the several-installs refusal parts (every checked path, condition, advice) from _ambiguous_refusal, so there is no second copy rule.
 # - 2026-12-15 12:00 [python-coder]: Added installs_under / is_copy / config_dir_for so a copied install (an ordinary directory, not a link into the output root) finds its declaration: today's place first, then the single sibling output root under the project, refusing on zero or several and naming every checked path (this copy's own place and each candidate; no failure check is run against the project for the ambiguous case); the output root's name is never assumed. Only a COPY looks: is_copy is false for a project root that is itself an output root (it holds hooks/inline_work_guard.py and skills/agent-telemetry/scripts/emit_event.py as regular files, which only an install holds; the same test is repeated inline in emit_event.py and inline_work_guard.py), for a top-level directory holding config/, and whenever any link lies between the project root and the script (the top-level directory included, compared against realpath(project)), so a link into an install, or a run from the install, never takes a sibling install's declaration. The feedback readers (INF-500d-4-v) can adopt these helpers later. (AC INF-500d-4-xiii)
