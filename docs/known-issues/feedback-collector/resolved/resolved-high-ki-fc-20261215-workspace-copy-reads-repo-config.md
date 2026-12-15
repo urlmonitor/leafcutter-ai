@@ -14,16 +14,17 @@ related_docs:
   - docs/known-issues/README.md
   - docs/known-issues/feedback-collector/resolved/resolved-low-ki-fc-001.md
   - docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+  - docs/acceptance-criteria/infrastructure/INF-500-operational-observability/INF-500d-4-xiii.yaml
 ---
 
 # KI-FC-20261215-workspace-copy-reads-repo-config — the workspace copy of `submit_feedback.py` reads the repo's `config/`
 
-> Index: [feedback-collector.md](../feedback-collector.md).
+> Index: [feedback-collector.md](../../feedback-collector.md).
 > Filename severity is the three-level index bucket (`high`); the
 > original grading is the `**Severity:**` line below.
 
 - **Severity:** high. Every feedback record a phase agent submits from a package workspace is refused. The refusal is loud on stderr, but the agent records a `(submit-failed:…)` marker and moves on. The pre-drive location query reports the sink as fine.
-- **Status:** open, no AC.
+- **Status:** **RESOLVED** (INF-500d-4-xiii, branch `feature/small-changes-collector`, 2026-12-15). All three writers (`submit_feedback.py`, `emit_event.py`, `inline_work_guard.py`) now tell a copy from a link: a script is a copy only when no link lies between the project root and the script, its top-level directory has no `config/`, and the project root is not itself an output root (one holding both `hooks/inline_work_guard.py` and `skills/agent-telemetry/scripts/emit_event.py`). Known leftover, low: a Gemini-only build (`platforms.claude: false` in `skills_config.json`, undocumented) has neither file directly under O, so a writer run directly from O with O's declaration missing is treated as a copy rooted at O. The only effect seen without a contrived nested install is `submit_feedback`'s reason line (`destination-unwritable` instead of `facility-unavailable`); accepting the `gemini/` pair as the mark would close it. Only a copy looks for `<P>/*/config/knowledge_sink.json`; exactly one regular-file candidate wins, none or several keep today's refusal or warning. Linked layouts and runs from the install resolve exactly as before. Tests: `unit_tests/feedback/test_inf_500d_4_xiii_copied_install.py`. Not addressed here: the readiness-check gap (last bullet of the fix direction) and the feedback readers, owned by INF-500d-4-v.
 - **Occurrences:** 1 (leafcutter-ai, 2026-12-15) · **First seen:** 2026-12-15 · **Last seen:** 2026-12-15
 - **Where:** `templates/scripts/feedback/submit_feedback.py` (deployed `.leafcutter/scripts/feedback/submit_feedback.py`): `_find_config_root()` (`:115-137`), `_CONFIG_DIR` (`:173`) and the sink lookup `feedback_sink.resolve_feedback_sink(_CONFIG_DIR.parent)` (`:413`). The instruction is `templates/skills/signoff/SKILL.md:180`. The shim install is `scripts/build_helpers.py` `install_shims()` (`:1385`), with `("scripts/feedback", "scripts/feedback")` in `shim_map` (`:96`).
 

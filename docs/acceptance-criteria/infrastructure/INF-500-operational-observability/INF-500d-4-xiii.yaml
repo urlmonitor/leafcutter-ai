@@ -1,0 +1,230 @@
+id: INF-500d-4-xiii
+components:
+  - infrastructure
+  - feedback_collector
+  - agent_telemetry
+title: "A writer reached through a copied install, not a link, still finds its install's declaration"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a project P whose output root O is a directory directly under P,
+  And O/config/knowledge_sink.json declares an operational log root R outside P,
+  And P/config/ holds no knowledge_sink.json,
+  And P/scripts/feedback/ is an ordinary directory holding a copy of O/scripts/feedback/,
+    not a link to it, as the workspace maker and a copy-strategy build produce,
+  When submit_feedback.py is run as P/scripts/feedback/submit_feedback.py with no --jsonl,
+  Then the report is appended to the declared feedback_sink under R,
+  And the record identifier is printed on stdout,
+  And nothing is created under P.
+
+  Given the same project,
+  And P/.claude/skills/ is an ordinary directory holding a copy of O/skills/,
+  When emit_event.py is run as P/.claude/skills/agent-telemetry/scripts/emit_event.py
+    with no --log,
+  Then the event is appended to the declared operational_telemetry_stream under R,
+  And nothing is created under P.
+
+  Given the same project,
+  And P/.claude/hooks/ is an ordinary directory holding a copy of O/hooks/,
+  When the inline work guard runs as P/.claude/hooks/inline_work_guard.py,
+  Then its audit record is appended to <R>/inline_work_guard.jsonl,
+  And nothing is created under P.
+
+  Given the same three copied layouts,
+  When the output root has a name other than .leafcutter,
+  Then each writer still finds the declaration in that output root.
+
+  Given a copied layout in which no directory directly under P holds
+    config/knowledge_sink.json, or more than one does,
+  When each writer is run from its copy,
+  Then submit_feedback.py refuses as it does today for a missing declaration (exit 1,
+    nothing on stdout, the destination-unwritable reason line), and its error names
+    every declaration path it checked,
+  And emit_event.py warns on stderr, drops the event and exits 0,
+  And the guard hook warns and blocks no tool call because of it,
+  And nothing is created under P.
+
+  Given a consumer project with no P/config directory at all,
+  And a copied layout with no candidate declaration, or with several,
+  When submit_feedback.py is run from its copy,
+  Then it refuses for the destination (the destination-unwritable reason line), not for
+    a missing feedback_categories.yaml,
+  And in the several-candidates case its error names every declaration path it checked.
+
+  Given the same copied layouts under P/.gemini/ (a copy of O/gemini/),
+  When emit_event.py and the guard hook run from that copy,
+  Then each finds O's declaration exactly as the .claude copies do.
+
+  Given the layouts that already work today (each writer run from its place under O,
+    or reached through a link into O, whether the link sits at the top-level directory
+    such as P/.gemini -> O/gemini or P/scripts -> O/scripts, or deeper such as
+    P/.claude/skills -> O/skills),
+  When each writer runs,
+  Then it resolves exactly the declaration it resolves today, with today's refusal or
+    warning text,
+  And this holds even when O's own declaration is missing and another directory under P
+    holds one: the writer refuses or warns as today and writes nothing into that other
+    install, because only a writer running from a copy looks beyond its own install.
+
+  Given a copied layout where O holds the declaration,
+  And another P/*/config/knowledge_sink.json path exists that is not a readable regular
+    file (a dangling link, or a directory of that name),
+  When each of the three writers runs from its copy,
+  Then all three take O's declaration; the unusable path is not a candidate.
+depends_on:
+  - INF-500d-4-iv
+doc_links:
+  - path: docs/known-issues/feedback-collector/resolved/resolved-high-ki-fc-20261215-workspace-copy-reads-repo-config.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build-orchestration/BO-4300-one-way-workspaces/BO-4300b-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Requires workspaces to hold copies, never links, which is why the writers must not assume a link."
+  - path: docs/architecture/feedback-lifecycle.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: templates/scripts/feedback/submit_feedback.py
+    state: existing
+  - path: templates/scripts/feedback/feedback_sink.py
+    state: existing
+  - path: templates/skills/agent-telemetry/scripts/emit_event.py
+    state: existing
+  - path: templates/hooks/inline_work_guard.py
+    state: existing
+  - path: unit_tests/feedback/test_inf_500d_4_xiii_copied_install.py
+    state: existing
+it_requirements:
+  - "DO NOT ASSUME THE OUTPUT ROOT'S NAME. output_root is configurable, so no writer may hardcode .leafcutter. Discovering the install at run time from the copy's own position is acceptable; a build-time injected name is not, because the templates the tests run would carry the raw placeholder."
+  - "KEEP TODAY'S RESOLUTION FIRST. A writer only looks further when the place it resolves today holds no config/knowledge_sink.json. Every layout that works today must resolve exactly as before, including INF-100c-1 and INF-100c-1-i for submit_feedback.py's config root and the Gemini copies covered by INF-500d-4-iv."
+  - "ONLY A COPY LOOKS ELSEWHERE. A writer that runs from O, or is reached through a link into O, must never take another install's declaration, even when O's own is missing. Review on 2026-12-15 showed a first fix that searched whenever today's declaration was absent: through the .claude links, with O's declaration removed and P/.other declared, emit_event and the guard wrote silently into .other's log root. One way to tell a copy apart: the top-level directory under P that holds the running script has no config/ directory (P/scripts, P/.claude and P/.gemini never do; an output root always does). A second review the same day showed two holes in a rule built only on that: a link AT the top-level directory (the main checkout really has P/.gemini -> .leafcutter/gemini) compared equal to its own realpath and counted as a copy, so the linked Gemini writers wrote into P/.other's log root; and a run directly from O took O itself as the project, counted as a copy, and changed its refusal text. So no link may lie anywhere between P and the script, the top-level directory included, and a run from O is never a copy. A third review showed that recognising O by its directories alone (config/, skills/ and hooks/ directly under it) misfires on a project root that has those directories itself, such as a repo shipping plugin content at its root, and was applied by submit_feedback only. The test for 'this is an output root' must be one a project root cannot plausibly pass, and all three writers must apply the same one. Any rule is acceptable if the tests below hold."
+  - "A CANDIDATE IS A READABLE REGULAR FILE. All three writers apply the same candidate test; a dangling link or a directory named knowledge_sink.json is not a candidate, so the writers never disagree on one layout."
+  - "AMBIGUITY IS A REFUSAL, NOT A GUESS. When the copy's project holds no candidate or more than one, keep today's refusal behaviour for that writer (INF-500d-4-iv: no silent fallback, nothing written into the workspace)."
+  - "submit_feedback.py's feedback_categories.yaml must come from the same install as the declaration, so a copy in a consumer project that has no <P>/config/ still loads its categories."
+  - "emit_event.py and inline_work_guard.py stay standard library only (INF-500d-4-iv). An inline copy of the rule is acceptable; name the rule's source in a comment."
+  - "File-size ratchet: submit_feedback.py counts 284 code lines by check-file-size's own measure (limit 400). Put new logic in feedback_sink.py or a new sibling module rather than growing submit_feedback.py, and never SKIP check-file-size."
+  - "Edit the templates only. scripts/feedback/ in a workspace is untracked build output."
+  - "Out of scope: the feedback readers (aggregate.py, list_tags.py, link_feedback.py, resolve_feedback.py, trend_report.py) derive their install root the same way and are owned by INF-500d-4-v. If the fix lands in a shared helper they can adopt later, say so in the DECISION HISTORY."
+  - "Must handle errors gracefully per the project error handling policy."
+test_spec:
+  - name: test_submit_feedback_from_a_copied_install_writes_to_the_declared_sink
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    surface_invoked: "P/scripts/feedback/submit_feedback.py, a real-directory copy of the deployed feedback scripts, run as a subprocess"
+    description: "Build a deployed install under a temp project with unit_tests/feedback/_inf_500d_4_helpers.deploy_install and declare(), then copy O/scripts/feedback to P/scripts/feedback as an ordinary directory. Run the copy with no --jsonl. Assert exit 0, an id on stdout, a record with that id in the declared feedback_sink, and no new path under P."
+    must_catch:
+      - "the copy resolving its config to P/config, the shipped defect"
+      - "a hardcoded .leafcutter"
+  - name: test_emit_event_from_a_copied_skills_directory_writes_to_the_declared_stream
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "Same project, with P/.claude/skills an ordinary-directory copy of O/skills. Run the copied emit_event.py with no --log. Assert the event lands in the declared operational_telemetry_stream and nothing is created under P."
+  - name: test_inline_work_guard_from_a_copied_hooks_directory_writes_its_audit_under_the_log_root
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "Same project, with P/.claude/hooks an ordinary-directory copy of O/hooks. Run the copied guard the way the existing INF-500d-4-iv guard tests run it. Assert one audit record in <R>/inline_work_guard.jsonl and nothing created under P."
+  - name: test_copied_writers_find_an_output_root_not_named_leafcutter
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "Repeat the three copied-layout runs with the output root renamed (for example P/.tools). Assert all three land under R."
+    must_catch:
+      - "a hardcoded .leafcutter"
+  - name: test_copied_writers_refuse_when_no_or_several_installs_hold_a_declaration
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "With no candidate declaration, and separately with two sibling output roots that both hold one, run each copied writer. Assert submit_feedback exits 1 with empty stdout, the destination-unwritable reason line and every checked declaration path named; emit_event exits 0 with a stderr warning and no event; the guard does not block; nothing is created under P."
+    must_catch:
+      - "picking one of several candidates"
+      - "writing into the workspace"
+  - name: test_copied_submit_feedback_without_project_config_refuses_for_the_destination
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "Consumer shape: P has no config/ directory. With a copied scripts/feedback and (a) no candidate, (b) two candidate installs, run the copy. Assert exit 1, empty stdout, the destination-unwritable reason line (not facility-unavailable), and in (b) both declaration paths named."
+    must_catch:
+      - "loading feedback_categories.yaml from P/config before the sink refusal"
+  - name: test_gemini_copies_find_the_declaration
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "P/.gemini is an ordinary-directory copy of O/gemini (skills/agent-telemetry and hooks). Run the copied emit_event.py and guard. Assert both land under R and nothing is created under P."
+    must_catch:
+      - "a wrong parents[N] for the .gemini copy location"
+  - name: test_linked_writers_never_take_another_installs_declaration
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "The ordinary linked layout (deploy_install with its .claude links, plus P/scripts/feedback as a link into O), with O's declaration removed and P/.other/config/knowledge_sink.json declaring a different log root R2. Run all three writers through the links and directly from O. Assert submit_feedback refuses with destination-unwritable, emit_event and the guard warn, and nothing exists under R2. Then restore O's declaration and assert all three use O's, not .other's. Repeat the missing-declaration routes with a link AT the top-level directory: P/.gemini -> O/gemini for emit_event and the guard, P/scripts -> O/scripts for submit_feedback. Run submit_feedback directly from O with neither the declaration nor feedback_categories.yaml and assert today's facility-unavailable reason line."
+    must_catch:
+      - "searching sibling installs whenever today's declaration is absent, regardless of copy or link"
+      - "searching before trying today's place"
+      - "a link at the top-level directory counted as a copy"
+      - "a run from O counted as a copy rooted at O"
+  - name: test_unusable_candidate_paths_are_ignored_by_every_writer
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Copied layout with O declared, plus P/.stale/config/knowledge_sink.json as a dangling symlink (and, separately, as a directory). Run all three copied writers. Assert each writes to O's declared location and none warns or refuses."
+    must_catch:
+      - "a glob match counted as a candidate without an is_file check"
+  - name: test_project_root_with_its_own_config_skills_and_hooks_still_counts_as_a_project
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "Copied layout with O declared, where P also has its own top-level config/ (holding feedback_categories.yaml), skills/ and hooks/ directories. Run all three copied writers and assert each lands under R. Then, separately, run emit_event.py and the guard directly from O/gemini/ with O's declaration missing and a contrived O/x/config/knowledge_sink.json declaring R3: both warn as today and nothing exists under R3."
+    must_catch:
+      - "recognising an output root by directory names a project root can also have"
+      - "emit_event or the guard treating a run from O/gemini as a copy rooted at O"
+test_rationale: "The defect exists only in a copied layout, so every test builds one: the existing deploy_install helper makes the install with links, and the test replaces the link locations with ordinary-directory copies, which is exactly what the workspace maker's copy build produces. Each writer runs as a subprocess from its copy, and the assertion reads where the record landed. No build.py is spawned. The renamed-output-root test is what stops a fix that hardcodes .leafcutter from passing."
+delivers_to: null
+expects_from:
+  ac_id: INF-500d-4-iv
+  contract: "<output_root>/config/knowledge_sink.json with absolute operational_log_root, feedback_sink and operational_telemetry_stream, and the three writers that read it."
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by:
+  - reason: "Authored at BrainCandy's request on 2026-12-15 for a manually orchestrated quick-fix of KI-FC-20261215, readiness approved on that request. Numbered -xiii because -xi and -xii are held by unmerged AC work in the ac/ki-20261116-feedback-and-dryrun workspace."
+    by: BrainCandy
+    at: 2026-12-15
+superseded_by: null
+covered_by:
+- unit_tests/feedback/test_inf_500d_4_xiii_copied_install.py
+implemented_by:
+- templates/scripts/feedback/submit_feedback.py
+- templates/scripts/feedback/feedback_sink.py
+- templates/skills/agent-telemetry/scripts/emit_event.py
+- templates/hooks/inline_work_guard.py
+change_target:
+  - code
+  - infrastructure
+risk_surface: contract_boundary
+notes: |
+  Found 2026-12-15: an architect-review sign-off in a maker workspace recorded
+  feedback-id: (submit-failed:destination-unwritable:knowledge-gap) because
+  scripts/feedback/ there is a copy and the script looked for
+  <workspace>/config/knowledge_sink.json. Copies are required by BO-4300b-4, so the
+  writers are what must change, not the workspace build.
