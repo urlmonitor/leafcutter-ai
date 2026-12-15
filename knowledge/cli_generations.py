@@ -5,6 +5,7 @@ ARCHITECTURE: Reads verdicts from evaluate_retention, usage from retention.capac
 
 DECISION HISTORY
 ========================================
+- 2026-12-14 12:00 [python-coder]: Relay the headroom report's ceiling basis, refusal point and recorded refusals in the status capacity report. (#KM-400f-3-i)
 - 2026-10-20 23:00 [python-coder]: Add the read-only generation listing with capacity usage and the sweep reclamation command. (#KM-400f-4)
 """
 
@@ -100,7 +101,8 @@ async def capacity_report(
         ceiling: Declared ceiling, or None (shown as ``unknown``, never omitted).
 
     Returns:
-        ``ceiling_known``, ``verdict``, ``statement``, and per-scope (``repository``, ``backend``)
+        ``ceiling_known``, ``verdict``, ``statement``, ``ceiling_basis``, ``refusal_point``,
+        ``recorded_refusals``, and per-scope (``repository``, ``backend``)
         per-axis (``nodes``, ``relationships``) usage, ceiling and remaining headroom.
     """
     backend_usage = await measure_usage(db)
@@ -112,6 +114,9 @@ async def capacity_report(
         "ceiling_known": headroom["ceiling_known"],
         "verdict": headroom["verdict"],
         "statement": headroom["statement"],
+        "ceiling_basis": headroom["ceiling_basis"],
+        "refusal_point": headroom["refusal_point"],
+        "recorded_refusals": headroom["recorded_refusals"],
         "backend": {
             axis: _scope_axis(backend_usage[i], limits[i], headroom[axis]["remaining"])
             for i, axis in enumerate(axes)

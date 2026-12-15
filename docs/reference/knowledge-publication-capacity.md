@@ -4,7 +4,7 @@ description: "Lookup for the capacity headroom gate that runs before a knowledge
 type: reference
 status: active
 created: 2026-10-20
-last_updated: 2026-10-20
+last_updated: 2026-12-14
 components:
   - knowledge_management
 related_docs:
@@ -30,8 +30,9 @@ async prepare_writable(db: Neo4jBackend, ceiling: CapacityCeiling | None = None)
 |---|---|---|
 | `publish` | `publish(db, snapshot, expected_generation, retention_bound=None, capacity=None)` | Runs the gate when called; `capacity=None` means the ceiling is unknown. |
 | `sync` | `sync(root, repository_id, revision, backend, surfaces=None, retention_bound=None, capacity=None)` | Adds `capacity` to the result. |
-| `resolve_capacity` | `resolve_capacity(max_nodes, max_relationships, refuse_percent, warn_percent, *, source) -> CapacityCeiling or None` | Returns `None` when all four are `None`; raises `ValueError` on a partial or out-of-range declaration. |
-| `CapacityCeiling` | `max_nodes`, `max_relationships`, `refuse_percent`, `warn_percent`, `source` (all `int` except `source`, `str`) | The declared ceiling. |
+| `resolve_capacity` | `resolve_capacity(max_nodes, max_relationships, refuse_percent, warn_percent, *, source, recorded_refusals=None) -> CapacityCeiling or None` | Returns `None` when all four are `None`; raises `ValueError` on a partial or out-of-range declaration, or on recorded refusals declared without a ceiling (`KM-400f-3-i`). |
+| `parse_recorded_refusals` | `parse_recorded_refusals(values: list[str] or None) -> list[tuple[int, int]]` | Parses `NODES,RELATIONSHIPS` values in declared order; raises `ValueError` naming a malformed value. |
+| `CapacityCeiling` | `max_nodes`, `max_relationships`, `refuse_percent`, `warn_percent`, `source`, `recorded_refusals` (`int` except `source`, `str`, and `recorded_refusals`, a list of `(nodes, relationships)`, default empty) | The declared ceiling: the backend's published limits. |
 
 ---
 
@@ -45,6 +46,7 @@ All four flags belong to the `sync` command. They are integers with no built-in 
 | `--capacity-max-relationships` | integer | Relationship ceiling of the database. | At least 1. |
 | `--capacity-refuse-percent` | integer | Percent of the ceiling above which publication is refused. | `1 <= warn <= refuse <= 100`. |
 | `--capacity-warn-percent` | integer | Percent of the ceiling above which publication warns. | `1 <= warn <= refuse <= 100`. |
+| `--capacity-recorded-refusal` | `NODES,RELATIONSHIPS`, repeatable (also on `status` and `reclaim`) | A usage at which this backend is recorded to have refused all changes below its published limits. Reported, never used as a threshold. | Two non-negative integers; only together with the four ceiling flags. |
 
 | Declaration | Result |
 |---|---|
@@ -53,6 +55,8 @@ All four flags belong to the `sync` command. They are integers with no built-in 
 | Some of the four | `ValueError` naming each missing flag and the source, ending `declare all four capacity settings or none`. |
 | A ceiling below 1 | `ValueError`: `capacity ceiling must be at least 1 node and 1 relationship`. |
 | Percentages out of order or range | `ValueError`: `capacity percentages must satisfy 1 <= warn <= refuse <= 100`. |
+| A malformed `--capacity-recorded-refusal` value | `ValueError` naming the value: `expected NODES,RELATIONSHIPS as two non-negative integers, for example 169568,251326`. |
+| `--capacity-recorded-refusal` without the four ceiling flags | `ValueError`: `--capacity-recorded-refusal is declared without a capacity ceiling: declare all four capacity settings with it, or drop it`. |
 
 The `ValueError` is raised before `writer_backend` is called, so no network access happens, and the command exits with status 2.
 
@@ -97,9 +101,12 @@ Stored as `Neo4jBackend.publication_capacity`; returned as `capacity` by `sync` 
 | `verdict` | string | `within_headroom`, `warning`, `refused`, `unknown`, or `read_only`. |
 | `basis` | string | Always `measured`. |
 | `ceiling_known` | boolean | `False` when no ceiling was declared. |
+| `ceiling_basis` | string | `published_limits` when a ceiling is declared, `unknown` when not. The ceiling is the backend's published limits, not a measured refusal point. |
+| `refusal_point` | string | `undetermined` when a ceiling is declared, `unknown` when not. The usage at which the backend actually starts refusing writes has not been measured. |
+| `recorded_refusals` | list of objects | `{"nodes": int, "relationships": int}` per declared `--capacity-recorded-refusal`, in declared order; empty when none (or no ceiling). |
 | `satisfied` | boolean | `True` for `within_headroom` and `warning`; `False` for `unknown`, `refused`, and `read_only`. |
 | `warnings` | list of strings | One entry per axis when the verdict is `warning`; empty otherwise. Each is also logged at WARNING. |
-| `statement` | string | The result in words. `unknown` names the measured node and relationship usage; an already-stored snapshot adds `snapshot already stored, so it adds 0 to the measured usage`. |
+| `statement` | string | The result in words. With a ceiling it names the measured usage and the published limits it was compared against, says the refusal point is not determined, and names each recorded refusal or says none is recorded; `within_headroom` is worded `under the published limits`, never as acceptance. `unknown` names the measured node and relationship usage and says the published limits and the refusal point are unknown; an already-stored snapshot adds `snapshot already stored, so it adds 0 to the measured usage`. |
 | `snapshot_already_stored` | boolean | `True` when this generation was `validated` or `ready` and the snapshot figures below are therefore 0; `False` otherwise. Absent from a `read_only` report raised by the preflight. |
 | `nodes` | object | Per-axis figures for nodes. |
 | `relationships` | object | Per-axis figures for relationships. |
@@ -179,7 +186,7 @@ The ceiling is declared rather than read because Neo4j does not report it over B
 | `retention_bound` | The declared bound the verdicts were evaluated against, or the statement `no retention bound declared`. |
 | `generations` | One entry per retained generation: `generation_id`, `source_sha`, `retired_at` (null when never retired; `age_basis` states what the age is measured from), `reclaimable`, `reason`, `age_basis`, `age_seconds`. Verdicts come from `evaluate_retention`, unrecomputed. Without a bound, `reclaimable` and `reason` are `undetermined (no retention bound declared)`. |
 | `retained_count`, `exceeding_bound_count` | Generations listed, and how many exceed the declared count limit (`undetermined (no retention bound declared)` without a bound). |
-| `capacity` | `ceiling_known`, `verdict`, `statement`, and `repository` / `backend` by `nodes` / `relationships`: `usage`, `ceiling` and `remaining`. An undeclared ceiling is the string `unknown`, never omitted. Backend usage is the two whole-database counts; repository usage counts records tagged with this repository's generation keys plus its Snapshot records. |
+| `capacity` | `ceiling_known`, `verdict`, `statement`, `ceiling_basis`, `refusal_point`, `recorded_refusals`, and `repository` / `backend` by `nodes` / `relationships`: `usage`, `ceiling` and `remaining`. An undeclared ceiling is the string `unknown`, never omitted. Backend usage is the two whole-database counts; repository usage counts records tagged with this repository's generation keys plus its Snapshot records. |
 
 `reclaim` has no `--generation-id` and requires the retention bound (refused before network access otherwise). It runs the read-only preflight, then `reclaim_superseded` once, and returns `status` (`ok`, or `error` when the evaluation could not be assessed), `reclaimed`, `retained`, `reclaimed_generations` and `retained_generations` (each with its `reason`). Nothing reclaimable is `ok` with `reclaimed: 0`. The active generation and any generation with an unexpired pin are retained.
 
