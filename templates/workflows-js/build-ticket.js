@@ -60,6 +60,8 @@ const PLANNER_SCHEMA = {
     existing_test_files: { type: 'array', items: { type: 'string' } },
     // source_ac (TQ-500f-3-ii): ticket's source_ac frontmatter, omitted (never []) when absent.
     source_ac: { type: 'array', items: { type: 'string' } },
+    // depends_on (BO-100e-1-ii): the frontmatter list verbatim, read by the prerequisite gate below.
+    depends_on: { type: 'array', items: { type: 'string' } },
     ordered_phases: {
       type: 'array',
       items: {
@@ -1414,7 +1416,7 @@ const [WV, WV_OUT] = ["bt", "{{config.output_root}}"];
 }
 phase('Planner')
 const plannerResult = await agent(
-  `Read the ticket at "${ticketPath}". Extract the agents: map from the frontmatter and the files_touched list. Also check whether the ticket's ## Test Requirements section is populated: it is populated when there is a fenced code block after "## Test Requirements" that contains at least one "- name:" entry in the tests: array. Also report "existing_test_files": test files a previous drive already wrote for this ticket. Find them by reading any test-writer sign-off in the ticket's ## Comments section and collecting the test file paths it names, then verifying with the shell that each path actually EXISTS on disk. List only paths you confirmed exist; return [] if there is no test-writer sign-off, it names no files, or the named files are gone. Do not guess a path from the ticket title or a naming convention. Also report "source_ac": the ticket's source_ac frontmatter field (the requirement id(s) this ticket implements), normalised to an array of strings. Omit the key entirely (do not return an empty array) when the ticket's frontmatter carries no source_ac field at all. Return a JSON object with exactly these keys: { "ticket_path": "<path>", "title": "<ticket title>", "files_touched": [...], "has_test_requirements": true|false, "existing_test_files": [...], "source_ac": [...] (omit if none), "ordered_phases": [{"agent": "<name>", "status": "<status>"}, ...] }. The ordered_phases array must list ALL agents from the agents: map in canonical phase priority order. Each entry must include the agent name and its current status (needed | signed_off | not_needed | failed). Return ONLY the JSON object, no prose.`,
+  `Read the ticket at "${ticketPath}". Extract the agents: map from the frontmatter and the files_touched list. Also check whether the ticket's ## Test Requirements section is populated: it is populated when there is a fenced code block after "## Test Requirements" that contains at least one "- name:" entry in the tests: array. Also report "existing_test_files": test files a previous drive already wrote for this ticket. Find them by reading any test-writer sign-off in the ticket's ## Comments section and collecting the test file paths it names, then verifying with the shell that each path actually EXISTS on disk. List only paths you confirmed exist; return [] if there is no test-writer sign-off, it names no files, or the named files are gone. Do not guess a path from the ticket title or a naming convention. Also report "source_ac": the ticket's source_ac frontmatter field (the requirement id(s) this ticket implements), normalised to an array of strings. Omit the key entirely (do not return an empty array) when the ticket's frontmatter carries no source_ac field at all. Also report "depends_on": the ticket's depends_on frontmatter list, as an array of its entries verbatim — do not resolve, rewrite or check them; omit the key entirely when the frontmatter carries no depends_on field. Return a JSON object with exactly these keys: { "ticket_path": "<path>", "title": "<ticket title>", "files_touched": [...], "has_test_requirements": true|false, "existing_test_files": [...], "source_ac": [...] (omit if none), "depends_on": [...] (omit if none), "ordered_phases": [{"agent": "<name>", "status": "<status>"}, ...] }. The ordered_phases array must list ALL agents from the agents: map in canonical phase priority order. Each entry must include the agent name and its current status (needed | signed_off | not_needed | failed). Return ONLY the JSON object, no prose.`,
   { agentType: "status-checker", schema: PLANNER_SCHEMA, label: 'ticket-planner', phase: 'Planner' }
 )
 // BO-1900a-4-ii — an unusable plan reply holds the ticket back. It is never
@@ -1428,6 +1430,14 @@ const plan = plannerResult;
 const orderedPhases = plan.ordered_phases;
 const filesTouched = plan.files_touched || [];
 const title = plan.title || ticketPath;
+
+// BO-100e-1-ii — prerequisite gate (TWIN of build-feature.js's per-ticket release gate). A ticket whose
+// depends_on names work that is not done, or names nothing that exists under either spelling the schema
+// accepts, is withheld here: no phase agent is spawned and the record is left exactly as found.
+// PREREQUISITE-GATE-START
+// PREREQUISITE-GATE-END
+const prerequisiteHold = await prerequisiteGate(plan.depends_on, ticketPath, resolvedTarget.worktree_path, readTicketRecordBack);
+if (prerequisiteHold) return { status: "blocked", classification: "withheld", eligible: false, ticket_path: ticketPath, resolved_target: resolvedTarget, ticket_completed: false, ...prerequisiteHold, message: `Withheld before spawning any phase agent: its prerequisites are not all done (${JSON.stringify(prerequisiteHold.prerequisite_states)}).` };
 
 // -------------------------------------------------------------------------
 // Test Requirements Guard — extracted from planner data (BO-2000e-2)
@@ -1471,25 +1481,6 @@ const neededPhases = sortByCanonicalPriority(
 // Phase 3 — Sequential phase loop
 
 phase('Phase Dispatch')
-
-// BO-1900a-4-i — the pre-dispatch working-copy check. Unreachable in the
-// normal flow (the worktree guard above already held the drive back), and
-// deliberately kept anyway: the refusal belongs at the point where a phase
-// agent would be spawned, so a future edit that reorders the guard cannot
-// silently start dispatching against an undetermined working copy.
-if (!resolvedTarget.worktree_path) {
-  return {
-    status: "error",
-    worktree_undetermined: true,
-    abort_reason: "worktree-undetermined",
-    resolved_target: resolvedTarget,
-    ticket_path: ticketPath,
-    message:
-      "Held back before spawning any phase agent: the isolated working copy " +
-      "for this drive is UNDETERMINED. No substitute location is used.",
-    action_required: "establish_worktree",
-  };
-}
 
 // deferredPhases: build-ticket.js drives one standalone ticket, so nothing is
 // deferred to an epic-level step. Kept as an explicit empty list rather than a

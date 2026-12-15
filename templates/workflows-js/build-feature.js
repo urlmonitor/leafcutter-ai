@@ -3224,56 +3224,35 @@ if (target_type === "epic") {
           const worktreeTicketPath = toWorktreePath(ticket.path, realWorktreePath);
           const outcomePromise = (async () => {
             const dependencyRecord = await readTicketRecordBack(worktreeTicketPath);
-            const dependsOn = (await Promise.all((Array.isArray(dependencyRecord && dependencyRecord.depends_on) ? dependencyRecord.depends_on : []).map((p) => resolveDependsOnPath(p, worktreeTicketPath, realWorktreePath)))).map((r) => r.resolved || r.reported).filter((p) => p && p !== worktreeTicketPath);
+            const depResolutions = await Promise.all((Array.isArray(dependencyRecord && dependencyRecord.depends_on) ? dependencyRecord.depends_on : []).map((p) => resolveDependsOnPath(p, worktreeTicketPath, realWorktreePath)));
+            const dependsOn = depResolutions.map((r) => r.resolved || r.reported).filter((p) => p && p !== worktreeTicketPath);
             const withheldBy = [];
             const prerequisiteStates = {};
             for (const depPath of dependsOn) {
-              let depOutcome;
-              let depState;
-              if (Object.prototype.hasOwnProperty.call(chunkOutcomesByPath, depPath)) {
-                depOutcome = await chunkOutcomesByPath[depPath];
-                depState = prerequisiteStateFromOutcome(depOutcome);
-              } else if (completedTicketOutcomes[depPath] === true) {
-                depState = "succeeded";
-              } else if (Object.prototype.hasOwnProperty.call(completedTicketOutcomes, depPath)) {
-                depState = "failed";
-              } else {
-                // THIS RUN HOLDS NO VERDICT FOR THIS PREREQUISITE.
-                //
-                // Either it finished before the drive began — the planner
-                // omits done work from every batch, so this run never drove it
-                // and never will — or it genuinely is not part of this run.
-                // Demanding a verdict this run cannot hold would make every
-                // resumed drive with a cross-session dependency unbuildable;
-                // assuming success would release a dependant onto work that
-                // may not exist. So go and look.
-                //
-                // READ THE PREREQUISITE'S OWN RECORD, rather than consulting
-                // the planner's `already_done` list. That list is the
-                // planner's claim, and this gate exists precisely because the
-                // planner's claims are not evidence — accepting it here would
-                // have left one unverified input in a guard whose whole point
-                // is that there are none. It is also the more robust of the
-                // two: believing the list requires it to be COMPLETE as well
-                // as correct, and a planner that merely omits an entry would
-                // silently withhold a dependant that was ready.
-                //
-                // One dispatch, and only for a prerequisite this run did not
-                // itself drive.
-                const priorRecord = await readTicketRecordBack(depPath);
-                if (priorRecord && priorRecord.lifecycle_status === "done") {
-                  // Reported under its own name, not as `succeeded`, so the
-                  // difference between watched-to-succeed and read-as-done
-                  // stays visible in prerequisite_states.
-                  depState = "succeeded_before_this_run";
-                } else {
-                  depState = "not_in_run_set";
-                }
-              }
+              const ownKey = (o) => Object.prototype.hasOwnProperty.call(o, depPath);
+              // A verdict this run holds (driven in this chunk, or recorded earlier in this run) wins.
+              // THIS RUN HOLDS NO VERDICT otherwise. Either the prerequisite finished before the drive
+              // began — the planner omits done work from every batch, so this run never drove it and
+              // never will — or it genuinely is not part of this run. Demanding a verdict this run
+              // cannot hold would make every resumed drive with a cross-session dependency
+              // unbuildable; assuming success would release a dependant onto work that may not exist.
+              // So go and look: READ THE PREREQUISITE'S OWN RECORD (one dispatch, only for a
+              // prerequisite this run did not itself drive), never the planner's `already_done` list.
+              // That list is the planner's claim, and this gate exists because the planner's claims
+              // are not evidence; believing it would also require it to be COMPLETE, and a planner
+              // that merely omits an entry would silently withhold a dependant that was ready.
+              // Read-as-done is reported as `succeeded_before_this_run`, never as `succeeded`, so
+              // watched-to-succeed and read-as-done stay distinguishable in prerequisite_states.
+              // BO-100e-1-ii: an entry that resolved to NO file under either spelling the schema
+              // accepts (bare sibling filename or repo-relative path) is `unresolved_reference`,
+              // never `not_in_run_set` — so a misspelling is distinguishable from work that is
+              // simply not scheduled. It still withholds: an unfound prerequisite never releases.
+              const depState = ownKey(chunkOutcomesByPath) ? prerequisiteStateFromOutcome(await chunkOutcomesByPath[depPath])
+                : ownKey(completedTicketOutcomes) ? (completedTicketOutcomes[depPath] === true ? "succeeded" : "failed")
+                : depResolutions.some((r) => !r.resolved && r.reported === depPath) ? "unresolved_reference"
+                : ((await readTicketRecordBack(depPath)) || {}).lifecycle_status === "done" ? "succeeded_before_this_run" : "not_in_run_set";
               prerequisiteStates[depPath] = depState;
-              if (depState !== "succeeded" && depState !== "succeeded_before_this_run") {
-                withheldBy.push(depPath);
-              }
+              if (depState !== "succeeded" && depState !== "succeeded_before_this_run") withheldBy.push(depPath);
             }
             // BO-100e-4 — files an earlier halt left modified in the worktree.
             const sharedFiles = (Array.isArray(dependencyRecord && dependencyRecord.files_touched) ? dependencyRecord.files_touched : []).filter((f) => leftoverFiles.has(f));
