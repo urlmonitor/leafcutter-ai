@@ -59,7 +59,19 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - reason: factual-correction-tq400-and-km-adm-005-are-two-populations
+    by: business-analyst
+    at: 2026-12-15
+    note: >-
+      Notes only; criteria, title, readiness and priority unchanged. The ADJACENT TREE note
+      called the TQ-400 and KM-ADM-005 figures "different counts of the same population".
+      An investigation found they count different populations: KM-ADM-005 counts every
+      work_status done record at any level, TQ-400 counts done L2/L3 records only
+      (KM-ADM-005's notes already say so). On one snapshot that is 1911 finished records
+      against 1823 finished L2/L3 records. The note now presents the pair as a worked
+      example of two figures with different populations that look alike, and states that
+      no real one-population divergent pair has been found.
 superseded_by: null
 covered_by:
   - ACS-1100a
@@ -195,7 +207,17 @@ notes: |
   ADJACENT TREE, DO NOT MERGE: TQ-400 (durable done proof) owns whether the
   evidence for finished work still holds over time, and TQ-400d owns retiring the
   244. ACS-1100 owns how an answer describes its own coverage. TQ-400 and
-  KM-ADM-005 currently report DIFFERENT counts of the same population (240 of 641
-  vs 244 of 607, four days apart, different inclusion rules, neither citing the
-  other) — the sharpest available in-house evidence for why this contract matters,
-  and a regression case worth an L3 replay fixture.
+  KM-ADM-005 report figures that LOOK like two counts of one population (240 of 641
+  vs 244 of 607, four days apart, neither citing the other) but are figures about
+  TWO DIFFERENT populations: KM-ADM-005 counts every work_status done record at any
+  level, TQ-400 counts done L2/L3 records only. KM-ADM-005's own notes already say
+  "Different denominators, different dates, different inclusion rules". Re-measured
+  on a single snapshot (reported 2026-12-15), the two populations are 1911 finished
+  records and 1823 finished L2/L3 records. (Corrected 2026-12-15: this note
+  previously called them "the same population".) The pair is therefore a worked
+  example of two figures with different populations that look alike: nothing on
+  either page says what it is a fraction of, so a reader cannot tell a contested
+  count from two different counts. That is still strong in-house evidence for this
+  contract, and it is the case ACS-1100a-4's different-populations clause guards.
+  No real pair of figures about ONE population with divergent totals has been found
+  in the store.

@@ -198,6 +198,10 @@ notes: |
   parallelism gate would serialise any split into sequential tickets over the same
   document. A second doc AC would recreate precisely the problem this AC was consolidated
   to solve, and an L3 would imply an edge case where these are core content.
+  Since 2026-12-15 ACS-1100e has a second child, ACS-1100e-2 (the `figures` record field,
+  user decision): it documents a field of the record schema, not this coverage section, so
+  it is a separate deliverable. Both edit the same file; build them in one ticket or accept
+  that the second waits for the first (ACS-1100e-2 it_requirement 5).
 
   KNOCK-ON FROM THE OTHER AMENDMENTS IN THIS PASS. The method-record clause now also
   lists measurement provenance and join normalisation and states that staleness never
