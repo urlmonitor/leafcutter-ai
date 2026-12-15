@@ -166,7 +166,8 @@ def delete_children_first(target: str, rmtree: Any, collect: Any, failed: list[s
             if os.path.isdir(item) and not os.path.islink(item):
                 rmtree(item)
                 continue
-            func = os.rmdir if os.path.isdir(item) else os.unlink
+            # A link: only Windows removes a directory link with rmdir; POSIX rmdir raises ENOTDIR on one.
+            func = os.rmdir if os.name == "nt" and os.path.isdir(item) else os.unlink
             try:
                 func(item)
             except OSError as exc:
@@ -232,6 +233,10 @@ def half_refusal(folder: Path, files: list[str], token: str, presented: str | No
 # ===========================================================================
 # DECISION HISTORY
 # ===========================================================================
+# - 2026-12-15 [quick-fix/BO-4300e-2-xiv]:
+#   delete_children_first removes a top-level folder link with os.unlink on
+#   POSIX; os.rmdir (kept for Windows directory links) raised ENOTDIR there and
+#   stopped every clearing of a workspace holding one. (#quick-fix/BO-4300e-2-xiv)
 # - 2026-11-03 [python-coder/fast-lane bo-4300e-2, BO-4300e-2-ix]:
 #   Hosts the deletion helpers (rmtree_onerror, named_failures,
 #   delete_children_first) so a stopped clearing leaves the repository in place
