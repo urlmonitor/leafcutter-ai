@@ -1,0 +1,201 @@
+id: INF-400d-5-i
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "A gate defeated by where the files really are reads as off, not as on"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which `unit_tests` is not a plain directory at the
+    repository root but a link pointing somewhere else, so that a file beneath it
+    resolves to a location the gated set does not cover,
+  When the operator asks the guard whether it is enforcing that root,
+  Then the answer for that root is not enforcing, and the stated reason names the
+    resolved location that failed to match rather than reporting a generic failure,
+  And in a working copy where the same root is a plain directory, the answer for
+    that root is enforcing,
+  And when the guard is not wired to run at all in the working copy being examined,
+    the answer for both roots is not enforcing, with the missing wiring as the
+    stated reason — not enforcing on the strength of the guard's contents alone.
+depends_on:
+  - INF-400d-5
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      Two independent reasons a listed prefix can fail to match: the path is
+      resolved through links before the comparison, and the repository root is
+      discovered by walking upward from the file. Either can move the compared
+      string out from under the listed prefix while the listed prefix stays
+      correct.
+  - path: .claude/settings.json
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      The binding walks up from the working directory to find the hook directory.
+      A worktree without one has no guard, and nothing about the guard's own
+      contents reveals that.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies `real_artifact` for the descriptor that runs against this workspace's
+      actual `.claude/hooks -> .leafcutter/hooks` symlink rather than a fixture, and
+      `reachability` for the unwired-working-copy clause.
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "The symlinked-root fixture must be an ACTUAL symbolic link in a throwaway tree.
+     A fixture that fakes the mismatch by patching GATED_PREFIXES proves only that
+     the answer can read its own list, which is the very thing in doubt."
+  - "The stated reason must name the resolved location that failed to match — the
+     concrete post-resolution path — not a generic failure string. `not enforcing`
+     with no locatable cause is the same silence this AC exists to remove, one word
+     longer."
+  - "The reason must distinguish the three layout-dependent mechanisms rather than
+     collapsing them: (a) resolves inside the repo root but under a different prefix
+     — the live `.claude/hooks/x.py` -> `.leafcutter/hooks/x.py` case, where
+     `relative_to()` SUCCEEDS and the `startswith` comparison is what fails;
+     (b) resolves outside any git root, so `_find_repo_root` returns None and the
+     guard exits 0 before `_is_gated` runs at all — this is the case in the main
+     workspace layout, where `.claude/` sits above the git root; (c) resolves into a
+     different git root, raising ValueError inside `_is_gated`. Verified in this
+     workspace 2026-09-01: the live `.claude/` prefixes fail by (a), not (c)."
+  - "The unwired verdict must be reached from the working copy's actual binding —
+     resolving the hook the way `.claude/settings.json` does, by walking up from
+     the working directory to the first `.claude/hooks` directory — and never from
+     the guard's own contents. A guard whose constants are perfect and which nothing
+     invokes is the commonest form of this failure in this repository and is
+     invisible from inside the guard."
+  - "Reporting only: no change to what the guard permits or refuses. Whether the
+     guard should compare before resolving, or compare both forms, is a separate
+     question with its own blast radius across the four already-gated prefixes —
+     report first, because nobody can size that fix while the count of affected
+     prefixes is unknown."
+  - "The answer is delivered to its caller and not persisted; `declares_side_effect:
+     false` depends on that."
+test_spec:
+  - name: test_symlinked_test_root_reports_not_enforcing_with_the_resolved_path_named
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      In a throwaway tree where `unit_tests` is a real symlink pointing elsewhere,
+      the answer for that root is `not enforcing` and the reason names the resolved
+      location that failed to match the gated prefix.
+  - name: test_plain_directory_root_reports_enforcing
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      In an otherwise identical tree where the same root is a plain directory, the
+      answer for that root is `enforcing`. The pair is what gives the first clause
+      its meaning.
+  - name: test_unwired_working_copy_reports_not_enforcing_for_both_roots
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: reachability
+    surface_invoked: ".claude/settings.json PreToolUse Edit|Write binding resolved by walking up from $PWD"
+    description: >-
+      In a working copy with no PreToolUse Edit|Write binding for the guard, the
+      answer for both roots is `not enforcing` with the missing wiring as the stated
+      reason. Any implementation derived solely from the guard's own code reports
+      `enforcing` here and fails this test.
+  - name: test_reason_text_names_the_resolved_location_not_a_generic_failure
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The reason string for a resolution mismatch contains the concrete
+      post-resolution path and is distinguishable from the reasons emitted for a
+      missing README, a missing binding, and a guard exception.
+  - name: test_answer_reproduces_the_live_dot_claude_hooks_symlink_case
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Against this repository as it actually stands — `.claude/hooks` a symlink to
+      `../.leafcutter/hooks` — the answer for the `.claude/hooks/` prefix is
+      `not enforcing`, with `.leafcutter/hooks/...` named as the resolved location.
+      Measured 2026-09-01: `_is_gated` returns False for all three `.claude/`
+      prefixes while `alembic/versions/` returns True. Skip cleanly, with a stated
+      reason, in a layout where `.claude/hooks` is a plain directory.
+  - name: test_answer_reports_the_examined_copy_in_the_symlinked_layout
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: deployed
+    description: >-
+      In the symlinked layout the answer still names the absolute symlink-resolved
+      path of the guard copy it examined and whether that copy diverges from
+      templates/hooks/readme_read_guard.py — a mismatch verdict must not suppress
+      the copy report.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-5
+  contract: >-
+    The per-root liveness answer surface delivered by INF-400d-5: per root, a
+    verdict of `enforcing` or `not enforcing`, a stated reason on `not enforcing`,
+    the probe's observed exit status, the required README and its presence, and the
+    examined guard copy with any divergence from canonical. This AC does not create
+    that surface; it constrains the reason text under a symlinked root and under a
+    working copy with no wiring, and supplies the fixtures that make the verdict
+    falsifiable.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  THE SCENARIO IS COPIED FROM LIFE, NOT INVENTED. It is exactly what has happened to
+  the three `.claude/` prefixes in this workspace: each is a link into
+  `.leafcutter/`, the guard resolves before comparing, the comparison fails, and
+  every one of them permits changes it was written to refuse. Measured 2026-09-01.
+  The two test roots are plain directories today and so are not affected — which is
+  the point. A liveness answer that only ever runs where the layout is plain has
+  never been shown to distinguish anything, and this repository already deploys
+  layouts where it would matter. The first clause is the one that gives the answer
+  its meaning.
+
+  WHY THE THIRD CLAUSE IS SEPARATE. A guard whose contents are perfect and which
+  nothing invokes is the commonest form of this failure in this repository, and it
+  is invisible from inside the guard. Any answer derived solely from the guard's own
+  code will report enforcing in a working copy that has no guard wired at all.
+
+  ARRIVAL COLOUR. Every clause is red on arrival, because nothing can produce the
+  answer yet. Once INF-400d-5 lands, the second clause becomes the easy one and the
+  first and third become the ones that distinguish a real probe from a restatement
+  of the gated set. Build the first clause's fixture as an actual link in a
+  throwaway tree, not as a patched constant: a fixture that fakes the mismatch by
+  editing the gated set proves the answer can read its own list, which is the thing
+  in doubt.
+
+  RELATED, AND WORTH FIXING WITH IT. This AC only asks that the mismatch be
+  reported. Whether the guard should compare before resolving, or compare both
+  forms, is a separate question with its own blast radius across the four
+  directories already gated. Report it first; nobody can size the fix while the
+  count of affected prefixes is unknown.

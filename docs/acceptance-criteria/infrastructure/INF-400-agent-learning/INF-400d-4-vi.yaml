@@ -1,0 +1,257 @@
+id: INF-400d-4-vi
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "A sweep across many test files has one declared way through, and taking it leaves a mark"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a mechanical change that rewrites the same import line in 140 files spread
+    across `unit_tests/` and `tests/`, in a session where no README has been read,
+  When the read-guard process is handed each of those payloads in turn with the
+    documented bypass switch absent from the environment,
+  Then every payload whose replaced region exceeds the size carve-out terminates
+    with the status that refuses the tool call,
+  And when the same payloads are handed to the process with the documented bypass
+    switch set, every one of them terminates with the status that permits the call,
+  And each permitted call taken under the bypass appends one entry to a durable
+    record naming the file that was changed and the fact that the bypass was in
+    force, so a reader can afterwards count how many changes went through unread,
+  And that record is written only for calls the bypass actually let through — a
+    session in which the switch is set but no gated file is changed adds no entries.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The bypass is the first thing the guard checks and it exits immediately, ahead
+      of every other consideration, writing nothing. That immediacy is what makes it
+      usable for a sweep and what makes its use invisible today.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      The register's recurring shape is a check whose non-firing looks the same as
+      its passing. An unrecorded bypass is that shape applied to the operator rather
+      than the code.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `failure` angle, which is mandatory here twice over: the bypass
+      IS the fail-open escape hatch, and the record's own write is on the fail-open
+      path and must never turn a permitted call into a refusal.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declares_side_effect: true
+it_requirements:
+  - "The record write is on the fail-open path and must stay there. If the record
+     cannot be written — unwritable directory, full disk, a concurrent writer — the
+     tool call is still permitted (exit 0). A guard that refuses because it could
+     not append to a log has become the fail-closed hook the parent's notes rule
+     out, and it would do it on the path taken when something is already wrong."
+  - "The append must be ordered AFTER the gated check, so that a bypassed session
+     that changes no gated file adds no entries. An append placed above the gated
+     check makes the count meaningless while still satisfying the third clause."
+  - "The record must be durable — it outlives the hook process and is readable by a
+     later, unrelated process. This is what makes `declares_side_effect: true`
+     correct on this AC and routes user-surface-smoker as a non-overridable phase."
+  - "Each entry must be independently parseable and append-only (one self-contained
+     record per line, e.g. JSONL) so that concurrent short-lived hook processes
+     during a sweep cannot corrupt or truncate each other's entries. A whole-file
+     rewrite on each append is rejected."
+  - "Each entry must carry enough to answer the operating question without further
+     lookup: the repo-relative path changed, the fact that the bypass was in force,
+     and a timestamp. 'Forty-one test files were changed under the bypass last
+     Tuesday' must be answerable from the record alone."
+  - "Cardinality is exactly one entry per permitted gated call taken under the
+     bypass — not one per tool call, not one per session, not one per file across a
+     session that touched the same file twice."
+  - "The record's location must not itself be a gated path, or a sweep will
+     recursively trip the guard it is recording."
+  - "The append must be cheap: it happens on the guard's fastest route, once per
+     file in a 140-file sweep, and must not measurably lengthen the per-call time or
+     approach the 10-second PreToolUse timeout."
+  - "If the record is placed anywhere other than an existing deployed directory, its
+     path must be reachable in the DEPLOYED layout, not only in the source tree
+     (CLAUDE.md, 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
+test_spec:
+  - name: test_sweep_payloads_refused_without_bypass
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With no README read and the bypass switch absent from the environment, every
+      sweep payload whose replaced region exceeds the size carve-out exits 2.
+  - name: test_sweep_payloads_permitted_with_bypass_set
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The same payloads with CLAUDE_NO_README_CHECK set all exit 0.
+  - name: test_bypass_clause_red_when_bypass_check_deleted
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: failure
+    description: >-
+      NAMED MUTATION (second clause). Delete the bypass check at the top of the
+      guard in the copy under test. Every sweep payload must then exit 2 even with
+      the switch set, and test_sweep_payloads_permitted_with_bypass_set must go RED,
+      then green again on revert. A clause still green is observing that the test
+      roots are ungated, not that the bypass works.
+  - name: test_each_bypassed_gated_change_appends_exactly_one_record_entry
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Run N bypassed payloads against gated files as separate processes and assert
+      the record gained exactly N entries — one per permitted call, no duplicates
+      and no coalescing.
+  - name: test_record_entry_names_the_file_and_the_bypass
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Each entry names the repo-relative path that was changed and records that the
+      bypass was in force, so the entries can be counted and attributed afterwards.
+  - name: test_bypassed_session_touching_no_gated_file_adds_no_entries
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With the bypass set, run payloads aimed only at ungated paths (scripts/) and
+      assert the record gains zero entries.
+  - name: test_no_entry_clause_red_when_record_append_moved_above_gated_check
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      NAMED MUTATION (fourth clause). Move the record append above the gated check
+      in the copy under test so it fires for every tool call while the switch is
+      set. test_bypassed_session_touching_no_gated_file_adds_no_entries must go RED,
+      then green again on revert. Without it, a record that logs every edit in the
+      repository during a bypassed session satisfies the third clause and makes the
+      count meaningless.
+  - name: test_record_count_matches_permitted_calls_for_zero_one_and_many
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      Zero bypassed gated calls -> zero entries; one -> one; a 140-file sweep -> 140
+      entries, each independently parseable, with no interleaving damage from the
+      separate short-lived processes.
+  - name: test_call_still_permitted_when_the_record_cannot_be_written
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: failure
+    description: >-
+      With the record's destination made unwritable, a bypassed gated payload still
+      exits 0. The guard must never refuse because it could not append.
+  - name: test_record_survives_the_process_and_is_readable_afterwards
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    description: >-
+      After the sweep processes have exited, read the record back from disk in a
+      fresh process and parse it with the same reader an operator would use. This is
+      the durability claim that makes declares_side_effect true; asserting on an
+      in-memory buffer would not establish it.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    An append-only, line-parseable record on disk, outside any gated path, holding
+    one self-contained entry per gated tool call permitted under
+    CLAUDE_NO_README_CHECK. Each entry carries the repo-relative path changed, the
+    fact that the bypass was in force, and a timestamp, so the count of unread
+    changes over a time window is answerable from the record alone. No AC currently
+    consumes it; it is an operator-facing surface, which is why
+    declares_side_effect is true and user-surface-smoker is routed.
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` and `tests/` present in GATED_PREFIXES and a decision path that
+    exits 2 for a substantive edit beneath either root, plus the existing bypass
+    check at the top of main() that exits 0 immediately when
+    CLAUDE_NO_README_CHECK is set. This AC keeps the bypass and adds the record;
+    it does not make the bypass harder.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE BLAST RADIUS THIS CLOSES OFF. A repository-wide rename, a lint sweep, a
+  framework migration — any of these touches a hundred test files, and under
+  INF-400d-4 each substantive touch is refused until the guide is read. Reading it
+  once satisfies the whole sweep in a single session, which is the ordinary path and
+  needs no help. The case that needs a path is the one where the sweep is driven by
+  something other than a session that can read: a script, a batch run, a fleet of
+  short-lived agents each with its own marker cache. For those the bypass already
+  exists, and it is the right answer. What is missing is that using it costs
+  nothing and shows nothing.
+
+  WHY A RECORD, AND WHY NOT A HARDER LOCK. The bypass cannot be removed — without it
+  the first genuinely mechanical change turns the gate into an obstacle, and an
+  obstacle with no sanctioned way around it gets removed entirely rather than
+  routed. So the obligation is not to make the bypass harder but to make it
+  countable. "Forty-one test files were changed under the bypass last Tuesday" is a
+  sentence someone can act on. Today the equivalent sentence cannot be written,
+  because a session that set the switch and one that read the guide leave exactly
+  the same trace: none.
+
+  THE THIRD CLAUSE IS THE ONE THAT WILL BE SKIPPED. It is the only clause here that
+  requires new behaviour rather than confirming existing behaviour, it is on the
+  fail-open path, and it costs a file write inside a hook that currently does
+  nothing on its fastest route. An implementation that satisfies the first two
+  clauses and quietly drops the third leaves the bypass exactly as invisible as it
+  is now, and the AC would still look mostly done.
+
+  ERROR BEHAVIOUR IS NOT NEGOTIABLE HERE. If the record cannot be written, the call
+  is still permitted. A guard that refuses an edit because it could not append to a
+  log has become the fail-closed hook that INF-400d-4's notes rule out, and it would
+  do it on the bypass path, which is the path taken when something is already going
+  wrong.
+
+  ARRIVAL COLOUR. Clause one is red on arrival (nothing under the test roots is
+  gated). Clause two is green on arrival for the wrong reason — everything is
+  permitted today, bypass or not — and clause three is red on arrival, which is what
+  distinguishes them.
+
+  NAMED MUTATION FOR THE SECOND CLAUSE (asserts an absence: the bypass is not
+  blocked). Delete the bypass check at the top of the guard. Every payload in the
+  sweep must then return the refusing status even with the switch set, and the
+  clause must go red. A clause still green after that deletion is observing that the
+  test roots are ungated, not that the bypass works, and it will keep passing on the
+  day someone removes the escape hatch.
+
+  NAMED MUTATION FOR THE FOURTH CLAUSE (asserts an absence: no entries from a
+  session that changed nothing gated). Move the record append above the gated check
+  so it fires for every tool call while the switch is set. The clause must go red.
+  Without it, a record that logs every edit in the repository during a bypassed
+  session satisfies the third clause and makes the count meaningless.
