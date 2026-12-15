@@ -58,7 +58,6 @@ from build_phases import (
     reset_uptodate_count,
     build_workflow_tools,
     build_knowledge_scripts,
-    build_knowledge_sink_declaration,
     build_build_orchestration_scripts,
     build_agent_support_scripts,
     AGENT_SUPPORT_SCRIPT_DIRS,
@@ -72,6 +71,7 @@ from build_phases import (
     run_feedback_writer_check,
 )
 from agent_preparation_delivery import refuse_if_agents_compiled
+from build_shim_paths import build_install_declarations
 from build_phases_collisions import _check_deploy_collision_guard
 from build_phases_knowledge import _manifest_knowledge_scripts, _manifest_workflow_tool_scripts
 from build_deploy_manifest_helpers import (
@@ -171,6 +171,7 @@ from build_main_helpers import (
     _run_clean_mode_if_requested,
     _run_shim_and_hook_install,
     _run_post_build_scans,
+    _read_package_version,  # moved there by BO-4300b-4-iii; tests reach it as _build._read_package_version
 )
 
 
@@ -1230,29 +1231,6 @@ def _check_intra_package_closure_guard(package_root: Path) -> int:
     return 1
 
 
-def _read_package_version(package_root: Path) -> str:
-    """Read the package version from config/version.json.
-
-    Returns the ``version`` string from ``config/version.json`` relative to
-    *package_root*.  Falls back to ``"unknown"`` when the file is absent or
-    malformed so the build never hard-fails on a missing version marker.
-
-    Args:
-        package_root: Absolute path to the leafcutter package root.  The file
-            ``config/version.json`` must live directly under this directory.
-
-    Returns:
-        Version string (e.g. ``"2.0.0"``), or ``"unknown"`` on any read error.
-    """
-    version_path = package_root / "config" / "version.json"
-    try:
-        with version_path.open(encoding="utf-8") as fh:
-            data = json.load(fh)
-        return str(data["version"])
-    except (OSError, json.JSONDecodeError, KeyError, TypeError):
-        return "unknown"
-
-
 def _compute_version_str(package_root: Path) -> str:
     """Derive the next SemVer version by scanning changelog entries.
 
@@ -1378,7 +1356,7 @@ def _run_phases(
         ("Sync platforms", build_sync_platforms),
         ("Workflow tools", build_workflow_tools),
         ("Knowledge scripts", build_knowledge_scripts),
-        ("Knowledge sink declaration", build_knowledge_sink_declaration),
+        ("Install declarations (knowledge sink, shim paths)", build_install_declarations),
         ("Build orchestration scripts", build_build_orchestration_scripts),
         ("Agent support scripts", build_agent_support_scripts),
         ("Template standalone scripts", build_template_standalone_scripts),
