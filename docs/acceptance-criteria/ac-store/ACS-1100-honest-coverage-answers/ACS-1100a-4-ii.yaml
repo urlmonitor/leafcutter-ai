@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
@@ -51,9 +51,135 @@ delivers_to: null
 expects_from:
   ac_id: ACS-1100a-4
   contract: "The declared population name on each figure, which is the join key this pairing is derived from."
+declared_files:
+  - path: scripts/ac_store/reconcile_figures.py
+    state: to_be_created
+it_requirements:
+  - "BUILT ON THE PARENT'S INTERFACE. The CLI, the figures record field and the JSON report are those fixed in ACS-1100a-4's it_requirements. This record fills the report's contested_populations list and the summary.contested_populations count."
+  - "CONTESTED-POPULATION CONTRACT: each item of contested_populations has population and records. records is a list of {record_id, component, written_total} for every record whose figures name that population, in record-id order. An item is emitted only when the declared totals for the population take at least two distinct values. Three or more records on one population with two or more distinct totals give ONE item listing all of them, never one item per pair."
+  - "THE JOIN KEY IS THE DECLARED POPULATION STRING AND NOTHING ELSE. Pairing never reads doc_links, depends_on, covered_by, parent fields, ids or prose. Population strings compare exactly, after trimming surrounding whitespace only: the tool must not decide that two differently named populations are the same one."
+  - "PAIRING IS INDEPENDENT OF RE-DERIVATION. Every declared figure takes part, including one whose population has no rule (abstained) or whose total disagrees with the re-derived one. Two records can contest a population nobody can re-derive, and that is still reported."
+  - "THIS IS A PAIRING, NOT AN ADJUDICATION. The report names the contested population and every claimant. It never marks one total as right, never orders claimants by plausibility, and never edits a record."
+  - "A contested population makes the run exit non-zero (the parent's exit rule: 0 only when nothing is disagreeing, unlabelled, abstained or contested)."
+test_intent:
+  - clause: the two records are reported together as a pair claiming one population with differing totals, naming both records, both totals, and the population
+    needs_test: true
+    reason: The pair is produced by a join across the whole store that no existing tool performs, so only an executed run can show it is found and fully described.
+  - clause: a second pair of records naming the same population as each other, whose totals agree, is not reported in that same run, so the check separates a real disagreement from any two figures that merely share a population name
+    needs_test: true
+    reason: This is the anti-vacuity control; without it reporting every pair that shares a population satisfies the first clause.
+  - clause: the pair is found from the population each record declares rather than from any cross-reference between them, so a disagreement is surfaced even though neither author knew the other figure existed
+    needs_test: true
+    reason: A join built on links between records would find a pair only when the authors had linked them, which a fixture with no links and a linked decoy can tell apart.
+  - clause: two records naming DIFFERENT populations are not reported as a pair even when their totals differ, so the report is about a contested population and not about arithmetic that happens to disagree
+    needs_test: true
+    reason: A join that keys on nothing and compares totals would report this pair, so it is the second falsifier the notes name.
+test_spec:
+  - name: test_acs_1100a_4_ii_divergent_pair_reported_with_both_records_totals_and_population
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    surface_invoked: "python scripts/ac_store/reconcile_figures.py --store-root <tmp store> --test-root <tmp tests> --format json, as a subprocess"
+    proves_clause: the two records are reported together as a pair claiming one population with differing totals, naming both records, both totals, and the population
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+    description: >-
+      In a temporary store, records X (in component folder comp-a) and Y (in comp-b) declare
+      figures on population P1 with different totals, and neither record mentions the other
+      anywhere. contested_populations holds one item for P1 whose records name X and Y, each with
+      its own written_total and component.
+  - name: test_acs_1100a_4_ii_agreeing_pair_on_one_population_is_not_reported
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: a second pair of records naming the same population as each other, whose totals agree, is not reported in that same run, so the check separates a real disagreement from any two figures that merely share a population name
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      In the same invocation as X and Y, records V and W declare population P2 with equal totals.
+      contested_populations has no item for P2 and summary.contested_populations is 1. Assert both
+      from one parsed report.
+    must_catch:
+      - "report every group of records that share a population name"
+  - name: test_acs_1100a_4_ii_pair_found_without_any_cross_reference
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the pair is found from the population each record declares rather than from any cross-reference between them, so a disagreement is surfaced even though neither author knew the other figure existed
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      X and Y carry no doc_links, depends_on, covered_by or prose naming each other, and they are
+      still reported. A decoy pair, K and L, links both ways through doc_links and depends_on but
+      declares different populations with different totals, and it is not reported.
+    must_catch:
+      - "find pairs by following doc_links or depends_on between records"
+  - name: test_acs_1100a_4_ii_different_populations_with_differing_totals_are_not_paired
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: boundary
+    proves_clause: two records naming DIFFERENT populations are not reported as a pair even when their totals differ, so the report is about a contested population and not about arithmetic that happens to disagree
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Records M and N declare populations P3 and P4, which differ only in letter case or in one
+      word, with different totals. No contested item names either of them, so the join neither
+      ignores the key nor matches population names loosely.
+    must_catch:
+      - "compare totals across records without keying on the population"
+      - "normalise population names loosely so that different populations collide"
+  - name: test_acs_1100a_4_ii_real_tq400_and_km_adm_005_pair_is_reported
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    proves_clause: the two records are reported together as a pair claiming one population with differing totals, naming both records, both totals, and the population
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      THE REPLAY FIXTURE THE L0 ASKED FOR. Copy the real
+      docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml and
+      docs/acceptance-criteria/knowledge-management/KM-ADM-005.yaml into a temporary store at their
+      own component paths, byte for byte. Then add only a figures entry to each copy, carrying the
+      denominator each record's own notes state, under one shared population name: TQ-400's done
+      L2/L3 records and KM-ADM-005's done records, read from the copied text at test time, never
+      typed into the test. contested_populations names TQ-400 and KM-ADM-005 with their two
+      different totals, although neither record cites the other. The test does not decide which
+      total is right.
+test_rationale: >-
+  The pairing is a store-wide join, so every entry runs the reconciliation as a separate process
+  over a temporary store and reads the contested_populations list. The two falsifiers the notes
+  name, an agreeing pair on one population and a differing pair on two populations, are asserted
+  in the same run as the divergent pair, together with a linked decoy that separates a join on the
+  declared population from a join on cross-references. The real-artifact entry replays the
+  recorded TQ-400 / KM-ADM-005 divergence from the shipped records rather than a synthetic pair,
+  as the notes require.
 origin_agent: business-analyst
 created: 2026-09-01
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: it-po-technical-layer-added-so-the-approval-can-be-committed
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title, readiness, priority and the approval
+    entry unchanged. Added declared_files (scripts/ac_store/reconcile_figures.py, the tool
+    ACS-1100a-4 creates), six it_requirements (reuse the parent''s interface; the contested_populations
+    contract, one item per contested population; the declared population string as the only
+    join key, compared exactly; pairing independent of re-derivation; pairing, not adjudication;
+    a contested population means a non-zero exit), test_intent for all four outcome clauses,
+    five test_spec entries (out of process, the agreeing pair and the different-populations
+    pair asserted in the same run, a cross-linked decoy, and a real-artifact replay of TQ-400
+    and KM-ADM-005 with only a figures entry added to each copy) and test_rationale. CAVEAT:
+    the two real records state their denominators under different inclusion rules (done L2/L3
+    records against all done records); the replay gives both one population name because ACS-1100
+    calls them one population, and that labelling is a BA decision rather than a measured fact.'
 superseded_by: null
 covered_by: []
 implemented_by: []

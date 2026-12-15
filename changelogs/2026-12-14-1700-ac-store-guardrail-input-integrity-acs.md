@@ -1,21 +1,22 @@
 ---
-title: "AC store: draft ACs for re-derived figures, two-way coverage links and a guardrail check that names its working copy"
+title: "AC store: approved ACs for re-derived figures, two-way coverage links and a guardrail check that names its working copy"
 date: "2026-12-14"
 time: "17:00"
 type: manual
 components:
   - ac_store
   - commit_guardian
-summary: "Six new draft acceptance criteria are carried over from a parked branch. ACS-1100a-4, -4-i and -4-ii ask that a figure in the store names the population it counts and that its total is re-derived, not trusted. ACS-1300b-5 asks that a commit is refused when a test claims a record that does not claim the test back. GE-126b-6 asks that the check which answers whether the guardrails are on names the working copy it judged and can be told which one to judge. Store records only, no code change."
-description: "New records: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml, ACS-1100a-4-i.yaml, ACS-1100a-4-ii.yaml; docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-5.yaml; docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-6.yaml. Parents ACS-1100a, ACS-1300b and GE-126b gain the covered_by entries. GE-126b gains child_limit_override: 6 as a temporary waiver. All new records are readiness: draft."
+summary: "Six new acceptance criteria are carried over from a parked branch. ACS-1100a-4, -4-i and -4-ii ask that a figure in the store names the population it counts and that its total is re-derived, not trusted. ACS-1300b-5 asks that a commit is refused when a test claims a record that does not claim the test back. GE-126b-6 asks that the check which answers whether the guardrails are on names the working copy it judged and can be told which one to judge. Store records only, no code change."
+description: "New records: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml, ACS-1100a-4-i.yaml, ACS-1100a-4-ii.yaml; docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b-5.yaml; docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-6.yaml. Parents ACS-1100a, ACS-1300b and GE-126b gain the covered_by entries. GE-126b gains child_limit_override: 6 as a temporary waiver. The five leaf records are readiness: approved (approve_acs, 2026-12-14)."
 commits:
 breaking: false
 ---
 
 ## Entry
 
-Six draft acceptance criteria parked on the unmerged branch `ac/guardrail-input-integrity` are
-now in the store. None of their behaviour exists on main yet.
+Six acceptance criteria parked on the unmerged branch `ac/guardrail-input-integrity` are now in
+the store, and the five new leaf records are approved for building. None of their behaviour
+exists on main yet.
 
 - `ACS-1100a-4` asks that a figure written in a record names the population it was drawn from,
   and that a reconciliation re-derives the total from the store as committed and reports the

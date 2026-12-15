@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
@@ -47,9 +47,113 @@ delivers_to: null
 expects_from:
   ac_id: ACS-1100a-4
   contract: "The per-figure verdict set whose fourth outcome this record defines, and the run summary the abstention must appear in."
+declared_files:
+  - path: scripts/ac_store/reconcile_figures.py
+    state: to_be_created
+it_requirements:
+  - "BUILT ON THE PARENT'S INTERFACE, NOT A SECOND ONE. The CLI, the figures record field, the JSON report (verdicts, summary) and the declared population table are those fixed in ACS-1100a-4's it_requirements. This record adds the abstained verdict and its effects on the summary and the exit status, and nothing else."
+  - "AN ABSTENTION IS DECIDED BY THE DECLARED POPULATION TABLE, NOT BY NAME. A figure whose population has no entry in the table gets verdict abstained, rederived_total null, and a reason naming the population it could not re-derive. Exempting or special-casing a population by name in code is forbidden, so a new population name inherits the abstention automatically."
+  - "A POPULATION WHOSE RULE FAILS AT RUN TIME (for example, a --test-root it needs is unreadable) is not an abstention. It belongs to the parent's could-not-read outcome, so a declared inability to re-derive and a broken run are never reported alike."
+  - "THE SUMMARY STATES THE ABSTENTION. summary.abstained counts abstained figures in the JSON. The human-readable report's summary names the abstained count whenever it is at least one, in the summary itself and not only in the per-figure lines, so a reader who sees only the summary cannot take the run as complete."
+  - "THE EXIT STATUS STATES THE ABSTENTION. A run with at least one abstained figure never exits 0, whatever the other verdicts are. Exit 0 stays reserved for a run in which every figure reconciled (the parent's exit rule)."
+test_intent:
+  - clause: the first record is reported as an abstention that names the population it could not re-derive, and is reported neither as reconciled nor as disagreeing
+    needs_test: true
+    reason: Treating an unknown population as nothing to check is the silent default this record forbids, and only an executed run shows which verdict the figure receives.
+  - clause: the second record is reported as reconciled in the same run, so the abstention is attributable to the unresolvable population and not to a run that abstained on everything
+    needs_test: true
+    reason: This is the anti-vacuity control; without it a run that abstains on every figure satisfies the first clause.
+  - clause: the run's own summary states that it abstained on at least one figure, so a reader who sees only the summary cannot conclude that every figure was checked
+    needs_test: true
+    reason: The summary is computed separately from the per-figure lines, so a correct abstained verdict can still be missing from the summary.
+  - clause: the outcome an automated caller observes distinguishes a run that abstained from a run in which every figure reconciled, so the abstention survives being read by a script that never sees the report text
+    needs_test: true
+    reason: Well-worded output with a success exit status is the shape the notes say this repository has shipped before, and only the observed exit status can rule it out.
+test_spec:
+  - name: test_acs_1100a_4_i_unknown_population_is_reported_as_an_abstention_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    surface_invoked: "python scripts/ac_store/reconcile_figures.py --store-root <tmp store> --test-root <tmp tests> --format json, as a subprocess"
+    proves_clause: the first record is reported as an abstention that names the population it could not re-derive, and is reported neither as reconciled nor as disagreeing
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+    description: >-
+      In a temporary store, record A declares figures with a population the declared table has no
+      rule for (an invented name such as widgets-shipped). In the JSON report A's verdict is
+      abstained, rederived_total is null, and the reason names widgets-shipped. A's verdict is
+      neither reconciled nor disagreeing.
+    must_catch:
+      - "treat a population with no rule as reconciled"
+      - "treat a population with no rule as disagreeing with a re-derived total of zero"
+  - name: test_acs_1100a_4_i_resolvable_figure_reconciled_in_the_same_run
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the second record is reported as reconciled in the same run, so the abstention is attributable to the unresolvable population and not to a run that abstained on everything
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      In the same invocation as A, record B declares population finished-records with the correct
+      done count for the fixture, and its verdict is reconciled. Assert A and B from one parsed
+      report.
+    must_catch:
+      - "abstain on every figure"
+  - name: test_acs_1100a_4_i_summary_states_the_abstention
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    proves_clause: the run's own summary states that it abstained on at least one figure, so a reader who sees only the summary cannot conclude that every figure was checked
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Over the same store, summary.abstained in the JSON report is at least 1 and equals the number
+      of abstained verdicts. The default human-readable run, read only from its summary section and
+      not its per-figure lines, names the abstained count.
+    must_catch:
+      - "count abstentions in the per-figure lines but omit them from the summary"
+  - name: test_acs_1100a_4_i_exit_status_differs_from_an_all_reconciled_run
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the outcome an automated caller observes distinguishes a run that abstained from a run in which every figure reconciled, so the abstention survives being read by a script that never sees the report text
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Run 1 is over the store holding A and B. Run 2 is over a copy of that store with A removed,
+      in which every figure reconciles. Run 2 exits 0, and run 1 exits with a non-zero status. Only
+      the exit statuses are compared, so the assertion holds for a caller that never reads stdout.
+    must_catch:
+      - "exit 0 whenever no figure disagrees"
+test_rationale: >-
+  The abstention is an outcome of a whole run, so every entry runs the reconciliation as a
+  separate process over a temporary store and reads either its JSON report or only its exit
+  status. The reconciled record is asserted in the same invocation as the abstention, as the notes
+  require, so a run that abstains on everything cannot pass. The exit-status entry compares two
+  runs that differ only by the abstaining record, which is how an automated caller observes the
+  difference.
 origin_agent: business-analyst
 created: 2026-09-01
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: it-po-technical-layer-added-so-the-approval-can-be-committed
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title, readiness, priority and the approval
+    entry unchanged. Added declared_files (scripts/ac_store/reconcile_figures.py, the tool
+    ACS-1100a-4 creates), five it_requirements (reuse the parent''s CLI, field and report
+    contract; abstention decided by the declared population table, never by name; a failing
+    rule is a could-not-read outcome, not an abstention; summary.abstained and the text summary
+    name the count; any abstention means a non-zero exit), test_intent for all four outcome
+    clauses, four test_spec entries (out of process, with the reconciled control in the same
+    run and an exit-status comparison against an all-reconciled run) and test_rationale.'
 superseded_by: null
 covered_by: []
 implemented_by: []
