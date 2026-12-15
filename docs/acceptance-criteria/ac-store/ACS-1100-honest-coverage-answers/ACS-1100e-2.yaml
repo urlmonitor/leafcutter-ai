@@ -1,0 +1,130 @@
+id: ACS-1100e-2
+components:
+  - ac_store
+title: "A record author finds the figures field in the store reference, with its meaning and an example the schema accepts"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100e.yaml
+criteria: |
+  Given the machine-readable figures field that ACS-1100a-4 adds to a requirement record —
+    a list whose items carry a population, a total and a measured_on date, and optionally a
+    result —
+  When the author of a record that states a result against a total consults the store's
+    reference documentation for the record fields,
+  Then the reference lists figures among the record fields, states that it is optional, and
+    states what it is for: declaring, in a form a tool reads rather than only in prose, the
+    population a stated total was drawn from and the date it was measured,
+  And it states each item key — population, total, measured_on and result — with its value
+    type and format, whether it is required, and its meaning: population names what was
+    counted, total is the written total that the reconciliation compares with a total it
+    re-derives from the store, measured_on is the date of the measurement, and result is
+    the count stated against that total,
+  And it states that the population name is the key the reconciliation re-derives the total
+    from and pairs figures on, compared exactly, so two figures about different populations
+    must carry different names, and it lists the population names the reconciliation can
+    currently re-derive and says that any other name is reported as abstained rather than
+    passed,
+  And it states that a record stating a result against a total in prose with no figures
+    entry is reported as an unlabelled figure rather than passed over,
+  And it gives one complete record carrying a figures entry as an example, and that example,
+    copied as written into a record, is accepted by every schema gate of the store, while
+    the same example with the population key removed is refused by every one of them,
+  And every statement the reference makes about the field — the key names, which keys are
+    required, the value types and formats, and that any other item key is refused — agrees
+    with what the schema gates enforce, so an example the gates refuse, or a stated
+    requirement that no gate enforces, does not satisfy this criterion.
+depends_on:
+  - ACS-1100e
+  - ACS-1100a-4
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+    relevance: "Where the field is documented: its row in the YAML Schema Fields table, plus the meaning and example. The same file's 'Enforcement is not single-sourced' warning is why the agreement clause names every schema gate, not one."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE FIELD CONTRACT. Its it_requirements fix the field name, the four item keys, which are required, their types, the refusal of unknown item keys, the initial population table and the unlabelled-figure rule. The reference must state exactly that contract, read from the schema as built rather than from this record."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the abstention verdict for a population the reconciliation has no rule for, which the reference must name."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-4-ii.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the pairing of figures on the declared population, compared exactly, which is the second use of the population name the reference must state; its different-populations clause is why two figures about different populations must carry different names."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100e-1.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "SIBLING THAT EDITS THE SAME FILE. e-1 writes the coverage-contract section; this record documents one record field. The two edits are serialised by the file-touch gate. Cross-link the figures entry to the coverage section rather than repeating the contract."
+  - path: config/ac_store_schema.json
+    relationship: relates-to
+    status: exists
+    relevance: "One of the schema gates the reference must agree with. The others are named in ACS-1100a-4's it_requirements."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1100a-4
+  contract: "The figures field as enforced by every schema gate: field name, item keys, required keys, value types and formats, and the refusal of unknown item keys."
+declared_files:
+  - path: docs/reference/ac-schema.md
+    state: existing
+it_requirements:
+  - "THE FIELD CONTRACT IS READ FROM THE GATES AS BUILT, NOT FROM THE RECORDS. The author states what config/ac_store_schema.json, the manual-validation branch reached from check_ac_schema.py, and scripts/ac_store/validate_ac_schema.py enforce once ACS-1100a-4 has landed. If those gates disagree with each other about the field, the author stops and reports the disagreement instead of documenting one side, because the agreement clause fails either way."
+  - "THE EXAMPLE IS VERIFIED AGAINST EVERY GATE BEFORE SIGN-OFF, and the evidence is kept. The example record, copied as written, is run through scripts/ac_store/validate_ac_schema.py and through the check-ac-schema validation with jsonschema available and on the manual-validation fallback; the same record with population removed is run through the same three. The commands and their exit statuses are recorded in the ticket. A reading of the schema file alone is not verification."
+  - "THE POPULATION NAMES LISTED ARE THE RECONCILIATION'S DECLARED TABLE AT WRITING TIME. The reference says where that table lives, so a reader can check the current list, and says that the list it shows is a snapshot. No population name is invented and none is omitted from the table as it stands."
+  - "THE FIELD IS DOCUMENTED WHERE RECORD FIELDS ARE DOCUMENTED: a row in the YAML Schema Fields table and its own short entry beside the other record-field entries. It does not write into the coverage-contract section that ACS-1100e-1 owns; it links to that section for the answer contract rather than restating it."
+  - "SAME-FILE ORDERING WITH ACS-1100e-1 IS LEFT TO THE FILE-TOUCH GATE, with no depends_on between the two. Neither needs the other's text, and a depends_on on ACS-1100e-1 would make this record wait for the nine behaviour records ACS-1100e-1 depends on. Whichever of the two is built second keeps the other's edits to docs/reference/ac-schema.md intact; if both are built in one pass, one ticket may carry both."
+  - "THE PAGE STAYS VALID FOR THE DOCUMENTATION GATES: its frontmatter last_updated is advanced, and the edit passes the doc-frontmatter and doc-length checks that run on docs/ commits."
+origin_agent: business-analyst
+created: 2026-12-15
+amended_by:
+- reason: it-po-technical-layer-added
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title and readiness unchanged. Kept
+    assigned_agent documentation-expert: the requirement rule check maps the reference-doc
+    trigger on ACS-1100e to documentation-expert, and the change edits a section of an
+    existing reference page, not a new one. Set estimated_complexity S, declared_files
+    docs/reference/ac-schema.md (existing), six it_requirements, and one doc_link to
+    ACS-1100a-4-ii. No depends_on on ACS-1100e-1: the file-touch gate already serialises the
+    two edits, and the ordering is stated as an it_requirement instead.'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  WHY THIS RECORD EXISTS. ACS-1100a-4 adds a figures field to requirement records. The IT
+  PO's enrichment of that record (2026-12-15) noted that documenting the field in the store
+  reference is documentation work that ACS-1100a-4 does not declare. Without this record the
+  field ships with a schema that accepts it and no reference a record author would find.
+
+  WHY A SECOND CHILD OF ACS-1100e, ALTHOUGH e-1's NOTES SAY ONE CHILD BY DESIGN. e-1's
+  argument was against splitting ONE section across several records that the file-touch
+  gate would then serialise. This record documents a record field, which lives in the
+  field table and its own short entry, not in the coverage-contract section. It is a
+  separate deliverable that happens to touch the same file. The cost is that the two
+  tickets are serialised. Neither depends on the other, so either can be built first. If
+  the two are built together, one ticket can cover both.
+
+  WHY IT DEPENDS ON ACS-1100a-4. The agreement clause can only be checked against a field
+  that exists. Documenting the field before the schema gates enforce it would publish an
+  example that every gate refuses today, because the store's schema refuses unknown
+  top-level keys.
+
+  THE AGREEMENT CLAUSE IS THE ACCEPTANCE TEST. The example is not an illustration: copied
+  into a record, it must pass every schema gate, and with population removed it must be
+  refused by every gate. A reference that describes the intended field rather than the
+  enforced one is the failure this clause exists to catch.
+
+  NO COUNT AND NO POPULATION NAME APPEAR IN THE CRITERIA, DELIBERATELY. The population
+  table is data-driven (ACS-1100a-4) and will grow. The reference lists the names that the
+  table holds when the reference is written, and the criterion does not pin them.
