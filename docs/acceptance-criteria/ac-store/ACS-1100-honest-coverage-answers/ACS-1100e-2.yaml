@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100e.yaml
@@ -96,6 +96,9 @@ amended_by:
     docs/reference/ac-schema.md (existing), six it_requirements, and one doc_link to
     ACS-1100a-4-ii. No depends_on on ACS-1100e-1: the file-touch gate already serialises the
     two edits, and the ordering is stated as an it_requirement instead.'
+- action: approved
+  agent: approve_acs
+  date: '2026-12-15'
 superseded_by: null
 covered_by: []
 implemented_by: []

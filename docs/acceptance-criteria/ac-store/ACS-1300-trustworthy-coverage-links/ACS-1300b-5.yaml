@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300b.yaml
@@ -324,6 +324,9 @@ amended_by:
     one test_intent entry and one test_spec entry for the new sixth clause, covering both
     commits out of process and through a real git commit. The other test_spec entries are
     unchanged.'
+- action: approved
+  agent: approve_acs
+  date: '2026-12-15'
 superseded_by: null
 covered_by: []
 implemented_by: []
