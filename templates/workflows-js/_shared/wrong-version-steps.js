@@ -59,11 +59,12 @@ async function wvRuns(workKey, ids, ticketPath) {
   if (unsafe.length) return halt("input-check", unsafe);
   let reply = "";
   if (ids.length) {
-    const listed = await wvStep(`${WV}-wv-list`, wvPy("wrong_version_writer", `list ${idArg}${flags}`), workKey);
-    if (!listed || !Array.isArray(listed.owed) || listed.error !== null) return halt("list", listed);
-    if (listed.owed.length) {
+    // TQ-500g-1-xi: list per work key; only to_prepare (new, retargeted or reworded names) goes to test-breaker.
+    const listed = await wvStep(`${WV}-wv-list`, wvPy("wrong_version_writer", `list --work-key "${workKey}" ${idArg}${flags}`), workKey);
+    if (!listed || !Array.isArray(listed.owed) || !Array.isArray(listed.to_prepare) || listed.error !== null) return halt("list", listed);
+    if (listed.to_prepare.length) {
       try {
-        const raw = await agent(`Prepare the owed wrong versions. Input: ${JSON.stringify({ work_key: workKey, repo_root: resolvedTarget.worktree_path, requirement_ids: ids, wrong_versions: listed.owed })}`,
+        const raw = await agent(`Prepare the owed wrong versions. Input: ${JSON.stringify({ work_key: workKey, repo_root: resolvedTarget.worktree_path, requirement_ids: ids, wrong_versions: listed.to_prepare })}`,
           { agentType: "test-breaker", label: `${WV}-wv-test-breaker`, phase: "Wrong-Version Runs" });
         reply = typeof raw === "string" ? raw : raw ? JSON.stringify(raw) : "";
       } catch { reply = ""; }

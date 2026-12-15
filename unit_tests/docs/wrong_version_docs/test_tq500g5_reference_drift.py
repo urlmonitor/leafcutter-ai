@@ -127,7 +127,7 @@ def test_ac_tq500g5_vocabularies_are_nonempty_and_known():
     words = result_words()
     assert {"caught", "survived", "did_not_load", "not_applied", "invalid", "not_run",
             "not_in_scope", "not_applicable"} <= words
-    assert stop_values() == {"sweep", "write"}
+    assert stop_values() == {"sweep", "write", "pin"}  # "pin": TQ-500g-1-xi
     assert {"unlisted", "weakened", "loosened", "inconclusive"} <= sweep_reasons()
     assert len(what_strings()) >= 6
 
