@@ -1,0 +1,58 @@
+id: RM-100e-6-i
+title: "Blocked is worked out on read and can never be written into the roadmap"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a phase carries the status value "blocked" in the roadmap file
+  When the roadmap is validated
+  Then it is rejected, the message names the offending phase and the value "blocked",
+    and it lists the four values the phase status vocabulary holds — "active",
+    "planned", "complete", "deferred" — taken from the single declaration RM-100g-8
+    pins rather than from a list written out again here
+  And the message additionally states that being blocked is worked out on read and is
+    never stored, so the author is told what to do instead of only what is wrong
+  And given a valid roadmap, no phase record produced by a read ever has its stored
+    status changed to reflect being blocked — the blocked judgement is reported
+    separately from the stored status, and a phase reported as blocked still carries
+    the value it was written with
+  And a phase whose status is "complete" is never reported as blocked, even when one
+    of its declared prerequisites is incomplete, because that situation is instead
+    raised as the gate violation specified by RM-100a-4-iii
+  And a phase whose status is "deferred" is not reported as blocked either, because
+    nothing is waiting to start it
+depends_on:
+  - RM-100e-6
+  - RM-100g-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100g-8
+  contract: "The single declaration of the phase status vocabulary, whose four values the rejection message must print"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: made implementable. The AC required the rejection message to 'list the statuses a phase may actually hold' while no AC anywhere defined that list, so no test could be authored. RM-100g-8 now pins the vocabulary; this AC names it as the source, names the four values, and adds an expects_from contract and a depends_on edge to it."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The vocabulary itself, and the refusal of every other unknown value, is RM-100g-8.
+  This AC covers only the "blocked" case, because "blocked" is the one refused value
+  that is also a first-class derived judgement elsewhere in the roadmap and therefore
+  the one an author is most likely to try to store.

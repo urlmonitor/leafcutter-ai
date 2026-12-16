@@ -1,0 +1,44 @@
+id: RM-100g-1-i
+title: "The single implied lane behaves like a real one everywhere it appears"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the project's own roadmap file as it stands today, which declares no lanes and
+    has one phase under way
+  When the lanes are listed
+  Then exactly one lane is shown, with a stable id and title that are the same on every
+    load of the same file
+  And it is shown as the primary lane, since it is the only one
+  And the current-phase set has exactly one entry, and it is the same phase the single
+    compatibility value reports
+  And the in-flight view, the roll-up by lane and the readiness view each return that
+    one lane's content and never report it as unknown or unassigned
+  And a roadmap that declares no lanes but does name an owning lane on a phase is
+    rejected rather than silently mixing the two styles
+depends_on:
+  - RM-100g-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

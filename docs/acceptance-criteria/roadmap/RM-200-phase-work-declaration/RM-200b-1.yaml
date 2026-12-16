@@ -1,0 +1,58 @@
+id: RM-200b-1
+title: "Naming work that does not exist is refused, at the granularity the plan allows"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_3 names a requirement root that no requirement in the store carries
+  When the roadmap is validated
+  Then validation fails and the message names phase_3 and the unknown id
+  And every unknown id in the file is reported in that one run, not only the first
+  And given phase_4 names a root that does exist but is a smallest unit of work rather
+    than a whole requirement or a feature, validation fails naming that id and stating
+    the two granularities a phase may name
+  And given phase_5 names the same root twice, validation fails naming the repeated id,
+    so a phase cannot count the same work twice
+  And a root naming something that does not exist is a validation failure, whereas the
+    same root being named by two different phases is not — that is reported by the
+    audit (RM-200b-2) and leaves the roadmap valid
+depends_on:
+  - RM-200b
+  - RM-200a-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-200a-1
+  contract: "The resolved per-phase selection whose named roots this validation checks against the requirement store"
+origin_agent: business-analyst
+created: 2026-12-16
+amended_by:
+  - action: ported
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Re-authored from RM-100d-3-i (now superseded_by RM-200b-1). Criteria carried across verbatim, all five clauses; the audit is now named by its new id (RM-200b-2). Promoted from L3 to L2 because its old parent (the selection) now lives under a different feature (RM-200a); it depends_on RM-200a-1 instead."
+superseded_by: null
+covered_by:
+  - RM-200b-1-i
+implemented_by: []
+notes: >-
+  Ported from RM-100d-3-i on 2026-12-16. The two severities are deliberately
+  different: an unresolvable reference, a reference at a granularity the plan does not
+  allow, and the same work named twice within one phase are validation failures; the
+  same work claimed by two different phases (RM-200b-2) and a retired root
+  (RM-200b-1-i) are advisory findings that leave the plan valid.

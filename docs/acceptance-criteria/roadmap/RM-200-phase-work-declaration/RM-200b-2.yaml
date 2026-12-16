@@ -1,0 +1,59 @@
+id: RM-200b-2
+title: "The audit shows work claimed by two phases and work claimed by none"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 and phase_5 both name the same requirement root, and one active
+    requirement tree is named by no phase at all
+  When the roadmap audit is run
+  Then it reports one finding naming the requirement that both phases claim, together
+    with both phase ids
+  And it reports a separate finding naming the active requirement tree that no phase
+    claims, so work missing from the plan is visible rather than invisible
+  And both are reported as advisory findings: the audit completes, the roadmap stays
+    valid, and neither finding is treated the same way as a root that names something
+    which does not exist
+  And a roadmap in which every active requirement tree is claimed exactly once produces
+    neither finding
+  And both findings appear in the same single run as the audit's other findings, each
+    named as its own kind of problem
+depends_on:
+  - RM-200b
+  - RM-200a-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100f-1
+  contract: "The single-run health-check finding report into which the double-claim and unclaimed-work findings are added, keeping one finding shape across the audit"
+origin_agent: business-analyst
+created: 2026-12-16
+amended_by:
+  - action: ported
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Re-authored from RM-100d-4 (now superseded_by RM-200b-2). Criteria carried across verbatim, all six clauses; depends_on re-pointed from RM-100d/RM-100d-3 to RM-200b/RM-200a-1."
+superseded_by: null
+covered_by:
+  - RM-200b-2-i
+implemented_by: []
+notes: >-
+  Ported from RM-100d-4 on 2026-12-16. Overlap and omission are deliberately findings,
+  not errors — a phase may legitimately share work while a plan is being reshaped. The
+  reporting surface is RM-100f's single-run health check (RM-100f-1); no second
+  reporting surface is specified here.

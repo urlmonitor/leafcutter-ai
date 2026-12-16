@@ -1,0 +1,65 @@
+id: RM-100g-4-i
+title: "Two people editing different lanes never lose each other's work"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given one editor changes only the phases owned by lane "product" and, at the same
+    time, another changes only the phases owned by lane "technical"
+  When both edits are combined into one plan document by the ordinary means the
+    project already uses to combine two changes to one text file
+  Then both changes are present, because the two editors touched disjoint regions and
+    nothing derived was written back for either of them to overwrite — RM-100g-4
+    guarantees that reading, querying and auditing write nothing at all, so there is
+    no lost-update race between a reader and a writer
+  And the combined document produces exactly the lanes, current set, readiness,
+    blocked list and findings that each editor's change produces on its own, with no
+    third answer arising from the combination
+  And when the two editors instead change the same phase, or both change the primary
+    lane marker, the combination is a conflict that a person resolves — the plan
+    document offers no automatic winner, and there is no last-writer-wins rule that
+    would silently discard one of the two edits
+  And every answer the roadmap gives is a function of the file's content alone, so two
+    loads of the same combined document, in either order of the two edits, produce
+    identical answers — including the order of the current set, which RM-100b-3 and
+    RM-100b-3-i fix to the primary marker then the declaration order of the lanes
+  And appending a new lane at the end of the lane list changes no answer about any
+    existing lane, and appending a new phase to one lane changes no answer about any
+    phase in another, so the routine parallel edit is the non-conflicting one
+depends_on:
+  - RM-100g-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-3
+  contract: "The fixed ordering rule for the current set, which makes a combined document's answers independent of the order the two edits were applied in"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Authored 2026-08-13 to close a review finding: parallel lanes make concurrent edits to
+  the plan document routine, and nothing specified what happens. Decision recorded here
+  — no bespoke concurrency mechanism is introduced, and explicitly NOT last-writer-wins.
+  The guarantee is instead structural and testable: because RM-100g-4 forbids any
+  write-back, the only writers are humans and agents editing text, so the project's
+  existing means of combining two text changes already applies; what this AC pins is
+  that lane-disjoint edits are region-disjoint in the file and therefore combine
+  cleanly, that the combined result is order-independent, and that a genuine same-phase
+  collision surfaces as a conflict for a person rather than being resolved silently.
+  Hosted as an L3 of RM-100g-4 because the no-write-back guarantee is what makes the
+  whole answer possible.

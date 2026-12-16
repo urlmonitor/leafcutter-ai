@@ -1,0 +1,45 @@
+id: UXP-900b-5
+title: "At most one step drawer is open across the whole board"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the reader has opened the step "Stable Portable MVP" in the lane
+    "Product / Business" and its drawer is showing,
+  When the reader activates the step "Knowledge Mining" in the lane "Data / Insights",
+  Then the drawer for "Stable Portable MVP" closes,
+  And the drawer for "Knowledge Mining" opens,
+  And exactly one step drawer is present on the board at that moment,
+  And activating "Knowledge Mining" once more leaves zero drawers open.
+depends_on:
+  - UXP-900b
+  - UXP-900b-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900b-4
+  contract: "The step detail drawer whose open/closed state is being asserted"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a three-click Playwright sequence on /roadmap?mock=1, counting the open
+  drawers after each click (1, then 1 with different content, then 0). Specifies the
+  board-wide single-open behaviour explicitly so it cannot regress into per-lane state
+  by accident.

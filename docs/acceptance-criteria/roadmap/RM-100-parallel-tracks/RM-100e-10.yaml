@@ -1,0 +1,51 @@
+id: RM-100e-10
+title: "A how-to walks a reader from the whole portfolio down to one lane"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader who wants to answer everyday questions about parallel lanes
+  When the how-to guide is read
+  Then it shows, as a worked sequence against an example roadmap, how to list the
+    lanes, see everything in flight, narrow to one lane, and roll the roadmap up by
+    lane and by product area
+  And it shows how to find what is ready to start, what is blocked and why, and how
+    long the longest chain of sequential work is
+  And each step shows the command to run and the shape of the answer to expect
+  And it states that there is no single current phase to ask for once more than one
+    lane is active, and points the reader at the in-flight view instead
+depends_on:
+  - RM-100e
+  - RM-100e-1
+  - RM-100e-2
+  - RM-100e-3
+  - RM-100e-4
+  - RM-100e-5
+  - RM-100e-6
+  - RM-100e-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/query-roadmap-tracks.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-4
+  contract: "The final set of lane and dependency views the guide demonstrates"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

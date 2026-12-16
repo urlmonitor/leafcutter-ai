@@ -1,0 +1,42 @@
+id: RM-100g-2
+title: "An untouched single-flow roadmap still passes validation"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap file written before lanes existed, declaring no lanes, no owning
+    lane on any phase, no prerequisites and no primary lane
+  When the roadmap is validated
+  Then validation succeeds with no error and no warning about the missing fields
+  And every phase is treated as declaring an empty prerequisite list, so nothing is
+    gated and nothing is blocked
+  And the single phase that is active remains the one phase under way
+  And validation succeeds without any edit being made to the file to satisfy the new
+    rules
+depends_on:
+  - RM-100g
+  - RM-100g-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,37 @@
+id: RM-100a-3-ii
+title: "Two phases active in one track is an error; one per track is not"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1 and phase_3, and track "technical" owns
+    phase_2 and phase_4
+  When phase_1 and phase_3 both carry status "active"
+  Then validation fails and the message names the track "product" and both phase ids
+    phase_1 and phase_3
+  And when instead phase_1 (product) and phase_2 (technical) are the only active
+    phases, validation succeeds — two phases active in different tracks is the normal
+    parallel case and is never reported as a conflict
+depends_on:
+  - RM-100a-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,55 @@
+id: RM-100f-2
+title: "Lanes that look parallel but cannot move are counted and flagged"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given four lanes that are not paused: "product" has phase_2 already under way,
+    "technical" has every phase gated behind an incomplete prerequisite, "platform"
+    has all its phases complete, and "data" has phase_9 not started and ungated
+  When the roadmap health check is run
+  Then it counts a lane as able to move when that lane reports a phase it can move on
+    — its earliest not-complete phase whose prerequisites are all complete — and a
+    lane already working on such a phase counts exactly the same as one about to
+    start one, because both are lanes where delivery is possible right now
+  And it reports that of 4 lanes not paused, only 2 can move, naming "product" and
+    "data"
+  And it names "technical" and "platform" as lanes that are nominally running but have
+    nothing that can move, giving the reason for each — gated, or nothing left to do
+  And when all 4 lanes have work that can move, the finding reports 4 of 4 and raises
+    no warning
+  And paused lanes are excluded from both the numerator and the denominator, so
+    deliberately parking a lane never looks like overcommitment
+depends_on:
+  - RM-100f
+  - RM-100e-5
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-5
+  contract: "The per-lane movable-phase determination — at most one phase per active lane, each flagged as already under way or not yet started — that this count aggregates"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: criteria sharpened alongside RM-100e-5 to resolve a review finding. The count previously said 'work that could be moving right now' while aggregating a query that also returns already-started phases; the criteria now state that an already-moving lane and an about-to-move lane both count, and why. Reported numbers unchanged."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The count deliberately treats "already moving" and "could start" as the same
+  condition, because the question this finding answers is how many of your nominally
+  running lanes can deliver anything at all — a lane mid-phase is delivering, so
+  excluding it would report a healthy portfolio as stalled. The distinction between the
+  two is available per entry from RM-100e-5 for any reader who needs it.

@@ -1,0 +1,46 @@
+id: RM-100d-4-i
+title: "Retired work is never called unclaimed, and one shared root is one finding"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given one requirement tree whose items have all been superseded, and one whose
+    top-level item is no longer active, and neither is named by any phase
+  When the roadmap audit is run
+  Then neither is reported as unclaimed — only active work can be missing from the plan
+  And given a requirement root named by three phases, exactly one finding is reported
+    for it, naming all three phases, rather than one finding per phase
+  And given one phase names a whole requirement while another phase names a feature
+    inside that same requirement, that nested overlap is reported too, naming the
+    containing root, the contained root and both phases
+  And given the roadmap names no roots anywhere, neither finding is produced, and every
+    other finding the audit already made is unchanged
+depends_on:
+  - RM-100d-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - action: superseded
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Ported to RM-200b-2-i under RM-200b-2. All four criteria clauses carried across verbatim; nothing dropped."
+superseded_by: RM-200b-2-i
+covered_by: []
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the port; its criteria are live in RM-200b-2-i.

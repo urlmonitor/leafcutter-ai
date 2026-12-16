@@ -1,0 +1,42 @@
+id: UXP-900a-2-i
+title: "A plan with nothing under way says so instead of omitting the in-flight statement"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a plan in which no lane has a step in the under-way state,
+  When the plan surface is opened,
+  Then the header states that nothing is in flight, rather than leaving the in-flight
+    statement out of the page,
+  And every declared lane row is still rendered with its steps,
+  And the effective-parallelism figure states 0 startable out of the number of under-way
+    lanes.
+depends_on:
+  - UXP-900a-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test on a plan document with every step set to planned;
+  assert the header contains the explicit nothing-in-flight statement and that the lane
+  rows are still present. Today the header block is suppressed entirely when the count
+  is zero, so a reader cannot tell "nothing in flight" from "the header failed to load".

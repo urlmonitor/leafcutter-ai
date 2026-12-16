@@ -1,0 +1,47 @@
+id: UXP-900e-1
+title: "All three lane states render, each with its own distinguishable treatment"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in plan contains one lane in each of the three agreed lane states —
+    under way, paused, and complete,
+  When the board renders,
+  Then each of those three lanes shows a state label, and the three labels are distinct
+    from one another,
+  And the paused lane and the complete lane are visually de-emphasised relative to the
+    under-way lanes,
+  And the paused lane and the complete lane are distinguishable from each other, not
+    merely both de-emphasised,
+  And no lane state is rendered without a label.
+depends_on:
+  - UXP-900e
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900f-2
+  contract: "A stand-in plan that contains a lane in every agreed lane state"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: collect the state label of every lane row
+  and assert the set equals the three agreed labels; compare the computed opacity of the
+  paused and complete rows against an under-way row for the de-emphasis clause, and assert
+  the two de-emphasised rows differ in their label.

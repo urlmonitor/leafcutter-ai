@@ -1,0 +1,46 @@
+id: UXP-900f-2
+title: "The stand-in plan exercises every lane state and every step state at least once"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the bundled stand-in plan,
+  When the plan surface renders it,
+  Then at least one lane is shown in each of the three agreed lane states — under way,
+    paused, complete,
+  And at least one step is shown in each of the four agreed step states — under way,
+    planned, complete, deferred,
+  And at least one step is shown in the derived waiting case,
+  And more than one lane is under way at the same time, so the parallel case is exercised
+    rather than a single-lane plan.
+depends_on:
+  - UXP-900f
+doc_links:
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: specified-by
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to:
+  agent: frontend-coder
+  contract: "A stand-in plan covering every lane and step state, consumed by UXP-900e-1 and UXP-900e-2"
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 by collecting every rendered lane and step
+  label and asserting each agreed state appears at least once — an assertion over what the
+  board renders, so it fails both when the stand-in loses a state and when the surface
+  stops rendering one.

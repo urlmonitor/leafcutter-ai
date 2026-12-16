@@ -1,0 +1,37 @@
+id: RM-100f-1-i
+title: "The health check the team already relies on keeps reporting what it did"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap that has a phase with no open tickets behind it and an open ticket
+    assigned to no phase — the situations the health check already reports today
+  When the health check is run after the lane findings are added
+  Then both of those existing findings are still reported, with the same names and the
+    same phase and ticket ids as before
+  And the new lane findings are added alongside them rather than replacing them
+  And running the health check against a roadmap with no lanes produces exactly the
+    findings it produced before lanes existed, and no lane findings at all
+depends_on:
+  - RM-100f-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

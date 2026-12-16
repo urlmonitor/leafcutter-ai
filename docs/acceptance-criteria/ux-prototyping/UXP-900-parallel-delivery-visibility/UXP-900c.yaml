@@ -1,0 +1,38 @@
+id: UXP-900c
+title: "Understand why something cannot start yet, without hunting for the cause"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  What a step is waiting for is shown on the step that is waiting.
+
+  Anything a step needs from another lane before it can begin appears on that step
+  itself, naming what it waits for and which lane owns it, and showing whether that
+  prerequisite is already satisfied. A step that is held up purely because a
+  prerequisite is unmet says so plainly, so nobody mistakes "waiting" for "nobody
+  has picked it up".
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900c-1
+  - UXP-900c-2
+  - UXP-900c-3
+  - UXP-900c-4
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers: []
+documentation_rationale: "Surfaces an existing declared prerequisite relationship on-screen; introduces no new user procedure, actor interaction, or component."

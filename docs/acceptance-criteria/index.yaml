@@ -30,6 +30,15 @@ components:
     owner: decision_kernel
     directory_patterns:
       - "kernel/**/*.py"
+  - id: roadmap
+    prefix: RM
+    description: "ACs for the roadmap engine: parallel delivery tracks, co-equal per-track current phases, cross-track dependencies, each phase's declared claim over acceptance-criteria subtrees (from which delivery progress and product areas both derive), and the roadmap query/audit surfaces"
+    owner: null
+    directory_patterns:
+      - "docs/roadmap.json"
+      - "config/roadmap.schema.json"
+      - "scripts/roadmap_query.py"
+      - "docs/acceptance-criteria/roadmap/"
   - id: finalize
     prefix: FIN
     description: "ACs for the finalize-feature workflow"

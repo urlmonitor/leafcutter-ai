@@ -1,0 +1,49 @@
+id: UXP-900e-5
+title: "Reference documentation naming the one agreed state vocabulary"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a reader or an author who needs to know which state words the plan may use,
+  When they open the reference documentation for the plan surface,
+  Then a reference document exists listing the three agreed lane states and the four
+    agreed step states, each with the meaning the surface gives it,
+  And it states that the waiting case is derived and never stored,
+  And it states that the delivery-work state words are a separate vocabulary that applies
+    to criteria, not to lanes or steps, and must not be used for either,
+  And it states that any other value is reported as unrecognised rather than accepted,
+  And the vocabularies it lists match, word for word, the labels the surface renders on
+    the stand-in plan.
+depends_on:
+  - UXP-900e
+  - UXP-900e-1
+  - UXP-900e-2
+  - UXP-900e-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900e-3
+  contract: "The unrecognised-value reporting behaviour the document describes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Required by UXP-900e's documentation_triggers: [reference-doc]. The final clause is what
+  makes it executable — a test can extract the label set from the rendered stand-in board
+  and compare it to the list in the document.

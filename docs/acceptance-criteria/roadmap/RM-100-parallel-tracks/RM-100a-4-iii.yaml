@@ -1,0 +1,40 @@
+id: RM-100a-4-iii
+title: "A phase that started ahead of its prerequisite is rejected"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_2 with status "planned"
+  And track "technical" owns phase_5 declaring depends_on: ["phase_2"]
+  When phase_5 carries status "active"
+  Then validation fails and the message names phase_5, its unmet prerequisite
+    phase_2, and the status phase_2 currently holds
+  And the same rejection occurs when phase_5 carries status "complete" while
+    phase_2 is not complete
+  And when phase_2 is marked complete, the identical roadmap validates successfully
+    with phase_5 active
+  And a phase_5 that is still "planned" while phase_2 is incomplete is accepted —
+    the rule constrains entry into active or complete, not the waiting state
+depends_on:
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
