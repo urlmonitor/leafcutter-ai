@@ -79,6 +79,7 @@ ENTROPY_HIGH:scripts/registry_validator.py:*
 # canonical templates/ copy of the spawn-consistency hook. Sentinel, not a credential.
 GENERIC_SECRET:scripts/spawn_bidirectionality_validator.py:*
 GENERIC_SECRET:templates/scripts/commit_guardian/card_mermaid_parser.py:*
+GENERIC_SECRET:templates/scripts/commit_guardian/check_mermaid_complexity.py:*
 GENERIC_SECRET:templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py:*
 
 # Doc-path / identifier strings in source and prompt text
