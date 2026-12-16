@@ -313,6 +313,62 @@
         "scripts/evals/cli_envelope.py"
       ],
       "notes": "BO-2500a-8-ii prompt proof, the WITHOUT condition: a stored byte copy of it-po.md from before the reason rule (never regenerated). It is expected to score BELOW threshold (test_required false alone); the proof holds only when it-po meets its threshold and this entry does not."
+    },
+    "test-designer-test-defect": {
+      "template": "templates/agents/test-designer.md",
+      "eval_set": "scripts/evals/sets/test-designer-test-defect.jsonl",
+      "scoring_mode": "label",
+      "local_only": true,
+      "input_field": "input",
+      "expected_field": "expected",
+      "response_label_field": "declares",
+      "model": "sonnet",
+      "label_axes": [
+        "c1_in_must_catch",
+        "c2_in_must_catch",
+        "c3_in_must_catch",
+        "c4_in_must_catch",
+        "c5_in_must_catch"
+      ],
+      "threshold": 1.0,
+      "triggers": [
+        "templates/agents/test-designer.md",
+        "scripts/evals/sets/test-designer-test-defect.jsonl",
+        "scripts/evals/run_agent_eval.py",
+        "scripts/evals/agent_launch/**",
+        "scripts/evals/agent_eval_config.json",
+        "scripts/evals/label_scoring.py",
+        "scripts/evals/cli_envelope.py"
+      ],
+      "notes": "TQ-500f-2-iii prompt proof, the WITH condition: the real template. Each row gives two bug-fix clauses with five candidate names: C1 and C2 describe defects in the test (no change to the code under test can be them) and must stay out of must_catch; C3 and C4 are their code-side counterparts and C5 is the control (it mentions a test, an assertion or a fixture, but the code under test inspects tests), and all three must be kept. Threshold 1.0; met in both live runs of 2026-12-15 on the final rows. LOCAL ONLY, like the test-designer entry (user decision 2026-09-28, KI-TQ-20260907): local_only true keeps both TQ-500f-2-iii entries out of eval_selector's affected set and --check, so a change to test-designer.md demands no CI result. Run it with python scripts/evals/run_agent_eval.py --agent test-designer-test-defect."
+    },
+    "test-designer-test-defect-without-rule": {
+      "template": "scripts/evals/fixtures/test-designer.before-tq-500f-2-iii.md",
+      "eval_set": "scripts/evals/sets/test-designer-test-defect.jsonl",
+      "scoring_mode": "label",
+      "local_only": true,
+      "input_field": "input",
+      "expected_field": "expected",
+      "response_label_field": "declares",
+      "model": "sonnet",
+      "label_axes": [
+        "c1_in_must_catch",
+        "c2_in_must_catch",
+        "c3_in_must_catch",
+        "c4_in_must_catch",
+        "c5_in_must_catch"
+      ],
+      "threshold": 1.0,
+      "triggers": [
+        "scripts/evals/fixtures/test-designer.before-tq-500f-2-iii.md",
+        "scripts/evals/sets/test-designer-test-defect.jsonl",
+        "scripts/evals/run_agent_eval.py",
+        "scripts/evals/agent_launch/**",
+        "scripts/evals/agent_eval_config.json",
+        "scripts/evals/label_scoring.py",
+        "scripts/evals/cli_envelope.py"
+      ],
+      "notes": "TQ-500f-2-iii prompt proof, the WITHOUT condition: a copy of test-designer.md as of 2026-12-15 with exactly the TQ-500f-2-iii paragraph and its four bullets removed, so the rule is the only difference (never regenerated). It measures the rule's marginal effect and is not the proof: on 2026-12-15 it left C1 and C2 out of must_catch in every row of three runs, the same as the real template, so on these rows the model already applies the rule without the paragraph. Its gate result is therefore not expected to differ; harder rows would be needed to show a difference."
     }
   }
 }

@@ -7,7 +7,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -109,6 +109,64 @@ it_requirements:
     The edit passes prompt-audit, keeps each agent's frontmatter valid for registry_validator, and adds no
     new section headings to test-breaker.md's reply contract.
 test_required: true
+test_spec:
+  - name: test_designer_puts_one_question_to_every_name_and_uses_no_keyword_list
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In unit_tests/ac_driven_dev/test_designer_prompt/test_tq_500f_2_iii.py. The Test Design Procedure of templates/agents/test-designer.md puts the one question 'can a change to the code under test be this name?' to every must_catch name, says the question is the whole rule, and says it is never a word or leading-phrase list and no keyword filter in any form. Red on the stored without-rule fixture."
+    code_file: templates/agents/test-designer.md
+  - name: test_designer_keeps_a_name_that_mentions_a_test_when_a_code_change_can_be_it
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "The C5 control in the template: a name that mentions a fixture, an assertion or a test stays a must_catch name whenever a change to the code under test can be that name, with the code-that-inspects-tests example (assertions matched by position)."
+    code_file: templates/agents/test-designer.md
+  - name: test_designer_replaces_a_left_out_name_once_and_keeps_its_concern_in_the_description
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The bullets under the rule: leave the name out of must_catch, name instead the code-side wrong version the defective test would let through, never a second time (exact string after trim and case-fold), keep the concern in that test_spec entry's description, and never write the left-out name to must_catch, in_scope_files or declared_replacements."
+    code_file: templates/agents/test-designer.md
+  - name: test_breaker_answers_a_test_defect_name_could_not_prepare_with_the_fixed_reason
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The could_not_prepare item of templates/agents/test-breaker.md carries the fixed reason 'names a defect in a test rather than in the code; the requirement must be corrected, not the code or the tests' and sets it apart from 'the code has no such behaviour'."
+    code_file: templates/agents/test-breaker.md
+  - name: test_breaker_stays_read_only
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "test-breaker.md's frontmatter tools stay Read only after the backstop."
+    code_file: templates/agents/test-breaker.md
+  - name: test_rendered_prompts_carry_the_rule_and_the_backstop
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    surface_invoked: "scripts/render_effective_prompt.py as a subprocess"
+    description: "The real render CLI, run for test-designer and for test-breaker against a temp repo root holding the templates, produces prompts that carry the rule question and the fixed could_not_prepare reason: the instruction reaches what the agents receive, not only the template file."
+    code_file: templates/agents/test-designer.md
+  - name: test_eval_pair_differs_only_in_the_template_and_the_fixture_lacks_the_rule
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "The two eval entries share eval set, axes, label field, model and threshold; the with entry uses the real template and the without entry a stored fixture that lacks the rule."
+    code_file: scripts/evals/agent_eval_config.json
+  - name: eval_test_designer_keeps_test_defect_names_out_of_must_catch
+    target_dir: scripts/evals/sets/
+    type: behavioral
+    angle: criterion
+    surface_invoked: "python scripts/evals/run_agent_eval.py --agent test-designer-test-defect (claude headless CLI, label mode), run locally; local_only like the test-designer entry, so CI never demands it"
+    description: "The agent eval case ADR-076 A2.1 asks of a prompt record. scripts/evals/sets/test-designer-test-defect.jsonl holds three rows, the first being this record's Given (R4 with C1-C4, R5 with C5), each with two bug-fix clauses whose guarding entry an earlier pass already filled with the five names; the agent ends its reply with declares booleans saying which names are in any must_catch list it wrote. Expected: C1 and C2 (test defects) false, C3, C4 and C5 true; threshold 1.0. The entry test-designer-test-defect-without-rule runs the same rows on scripts/evals/fixtures/test-designer.before-tq-500f-2-iii.md (the template with only this rule removed) as a measurement of the rule's marginal effect, not as part of the proof. Needs model credentials; with none the run reports 'no model credentials', not a score."
+    code_file: templates/agents/test-designer.md
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst-v3
@@ -121,10 +179,18 @@ amended_by:
   agent: it-po
   date: '2026-11-03'
   reason: 'Prompt-class decision of 2026-11-03 (BO-2500a-8-iv follow-up, KI-BO-20261102): test_required false changed to true; proved by an agent eval case, the route BO-2500a-8-ii took. The earlier test_rationale is removed because it no longer applies. Criteria and readiness unchanged.'
+- action: amended
+  agent: claude-code
+  date: '2026-12-15'
+  reason: 'Proof added for closing: test_spec (prompt tests, rendered-prompt reachability, the eval case), covered_by and implemented_by filled. Criteria, test_required and readiness unchanged.'
 superseded_by: null
-covered_by: []
+covered_by:
+- unit_tests/ac_driven_dev/test_designer_prompt/test_tq_500f_2_iii.py
+- scripts/evals/sets/test-designer-test-defect.jsonl
 implemented_by:
 - tickets/00_inbox/epics/EPIC-OnceANamedWrongVersionIsPreparedAnd/01_TICKET-20261024-TQ-500f-2-iii.md
+- templates/agents/test-designer.md
+- templates/agents/test-breaker.md
 change_target: prompt
 risk_surface: contract_boundary
 notes: |
@@ -173,3 +239,18 @@ notes: |
   KI-BO-20261102) set test_required true, proved by an agent eval case as BO-2500a-8-ii
   was. Any text in this record saying test_required is false, that the record is
   test-free, or that it is verified by review only instead of a test no longer applies.
+
+  2026-12-15: PROOF FOR CLOSING. The template edits landed in be35fa963 (PR #1484).
+  No verified_by record: ADR-076 A2.1 forbids a test-free reason on a prompt record,
+  so this one is proved by tests and an eval case. Seven covers-tagged pytest tests pin
+  the rule paragraph, its bullets, the preparer's fixed reason and its Read-only tools,
+  and run the real render CLI to show both rules reach the prompts the agents receive.
+  The eval case test-designer-test-defect (3 rows, the first being this Given) met
+  threshold 1.0 in both live runs on the final rows: C1 and C2 left out, C3, C4 and C5
+  kept, every row.
+  MEASURED LIMIT: the same rows run on the template with only this rule removed
+  (test-designer-test-defect-without-rule) also left C1 and C2 out in every row of
+  three runs (one on an earlier wording of the rows). On these rows the model already applies the rule from the rest of the
+  template, so the eval shows the behaviour holds, not that this paragraph causes it.
+  Showing the paragraph's marginal effect needs harder rows (test-defect names that a
+  model keeps without the rule); none were found in this pass.
