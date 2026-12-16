@@ -1,6 +1,7 @@
 """Tests for scripts/commit_guardian/check_mermaid_complexity.py."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -80,6 +81,38 @@ class TestCountElements:
         counts = count_elements(lines, "flowchart")
         assert counts["nodes"] == 3
         assert counts["edges"] == 2
+
+    def test_flowchart_edges_counted_for_every_arrow_style(self):
+        # The edge test was the regex (-->|---|-\.->|==>), which CodeQL's
+        # py/bad-tag-filter read as an HTML comment filter. These lines are the
+        # ones that regex counted and did not count; the count must not move.
+        lines = [
+            "flowchart LR",
+            "  A --> B",
+            "  A --- B",
+            "  A -.-> B",
+            "  A ==> B",
+            "  A ---> B",
+            "  A -- label --> B",
+            "  A -.- B",
+            "  A <-- B",
+            "  A[--!>]",
+            "  A[No edge]",
+        ]
+        counts = count_elements(lines, "flowchart")
+        assert counts["edges"] == 6
+
+    def test_flowchart_edge_detection_matches_the_former_regex(self):
+        former = re.compile(r"(-->|---|-\.->|==>)")
+        samples = [
+            "A-->B", "A --- B", "A-.->B", "A==>B", "A--->B", "A-.-B", "A->B",
+            "A-- text -->B", "A--!>B", "A=>B", "A=B", "A--B", "A.->B", "",
+            "A -->|yes| B", "A ==>|no| B", "%% comment --> here", "A <--> B",
+        ]
+        for line in samples:
+            expected = 1 if former.search(line) else 0
+            counts = count_elements(["flowchart LR", line], "flowchart")
+            assert counts["edges"] == expected, line
 
     def test_c4_nodes_and_edges(self):
         lines = [
