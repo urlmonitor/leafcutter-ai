@@ -200,7 +200,9 @@ test_spec:
       - "recognising an output root by directory names a project root can also have"
       - "emit_event or the guard treating a run from O/gemini as a copy rooted at O"
 test_rationale: "The defect exists only in a copied layout, so every test builds one: the existing deploy_install helper makes the install with links, and the test replaces the link locations with ordinary-directory copies, which is exactly what the workspace maker's copy build produces. Each writer runs as a subprocess from its copy, and the assertion reads where the record landed. No build.py is spawned. The renamed-output-root test is what stops a fix that hardcodes .leafcutter from passing."
-delivers_to: null
+delivers_to:
+  agent: python-coder
+  contract: "feedback_sink.is_copy(script, project_root), feedback_sink.installs_under(project_root) and feedback_sink.config_dir_for(config_dir, copy_root), the copy rule shared by the writers; consumed by the readers in INF-500d-4-xiv."
 expects_from:
   ac_id: INF-500d-4-iv
   contract: "<output_root>/config/knowledge_sink.json with absolute operational_log_root, feedback_sink and operational_telemetry_stream, and the three writers that read it."

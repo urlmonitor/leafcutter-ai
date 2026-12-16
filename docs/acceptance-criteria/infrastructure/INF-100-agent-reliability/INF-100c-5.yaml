@@ -151,6 +151,18 @@ test_design_opened_files:
   - templates/config/feedback_categories.yaml
   - unit_tests/feedback/test_submit_feedback_unknown_agent.py
 file_findings:
+  - file: scripts/build_phases_feedback_writers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Created by this AC's build. check_feedback_writers computes missing_writers and unknown_writers in one read-only pass and run_feedback_writer_check prints the report for the package build, as the delivers_to contract states.
+    decision: null
+  - file: unit_tests/feedback/test_inf_100c_5.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Created by this AC's build. Its four covers-tagged tests run a validate-only build and the check against fixtures, covering the non-zero exit, the message naming the missing agent, one sorted message for several agents, and the pass once they are added.
+    decision: null
   - file: scripts/build.py
     verdict: consistent
     line_range: null
@@ -176,6 +188,8 @@ file_findings:
     reason: It loads the categories file and calls validate_writer only when source is agent, so hook-source submissions bypass the writer rule and the check must not credit anything through that bypass.
     decision: null
 file_findings_opened_files:
+  - scripts/build_phases_feedback_writers.py
+  - unit_tests/feedback/test_inf_100c_5.py
   - scripts/build.py
   - scripts/build_phases.py
   - templates/scripts/feedback/feedback_validation.py

@@ -50,7 +50,9 @@ doc_links:
   relevance: Angle taxonomy used by this record's test_spec.
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+delivers_to:
+  agent: python-coder
+  contract: "The maker's build creates no link; install and protection paths are ordinary files or committed links. Consumed by BO-4300b-4-ii."
 expects_from:
   ac_id: BO-4300a-1
   contract: ensure with real install files, no links.
