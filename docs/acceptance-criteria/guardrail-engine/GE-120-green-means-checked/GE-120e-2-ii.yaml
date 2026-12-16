@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: high
+readiness: approved
+priority: medium
 roadmap_phase: phase_1
 criteria: |
   Given a fixture hook manifest in which one check's entry records that the commit path
@@ -487,6 +487,9 @@ amended_by:
       longer delivers transform-agent-registry at pass_filenames: false; GE-126a-1-ib3 delivers
       check-reachability untouched at pass_filenames: false; GE-126a-1-ib4 delivers
       transform-agent-registry at pass_filenames: true. test_spec not touched (test-designer field).
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -403,6 +403,9 @@ amended_by:
       paths and the commit-message input must be separated when its entry flips to pass_filenames:
       true; the same line added to delivers_to. The sibling case check_paths_integrity.py is recorded
       on GE-126a-1-ib4. test_spec and file_findings are the test-designer's output and are unchanged.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []

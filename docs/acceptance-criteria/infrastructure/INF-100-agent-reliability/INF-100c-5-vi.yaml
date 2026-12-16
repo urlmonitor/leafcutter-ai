@@ -2,8 +2,8 @@ id: INF-100c-5-vi
 components:
   - feedback_collector
   - build_pipeline
-readiness: draft
-priority: high
+readiness: approved
+priority: medium
 title: "The build also fails when an agent that is sent to write ticket comments, but does not sign off, is in no feedback category's writer list"
 component: infrastructure
 level: L3
@@ -207,7 +207,10 @@ expects_from:
   contract: "The build-time writer check from INF-100c-5 (missing_writers, one sorted failure message naming every violator). This record widens the set of agents that must be writers from 'signoff: true' to 'signoff: true OR instructed by the package to write a ticket comment carrying a feedback-id line'."
 origin_agent: business-analyst
 created: 2026-11-17
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []

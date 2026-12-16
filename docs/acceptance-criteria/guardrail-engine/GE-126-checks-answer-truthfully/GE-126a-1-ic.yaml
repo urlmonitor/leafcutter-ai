@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -503,6 +503,9 @@ amended_by:
       correction left to GE-120e-2-ii. check-build-epic-gate-verdicts is no longer called self_derived
       in the member list. No test_spec entry or file finding of GE-126a-1-ib3 named the moved check, so
       nothing else moved; test_spec here is unchanged.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 covered_by: []
 implemented_by: []
 change_target:

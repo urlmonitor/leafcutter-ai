@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -446,6 +446,9 @@ amended_by:
       stays at pass_filenames: false for GE-120e-2-ii to record as reads_no_change_set: GE-126a-1-ib4
       now flips it to pass_filenames: true (the named paths are its dry-run signal) and owns its entry,
       and its change_set_source stays handed_by_commit_path. It is still not a member of this slice.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -438,6 +438,9 @@ amended_by:
       non-zero could-not-check outcome in place of an empty list when git cannot list the staged set.
       delivers_to extended with both and re-pointed from GE-126a-1-ib to its four children
       (GE-126a-1-ib1 to -ib4); two it_requirements re-pointed the same way.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []

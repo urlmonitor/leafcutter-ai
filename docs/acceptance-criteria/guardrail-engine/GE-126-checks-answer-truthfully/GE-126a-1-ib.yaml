@@ -8,7 +8,7 @@ level: L3
 status: superseded_by
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -298,6 +298,9 @@ amended_by:
       and superseded_by to the four ids. delivers_to set to null because the contract moved to the
       children and both consumers (GE-126a-1-id, GE-120e-2-ii) now name them. criteria and every other
       field unchanged; the union of the children's criteria equals this record's.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by:
   - GE-126a-1-ib1
   - GE-126a-1-ib2

@@ -1,8 +1,8 @@
 id: INF-100c-5-vii
 components:
   - feedback_collector
-readiness: draft
-priority: high
+readiness: approved
+priority: medium
 title: "it-po feedback is accepted from an installed project, and every agent sent to write ticket comments is a registered feedback writer"
 component: infrastructure
 level: L3
@@ -245,6 +245,9 @@ amended_by:
   - reason: "IT PO, final-gate decision: recorded 'assignment stands' on the test-designer finding for docs/reference/agent-template-frontmatter.md, and added an it_requirement stating that no compiler strip list or validator known-keys set needs the new frontmatter key. Criteria, readiness and every other field unchanged."
     by: it-po
     at: 2026-11-17
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
 superseded_by: null
 covered_by: []
 implemented_by: []
