@@ -35,13 +35,72 @@ doc_links:
   - path: docs/reference/ac-schema.md
     relationship: related
     status: exists
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
+  - path: scripts/ac_store/ac_prioritizer.py
+    relationship: related
+    status: exists
+    relevance: "The first real consumer of the envelope, and the reason the triple must live in the SERIALISED payload rather than only in a return value: _run_json_script invokes scan_ac_store.py as a subprocess with --json and parses stdout, so anything absent from that JSON is unreachable to it."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M5 — a validator that reports success having checked nothing. An answer with no denominator is shaped identically to one that examined the whole store; this AC removes that ambiguity at the source."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "SURFACE: the answer envelope is produced by scripts/ac_store/scan_ac_store.py --json. The payload is emitted by _print_json, which now lives in scripts/ac_store/_scan_output.py (imported by scan_ac_store.py), and is today {\"ready\": [...], \"blocked\": [...], \"set_aside_count\": n, \"not_implementation_ready\": [...]} — results plus two set-aside reports, but no total of the records enumerated and no method (re-checked 2026-12-16). Both new parts must appear in THAT payload, not only in a Python return value, because the JSON is the only form scripts/ac_store/ac_prioritizer.py ever sees."
+  - "The existing top-level keys `ready`, `blocked`, `set_aside_count` and `not_implementation_ready` must keep their current names and shapes. ac_prioritizer.merge_and_prioritize parses the payload today; add keys, never rename or nest the existing ones. set_aside_count is a count of records excluded from both sets, not the store total this AC requires."
+  - "The total must be a count of RECORDS enumerated under the store root, never len(results). A test that cannot tell those two apart has not tested this AC."
+  - "The refusal of an incomplete answer must be observable to the caller — a non-zero exit status plus a message naming which of the three parts was missing. A warning on stderr while the partial answer is still returned does not satisfy this AC and is the behaviour it exists to remove."
+  - "The empty-result path must carry the same envelope as the populated path. This is the load-bearing case: today 'nothing found' and 'nothing looked at' are byte-identical."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must execute the real script against a real on-disk store directory and parse its actual stdout. A test that imports a helper and inspects a dict it built in-process reproduces the author's bias (M4) and would stay green on a CLI that never emits the new keys (M7)."
+test_spec:
+  - name: test_json_answer_carries_results_total_and_method_together
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing scan_ac_store.py --json as a subprocess against a real on-disk store directory and parsing its stdout yields all three parts — the result records, a total, and a named method — in one payload."
+  - name: test_total_equals_an_independently_counted_record_population
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Against a fixture store whose record count is established by a separate rglob inside the test, the reported total equals that count and is strictly greater than the number of results — proving the total is a record count, not a result count."
+  - name: test_empty_result_set_still_reports_total_and_method
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A query whose filters match nothing returns zero results and still emits the total and the named method, so a run that found nothing is distinguishable from a run that looked at nothing."
+  - name: test_answer_carrying_results_but_no_total_is_refused_by_the_caller
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Handing a consumer a payload with results and no total makes it refuse with a non-zero status and a message naming the missing part, rather than merging the results as a complete picture."
+  - name: test_answer_carrying_a_total_but_no_named_method_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The same refusal fires on a payload carrying results and a total with no method, so an unexplained denominator cannot be consumed as a complete answer."
+  - name: test_existing_ready_and_blocked_keys_still_parse_for_the_prioritizer
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "ac_prioritizer.merge_and_prioritize runs end to end against the enriched payload and produces its merged output — proving the envelope was added around the existing keys rather than replacing them."
+test_rationale: "Every descriptor runs the real CLI against a real on-disk store and asserts on parsed stdout. The two ways an implementation of this AC can pass while doing nothing are (a) the new keys exist on an in-process object but never reach the serialised payload the only consumer reads, and (b) the total is derived from the result list, so it always equals the numerator. The subprocess descriptors close the first; the independently-counted-population descriptor closes the second. A descriptor asserting that a key name appears in scan_ac_store.py's source would stay green on both defects."
+delivers_to:
+  - agent: python-coder
+    contract: "The answer envelope: one serialisable object carrying (1) the result records under the existing `ready`/`blocked` keys, (2) an integer total counting the records enumerated under the store root, and (3) a named method object. Emitted on stdout by scripts/ac_store/scan_ac_store.py --json and returned in-process by the same call path. Consumed by ACS-1100a-2 (which fixes how the total is derived), ACS-1100b-1 (which fixes what the method object contains) and ACS-1100d-1 (which carries it across the ac_prioritizer subprocess hop)."
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
+  - path: scripts/ac_store/_scan_output.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 (blocked until KI-CG-015 was fixed in #1488) carried onto current main: assigned_agent, estimated_complexity, seven it_requirements, six test_spec entries, test_rationale, delivers_to and two doc_links. Re-checked against main: _print_json now lives in _scan_output.py and the payload also carries set_aside_count and not_implementation_ready, so the first two it_requirements and the IT-PO note were corrected; declared_files added from the named surface. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -59,3 +118,11 @@ notes: |
   The empty-result clause is load-bearing: today an answer of "nothing found" is
   indistinguishable from "nothing looked at". A run that joined none of the available
   records must say 0 of N, and N is what makes it loud.
+
+  IT-PO NOTE (2026-08-25, re-checked 2026-12-16) — WHERE THE ENVELOPE LIVES.
+  scan_ac_store.py's --json output is produced by _print_json (_scan_output.py) and
+  carries ready, blocked, set_aside_count and not_implementation_ready, with no store
+  total and no method. That payload is the entire contract ac_prioritizer.py sees: _run_json_script shells out with
+  --json and parses stdout, so an implementation that adds the total and method to an
+  in-process return value only would satisfy a naive test and change nothing that any
+  consumer can read. The behavioural descriptors execute the CLI for exactly that reason.

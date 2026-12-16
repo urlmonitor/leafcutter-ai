@@ -75,10 +75,83 @@ doc_links:
     relationship: related
     status: exists
     relevance: "NON-BINDING illustration, out of this AC's component. Returns an empty event map for every epic because its join reads keys the records do not carry. Cited to show the defect class in the wild; fixing it is NOT a completion condition for this AC and needs its own AC in its owning component."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: docs/known-issues/ac-store.md
+    relationship: describes
+    status: exists
+    relevance: "KI-ACS-001 — the bare-directory zero-denominator pass in validate_ac_schema.py. Its argument-shape half was repaired on 2026-08-19 (_resolve_ac_yaml_paths now walks a directory recursively and main() returns 1 on an empty resolution); the DENOMINATOR half this AC requires — reporting the count the location holds, and declaring the exclusions the walk applies — is still open."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M5, the mechanism this AC defends against directly: a run whose own argument handling collects nothing reports a success-shaped result over an empty set."
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - "REFERENCE DERIVATION: scripts/ac_store/scan_ac_store.py::_walk_ac_yamls is the filter-free enumeration this AC blesses. It already yields both the total and the result candidates in one traversal. Extend what it reports; do NOT write a second traversal — ACS-100h-7a forbids one on the tree surface and it is pure waste everywhere else."
+  - "BINDING GROUNDING SURFACE, and it is HALF-REPAIRED — read this before assuming the bug is live. scripts/ac_store/validate_ac_schema.py::_resolve_ac_yaml_paths was fixed on 2026-08-19 (KI-ACS-001): a directory argument is now walked recursively and main() returns 1 when the resolution is empty, so the original 'No YAML files to validate.' + exit 0 no longer reproduces. What remains unfixed is exactly this AC's subject — the run reports files_checked (a covered count) and never reports the count the directory HOLDS, so a walk that silently drops records is still indistinguishable from a complete one."
+  - "That same resolver applies an UNDECLARED exclusion: `p.name != \"index.yaml\"` drops the component registry from every directory walk with no ground stated anywhere in the output. Under this AC that file is part of the enumerated population and its removal is a declared exclusion, not an invisible filter. Naming it is the minimum bar for 'the total was not drawn through the query's own filters'."
+  - "JOIN NORMALISATION: identifiers must be normalised on both sides before joining — at minimum, surrounding quotes stripped, so a record written `id: \"GE-114-1\"` matches the bare token `GE-114-1`. unit_tests/docs/test_artifact_graph_covers_scope.py is the shipped reference for this rule and mis-counted four records before it was added. Read that file; do not re-implement or edit it, the surface is owned by KM-ADM-100."
+  - "The normalisation actually applied must be named in the method record (ACS-1100b-1's field), so a second measurement reproduces the join. An implementation that normalises correctly but does not say so leaves the KM-ADM-005 / TQ-400 disagreement — three different counts of one population — unreproducible."
+  - "A population the query never surfaces must still appear in the enumeration with an observed count of zero, never be omitted. Omission is the same defect as a filtered total wearing a different costume: the reader cannot see the kind at all, so there is no figure to distrust."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and YAML I/O, log at WARNING or higher or re-raise; no bare or silent excepts. An unreadable record during enumeration is ACS-1100c-1-i's third category, not a silent drop from the population."
+  - "Coverage must execute the real code paths against real on-disk directories and compare the reported figure against a count the TEST establishes independently. Asserting that the reported total equals a number the implementation also computed proves nothing — that is the self-agreeing denominator this whole L0 exists to remove."
+test_spec:
+  - name: test_misconfigured_filter_still_reports_the_full_store_total
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Against a real on-disk store of 180 records with the query's own filter deliberately reaching only 40, the executed answer reports 40 of 180 — the total matching a count the test performs itself, not 40 of 40."
+  - name: test_zero_match_query_reports_the_full_enumerated_population
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A query whose join matches none of 31 on-disk records reports 0 of 31, with the denominator equal to the test's own independent count of the directory."
+  - name: test_a_record_kind_the_query_never_surfaces_is_still_counted_in_scope
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Nine records of a kind the result pass never surfaces are reported as 9 in scope and 0 observed, rather than being absent from the answer entirely."
+  - name: test_directory_run_reports_the_count_the_directory_holds
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing validate_ac_schema.py against a directory holding N records reports N as the in-scope population, where N is counted by the test's own rglob — and never reports a clean outcome over an empty set."
+  - name: test_index_yaml_removal_is_reported_as_a_declared_exclusion
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A directory containing index.yaml yields an answer in which that file is a declared exclusion with a stated ground, and the in-scope count plus the declared exclusions equals the test's own unfiltered rglob count of the directory."
+  - name: test_quoted_identifier_joins_against_a_bare_token_and_counts_as_observed
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A record written on disk as `id: \"GE-114-1\"` joins against the bare token GE-114-1 carried by the observing side and is counted as observed, not as a miss — the four-record mis-count the shipped ratchet had to fix."
+  - name: test_the_applied_normalisation_is_named_in_the_answers_method
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The method the answer carries states the identifier normalisation actually applied, so a second run reconstructing the join from the method alone reaches the same figure."
+  - name: test_a_total_drawn_through_the_result_pass_filter_is_rejected
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A derivation that applies the result pass's own filter, match key or join key to produce the total is refused, naming the filter it inherited — so 40 of 40 cannot be produced."
+  - name: test_one_shared_filter_free_enumeration_satisfies_the_rule_without_a_second_traversal
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer whose total and results both come from a single filter-free walk of the store root is accepted, and the enumeration entry point is observed to be entered exactly once — proving the rule was met without the duplicate traversal ACS-100h-7a forbids."
+test_rationale: "This AC is about a number, so the only test that means anything is one where the expected number comes from somewhere other than the code under test. Every descriptor builds a real on-disk directory and establishes the denominator with the test's own rglob, then asserts the executed run reports that figure. A test that compared the reported total against a value the implementation also produced would be the self-agreeing denominator the L0 was written to eliminate. Two descriptors exist specifically to catch a passing no-op: the index.yaml descriptor catches a filter that is applied but never declared (an invisible narrowing that leaves the arithmetic looking clean), and the single-traversal descriptor catches an implementation that satisfies independence by adding the second walk ACS-100h-7a forbids."
+delivers_to:
+  - agent: python-coder
+    contract: "An independently derived population figure plus the normalisation rule used to join it against the observed set — supplied as fields of the ACS-1100a-1 envelope. ACS-1100b-1 consumes the normalisation rule as a named field of the method record; ACS-1100c-1 consumes the population figure as the total its reconciliation arithmetic is measured against."
+expects_from:
+  - ac_id: ACS-1100a-1
+    contract: "The answer envelope emitted by scripts/ac_store/scan_ac_store.py --json, carrying results, an integer total, and a named method object. This AC fixes how that total is derived; it does not create the envelope."
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
 amended_by:
@@ -92,6 +165,10 @@ amended_by:
       filters. Real, already-fixed-in-one-place behaviour (KM-ADM-005 strips quotes from
       AC identifiers before joining coverage tags; four records were mis-counted before
       it did). No existing clause was altered or removed.
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 (blocked by KI-CG-015 until #1488) carried onto current main: assigned_agent python-coder, estimated_complexity L, eight it_requirements, nine test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100a-1) and two doc_links (KI-ACS-001 register, M5). Re-checked against main: _walk_ac_yamls and the undeclared index.yaml exclusion in _resolve_ac_yaml_paths are still as described. IT-PO BLOCKER note marked resolved; declared_files added from the named surfaces. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -148,3 +225,24 @@ notes: |
   ACS-1100b-1: without it, two correct measurements of one population can still disagree
   and neither can be reproduced — which is the live TQ-400 / KM-ADM-005 disagreement in
   miniature.
+
+  ==========================================================================
+  IT-PO BLOCKER (2026-08-25) — RESOLVED 2026-12-16, NO CRITERIA REWORD NEEDED.
+  ==========================================================================
+  The enrichment above was written on 2026-08-25 and held back because check-ac-schema's
+  declares_side_effect derivation matched the descriptive phrase "a record whose
+  identifier is written with surrounding quotes" in this record's Then clause and then
+  refused every honest value (KI-CG-015). That derivation defect was fixed in #1488. On
+  2026-12-16 check-ac-schema accepts this record with no declares_side_effect authored,
+  so the criteria stay as the BA wrote them and the record is left at readiness draft
+  for the normal approval step.
+
+  IT-PO NOTE — THE GROUNDING FAILURE IS HALF-REPAIRED. The doc_links entry for
+  validate_ac_schema.py still describes the pre-2026-08-19 behaviour ("prints 'No YAML
+  files to validate.' and exits 0"). That half no longer reproduces: _resolve_ac_yaml_paths
+  now walks a directory recursively and main() returns 1 on an empty resolution
+  (KI-ACS-001, fixed). The half this AC actually owns is untouched and still live — the
+  run reports files_checked and never the count the directory holds, and it drops
+  index.yaml through a filter nothing declares. The it_requirements state this so an
+  implementer does not spend the first hour trying to reproduce a fixed bug and conclude
+  the AC is already done.

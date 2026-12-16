@@ -38,7 +38,7 @@ doc_links:
   - path: docs/components.json
     relationship: related
     status: exists
-    relevance: "The population this exclusion would be declared over: 45 entries, 9 compliant, 36 outstanding as counted on 2026-08-25."
+    relevance: "The population this exclusion would be declared over: 45 entries, 9 compliant, 36 outstanding, re-counted against the file on 2026-08-25 during IT-PO enrichment."
   - path: docs/reference/artifact-knowledge-graph.graph.json
     relationship: related
     status: exists
@@ -46,14 +46,80 @@ doc_links:
   - path: unit_tests/docs/test_artifact_graph_covers_scope.py
     relationship: related
     status: exists
-    relevance: "The ratchet behind that precedent (a recorded high-water mark). It demonstrates the may-fall-never-rise rule already working in this repository."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+    relevance: "The ratchet behind that precedent (a recorded high-water mark). It demonstrates the may-fall-never-rise rule already working in this repository. Read it for the shape; do NOT edit it — that surface is owned by KM-ADM-100."
+  - path: templates/scripts/commit_guardian/check_components_integrity.py
+    relationship: modifies
+    status: exists
+    relevance: "The validator that would carry the backfill declaration in place of the age ground ACS-1100b-4 removes. This is the edit surface; the other entries in this list are the precedent to copy and the population to count."
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "COPY THE SHIPPED SHAPE, do not invent a second one. unit_tests/docs/test_artifact_graph_covers_scope.py already implements may-fall-never-rise against a recorded high-water mark, and the graph note already pairs a count with a measurement date. Read both, reuse the vocabulary, and do not edit either — that surface belongs to KM-ADM-100."
+  - "All THREE parts of the declaration are required together — count, ISO-8601 measurement date, and the id of the owning record. Any one missing degrades the whole declaration to no ground at all under ACS-1100b-4, so the validation must be all-or-nothing rather than best-effort field-by-field."
+  - "The outstanding count must be MEASURED from the registry at run time and compared against the recorded figure. A declaration whose count is only a hand-maintained constant re-creates the rot this L0 exists to remove, one indirection down."
+  - "The rise case must FAIL and must name both figures with both dates. A rise reported as a warning is the same as no ratchet: this repo's own history is that a figure declared and never enforced drifts and is then cited as current."
+  - "The zero case must REMOVE the declaration, not leave it reading zero. A dormant zero-outstanding entry is indistinguishable to the next reader from a standing exemption, which is precisely the permanent narrowing ACS-1100b-4 forbids."
+  - "This ground is available only while a NAMED record is backfilling a NAMED population. It is not a general exemption mechanism, and the implementation must not let a declaration exist without an owning record — that is what stops it becoming the age ground under a new name."
+  - "DEPLOYED-LAYOUT VERIFICATION: the gate that runs is the copy under scripts/commit_guardian/ produced by build.py. Acceptance must exercise the deployed hook, not only the templates/ source (M2)."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+test_spec:
+  - name: test_a_complete_declaration_names_count_date_and_owning_record
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Executing the validator during a declared backfill emits an exclusion carrying all three parts — the outstanding count, an ISO-8601 measurement date the test parses, and the id of the record that owns the backfill."
+  - name: test_a_declaration_missing_any_one_part_is_treated_as_no_ground
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Three runs, each omitting one of count, date and owning record, all report the covered entries as an unexplained shortfall under ACS-1100b-4 rather than as a legitimate exclusion."
+  - name: test_a_falling_count_is_accepted_and_the_recorded_figure_moves_down
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A run measuring 34 outstanding against a recorded 36 passes and the recorded figure is updated downward, so a backfill in progress does not have to fight the gate."
+  - name: test_a_rising_count_fails_and_names_both_figures_with_both_dates
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A run measuring 37 outstanding against a recorded 36 exits non-zero and the message names 37 with its measurement date and 36 with its recorded date — not a warning, and not a bare 'count increased'."
+  - name: test_the_outstanding_count_is_measured_from_the_registry_not_read_from_the_declaration
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Changing the registry on disk without touching the declaration changes the measured count the run reports, proving the figure is measured rather than echoed back from the record that declares it."
+  - name: test_a_zero_outstanding_declaration_is_removed_rather_than_left_reading_zero
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "When the measured count reaches 0 the run requires the declaration to be removed and fails while a zero-valued declaration remains in place, so a finished backfill cannot ossify into a standing exemption."
+  - name: test_a_verdict_over_a_backfill_answer_is_capped_at_the_compliant_count
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A verdict built on an answer declaring 36 outstanding reads as clear for 9 of 45 and never as an unqualified all-clear, per ACS-1100d-2."
+  - name: test_the_deployed_hook_enforces_the_ratchet_after_build
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "After build.py deploys, the copy under scripts/commit_guardian/ fails a rising count when invoked as the pre-commit runner invokes it, proving the ratchet reached the gate that actually runs."
+test_rationale: "The declaration this AC introduces is a permission to exclude records, so every descriptor exercises the ways that permission can be abused or can quietly stop working. Two exist to catch a passing no-op: the measured-count descriptor catches an implementation that reads the count back out of the declaration that asserts it — which would make the ratchet self-agreeing and always green — and the deployed-hook descriptor catches a ratchet that exists only in templates/. The zero-removal descriptor is the one that matters longest: a declaration left in place at zero is how a temporary allowance becomes the permanent age ground that ACS-1100b-4 exists to abolish."
+delivers_to:
+  - agent: python-coder
+    contract: "A backfill exclusion declaration — outstanding count, ISO-8601 measurement date, and the id of the owning record — plus the monotone ratchet that accepts a fall, refuses a rise naming both figures, and requires removal at zero. Consumed by ACS-1100b-4 as the one legitimate replacement for the age ground it removes, and by ACS-1100d-2 as an answer whose verdict is capped at the compliant count."
+expects_from:
+  - ac_id: ACS-1100b-4
+    contract: "The published grounds list with the age ground removed, and the scoped-answer verdict shape carrying a run-time registry total. This L3 supplies the one additional ground available while a named backfill is under way; it does not define the list."
+declared_files:
+  - path: templates/scripts/commit_guardian/check_components_integrity.py
+    state: existing
 origin_agent: business-analyst
 created: 2026-08-25
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity S, eight it_requirements, eight test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100b-4), check_components_integrity.py added as the modifies surface, and two doc_link relevance texts sharpened. The 45/9/36 registry figures are kept as the 2026-08-25 measurement they say they are, not re-counted. declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -80,3 +146,11 @@ notes: |
   rule only applies going forward" — that is the narrowing decision, and per
   ACS-1100d-5 it is made by rewording the requirement, in the open, not by declaring
   an exclusion on the answer.
+
+  IT-PO NOTE (2026-08-25) — THE SELF-AGREEING RATCHET. The single most likely wrong
+  implementation is one where the run reads the outstanding count out of the
+  declaration rather than measuring it against the registry. Every other test would
+  pass: the count is present, the date is present, the owner is present, and the
+  figure never rises because nothing ever recomputes it. That is a ratchet that agrees
+  with itself, which is the same defect one level down that this whole L0 governs. The
+  measured-count descriptor exists solely to make that implementation fail.

@@ -46,10 +46,76 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The could-not-classify posture this criterion applies to the closing decision: degrade with a warning, keep the count in the arithmetic, never report it as clean."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/ac_store/done_proof.py
+    relationship: modifies
+    status: exists
+    relevance: "THE EDIT SURFACE, shared with ACS-1100d-5. verify_done_eligible is where the closing decision is made and therefore where the third outcome — referred — has to exist, alongside closed and refused."
+  - path: docs/known-issues/commit-guardian.md
+    relationship: describes
+    status: exists
+    relevance: "KI-CG-014 (recorded via this record's own 2026-08-25 amendment) is the derivation defect that forced the wording change below; KI-CG-013 is the neighbouring case of two gates holding different definitions of one concept, which is what a referral must not become."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "REFERRED IS A THIRD OUTCOME, not a refusal with a different message and not a warning attached to a close. The closing decision must return one of three distinguishable values — closed, refused, referred — and a caller reading only that value must be able to tell them apart. This is the same three-way shape ACS-1100c-1-i requires of the measurement outcome, applied one level up, and for the same reason: a flag on a two-way outcome collapses back into one of the two."
+  - "THE REFERRAL COUNT MUST BE REPORTED ALONGSIDE THE CLOSED AND REFUSED COUNTS. A referral that is only logged is a silent pass wearing a different word — the notes say so and it is the half of this AC most likely to be dropped, because logging feels sufficient at the moment of writing it."
+  - "ABSTAIN, DO NOT DEFAULT, AND DO NOT INFER. No population may be derived from the record's component, its parent, its file location, its level, or any other proxy. Defaulting to a single record closes everything and reinstates the defect; defaulting to the whole store refuses everything and gets the rule switched off. Both defaults are worse than the abstention."
+  - "THE TWO FAILURE SIDES MUST STAY SEPARABLE. An unreadable claim on the REQUIREMENT side is a referral here; a missing covered count on the EVIDENCE side is ACS-1100d-1's dropped-coverage halt. Merging them produces one message that cannot tell an author whether to state their claim or to fix their evidence."
+  - "SHARED SURFACE WITH ACS-1100d-5, so build them together: both outcomes live in scripts/ac_store/done_proof.py::verify_done_eligible, and the referral is the branch taken before the comparison is attempted. Building the comparison first and the abstain path afterwards guarantees an interval in which a large share of the store is unclosable."
+  - "MIRROR INTO THE PRE-COMMIT PATH TOO. Per KI-CG-006 the pre-commit proof-of-done gate and the CI oracle already disagree about what proof is; a referral that exists in one and not the other adds a third disagreement to a surface that has two. If d-5's comparison is mirrored, this outcome is mirrored with it."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and YAML I/O, log at WARNING or higher or re-raise; no bare or silent excepts. Note that an unreadable POPULATION is a normal outcome of this AC, not an internal error — do not route it through the error path."
+  - "Coverage must exercise real store records whose criteria are ordinary prose Gherkin, not fixtures written to be obviously unreadable. Most of the store looks like that, and an implementation calibrated against a deliberately empty criteria field will behave differently on the records it will actually meet (M4)."
+test_spec:
+  - name: test_a_requirement_with_no_readable_population_is_referred
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Putting forward a record whose prose criteria state neither a single named record nor a set yields the referred outcome from the real closing decision, not a refusal and not a close."
+  - name: test_the_referral_names_the_requirement_and_says_the_population_could_not_be_read
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The referral text names the record and states that its population could not be read, and carries no number — so it is distinguishable from an ACS-1100d-5 shortfall refusal, which does."
+  - name: test_a_referral_records_no_finished_status
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "With a referral standing, the record's work_status on disk is unchanged after the closing decision runs — asserted against the file, so a referral cannot be a pass in disguise."
+  - name: test_a_readable_population_with_no_covered_count_is_refused_not_referred
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A record stating a population, offered with evidence carrying no coverage figure, takes ACS-1100d-1's dropped-coverage halt — keeping the requirement-side and evidence-side failures separable."
+  - name: test_the_referred_count_is_reported_beside_the_closed_and_refused_counts
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A run over a mixed set emits three counts together, so referred records remain a measurable backlog rather than disappearing from the arithmetic."
+  - name: test_no_population_is_inferred_from_component_parent_or_file_location
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Three records identical in criteria but differing in component, parent and folder all produce the same referral, proving no proxy was used to guess a denominator."
+  - name: test_the_three_outcomes_are_distinguishable_from_the_return_value_alone
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Closed, refused and referred are three distinct values a caller can tell apart without reading a log, with no two collapsing onto one."
+  - name: test_ordinary_prose_gherkin_records_from_the_real_store_are_classified_sanely
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Run against a sample of real on-disk store records rather than purpose-built fixtures, the classifier refers the genuinely unstated ones and does not refer every record it meets — the calibration that decides whether this rule survives contact with the store."
+test_rationale: "The failure this AC prevents is a fix that eats the store, so the calibration descriptor matters more than any single behavioural one: it runs against real prose-Gherkin records rather than fixtures written to be obviously unreadable, because an implementation tuned on an empty criteria field will behave differently on the records it will actually meet. The three-outcomes descriptor exists because the cheap implementation is a refusal with a softer message, which reads as satisfying the criterion and leaves a caller unable to tell abstention from rejection. The no-finished-status descriptor asserts against the file on disk rather than against a return value, since 'a referral is not a pass' is only true if nothing was written — and this record's own history is that the word 'written' in that clause had to be changed for unrelated reasons, which is exactly why the property is worth asserting rather than assuming."
+delivers_to:
+  - agent: python-coder
+    contract: "A third closing outcome — referred — returned from the same decision point as closed and refused, carrying the record id and the statement that its population could not be read and no number; plus a referred count emitted alongside the closed and refused counts. ACS-1100d-5 consumes the referral as the branch taken before its comparison is attempted."
+expects_from:
+  - ac_id: ACS-1100d-5
+    contract: "The claim-versus-evidence comparison and its refusal shape, at scripts/ac_store/done_proof.py::verify_done_eligible. This L3 supplies the branch taken when the requirement's population cannot be read at all, so the comparison is never attempted against a guess."
+declared_files:
+  - path: scripts/ac_store/done_proof.py
+    state: existing
 origin_agent: business-analyst
 created: 2026-08-25
 amended_by:
@@ -70,6 +136,10 @@ amended_by:
       is rejected as a disagreement with the derivation, leaving no honest value.
       Reworded rather than mis-declared; the defect is filed as KI-CG-014 and the
       reasoning is in this record's notes so the phrasing is not reverted.
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, eight test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100d-5), done_proof.py added as modifies and the commit-guardian register linked for KI-CG-014. Re-checked against main: done_proof.verify_done_eligible still exists. The BrainCandy wording amendment above is preserved verbatim. declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -104,3 +174,25 @@ notes: |
   have propagated into ticket generation. The wording was made unambiguous instead. This
   record genuinely has no durable side effect: it asserts an abstention. Filed as
   KI-CG-014; do not "fix" this back to "written".
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — AND A NOTE ON THIS RECORD'S OWN HISTORY.
+  ==========================================================================
+  BUILD THIS WITH ACS-1100d-5, NOT AFTER IT. Both outcomes live in the same function.
+  Shipping the comparison first leaves a window in which every record with a prose claim
+  is refused, and a gate that refuses everything on Monday is disabled by Friday. The
+  dependency ordering in depends_on is about correctness, not sequencing — the two
+  belong in one change.
+
+  THE THIRD OUTCOME IS THE WHOLE AC. Everything else here follows from it. A referral
+  implemented as a refusal with a gentler message satisfies a reader of the criteria and
+  fails the reader of the output, who still cannot tell "your claim is too broad for your
+  evidence" from "I could not tell what you are claiming". Those two need different
+  actions from the author.
+
+  WORTH NOTING FOR WHOEVER BUILDS THIS: this record is itself an instance of the family
+  it belongs to. Its criteria had to be reworded because a guardrail derived a fact about
+  the record from a substring, negation-blind, and would have recorded the opposite of
+  what the record says. That is a measurement asserting something about a population it
+  did not actually read — the same defect one level down. The amendment above is kept
+  verbatim so the reasoning is not lost and the phrasing is not reverted.
