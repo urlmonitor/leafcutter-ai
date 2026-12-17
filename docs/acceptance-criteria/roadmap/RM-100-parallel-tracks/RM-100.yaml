@@ -1,0 +1,40 @@
+id: RM-100
+title: "Give every kind of work a place to move forward in parallel"
+component: roadmap
+components:
+  - roadmap
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Run product and technical work side by side — nothing gets starved.
+
+  Today the roadmap can only tell one story at a time: a single line of work is
+  "now", and everything else waits behind it. This lets you run several streams
+  of work in parallel — product on one lane, technical and refactor work on
+  another — so each advances on its own schedule instead of competing for the
+  single "current" slot. The organisation still keeps one shared sense of what
+  matters most right now, you can see everything in flight at once or focus on a
+  single stream, and you get an early warning when you have taken on more than
+  you can deliver. Existing roadmaps keep working exactly as they do today.
+depends_on: []
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100a
+  - RM-100b
+  - RM-100c
+  - RM-100d
+  - RM-100e
+  - RM-100f
+  - RM-100g
+implemented_by: []

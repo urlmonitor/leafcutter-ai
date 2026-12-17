@@ -1,0 +1,45 @@
+id: UXP-900f-1
+title: "With no live plan data the plan surface renders the bundled stand-in, not an empty screen"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the site is run with no live project data available and the demo stand-in in use,
+  When the plan surface is opened,
+  Then the board renders five lane rows and sixteen steps drawn from the bundled stand-in
+    plan,
+  And the header states an in-flight count greater than zero,
+  And the summary strip states an effective-parallelism figure,
+  And no part of the surface reports that data is missing.
+depends_on:
+  - UXP-900f
+doc_links:
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: specified-by
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900f-1-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser against /roadmap?mock=1 — the demo switch itself is owned by
+  the existing mock-mode tree and is not re-specified here; this criterion only asserts
+  what the plan surface renders once the stand-in is in use.

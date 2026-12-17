@@ -1,0 +1,47 @@
+id: UXP-900e
+title: "Every state the plan can be in is shown, and no invented state slips in"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  One agreed set of words for lane and step states — all of them visible, all distinct.
+
+  The states a lane can be in and the states a step can be in are exactly the ones
+  the plan's own agreed vocabulary defines, each rendered with its own clearly
+  distinguishable treatment, plus the derived "waiting on something" case. No state
+  is left invisible or silently folded into another, and a state outside the agreed
+  vocabulary is never quietly accepted and shown as if it were valid — it is reported
+  so the plan can be corrected.
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900e-1
+  - UXP-900e-2
+  - UXP-900e-3
+  - UXP-900e-4
+  - UXP-900e-5
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers:
+  - state-diagram
+  - reference-doc
+notes: |
+  Closes known defect 2: three state vocabularies are live at once — the plan's own
+  agreed set, an alternate pair the display also accepts, and the delivery-work state
+  words. Stated here as required behaviour: one vocabulary is rendered, every one of
+  its states is distinguishable, and anything outside it is surfaced rather than
+  silently absorbed.

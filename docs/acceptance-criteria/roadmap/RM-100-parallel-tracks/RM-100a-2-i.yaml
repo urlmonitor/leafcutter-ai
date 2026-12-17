@@ -1,0 +1,40 @@
+id: RM-100a-2-i
+title: "A paused track is never auto-resumed when its phases move"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "technical" has status "paused"
+  And a human edits its phase phase_5 from "planned" to "active"
+  When the roadmap is loaded
+  Then the "technical" track is still reported with status "paused"
+  And its stored status value is not rewritten to "active"
+  And phase_5 is absent from the co-equal current set, because that set carries one
+    phase per ACTIVE track only
+  And when every phase of "technical" is later marked complete, the track status is
+    still reported as "paused" rather than promoted to "complete"
+depends_on:
+  - RM-100a-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-1
+  contract: "The derived co-equal current-phase set, which must exclude non-active tracks"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

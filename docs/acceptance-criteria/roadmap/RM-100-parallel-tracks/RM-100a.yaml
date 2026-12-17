@@ -1,0 +1,48 @@
+id: RM-100a
+title: "Run multiple streams of work in parallel"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Named tracks that each advance independently, at their own pace.
+
+  You can define more than one named stream of work on the roadmap — for example
+  a product stream and a technical/refactor stream — where each carries its own
+  status (active, paused, or complete) and an optional short statement of what
+  success looks like for that stream.
+documentation_triggers:
+  - state-diagram
+  - reference-doc
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+child_limit_override: 8
+covered_by:
+  - RM-100a-1
+  - RM-100a-2
+  - RM-100a-3
+  - RM-100a-4
+  - RM-100a-5
+  - RM-100a-6
+  - RM-100a-7
+  - RM-100a-8
+implemented_by: []
+notes: >-
+  child_limit_override raises the 5-L2 cap to 8 because RM-100a is hosting the
+  cross-track dependency behaviours (RM-100a-4, RM-100a-5, RM-100a-8) that have no L1
+  parent of their own, plus the two documentation ACs required by its
+  documentation_triggers. Remove the override once a dedicated L1/L0 for the dependency
+  capability exists.

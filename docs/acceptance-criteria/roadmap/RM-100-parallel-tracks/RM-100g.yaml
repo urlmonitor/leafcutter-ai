@@ -1,0 +1,57 @@
+id: RM-100g
+title: "Existing roadmaps keep working untouched"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  A single-flow roadmap continues to work with zero edits.
+
+  Everything here is purely additive: a roadmap that has only one line of work
+  keeps behaving exactly as it does today, with no required changes, so adopting
+  parallel streams is an opt-in you take when you are ready — never a migration
+  you are forced into.
+documentation_triggers: []
+documentation_rationale: >-
+  Backward-compatibility guarantee — introduces no new user-facing behavior for
+  existing single-flow roadmaps; it preserves current behavior rather than adding
+  a surface to document.
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+child_limit_override: 8
+covered_by:
+  - RM-100g-1
+  - RM-100g-2
+  - RM-100g-3
+  - RM-100g-4
+  - RM-100g-5
+  - RM-100g-6
+  - RM-100g-7
+  - RM-100g-8
+implemented_by: []
+notes: >-
+  child_limit_override raises the 5-L2 cap to 8 (added 2026-08-13; the L1 previously
+  carried seven L2 children with no override at all, which hard-blocked any commit
+  touching this subtree). Seven of the eight are the distinct backward-compatibility
+  promises the L1 itself states — implied lane, validation, unchanged query answers,
+  file immutability, field declaration, no-named-work, hand-written exit criteria —
+  none of which can be merged without losing a separately testable guarantee. The
+  eighth, RM-100g-8, pins the status vocabulary: RM-100g is the de-facto owner of the
+  roadmap FORMAT DESCRIPTION (RM-100g-5 and RM-100g-5-i already specify which fields
+  the description declares and that unknown fields are refused), and pinning the closed
+  status enum is precisely what guarantees an untouched single-flow roadmap keeps
+  validating. Remove the override once a dedicated L1 exists for the roadmap format
+  description.

@@ -1,0 +1,49 @@
+id: UXP-900d-2
+title: "Delivery figures count leaf criteria once each, in four disjoint states that sum to the total"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a step that claims a criteria subtree whose root has children and grandchildren,
+    with at least one criterion in each of the four delivery states,
+  When the reader opens that step,
+  Then the delivery breakdown reports a count for delivered, in-progress, held-up and
+    not-started,
+  And those four counts sum exactly to the reported total,
+  And the total equals the number of leaf criteria beneath the claimed roots — parent
+    criteria that only roll up their children are not counted,
+  And a criterion that sits beneath two claimed roots of the same step is counted once,
+  And the reported percentage equals the delivered count over the total.
+depends_on:
+  - UXP-900d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to:
+  agent: frontend-coder
+  contract: "The four-state delivery breakdown consumed by the step drawer (UXP-900b-4)"
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900d-2-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable against the bundled stand-in criteria store, which is hierarchical (L0 to L2)
+  and contains all four delivery states: open a step and assert the four displayed counts
+  sum to the displayed total, and that the total matches an independent count of the leaf
+  criteria beneath the step's claimed roots. The double-claim clause is exercised by
+  giving a step both an ancestor root and a descendant root.

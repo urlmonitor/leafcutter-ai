@@ -1,0 +1,42 @@
+id: RM-100f-3
+title: "The health check states how long the roadmap must take at minimum"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap whose longest chain of sequential work is phase_1, phase_2, phase_4,
+    phase_5
+  When the roadmap health check is run
+  Then it reports a minimum length of 4 and names the phases making up that chain, in
+    order
+  And it states that adding more lanes cannot shorten this figure
+  And when a new prerequisite is declared that lengthens the chain to 5, the reported
+    figure rises to 5 on the next run with no other edit
+  And when the roadmap declares no prerequisites at all, the figure is the length of
+    its longest single lane
+depends_on:
+  - RM-100f
+  - RM-100e-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-8
+  contract: "The longest sequential chain and its length"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,52 @@
+id: RM-100b-4
+title: "The meaning of current, and of primary, is written down for readers"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap now exposes a set of co-equal current phases alongside a single
+    compatibility value and a primary-track marker
+  When the roadmap reference documentation is read
+  Then it states that each active lane has exactly one current phase and that these
+    are co-equal, so there is no single current phase for the roadmap as a whole
+  And it documents the current-phase set as derived on read and absent from the file
+  And it documents the single current-phase value as retained for readers written
+    before lanes existed, equal to the first entry of the set
+  And it documents the primary track as controlling emphasis and ordering only, with
+    an explicit statement that it does not select which work is current
+depends_on:
+  - RM-100b
+  - RM-100b-1
+  - RM-100b-2
+  - RM-100b-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/roadmap-tracks.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-3
+  contract: "The final semantics of the primary track that the reference must describe"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: superseded into RM-100a-7. Four documentation L2s in this tree all authored sections of docs/reference/roadmap-tracks.md under the same agent; they are now one AC so the document has one owner and one sign-off. Every clause of this AC's criteria is carried into RM-100a-7 verbatim under its DERIVED ANSWERS heading."
+superseded_by: RM-100a-7
+covered_by: []
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the merge. Its criteria are live in RM-100a-7;
+  nothing specified here was dropped. RM-100b's reference-doc documentation_trigger is
+  satisfied by RM-100a-7 — see the note on RM-100b.

@@ -1,0 +1,64 @@
+id: RM-100d-3
+title: "A phase states which requirement trees make up its work"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 states its work by naming two requirement roots — one whole top-level
+    requirement, and one single feature belonging to a different top-level requirement
+    whose remaining features it does not name
+  When the roadmap is read
+  Then phase_2's work is exactly those two trees: the whole first requirement, and only
+    that one feature of the second, whose sibling features are no part of phase_2
+  And the work is taken only from what the phase named — no requirement joins a phase
+    because it shares a product area, an id prefix or a title with one that was named
+  And splitting a named feature into further sub-requirements changes what is counted
+    beneath it but never changes which roots the phase named, so re-describing a
+    requirement never requires an edit to the roadmap
+  And a phase may name roots at either granularity, whole top-level requirement or
+    single feature, and may mix both in one phase
+  And the phase states them in one place, a list of requirement ids named "ac_roots",
+    which is the only thing that decides what the phase contains
+depends_on:
+  - RM-100d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The resolved per-phase selection — each phase's named roots and the requirement leaves beneath them — consumed by the product-area grouping, the delivery-progress figure and the audit"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - action: superseded
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Ported to RM-200a-1 under the dedicated feature RM-200a (a phase chooses the work it contains). All five criteria clauses carried across verbatim; nothing dropped."
+superseded_by: RM-200a-1
+covered_by:
+  - RM-100d-3-i
+  - RM-100d-3-ii
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the port; its criteria are live in RM-200a-1
+  and its children are superseded by RM-200b-1 and RM-200b-1-i. Selection is a
+  planning choice, deliberately independent of how requirements are decomposed, so the
+  schedule never mutates the specification. It was parked under RM-100d until the
+  dedicated selection feature (RM-200a) existed.

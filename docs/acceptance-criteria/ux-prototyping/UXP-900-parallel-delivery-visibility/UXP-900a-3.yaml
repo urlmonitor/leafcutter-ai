@@ -1,0 +1,47 @@
+id: UXP-900a-3
+title: "Effective parallelism states how many under-way lanes could actually move today"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the bundled stand-in plan, whose three under-way lanes have current steps
+    "Stable Portable MVP" (no cross-lane prerequisite), "Read-Side: Store as SSOT"
+    (no cross-lane prerequisite) and "Knowledge Mining" (waits on "Read-Side: Store as
+    SSOT", which is not complete),
+  When the board renders its summary strip,
+  Then the strip states an effective parallelism of 2 startable out of 3 under-way lanes,
+  And the two lanes counted as startable are exactly the two whose current step has no
+    unsatisfied cross-lane prerequisite,
+  And the lane whose current step has an unsatisfied prerequisite is counted in the
+    denominator and excluded from the numerator,
+  And the denominator equals the number of under-way lanes, not the total number of lanes.
+depends_on:
+  - UXP-900a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900c-1
+  contract: "The resolved cross-lane prerequisite set per step, with each prerequisite's satisfied/unsatisfied state"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 by reading the summary-strip text and
+  asserting the exact string values 2 and 3; the discrimination clause is checked by
+  cross-reading which lanes carry an unsatisfied wait chip on their current step.

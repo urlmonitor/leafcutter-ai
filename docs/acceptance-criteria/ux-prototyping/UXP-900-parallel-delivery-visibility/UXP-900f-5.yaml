@@ -1,0 +1,48 @@
+id: UXP-900f-5
+title: "Demonstrating the plan on the stand-in produces no browser errors, before or after interaction"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a browser with its console recording from the moment the page begins to load,
+  When the plan surface is opened on the bundled stand-in plan, a step is expanded, a
+    second step in another lane is expanded, and the second step is collapsed again,
+  Then the console records no errors and no unhandled promise rejections at any point in
+    that sequence,
+  And it records no warnings originating from the plan surface,
+  And the board is still rendering all five lane rows at the end of the sequence.
+depends_on:
+  - UXP-900f
+  - UXP-900b-5
+doc_links:
+  - path: templates/skills/webapp-testing/SKILL.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900b-5
+  contract: "The expand/collapse interaction the console is observed across"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable with the webapp-testing skill's Playwright console capture against
+  /roadmap?mock=1: attach the console listener before navigation, drive the four-step
+  interaction, then assert the captured console buffer is free of errors. Covers the
+  brief's requirement that an interaction and a clean console both be asserted.

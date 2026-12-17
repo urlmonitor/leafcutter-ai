@@ -1,0 +1,52 @@
+id: UXP-900f-4
+title: "A stale stand-in is caught rather than quietly demonstrating something that can no longer happen"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the bundled stand-in plan and the shape rules the real plan must satisfy,
+  When the fidelity check for the plan surface runs,
+  Then it fails, naming the offending state, when the stand-in no longer contains a lane
+    or step in one of the agreed states,
+  And it fails, naming the offending value, when the stand-in contains a lane or step
+    state outside the agreed vocabulary,
+  And it fails, naming the identifier, when a stand-in step claims a criteria subtree that
+    the stand-in criteria store does not contain,
+  And it fails when an assertion about the stand-in refers to a step the stand-in no longer
+    declares,
+  And it passes on the current stand-in only when all of the above hold.
+depends_on:
+  - UXP-900f
+  - UXP-900f-2
+  - UXP-900f-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: specified-by
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900f-2
+  contract: "The set of states the stand-in is required to exercise"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900f-4-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable by running the check against deliberately mutated copies of the stand-in — one
+  per failure clause — and asserting it fails with the naming message each time, then
+  against the real stand-in and asserting it passes. The last clause is not hypothetical: an
+  existing stand-in assertion still expects a step named "phase_1" that the stand-in plan
+  has not contained since it was rewritten into lanes, and it fails today.

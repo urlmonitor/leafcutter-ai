@@ -1,0 +1,44 @@
+id: RM-100e-1
+title: "Listing the lanes shows every stream with its status at a glance"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given tracks "product" (active, outcome "Ship the parts browser"), "technical"
+    (paused, no outcome) and "platform" (complete, outcome "Split the monolith")
+  When a reader asks for the list of lanes
+  Then all three are listed, including the paused and the complete one
+  And each entry carries the lane's id, title, stored status, outcome, the number of
+    phases it owns, and whether it is the primary lane
+  And a lane with no outcome is listed with an empty outcome rather than being
+    omitted or defaulted to another lane's text
+  And the lanes are listed with the primary lane first, followed by the remaining
+    lanes in declaration order
+depends_on:
+  - RM-100e
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-1
+  contract: "Loaded track records with id, title, stored status, outcome and owned phases"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

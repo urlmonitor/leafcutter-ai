@@ -1,0 +1,45 @@
+id: UXP-900b-3
+title: "A collapsed finished step stays reachable and opens the same detail as a full card"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the collapsed tick for the completed step "AC Store Foundation" in the lane
+    "Platform / AC-Driven Build",
+  When the reader activates that tick,
+  Then a step detail drawer opens showing that step's title "AC Store Foundation", its
+    description, its exit criteria and its delivery figures — the same sections a full
+    step card opens,
+  And when the reader activates the tick a second time the drawer closes,
+  And the tick is reachable by keyboard as well as by pointer.
+depends_on:
+  - UXP-900b
+  - UXP-900b-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900b-4
+  contract: "The step detail drawer and the sections it renders"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a Playwright interaction on /roadmap?mock=1: click the tick, assert the
+  drawer text appears, click again, assert it disappears; repeat the first click via
+  keyboard activation. This is the interaction the brief requires be covered.

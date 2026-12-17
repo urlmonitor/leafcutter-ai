@@ -1,0 +1,69 @@
+id: RM-100f-6
+title: "A wait that nothing on the current plan can end is surfaced on its own"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_7 is not complete and waits on phase_5, which waits on phase_3, which
+    waits on phase_1, and phase_1 is a phase no lane can move on — it sits behind an
+    earlier not-complete phase in a lane that is paused
+  And phase_6 is not complete and waits only on phase_2, which is under way in an
+    active lane
+  When the roadmap health check is run
+  Then phase_7 is reported as waiting on nothing that can move, naming the whole chain
+    phase_7, phase_5, phase_3, phase_1 in order, naming phase_1 as the head of the
+    chain, and naming the reason phase_1 cannot move
+  And phase_6 is NOT reported, because the phase it waits on is under way, so the wait
+    ends when that phase finishes and no intervention is needed
+  And the judgement is made from the plan as it stands in one run: a phase is reported
+    when no phase anywhere on its chain of prerequisites, followed to the head, is one
+    its lane can move on
+  And when a chain reaches a head that its lane CAN move on, no finding is produced for
+    any phase on that chain, however long the chain is
+  And when the head phase is unblocked by an edit, the finding is absent from the next
+    run with no other change and nothing carried over from the previous run
+  And a phase whose direct prerequisite sits in a paused lane is reported by RM-100f-5
+    and is not reported twice — this finding names it only when the standstill is
+    further up the chain than its direct prerequisite
+depends_on:
+  - RM-100f
+  - RM-100f-5
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-5
+  contract: "The per-lane movable-phase determination, applied to each phase on a prerequisite chain to decide whether any of them can move"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: re-scoped from elapsed-time to single-run reachability to resolve a review finding that the AC was unimplementable. The previous criteria required elapsed blocked time across consecutive health checks, but RM-100g-4 requires the plan file to be byte-for-byte unchanged by a health check and no AC named any other store to hold that history, so no test could be authored. The signal the L1 asks for — work that will not move without intervention — is now computed from a single run by following each blocked phase's prerequisite chain to its head. Title changed accordingly; nothing else in the tree depended on the elapsed-time wording except RM-100f-7, which is unaffected."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  FIX 8 decision, recorded in full. Two options were available: name a store for the
+  blocked-time history and reconcile it with RM-100g-4, or re-scope to something
+  computable from one run. Re-scoping was chosen for three reasons. First, a persistent
+  health-history store is a new storage capability with its own lifecycle — location,
+  retention, portability across installs, behaviour on a fresh clone, and what happens
+  when the file is absent — none of which any L1 in RM-100 covers, and RM-100 is at its
+  seven-L1 cap so no L1 could be authored to host it. Second, a threshold measured in
+  health-check runs is not a duration: it is untestable without also fixing the clock
+  and the run cadence, neither of which the roadmap controls, so the "how long it has
+  been waiting" clause could never be asserted. Third, the user need the L1 states —
+  warn about streams that cannot move — is served better by a signal that says the wait
+  will not end by itself than by one that says the wait has been long, because the
+  former names the edit to make. The elapsed-time notion is deliberately out of scope
+  for RM-100; if it is wanted later it needs its own L1 and its own store.

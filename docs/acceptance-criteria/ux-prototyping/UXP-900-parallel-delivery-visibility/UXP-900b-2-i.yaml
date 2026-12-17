@@ -1,0 +1,42 @@
+id: UXP-900b-2-i
+title: "Finished steps in a lane with no current step stay full cards"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in lane "Foundation (shipped)", whose two steps are both complete and
+    which has no current step,
+  When that lane row renders,
+  Then neither step is collapsed to a slim tick — both are full step cards showing their
+    titles and their complete state,
+  And in the paused lane "Growth / Community", whose completed step "Code-Review Surface"
+    also precedes no current step, that step is likewise rendered as a full card,
+  So collapsing only ever reclaims width that sits ahead of live work.
+depends_on:
+  - UXP-900b-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the same browser run as UXP-900b-2: assert that the elements for the two
+  "Foundation (shipped)" steps and for "Code-Review Surface" expose their step titles,
+  which a collapsed tick does not.

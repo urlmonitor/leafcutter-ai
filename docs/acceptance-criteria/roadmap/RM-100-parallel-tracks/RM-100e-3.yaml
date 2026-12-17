@@ -1,0 +1,41 @@
+id: RM-100e-3
+title: "The whole roadmap can be rolled up lane by lane in one answer"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1 (complete), phase_2 (active), phase_3 (planned)
+  And track "technical" owns phase_4 (complete), phase_5 (planned)
+  When a reader rolls the roadmap up by lane
+  Then the answer contains one section per lane, including paused and complete lanes
+  And each section lists that lane's phases in array order with their statuses, and
+    names the lane's current phase where it has one
+  And every phase in the roadmap appears in exactly one section
+  And the sections are ordered with the primary lane first, matching the order used
+    when the lanes are listed
+depends_on:
+  - RM-100e
+  - RM-100e-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-3
+  contract: "Phase-to-lane binding and intra-lane order taken from array position"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

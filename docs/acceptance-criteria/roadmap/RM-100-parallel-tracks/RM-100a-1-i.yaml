@@ -1,0 +1,58 @@
+id: RM-100a-1-i
+title: "A track id is unique and well formed, or the roadmap is refused"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap that declares two tracks both carrying the id "product", with
+    different titles
+  When the roadmap is validated
+  Then validation fails and the message names the repeated id "product" and states
+    that a track id identifies exactly one lane
+  And the same refusal applies when the two declarations are identical in every
+    field, so a duplicate is never silently collapsed into one lane
+  And given a track declared with the id "Product Delivery", validation fails naming
+    the offending id and stating the shape a track id must take — the same shape a
+    phase id must take, lowercase letters first, then lowercase letters, digits or
+    underscores
+  And the same refusal applies to a track id that is the empty string, and to a track
+    declared with no id key at all
+  And given a track declared with no title, validation fails naming the track id,
+    because a lane a reader cannot name is not usable in any lane view
+  And in every one of these cases no lane, no current set and no query result is
+    produced from the invalid roadmap
+depends_on:
+  - RM-100a-1
+doc_links:
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Authored 2026-08-13 to close a review finding: nothing in the tree forbade duplicate
+  track ids or constrained the track id format, although every other AC in this subtree
+  assumes a track id is a unique key (phase-to-track binding, the primary track marker,
+  lane narrowing, and the per-lane findings all resolve a lane by id). The id shape is
+  specified as the shape the format description already requires of a phase id, so the
+  two identifier kinds do not diverge. The rejection of an UNKNOWN track status is not
+  here — that is the status vocabulary, RM-100g-8. The rejection of a phase or primary
+  marker naming a track that does not exist is RM-100a-3-i.

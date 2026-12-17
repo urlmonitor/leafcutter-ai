@@ -1,0 +1,41 @@
+id: RM-100d-1-i
+title: "A phase whose work yields no area is shown as unclassified, not dropped"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_7 names an empty list of requirement roots and phase_8 names none at all
+  When a reader groups the roadmap by product area
+  Then both phase_7 and phase_8 appear under a single explicitly named unclassified
+    group, and neither is silently omitted
+  And the total number of phases across all groups, counting a phase once per area its
+    named work belongs to and once if it yields none, accounts for every phase in the
+    roadmap
+  And given phase_9 names roots whose requirements record no product area, it too
+    appears in the unclassified group rather than under an empty-named area
+  And given the same area "roadmap" is reached by phase_2 in the "product" lane and by
+    phase_5 in the "technical" lane, both appear under that area — an area is not owned
+    by a lane and the two axes are independent
+depends_on:
+  - RM-100d-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

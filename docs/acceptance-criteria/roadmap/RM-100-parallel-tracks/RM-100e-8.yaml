@@ -1,0 +1,50 @@
+id: RM-100e-8
+title: "The longest chain of waiting reveals the shortest the roadmap can be"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1, phase_2, phase_3 in array order and track
+    "technical" owns phase_4, phase_5 in array order
+  And phase_4 declares depends_on: ["phase_2"]
+  When a reader asks for the longest chain of work that must happen in sequence
+  Then it receives the chain phase_1, phase_2, phase_4, phase_5 in order, of length 4
+  And the chain is computed over both sources of ordering at once: the array order
+    inside each lane and the declared cross-lane prerequisites
+  And the answer states that no plan can finish the roadmap in fewer than 4
+    sequential steps, however many lanes run at the same time
+  And "product" phase_3, which sits off that chain, is absent from it while remaining
+    in the roadmap
+  And no answer is offered that flattens the whole roadmap into a single sequential
+    order, because genuinely parallel lanes have no such order
+depends_on:
+  - RM-100e
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The longest sequential chain and its length, reused by the health check"
+expects_from:
+  ac_id: RM-100a-5
+  contract: "The acyclic combined graph over which the longest chain is well defined"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  A flat total order over all phases was deliberately excluded from the design; the
+  final criterion pins that exclusion so it cannot be reintroduced by an implementer.
