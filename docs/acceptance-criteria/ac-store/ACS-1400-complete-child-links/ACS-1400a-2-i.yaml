@@ -1,0 +1,71 @@
+id: ACS-1400a-2-i
+components:
+  - ac_store
+  - commit_guardian
+title: "Whether a record is a genuine top-level goal or has a parent that cannot be derived is decided by its declared level, not its id shape"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a record that declares itself top-level and carries a top-level-shaped
+    identifier,
+  And a record that declares itself detail-level but carries a top-level-shaped
+    identifier, so that no structural parent can be derived from its identifier,
+  And a record that declares itself top-level while carrying a child-shaped
+    identifier,
+  When a commit staging all three is checked at the moment it lands,
+  Then the first record is treated as a genuine top-level goal that needs no parent
+    and is reported as a pass,
+  And the second record is not treated as a top-level goal, and is reported through
+    the did-not-run channel as a record whose structural parent cannot be derived,
+    naming the record and its declared level,
+  And the third record is treated as a genuine top-level goal and no violation is
+    reported for it,
+  And the decision for each of the three is the same whether or not the identifier
+    shape agrees with the declared level.
+depends_on:
+  - ACS-1400a-2
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1000-leaf-traversal-correctness/ACS-1000.yaml
+    relationship: related
+    status: exists
+    relevance: "THE LIVE FIXTURE FOR THE SECOND Given. Declared level L2, a top-level-shaped id, and no parent record. An exemption keyed on id shape passes it silently as a root."
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: related
+    status: exists
+    relevance: "`derive_parent_id` is purely lexical and returns None for a bare top-level-shaped id. That None is correct for a genuine top-level goal and wrong for a record declared below top level. ACS-1400a-2 already names the two cases; this L3 fixes which signal tells them apart."
+  - path: docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: "SAME FIXTURE, DIFFERENT OUTPUT. ACS-1700e-2-i reports the level and id-shape disagreement as a classification conflict. This L3 decides only whether the record needs a parent. Both read the declared level first."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400a-2
+  contract: "The did-not-run outcome for a record whose structural parent cannot be derived"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "Read the declared level before the identifier. A record is exempt as top-level only because it declares itself top-level. An exemption keyed on identifier shape lets every record of the ACS-1000 shape escape the check silently."
+  - "Coverage must execute the check against a real on-disk store fixture that contains all three shapes, staged through the hook's real input (the git index or HOOK_TEST_FILES), and assert each outcome. Use the real ACS-1000 record for the second shape."
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM ACS-1700a-1-ii (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split (README.md in ACS-1700-store-connectedness). That record decided
+  the same question for a whole-store block-now scan and reported the ACS-1000
+  shape as "parent missing". Under ACS-1400 the commit-time check reports a parent
+  it cannot derive through the did-not-run channel (ACS-1400a-2), so that is the
+  outcome here. The store-wide report states the same declared-level rule in
+  ACS-1400b-2.

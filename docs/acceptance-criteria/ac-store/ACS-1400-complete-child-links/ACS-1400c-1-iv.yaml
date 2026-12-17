@@ -1,0 +1,70 @@
+id: ACS-1400c-1-iv
+components:
+  - ac_store
+title: "A record whose parent does not exist, or whose declared level and id shape disagree, is left alone with a stated reason"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a store containing a record whose expected parent does not exist anywhere
+    in the store,
+  And a record that declares itself detail-level but carries a top-level-shaped
+    identifier, so its declared level and its identifier shape imply different
+    parents,
+  And a parent that already names real children and omits one it has,
+  When the adjudicated pass is run over that store with an adjudication covering
+    all three,
+  Then the third parent is repaired in that same run,
+  And no file in the store is written for either of the first two records,
+  And each of the first two appears in the pass's report as left as it is, with a
+    reason stating which of the two shapes it is and that it needs a person's
+    decision,
+  And if the adjudication dispositions either of the first two for repair, the
+    report states that the repair cannot be applied and why, and still writes
+    nothing for it,
+  And both are still reported as gaps by the store-wide check after the run.
+depends_on:
+  - ACS-1400c-1
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1000-leaf-traversal-correctness/ACS-1000.yaml
+    relationship: related
+    status: exists
+    relevance: "THE LIVE FIXTURE FOR THE SECOND Given: declared level L2, a top-level-shaped id, no derivable parent."
+  - path: docs/acceptance-criteria/ac-store/ACS-1300-trustworthy-coverage-links/ACS-1300a-3.yaml
+    relationship: related
+    status: exists
+    relevance: "The abstention format to reuse: abstain rather than guess, report it, never write. Do not invent a second abstention format."
+  - path: docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Reports the same level and id-shape disagreement as a classification conflict. That is the reporting side; this L3 is the repair side, and it never resolves the conflict by guessing."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400c-1
+  contract: "The per-record disposition report these two left-alone shapes appear in"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "A pass that guesses at parentage corrupts the hierarchy across the store in one run. A missing parent cannot be repaired by editing a coverage list at all: the record that would hold the link does not exist, and creating it is a product decision."
+  - "Coverage must execute the pass against an on-disk fixture holding both shapes plus one repairable gap, and assert in one run that the repair happened, that the two files are byte-identical, and that both appear in the report with their reasons."
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM ACS-1700d-3-i (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split, to make sure ACS-1400c-1 names "parent does not exist" and
+  "declared level and id shape disagree" as left-alone-with-reason shapes. The
+  third Given keeps the safety claims from being satisfied by a pass that does
+  nothing. The plan-side counterpart (an unclaimed approval with no phase named) is
+  ACS-1700d-6's last clause.

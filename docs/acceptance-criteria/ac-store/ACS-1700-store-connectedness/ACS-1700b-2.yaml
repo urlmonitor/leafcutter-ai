@@ -1,0 +1,48 @@
+id: ACS-1700b-2
+title: "Claiming a goal claims every feature beneath it"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given a plan phase declares one top-level goal record among the work it contains,
+  And that goal has three feature records beneath it, none of which any phase
+    declares directly,
+  When each of those three features is changed to approved,
+  Then none of the three is reported as unclaimed and none of the commits is
+    blocked on that ground,
+  And given a fourth feature record beneath a different goal that no phase declares
+    at either level,
+  When that fourth record is changed to approved,
+  Then it is reported as unclaimed and the commit is blocked.
+depends_on: [ACS-1700b, ACS-1700b-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Inheritance is downward only, and one level is enough: a phase naming the goal satisfies every feature under it. A phase naming a sibling feature does not satisfy its siblings."
+  - "Coverage must execute the gate against a real store with the goal-claimed and goal-unclaimed subtrees present in the same run."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The approval-claim evaluation this extends with inheritance"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700b-2-i]
+implemented_by: []
+notes: |
+  Claiming at goal granularity is what makes the rule adoptable — a plan that had to
+  enumerate every feature individually would go stale immediately.
+change_target: code
+risk_surface: internal

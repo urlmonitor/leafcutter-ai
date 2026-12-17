@@ -1,0 +1,58 @@
+id: ACS-1700d-3
+title: "The plan sweep leaves a record of every claim it added and every unclaimed approval it left"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given a plan sweep has completed one or more batches,
+  When the operator reads the sweep's report,
+  Then it lists every record the sweep claimed, with the phase it joined and the
+    exact change made to the plan,
+  And it lists every unclaimed approved record the sweep did not claim, with the
+    reason,
+  And the count of unclaimed approvals the approval-claim check reports after the
+    sweep equals the count before the sweep minus the number of records the report
+    says were claimed,
+  And the report is written where it can be read after the sweep has finished.
+depends_on: [ACS-1700d, ACS-1700d-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The reconciliation clause is the test that the report is real: a report generated from intent rather than from the plan changes actually written will not reconcile against a re-run of the approval-claim check."
+  - "Coverage must execute a sweep over a fixture store and plan, then re-run the approval-claim check and assert the arithmetic holds against the report's own numbers."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-2
+  contract: "The per-batch applied plan changes the report is built from"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Narrowed to plan changes per the ACS-1700 / ACS-1400 split. The record-side
+      reconciliation (after = before minus repaired) is ACS-1400c-1-iii. Title,
+      criteria and it_requirements rewritten; roadmap added to components.
+      ACS-1700d-3-i is retired and stays in covered_by.
+superseded_by: null
+covered_by: [ACS-1700d-3-i]
+implemented_by: []
+notes: |
+  Reconciling report counts against a fresh check is the local instance of the
+  project rule that a claim about bulk data must be verified against the real store
+  rather than self-reported. Records the sweep could not claim because no phase was
+  named are among the "did not claim, with the reason" entries (ACS-1700d-6).
+change_target: code
+risk_surface: internal

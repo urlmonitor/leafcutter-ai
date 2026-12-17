@@ -1,0 +1,50 @@
+id: ACS-1700b-2-i
+title: "A feature claimed by two phases is claimed, not in violation"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b-2.yaml"
+criteria: |
+  Given one plan phase declares a feature record directly,
+  And a second plan phase declares the goal record above it,
+  When the approval claim for that feature is evaluated,
+  Then the feature is treated as claimed,
+  And no violation is reported for the record being claimed more than once,
+  And the report does not name the record at all,
+  And given two phases both declare the same goal record,
+  When any feature beneath it is approved, Then it is likewise treated as claimed
+    and not reported.
+depends_on: [ACS-1700b-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "SCOPE BOUNDARY: Rule B answers exactly one question — is this record claimed by at least one phase. Double-claiming is a plan-side hygiene concern (the audit of double-claimed and unclaimed trees, RM-200b-2, the successor of RM-100d-4) and must NOT be enforced here. Blocking on it would make the connectedness gate an arbiter of plan quality and guarantee false blocks during re-planning."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-2
+  contract: "The inheritance evaluation whose at-least-one semantics this pins down"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: "it_requirements only: upstream audit RM-100d-4 named by its successor RM-200b-2."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Prevents a predictable scope creep: 'claimed exactly once' looks tidier than
+  'claimed at least once' and is wrong — a goal-level claim plus a feature-level
+  claim is the normal state during re-planning.
+change_target: code
+risk_surface: internal

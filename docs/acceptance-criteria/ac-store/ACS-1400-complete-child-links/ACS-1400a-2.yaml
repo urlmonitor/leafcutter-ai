@@ -48,7 +48,9 @@ origin_agent: BrainCandy
 created: 2026-09-08
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACS-1400a-2-i
+  - ACS-1400a-2-ii
 implemented_by: []
 change_target:
   - code

@@ -1,0 +1,56 @@
+id: ACS-1700d-4
+title: "A repair changes only what the violation requires, and re-running changes nothing"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given a bulk remediation run over a store in which some records are offending and
+    others are already correctly linked and claimed,
+  When a batch of repairs is accepted,
+  Then on each repaired record no field other than the ones needed to resolve its
+    named violation is changed,
+  And every record that was not offending is left byte-for-byte unchanged,
+  And given the bulk remediation run is started again over the resulting store,
+  When it computes what to repair, Then it finds nothing to repair among the
+    records it already fixed.
+depends_on: [ACS-1700d, ACS-1700d-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Rewriting untouched records — reordering keys, re-quoting strings, normalising dates — across ~2700 files produces a diff nobody can review and destroys the audit value of ACS-1700d-3. Preserve formatting on every record the run does not repair, and change only the targeted field on records it does."
+  - "Coverage must execute a run against a real on-disk fixture store and compare the untouched files byte-for-byte before and after."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-2
+  contract: "The accepted batch whose write behaviour this constrains"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Record side: byte stability in the
+      same run as a real repair is ACS-1400c-3, and record-side idempotence and
+      "only the targeted field changes" are in ACS-1400c-1-ii. Plan side:
+      ACS-1700d-6-i. criteria and title unchanged.
+superseded_by: [ACS-1400c-3, ACS-1700d-6-i]
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400c-3 AND ACS-1700d-6-i. DO NOT BUILD.
+
+  Idempotence and no-collateral-change are one behaviour from the reviewer's point
+  of view: the second run's diff must be empty.
+change_target: code
+risk_surface: contract_boundary

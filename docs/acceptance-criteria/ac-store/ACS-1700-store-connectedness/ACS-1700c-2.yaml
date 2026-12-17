@@ -1,0 +1,48 @@
+id: ACS-1700c-2
+title: "Dispatching the owner does not soften the block"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c.yaml"
+criteria: |
+  Given the connectedness gate finds an offending record and dispatches the
+    requirement owner,
+  When the run completes,
+  Then the commit is still blocked,
+  And the continuous-integration gate over the same store state still fails,
+  And the block decision is not conditioned on whether the dispatch was accepted,
+    started, or completed,
+  And the run does not wait for the dispatched work to finish before reporting the
+    block.
+depends_on: [ACS-1700c, ACS-1700c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "USER-CONFIRMED POSTURE: auto-dispatch makes the block actionable; it never replaces or downgrades it. Do not let the dispatch path turn a blocking verdict into a warning."
+  - "Ordering: report the violation and decide the block first, then dispatch. A dispatch that runs before the decision invites the decision to depend on it."
+  - "Coverage must execute the gate with the dispatch path active and assert the blocking verdict, then again with the dispatch path stubbed to a slow or non-responding target and assert the same verdict at the same point."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-1
+  contract: "The dispatch whose outcome must not influence the block"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700c-2-i]
+implemented_by: []
+notes: |
+  Guards the single most likely regression in this feature: 'we already put someone
+  on it, so let the commit through'.
+change_target: code
+risk_surface: contract_boundary
