@@ -1,0 +1,58 @@
+id: RM-100e
+title: "See everything in flight, then slice it your way"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One cross-lane view, filterable to a track and rolled up how you choose.
+
+  You can see the work in flight across all active streams at once, narrow the
+  view to a single stream, and roll the picture up either by stream or by product
+  area — so you get both the whole-portfolio view and the focused view from the
+  same roadmap.
+documentation_triggers:
+  - how-to
+  - reference-doc
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+child_limit_override: 10
+covered_by:
+  - RM-100e-1
+  - RM-100e-2
+  - RM-100e-3
+  - RM-100e-4
+  - RM-100e-5
+  - RM-100e-6
+  - RM-100e-7
+  - RM-100e-8
+  - RM-100e-9
+  - RM-100e-10
+  - RM-100e-11
+implemented_by: []
+notes: >-
+  child_limit_override lowered from 11 to 10 on 2026-08-13 after RM-100e-11 was
+  superseded into the single consolidated reference-doc AC, RM-100a-7; superseded
+  children do not consume cap slots, so ten active L2 children remain. The override
+  is still needed because RM-100e is the only query-and-views L1, so it hosts three
+  groups at once: the lane views the L1 itself describes (RM-100e-1..4), the
+  dependency-navigation queries from the converged design that have no L1 of their own
+  (RM-100e-5..8), the delivery-progress metric that likewise has no L1 (RM-100e-9), and
+  the how-to its documentation_triggers requires (RM-100e-10). Its reference-doc trigger
+  is now satisfied by RM-100a-7, which documents the whole query catalogue in the one
+  reference file every documentation AC in this tree was writing into. Remove the
+  override once dedicated L1s exist for the dependency capability and for delivery
+  progress — see the BA drift note.

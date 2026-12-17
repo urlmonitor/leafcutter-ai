@@ -1,0 +1,44 @@
+id: UXP-900b-1
+title: "A lane reads left to right in declared order with its current step standing out"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in lane "Product / Business" declares its steps in the order
+    "Clean Install", "Stable Portable MVP", "Ecosystem Hardening",
+    "Distribution & Community",
+  When that lane row renders,
+  Then the four steps appear left to right in exactly that declared order,
+  And a direction indicator sits between each adjacent pair of steps,
+  And the lane's current step, "Stable Portable MVP", carries a current-step label and
+    an emphasis treatment that no other step in the lane carries,
+  And the reading order of the row does not change when a step's state changes.
+depends_on:
+  - UXP-900b
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900b-1-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: extract the accessible names of the
+  step elements within the "Product / Business" row in document order and compare to the
+  declared order; assert exactly one element in the row carries the current-step label.

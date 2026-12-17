@@ -1,0 +1,41 @@
+id: RM-100a-8-i
+title: "A prerequisite finished in a paused lane still opens the gate"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "technical" has status "paused" and owns phase_4 with status "complete"
+  And track "product" is active and owns phase_2, which declares
+    depends_on: ["phase_4"]
+  When the roadmap is loaded
+  Then phase_2 is reported as startable, because its prerequisite is complete
+  And the paused status of the lane that owns phase_4 does not hold phase_2 back —
+    only the completion state of the prerequisite phase is consulted
+  And conversely, when phase_4 is "active" rather than "complete", phase_2 is
+    reported as not startable, naming phase_4 as the unmet prerequisite
+depends_on:
+  - RM-100a-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The related deadlock signal — a phase waiting on a prerequisite in a paused lane
+  that will never finish — is an audit concern specified by RM-100f-5, not here.

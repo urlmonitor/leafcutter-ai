@@ -1,0 +1,45 @@
+id: RM-100b
+title: "See what is under way in every stream at once"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Every active stream has its own current step — all equally under way.
+
+  There is no single privileged "now": each stream you are running contributes
+  exactly one current step, and they all count equally, so parallel work reads as
+  parallel work. Older readers that expect one answer still get one. Naming a
+  primary stream only decides what is shown first — it never changes what is
+  actually in flight.
+documentation_triggers:
+  - reference-doc
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by:
+  - "2026-08-13 [product-owner]: criteria reworded to the co-equal-currents model. The earlier text read 'One track is the primary track — it defines what now means'; it now reads 'Naming a primary stream only decides what is shown first — it never changes what is actually in flight.' The primary track is demoted from selecting what counts as current to controlling emphasis and display order only. Benefit (see everything under way at once, older readers still get one answer) preserved. RM-100b-1 and RM-100b-3 already specified the co-equal model and are unchanged by the rewording; their notes were corrected on 2026-08-13 because they still quoted the deleted text as an outstanding drift."
+superseded_by: null
+covered_by:
+  - RM-100b-1
+  - RM-100b-2
+  - RM-100b-3
+  - RM-100b-4
+implemented_by: []
+notes: >-
+  The reference-doc documentation_trigger on this L1 is satisfied by RM-100a-7, the
+  single consolidated reference AC for docs/reference/roadmap-tracks.md. RM-100b-4,
+  which previously covered it, was superseded into RM-100a-7 on 2026-08-13 because
+  four separate documentation L2s across this tree were all authoring sections of one
+  file. No behaviour documented by RM-100b-4 was dropped — the current-set,
+  compatibility-value and primary-track semantics are carried verbatim into RM-100a-7.

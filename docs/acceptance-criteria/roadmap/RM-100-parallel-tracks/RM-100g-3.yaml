@@ -1,0 +1,58 @@
+id: RM-100g-3
+title: "Every question you could ask before returns the same answer as before"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a single-flow roadmap file with no lanes and no prerequisites, and the answers
+    that every existing roadmap query produced against it before lanes were introduced
+  When each of those same queries is run again after lanes are introduced, with the
+    file unchanged
+  Then each answer names the same records and reports the same values as the recorded
+    one — the same phase ids, ticket ids, outcome text and counts, in the same order
+  And that includes the current phase, the current outcome, the tickets that advance
+    the current phase, the phase roll-up, the unassigned-ticket list and the health
+    check
+  And a difference confined to the wording of a human-readable message is not a
+    failure, provided the records and values the message names are unchanged, so
+    correcting a typo or spacing in an unrelated message never breaks this guarantee
+  And a difference in which records are named, in a value, in a count or in ordering
+    IS a failure
+  And no query gains a lane column, a lane heading or a lane label in its output for
+    this file
+  And a caller that passes none of the new lane arguments is never required to start
+    passing one
+depends_on:
+  - RM-100g
+  - RM-100g-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100g-1
+  contract: "The normalised single implied lane, which must remain invisible to pre-existing query output"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: character-for-character comparison replaced with semantic equivalence, in response to a review finding. The previous wording forbade ever correcting a typo or a space in any unrelated roadmap message, which is a permanent freeze on output wording that this backward-compatibility guarantee never intended. The comparison is now over the records, values, counts and ordering an answer contains, with message wording explicitly excluded and record/value/count/order differences explicitly included."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The file-level guarantee stays byte-for-byte — that is RM-100g-4, and immutability of
+  a file is legitimately a byte-level property. Only the comparison of query ANSWERS was
+  loosened to semantic equivalence.

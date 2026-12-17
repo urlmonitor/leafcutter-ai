@@ -1,0 +1,44 @@
+id: UXP-900f-4-i
+title: "A stand-in step claiming a subtree the stand-in store lacks is reported by the fidelity check"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a stand-in plan in which a step claims a criteria subtree that is absent from the
+    bundled stand-in criteria store,
+  When the fidelity check runs,
+  Then it reports a failure naming both the step and the claimed identifier it could not
+    resolve,
+  And it does not pass on the grounds that the step still produced a delivery figure from
+    its remaining claims,
+  So a demo cannot show a smaller delivery total than the plan actually claims.
+depends_on:
+  - UXP-900f-3
+  - UXP-900f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: specified-by
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900d-2-i
+  contract: "The unresolved-claim determination the check reuses"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable by adding a bogus claim to a copy of the stand-in plan and asserting the check
+  fails with both names in the message.

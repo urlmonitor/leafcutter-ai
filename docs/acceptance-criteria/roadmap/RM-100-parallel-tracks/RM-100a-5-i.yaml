@@ -1,0 +1,41 @@
+id: RM-100a-5-i
+title: "A deadlock visible only when lane order and prerequisites are combined is still caught"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1, phase_2 in array order and track "technical"
+    owns phase_4, phase_5 in array order
+  And phase_4 declares depends_on: ["phase_2"] and phase_1 declares
+    depends_on: ["phase_5"]
+  When the roadmap is validated
+  Then validation fails reporting the cycle
+    phase_1 -> phase_2 -> phase_4 -> phase_5 -> phase_1
+  And the reported path shows that two of its edges come from array position
+    (phase_1 -> phase_2 and phase_4 -> phase_5) and two from declared prerequisites
+  And this roadmap is confirmed to be acyclic when only declared prerequisites are
+    considered, and acyclic when only array position is considered — so a check over
+    either source alone would have passed it
+depends_on:
+  - RM-100a-5
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

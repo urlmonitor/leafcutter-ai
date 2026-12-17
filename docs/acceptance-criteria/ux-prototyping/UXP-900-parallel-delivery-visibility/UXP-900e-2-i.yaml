@@ -1,0 +1,48 @@
+id: UXP-900e-2-i
+title: "The derived waiting case is layered on a step without hiding the state the plan declared"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Ecosystem Hardening", whose declared state is planned and which
+    the surface additionally derives as waiting on an unmet prerequisite,
+  When the board renders and the reader inspects that step,
+  Then the step is shown as waiting,
+  And its declared planned state is still discoverable on the step itself — through its
+    accessible name, or on opening the step — rather than being replaced and lost,
+  And the surface never presents waiting as if it were a state the plan declared,
+  So the derived case is an additional treatment, not a substitute that makes one of the
+    four agreed step states invisible.
+depends_on:
+  - UXP-900e-2
+  - UXP-900c-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900c-3
+  contract: "The derived waiting determination for a step"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: assert the step exposes both the waiting
+  indication and its declared planned state. Today the waiting label REPLACES the declared
+  label on the step, so the declared state is not recoverable from the step — this AC
+  requires that gap to close, and is the reason it is stated as required behaviour rather
+  than as a description of what the surface does now.

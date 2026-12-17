@@ -50,9 +50,9 @@ doc_links:
     status: exists
     relevance: "Parent L1 notes state the halt-versus-fail-open orthogonality this edge case pins down."
   - path: scripts/ac_store/scan_ac_store.py
-    relationship: related
+    relationship: modifies
     status: exists
-    relevance: "BINDING in-component grounding: its AC loader returns nothing on a parse failure, so an unparseable record silently vanishes from the population instead of landing in a counted third category."
+    relevance: "BINDING in-component grounding AND the edit surface: _load_ac returns None on a parse failure, so an unparseable record silently vanishes from the population instead of landing in a counted third category. The three-way outcome and the third-category count are added on this call path."
   - path: scripts/retrospective/extract_epic_facts.py
     relationship: related
     status: exists
@@ -60,13 +60,84 @@ doc_links:
   - path: docs/reference/ac-schema.md
     relationship: related
     status: exists
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/ac_store/validate_ac_schema.py
+    relationship: related
+    status: exists
+    relevance: "Calibration for the schema-invalid boundary: this is the validator whose backlog the exclusion clause protects against. A record it rejects has been read and parsed, so it is in scope with a validation result — routing it to could-not-classify would make an unqualified all-clear structurally unreachable for as long as the backlog exists."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE OUTCOME IS THREE-WAY, NOT A FLAG ON A TWO-WAY ONE. Reconciled-clean, shortfall-halt and broken-measurement must be distinguishable by a caller that reads only the outcome. A boolean plus a warning collapses the third state into one of the other two, which is exactly the ambiguity this AC removes."
+  - "BINDING SURFACE: scripts/ac_store/scan_ac_store.py::_load_ac returns None on a parse failure and the caller drops the record. That drop is the defect — the record must land in the third category with the file named, not disappear from the population."
+  - "THE THIRD-CATEGORY COUNT IS A FIRST-CLASS FIGURE in the answer, reported alongside the total, the covered count and the declared exclusion total. A category that exists but is not counted is a hiding place, and it must not be folded into either the in-scope count or the declared exclusions — folding it makes the arithmetic reconcile over a measurement that partly failed."
+  - "SCHEMA-INVALID IS NOT COULD-NOT-CLASSIFY, and the boundary is load-bearing rather than pedantic. A record that parses is classified whatever its validation result. Routing the standing validation backlog (277 of 2,784 measured 2026-08-13) into this bucket would make an unqualified all-clear structurally unreachable for as long as the backlog exists, turning the signal into constant noise — and a constant-noise gate is a gate that gets switched off."
+  - "THE WHOLE-SOURCE CASE MUST BE CAPPED, not left to per-record handling. A measurement whose source could not be opened at all must report every record in that source as could-not-classify. Handling only per-record failures leaves the worst real instance — a total failure presenting as a legitimate empty answer — untouched."
+  - "DO NOT COLLAPSE THIS INTO ACS-1100c-1. The fail-open-on-internal-error convention here and the always-halt-on-a-real-violation posture there are orthogonal, and merging them turns every real gap into a warning. The distinguishing test is whether the records were readable: a reconciled shortfall over readable records halts, always."
+  - "Must follow the repo error-handling policy precisely, because this AC is that policy applied to one subsystem: specific-exception try/except around file and YAML I/O, log at WARNING or higher naming the record, never a bare or silent except, and never a swallow that returns an empty result."
+  - "Coverage must construct real unreadable and unparseable files on disk — a truncated YAML document, a file with permissions removed — and execute the real loader over them. A test that monkeypatches the loader to raise reproduces the author's model of the failure rather than the failure (M4)."
+test_spec:
+  - name: test_an_unparseable_record_warns_and_is_counted_as_could_not_classify
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing the answer path over a real on-disk store containing one truncated YAML document logs a WARNING naming that file, continues, and reports it in the could-not-classify category rather than dropping it."
+  - name: test_an_unreadable_record_is_handled_the_same_way_as_an_unparseable_one
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A file present on disk but not readable produces the same warning-and-classify behaviour, so the category covers both failure shapes named in the criteria."
+  - name: test_the_could_not_classify_count_is_reported_as_its_own_figure
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The answer emits the third-category count alongside the total, the covered count and the declared exclusion total, and an answer carrying such records without naming how many is refused."
+  - name: test_could_not_classify_records_are_in_neither_the_in_scope_count_nor_the_exclusions
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "With one unparseable record present, the in-scope count and the declared exclusion counts each exclude it, so the arithmetic does not silently reconcile over a partly failed measurement."
+  - name: test_a_schema_invalid_but_parseable_record_stays_in_scope
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A record that parses cleanly but fails schema validation is counted as in scope carrying a validation result, and the could-not-classify count stays at zero — the boundary that keeps the standing validation backlog from labelling every answer broken."
+  - name: test_a_whole_source_read_failure_reports_every_record_as_could_not_classify
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A measurement whose source cannot be opened at all reports the records in that source as could-not-classify, never as a legitimate empty answer — the shape a swallowed OSError produces today."
+  - name: test_the_broken_measurement_outcome_is_labelled_distinctly_from_clean_and_from_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Three runs — clean, shortfall, and partly unreadable — yield three distinguishable outcome labels read from the answer alone, with no two collapsing into one value."
+  - name: test_a_nonzero_could_not_classify_count_blocks_an_unqualified_all_clear_downstream
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A verdict built on an answer carrying one could-not-classify record cannot be an unqualified all-clear and names that count alongside its coverage figure, per ACS-1100d-2."
+  - name: test_a_reconciled_shortfall_over_readable_records_still_halts
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "With every record readable and an unexplained residue present, the run halts under ACS-1100c-1 and is not downgraded to a warning — proving the fail-open convention was scoped to measurement failures and did not swallow the halt."
+test_rationale: "The defect this AC fixes is a record disappearing from a population, so every descriptor builds a real failing file on disk — a truncated document, a file with permissions removed, an unopenable source — and runs the real loader over it. Monkeypatching the loader to raise would test the author's model of the failure rather than the failure itself, and the loader's actual behaviour (returning None and letting the caller drop the record) is precisely what a mock would hide. Two descriptors defend boundaries rather than behaviour: the schema-invalid descriptor keeps the standing 277-record validation backlog out of the bucket, without which the cap becomes permanent noise and gets disabled, and the reconciled-shortfall descriptor proves the graceful-degradation path did not swallow ACS-1100c-1's halt — the single most damaging way this AC can be mis-implemented."
+delivers_to:
+  - agent: python-coder
+    contract: "A three-way answer outcome — reconciled, shortfall-halt, or broken-measurement — plus a could-not-classify count reported as its own figure alongside the total, the covered count and the declared exclusion total. ACS-1100d-2 consumes a non-zero could-not-classify count as a condition forbidding an unqualified all-clear; ACS-1100d-5-i applies the same abstain-and-count posture to the closing decision."
+expects_from:
+  - ac_id: ACS-1100c-1
+    contract: "The reconciliation halt and its four-figure report. This L3 adds the third category and the broken-measurement outcome around that halt without altering its single arithmetic trigger."
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, nine test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100c-1), scan_ac_store.py promoted to modifies and validate_ac_schema.py added as calibration. Re-checked against main: scan_ac_store._load_ac still returns None on a parse failure. declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -111,3 +182,20 @@ notes: |
   The whole-source clause exists because the worst real instance is not a single bad
   record but a measurement that fails entirely and returns an empty mapping, which today
   is indistinguishable from a legitimate "nothing found".
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — TWO IMPLEMENTATION FACTS.
+  ==========================================================================
+  THREE-WAY, NOT A FLAG. The criteria require the broken-measurement outcome to be
+  "labelled distinctly from both a reconciled clean answer and a shortfall halt". The
+  natural cheap implementation is a boolean plus a warning, which reads as satisfying
+  the clause and does not: a caller inspecting the outcome still sees one of two values
+  and has to consult a log to learn the third. The it_requirement states the three-way
+  shape once so it is not rediscovered at review time.
+
+  DO NOT MOCK THE LOADER. scan_ac_store.py::_load_ac returns None on a parse failure and
+  the caller drops the record — that IS the defect. A test that patches _load_ac to raise
+  never exercises the real drop path and would be green against unfixed code. Every
+  descriptor builds a genuinely broken file on disk instead. This is M4 in its most
+  literal form: the fixture must be the real artifact, including when the real artifact
+  is a broken one.

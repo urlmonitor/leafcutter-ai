@@ -1,0 +1,53 @@
+id: RM-200c-1-i
+title: "When the requirement and the plan disagree about the phase, the plan wins loudly"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement that records phase_1 while the phase whose named roots contain that
+    requirement is phase_4
+  When work is generated from it
+  Then the generated work records phase_4, because the plan decides what a phase
+    contains, and a warning names the requirement, phase_1 and phase_4
+  And given a requirement recording phase_9, which the roadmap does not contain, and no
+    phase naming it, the generated work still records phase_9 and a warning names the
+    requirement and states that the roadmap has no such phase
+  And given a requirement recording no phase that no phase's roots contain, no warning
+    about a disagreement is produced and the generated work carries no phase
+  And given a requirement recording phase_4 that phase_4's roots contain, no warning is
+    produced
+depends_on:
+  - RM-200c-1
+  - RM-200a-1
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-200a-1
+  contract: "The resolved per-phase selection, used to find which phase claims a requirement when attributing generated work"
+origin_agent: business-analyst
+created: 2026-12-16
+amended_by:
+  - action: ported
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Re-authored from RM-100d-5-i (now superseded_by RM-200c-1-i). Criteria carried across verbatim, all four clauses; depends_on and expects_from re-pointed from RM-100d-5/RM-100d-3 to RM-200c-1/RM-200a-1."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Ported from RM-100d-5-i on 2026-12-16.

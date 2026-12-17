@@ -1,0 +1,43 @@
+id: UXP-900c-1-i
+title: "A prerequisite that names a step the plan does not contain is shown as unknown and unsatisfied"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a plan in which a step declares that it waits on a prerequisite that no step in
+    the plan provides,
+  When the board renders,
+  Then a wait indicator still appears on the waiting step,
+  And it shows the raw identifier that was declared, together with a marker stating the
+    owning lane is unknown,
+  And that prerequisite is treated as unsatisfied — the waiting step is labelled as
+    waiting and the lane is excluded from the startable count,
+  And the board renders the rest of the plan without failing.
+depends_on:
+  - UXP-900c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test on a plan document derived from the stand-in with
+  one prerequisite pointed at a non-existent step id; assert the indicator text, the
+  waiting label, and that the board still renders every other lane row.
