@@ -1,0 +1,75 @@
+id: ACS-1700d-6
+title: "An unclaimed approval is repaired by putting the record on the plan, and the run may edit the plan to do it"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given the bulk remediation run finds an approved feature record that no plan
+    phase claims, and the operator has named the phase this batch's records belong
+    to,
+  When the run proposes the repair,
+  Then the proposal is a change to the plan itself — the record, or the goal above
+    it, is added to that phase's declared list of the work it contains,
+  And the proposal states the phase, the list it joins, and the exact line the plan
+    would gain,
+  And no field on the requirement record is changed by this repair, because the
+    record was never the thing that was wrong,
+  And given the operator accepts the batch,
+  When the run applies it, Then the plan carries the new claim and a re-run of the
+    gate no longer reports that record,
+  And given no phase has been named for the batch and no goal above the record is
+    already claimed,
+  When the run processes the record, Then no repair is proposed for it and it is
+    listed as needing a human decision, because the run cannot invent a delivery
+    date.
+depends_on: [ACS-1700d, ACS-1700d-1, ACS-1700d-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE GAP THIS CLOSES: Rule B violations are not repairable record-side at all — the fix is an edit to docs/roadmap.json. Without this AC the sweep cannot clear the Rule B backlog, and the plan-claim rule can never be promoted to blocking (ACS-1700d-7)."
+  - "The run's write scope therefore includes the plan document. Restrict the write to the named phase's declared work list — see ACS-1700d-6-i for the no-collateral-change and idempotence guarantees the plan document gets, mirroring the byte stability ACS-1400c-3 gives requirement records."
+  - "The run NEVER picks the phase itself. Scheduling is a human decision; an unnamed phase produces an entry in the sweep's report listing the record as not claimed and needing a human decision (ACS-1700d-3), not a guess. Claiming the goal above the record is preferred over claiming the record where the operator names the goal, because goal-granularity claims stay fresh (ACS-1700b-2)."
+  - "UPSTREAM: the shape of the phase's declared work list is owned by the roadmap side: RM-200a ('Choose the work a phase contains, deliberately'), whose RM-200a-1 is the successor of RM-100d-3 (on the roadmap branch, PR #1504, not yet on main as of 2026-12-17). Read and write that one list; do NOT introduce a per-record phase field as an easier repair target — ACS-1700b-4 makes it non-authoritative on purpose."
+  - "Coverage must EXECUTE the run against a real store plus a real plan document, accept a batch, and assert both that the plan gained the claim and that a fresh gate run no longer reports the record."
+delivers_to:
+  agent: python-coder
+  contract: "The plan-side repair proposal — target phase, list entry added, and the requirement records it resolves"
+expects_from:
+  ac_id: ACS-1700d-1
+  contract: "The offending-record set, including the plan-claim rule label"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      it_requirements only, per the ACS-1700 / ACS-1400 split; criteria, title and
+      depends_on unchanged. Upstream RM-100d-3 becomes RM-200a (RM-200a-1 is its
+      successor). The ACS-1700a-3 reference is dropped. References to the retired
+      ACS-1700d-4 and ACS-1700d-3-i point at ACS-1400c-3 and ACS-1700d-3.
+superseded_by: null
+covered_by: [ACS-1700d-6-i, ACS-1700d-6-ii]
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13). Scale at authoring
+  time (context only, kept out of criteria): 82 of 191 approved feature-level
+  records have no plan home, and every one of them needs a plan edit rather than a
+  record edit.
+  Two remedies exist for an unclaimed approval — claim it on the plan, or take the
+  record back out of approved. This AC specifies the first as the default because
+  it preserves the decision that was already made; ACS-1700d-6-ii governs the
+  second, which is destructive and therefore never automatic.
+change_target: code
+risk_surface: contract_boundary

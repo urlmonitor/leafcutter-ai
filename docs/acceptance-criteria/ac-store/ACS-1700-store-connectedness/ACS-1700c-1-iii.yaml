@@ -1,0 +1,60 @@
+id: ACS-1700c-1-iii
+title: "A telemetry stream that cannot be written never changes the run's findings, its posture outcome, or its dispatch"
+component: ac-store
+components:
+  - ac_store
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c-1.yaml"
+criteria: |
+  Given the telemetry stream cannot be written, because its location is not
+    writable or the write fails,
+  And the store contains one approved feature record that no plan phase claims,
+  When the run completes,
+  Then the unclaimed record is still reported in full,
+  And the run's outcome under the rule's enforcement setting, reported or blocked,
+    is the same as it would be with a writable stream,
+  And the requirement-owner dispatch is made or suppressed exactly as it would be
+    with a writable stream,
+  And a warning names the telemetry failure and is reported separately from the
+    findings,
+  And given a run over a store with no findings while the stream still cannot be
+    written,
+  When that run completes, Then it reports a clean result, does not block, and
+    dispatches nobody,
+  And in neither case does the run end in an unhandled failure.
+depends_on: [ACS-1700c-1, ACS-1700c-1-ii]
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "Observability is a side effect of the outcome, never an input to it, the same independence ACS-1700c-2-i requires of the dispatch. A run that fails because a log file was unwritable will be reverted."
+  - "Decide and report the outcome, and make the dispatch decision, BEFORE the entry is emitted, so an emit failure cannot reach any of them."
+  - "Coverage must execute both halves against a real fixture with the sink location made unwritable."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-1-ii
+  contract: "The telemetry emission whose failure must not reach the outcome"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  RE-MINTED FROM ACS-1700a-7-i (business-analyst, 2026-12-17) as the second L3 of
+  the ACS-1700a-7 re-mint pair, per the ACS-1700 / ACS-1400 split. ACS-1700a-7-i's
+  fixture was a missing parent and its outcome was "the commit is still blocked".
+  The parent-link rule is ACS-1400's and the posture is report first, so the fixture
+  is now an unclaimed approval and the outcome is "unchanged under the rule's
+  setting". Instance of the standing fail-open-on-internal-error convention.
+change_target: code
+risk_surface: internal

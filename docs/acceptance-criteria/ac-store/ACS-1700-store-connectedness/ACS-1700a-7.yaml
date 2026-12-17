@@ -1,0 +1,80 @@
+id: ACS-1700a-7
+title: "Every connectedness run leaves a record of what it found, what it dispatched, and how long it took"
+component: ac-store
+components:
+  - ac_store
+  - agent_telemetry
+level: L2
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given the connectedness run completes on either enforcement surface, whether it
+    blocked or passed,
+  When the run finishes,
+  Then exactly one entry is appended to the project's shared agent telemetry
+    stream for that run,
+  And the entry states which surface ran it, how many records were examined, how
+    many violations were found for each rule, how many records were on the
+    unclassified list, how many requirement-owner dispatches were made and how
+    many were suppressed, and the elapsed time of the run,
+  And a run that found nothing still writes its entry, so an absent entry means
+    the check did not run rather than the store being clean,
+  And each entry carries the time it was written, so two runs a week apart can be
+    compared without reading the store,
+  And no entry is written for a run that never started.
+depends_on: [ACS-1700a, ACS-1700a-1, ACS-1700b-5, ACS-1700c-1]
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "REUSE the existing sink and emitter rather than inventing a second one: records append to debugging/logs/agent_telemetry.jsonl via the agent_telemetry emit path documented in docs/reference/build-telemetry.md. A bespoke log file for this gate would not be aggregated with anything else."
+  - "One entry per RUN, not per violation — a per-violation stream would emit ~1,168 lines on the first whole-store run and drown the sink."
+  - "The counts emitted must be the same numbers the run reported to the user; deriving them a second time invites the report and the telemetry to disagree."
+  - "Coverage must EXECUTE a run against a fixture store and read the appended entry back off the sink, asserting every named field. A test that asserts the emitter was called does not satisfy this AC."
+delivers_to:
+  agent: python-coder
+  contract: "One telemetry entry per connectedness run — surface, records examined, per-rule violation counts, unclassified count, dispatches made and suppressed, elapsed time"
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The violation set whose counts the entry reports"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Split two ways: the run record
+      (records examined, a clean run still recorded) is ACS-1400b-1's; the
+      ACS-1700-only counts (unclaimed approvals, unclassified list size, dispatches
+      made and suppressed) are re-minted as ACS-1700c-1-ii. criteria and title
+      unchanged.
+superseded_by: [ACS-1400b-1, ACS-1700c-1-ii]
+covered_by: [ACS-1700a-7-i]
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400b-1 AND ACS-1700c-1-ii. DO NOT BUILD.
+
+  Authored during adversarial-review remediation (2026-08-13). The gap: neither
+  rule emitted a single counter, log, or telemetry line, while the gate runs a
+  whole-store scan on every commit and auto-dispatches an agent. Without this
+  entry nobody can answer how often the gate fires, what it really costs, how many
+  dispatches happen, or whether the backlog is shrinking.
+  Placed under ACS-1700a rather than duplicated per rule because one run decides
+  both rules (ACS-1700b-5) and makes the dispatch (ACS-1700c-1), so there is
+  exactly one thing to observe. Rule B and the dispatch path inherit this entry
+  rather than emitting their own.
+  Related: ACS-1700a-1-i's elapsed-time expectation is an advisory benchmark read
+  off this entry, not a gate assertion; ACS-1700e-2-ii reads the unclassified count
+  out of this entry to demonstrate the quarantine list shrinking.
+change_target: code
+risk_surface: internal

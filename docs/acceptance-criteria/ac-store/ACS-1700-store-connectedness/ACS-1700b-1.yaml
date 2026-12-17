@@ -1,0 +1,68 @@
+id: ACS-1700b-1
+title: "Approving a feature no phase has claimed is blocked once the plan-claim rule is set to blocking"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given a feature-level record whose readiness is being changed to approved,
+  And no plan phase declares that record among the work it contains,
+  And no plan phase declares the top-level goal the record sits under,
+  And the plan-claim rule's enforcement setting is blocking,
+  When the connectedness gate runs at commit time,
+  Then the commit is blocked,
+  And the message names the record and states that no plan phase claims it,
+  And the message states that the record itself or the goal above it must be
+    claimed by a phase before the record can be approved,
+  And given a plan phase is then changed to declare that record,
+  When the gate runs again over that store state,
+  Then the commit is not blocked on account of this record.
+depends_on: [ACS-1700b, ACS-1700d, ACS-1700d-6, ACS-1700d-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "The check fires only on feature-level (L1) records and only at the approved readiness state — see ACS-1700b-3 for the exemptions."
+  - "Reads the claim from the plan phase's own declared selection of requirement-tree roots; see ACS-1700b-4 for the single-direction constraint."
+  - "ADOPTION ORDER IS IN THE GRAPH, NOT IN A COMMENT: the depends_on edges to ACS-1700d (the sweep), ACS-1700d-6 (the plan-side repair that is the ONLY way the Rule B backlog can be cleared) and ACS-1700d-7 (the per-rule enforcement setting) are what prevent this behaviour being switched to blocking over an uncleared backlog."
+  - "Coverage must EXECUTE the gate against a real on-disk store plus a real plan declaration, and assert the blocked verdict. A test that greps the gate's source does not satisfy this AC."
+  - "UPSTREAM: the plan-side declaration this reads is specified by RM-200a ('Choose the work a phase contains, deliberately'); RM-200a-1 is the successor of RM-100d-3. It is on the roadmap branch (PR #1504), not yet on main as of 2026-12-17. Wire depends_on to it once both trees share a branch."
+  - "POSTURE: before the setting is blocking, the same finding is reported and does not block (ACS-1700d-7, report-only is the default). This record specifies only the behaviour at the blocking setting."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Re-pointed per the ACS-1700 / ACS-1400 split (README.md hand-off). Criteria
+      gain one Given, "the plan-claim rule's enforcement setting is blocking", and
+      the title says the same, so "is blocked" reads as the behaviour at the
+      blocking setting. The report-first behaviour before it is ACS-1700d-7's.
+      What happens at the blocking setting is unchanged. Upstream RM-100d-3 becomes
+      RM-200a. depends_on unchanged (ACS-1700d, d-6 and d-7 all stay live).
+superseded_by: null
+covered_by: [ACS-1700b-1-i]
+implemented_by: []
+notes: |
+  Scale at authoring time (context only, kept out of criteria so they stay durable):
+  82 of 191 approved feature-level records have no plan home. Like Rule A, this
+  cannot be switched on before the ACS-1700d bulk run clears that backlog.
+  AMENDED 2026-08-13 (adversarial-review remediation): that ordering was recorded
+  only in this note while tooling reads the graph, so the three depends_on edges
+  above were added. ACS-1700d-6 is named explicitly because until it was authored the
+  sweep had no way to clear a Rule B violation at all — every other ACS-1700d
+  criterion repairs a requirement record, and this rule's violations are repaired on
+  the plan.
+change_target: code
+risk_surface: contract_boundary

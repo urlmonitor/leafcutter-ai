@@ -1,0 +1,48 @@
+id: ACS-1700c-4
+title: "A sequence diagram fixes the detect, report, block, dispatch ordering"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c.yaml"
+criteria: |
+  Given the connectedness gate detects, reports, blocks, and dispatches within one
+    run,
+  When a reader opens the sequence diagram for that run,
+  Then it shows the order as detect, then report, then decide the block, then
+    dispatch the requirement owner,
+  And it shows the block decision drawn before and independently of the dispatch,
+    with no return arrow from the dispatch into the decision,
+  And it shows the clean-run path in which no dispatch occurs,
+  And it shows the same sequence for both the commit gate and the
+    continuous-integration gate.
+depends_on: [ACS-1700c, ACS-1700c-2]
+doc_links:
+  - path: docs/architecture/components/
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the sequence-diagram entry in the parent L1's documentation_triggers."
+  - "The absent return arrow is the point of the diagram: it is the visual statement of ACS-1700c-2."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-2
+  contract: "The ordering and independence this diagram depicts"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC produced for documentation_triggers: [sequence-diagram] on
+  ACS-1700c.
+change_target: docs
+risk_surface: internal

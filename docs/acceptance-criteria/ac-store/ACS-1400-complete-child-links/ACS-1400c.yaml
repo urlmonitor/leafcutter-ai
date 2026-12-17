@@ -13,10 +13,10 @@ roadmap_phase: phase_1
 criteria: |
   Repair what is broken; never sweep up a choice somebody made on purpose.
 
-  The existing gaps are worked through once, deliberately: each one is either
-  repaired or left exactly as it is with a stated reason, and the run says which it
-  did for every record — so nothing is corrected by accident and nothing is skipped
-  in silence.
+  The existing gaps are worked through deliberately, in portions a person can
+  review: each one is either repaired or left exactly as it is with a stated
+  reason, and the run says which it did for every record — so nothing is corrected
+  by accident and nothing is skipped in silence.
 depends_on:
   - ACS-1400
 doc_links:
@@ -50,7 +50,23 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-09-08
-amended_by: []
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      Widened on the user's ruling of 2026-12-16. ACS-1400 is the one
+      specification for bulk repair of parent and child links, and ACS-1700d's
+      record-side repair is folded in here. "Worked through once" became "worked
+      through deliberately, in portions a person can review". ACS-1700d specified
+      reviewable batches and safe resumption (ACS-1700d-2, ACS-1700d-2-i), and the
+      folded population is far larger than the 47 this L1 was sized on. The
+      adjudication stays the review gate: a portion is the set of records an
+      adjudication covers. Records with no existing parent can only be left alone
+      with a reason (they need a person's decision), which this statement already
+      allows. The retired-parent convention stays a person's decision (ACS-1400c-4).
+      ACS-1700a-1-v's three-outcome rule is an INPUT to that decision, not a
+      pre-emption of it. Hand-off list in the README.md of
+      ACS-1700-store-connectedness.
 superseded_by: null
 covered_by:
   - ACS-1400c-1
@@ -65,6 +81,12 @@ risk_surface: contract_boundary
 documentation_triggers:
   - how-to
 notes: |
+  UPDATE 2026-12-17: the user decided part of ACS-1700a-1-v's rule after the
+  2026-12-16 amendment above was written. A live child under a retired parent is
+  reported as an advisory and never blocks (ACS-1400b-2-i). Whether a retired
+  parent should list its children, and so what this pass repairs, is still a
+  person's decision in ACS-1400c-4.
+
   THE ONE-OFF CLEARANCE OF THE EXISTING POPULATION. Keeping it from refilling is
   ACS-1400a; surfacing it is ACS-1400b; the durable fix for the largest slice is
   ACS-1400d. This L1 is the deliberate pass over what is there now.

@@ -1,0 +1,65 @@
+id: ACS-1700b-4-i
+title: "One component diagram shows the single plan-to-check claim arrow, no return path, the ownership boundary, and ACS-1400's detector as an outside component"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b-4.yaml"
+criteria: |
+  Given the approval-claim rule reads the plan's declared work list as its only
+    claim source, and the parent-link rule belongs to a separate component,
+  When a reader opens the AC store component documentation,
+  Then one component diagram shows the plan's phase declaration as the single
+    source of the claim mapping, with one arrow into the approval-claim check,
+  And it shows the AC store as the source of the records being judged,
+  And it shows no arrow carrying phase information from a record back into the
+    mapping, and no per-record phase store,
+  And it labels the boundary between what the plan owns and what the AC store owns,
+  And it shows the requirement-owner dispatch as the outbound path taken when
+    findings exist,
+  And it shows the store-wide parent-link detector as an outside component, whose
+    classified findings are one input to the dispatch and which is not part of the
+    approval-claim check,
+  And no second claim mapping appears anywhere in the diagram.
+depends_on: [ACS-1700b-4, ACS-1700c-1]
+doc_links:
+  - path: docs/architecture/components/
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the component-diagram entry in ACS-1700b's documentation_triggers. ACS-1700b-7 and ACS-1700a-6 are both retired in favour of this record: one check, one component diagram."
+  - "The 'one inbound claim arrow, no return path' shape is the Rule B single-direction invariant made visible. If it cannot be drawn that way, the implementation has drifted."
+  - "Show ACS-1400's store-wide detector (ACS-1400b-1-i) as a neighbour outside this check. Do NOT draw 'one detector, three callers': that was ACS-1700a's topology and it is retired."
+  - "Do not draw the dispatch as originating from the commit-time hook. Where the dispatch runs is undecided (see ACS-1700c-1's notes); the depends_on edge to ACS-1700c-1 keeps this diagram from being drawn before that is settled."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-4
+  contract: "The single-direction claim read path this diagram depicts"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  RE-MINTED FROM ACS-1700a-6 (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. ACS-1700a-6's parent L1 is retired, so the diagram moves under
+  the Rule B record it mostly depicts. Kept from it: the plan-to-check claim arrow,
+  the absent return path, the ownership boundary, and the dispatch path. Dropped:
+  "a single connectedness-detection component with exactly three callers" (commit
+  gate, CI gate, bulk run), which drew ACS-1700a's topology. ACS-1700b-7, superseded
+  into ACS-1700a-6 on 2026-08-13, is re-pointed here so its successor is not itself
+  retired.
+change_target: docs
+risk_surface: internal

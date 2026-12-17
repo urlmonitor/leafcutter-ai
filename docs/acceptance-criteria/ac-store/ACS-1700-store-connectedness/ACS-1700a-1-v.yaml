@@ -1,0 +1,74 @@
+id: ACS-1700a-1-v
+title: "A parent that exists but has been retired is an advisory finding, never a silent pass"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-1.yaml"
+criteria: |
+  Given a live detail-level record whose parent record exists, lists it among its
+    children, and has itself been retired in favour of a successor record,
+  When the connectedness scan judges the child,
+  Then the child is not reported as a "parent missing" violation, because the
+    parent exists and the link is walkable,
+  And the child is reported as a distinct advisory finding naming the child, the
+    retired parent, and the successor the parent points at,
+  And the advisory does not block the commit and is not counted among the rule
+    violations,
+  And given the retired parent does NOT list the child among its children,
+  When the scan judges the child, Then the "back-link missing" violation is still
+    reported and still blocks, so retirement does not create an escape hatch,
+  And given both the child and its parent are retired,
+  When the scan judges the child, Then neither a violation nor an advisory is
+    reported for it, because the whole branch is out of service.
+depends_on: [ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "SEAM BETWEEN TWO GOVERNANCE L0s: ACS-900 owns the code-side lifecycle of a RETIRED requirement; ACS-1700 owns the structural connectedness of a LIVE one. A live child under a retired parent falls between them and neither claimed it. This AC claims it for the AC-parentage side only."
+  - "Three outcomes, not two: violation (blocks), advisory (reported, does not block), clean. The advisory must ride in the same report as the violations so it cannot be dropped, and must be counted separately so the block decision is unaffected."
+  - "This advisory is NOT a dispatch trigger — ACS-1700c-1-i defines a clean run as no violations and no unclassified records, and adding a third trigger there would make the gate dispatch on hygiene findings."
+  - "SCOPE BOUNDARY: this covers only a retired AC-PARENT reference. The equivalent question on the roadmap side (a phase claiming a retired requirement tree) belongs to the roadmap component and is deliberately NOT specified here."
+  - "Coverage must execute the scan against a real on-disk fixture holding all four shapes (live child under retired parent with and without the back-link, retired child under retired parent, live child under live parent)."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The violation set this adds a third, non-blocking finding kind to"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split, on the user's decision of
+      2026-12-17: a live child under a retired parent is reported as an advisory and
+      never blocks. Authored as ACS-1400b-2-i. That record differs from this one in
+      two ways: a retired parent that omits its live child is also an advisory
+      (here it still blocked), and the both-retired outcome is not carried (it stays
+      open under ACS-1400c-4). criteria and title unchanged.
+superseded_by: ACS-1400b-2-i
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400b-2-i. DO NOT BUILD.
+
+  Authored during adversarial-review remediation (2026-08-13). The gap: ACS-1700
+  specifies references to records that never existed, and excludes fully retired
+  trees from the unclaimed finding, but says nothing about a reference to a record
+  that EXISTS and has been superseded. Left unspecified, an implementer would pick
+  one of hard error (blocks commits on ordinary retirement work), silent zero
+  (a fail-open hole of exactly the kind this L0 exists to close), or advisory.
+  Advisory is chosen: the link is walkable so Rule A's own guarantee holds, but a
+  live requirement hanging under a retired one is real signal that belongs to
+  ACS-900's remit, so it is surfaced rather than swallowed.
+change_target: code
+risk_surface: contract_boundary

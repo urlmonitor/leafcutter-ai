@@ -42,6 +42,8 @@ amended_by: []
 superseded_by: null
 covered_by:
   - ACS-1400b-1-i
+  - ACS-1400b-1-ii
+  - ACS-1400b-1-iii
 implemented_by: []
 change_target:
   - code

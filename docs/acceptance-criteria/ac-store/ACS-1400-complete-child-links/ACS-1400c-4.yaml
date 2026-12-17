@@ -40,7 +40,13 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-09-08
-amended_by: []
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Notes only; criteria, title and depends_on unchanged. Recorded the user's
+      2026-12-17 decision on the retired-parent advisory (ACS-1400b-2-i) and why it
+      leaves this record's convention question open.
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -81,3 +87,14 @@ notes: |
   THE DECISION ITSELF IS NOT TAKEN HERE. This AC is deliberately silent on what
   the convention should be; that is BrainCandy's call, and pre-empting it in a
   criterion would be the BA making a product decision in passing.
+
+  WHAT THE USER HAS DECIDED SINCE, AND WHAT IT LEAVES OPEN (business-analyst,
+  2026-12-17). On 2026-12-17 the user decided that a live child under a retired
+  parent is REPORTED as an advisory and never blocks. That is ACS-1400b-2-i, a
+  rule about the store-wide report, and it retires ACS-1700a-1-v. It does not
+  answer this record's question: whether a retired parent should LIST its children,
+  whether an active parent should keep listing retired children its successors
+  replaced, and therefore what this pass repairs. Until that convention is written,
+  this record's abstention still applies. ACS-1700a-1-v's third outcome (child and
+  parent both retired: nothing reported) was not part of the user's decision and is
+  a candidate input here, nothing more.

@@ -1,0 +1,65 @@
+id: ACS-1700a-1-i
+title: "The whole-store scan reads each record once and its work grows no worse than linearly"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-1.yaml"
+criteria: |
+  Given an AC store containing 3,000 records,
+  When the connectedness scan runs,
+  Then each record file is opened and read exactly once,
+  And the number of record reads equals the number of records in the store,
+  And no record is re-read while another record is being judged, so the scan makes
+    no second pass over the store per record,
+  And given a store of 6,000 records,
+  When the scan runs, Then the number of record reads doubles and does not more
+    than double,
+  And the elapsed time of each run is recorded on the run's telemetry entry as a
+    benchmark, and no verdict depends on it.
+depends_on: [ACS-1700a-1, ACS-1700a-7]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "COUNT OPERATIONS, DO NOT ASSERT WALL-CLOCK. An earlier version of this AC required a verdict 'in under 10 seconds' at 3,000 records. On WSL2 over NTFS, or on a loaded CI runner, that is a flake generator: the test fails for reasons that have nothing to do with the code under test, and a flaky performance gate gets deleted, taking the durable guarantee with it."
+  - "The durable guarantee is the shape of the work: one read per record, no per-record rescan, and a read count that grows linearly. Those are deterministic and reproducible on any machine."
+  - "Elapsed time is still published — as an advisory benchmark on the telemetry entry required by ACS-1700a-7 — so a real regression in cost is visible in the run history without any test depending on a clock."
+  - "Coverage must execute the scan against generated stores of both sizes and assert the counted reads, for example by instrumenting the read path. A test that sleeps or measures a stopwatch does not satisfy this AC."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The whole-store scan whose read behaviour this bounds"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Folded into ACS-1400b-1-ii (the
+      store-wide run reads each record once, by counted reads). The elapsed-time
+      benchmark clause was not carried. criteria and title unchanged.
+superseded_by: ACS-1400b-1-ii
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400b-1-ii. DO NOT BUILD.
+
+  Sizing context (kept out of criteria so the bound stays durable): the store held
+  2720 records at authoring time, so 3,000 is the near-term real workload and 6,000
+  is the headroom case.
+  AMENDED 2026-08-13 during adversarial-review remediation: the wall-clock
+  assertions ("under 10 seconds", "under 20 seconds") were demoted to an advisory
+  benchmark and replaced with counted operations. The reason the original bound
+  existed — a whole-store scan on every commit must stay cheap or its users will
+  disable it — is unchanged and is still served, by a measure that cannot flake.
+change_target: code
+risk_surface: internal

@@ -1,0 +1,92 @@
+id: ACS-1700c-1
+title: "A violation dispatches the requirement owner onto exactly the offending records"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c.yaml"
+criteria: |
+  Given the connectedness gate finds two offending records in a store of many
+    records — one whose parent is missing, and one approved feature that no plan
+    phase claims,
+  When the gate reports the violation,
+  Then the requirement-owner agent is dispatched on that same run, with no separate
+    manual step,
+  And the dispatch names exactly those two records and no others,
+  And for each named record the dispatch states which rule it violates and what
+    would resolve it — the parent that must exist and list it, or the claim it
+    needs,
+  And the dispatch is made whether the run was the commit gate or the
+    continuous-integration gate,
+  And a record the parent-link report classifies as a deliberate exclusion, or the
+    adjudicated pass reports as left alone, is not named in the dispatch.
+depends_on: [ACS-1700c]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/components/glossary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "PRECEDENT TO REUSE, not reinvent: the glossary-coverage pre-commit hook already auto-dispatches its triage agent on detection. Model the dispatch mechanism, the offending-record payload, and the block/dispatch ordering on it."
+  - "The agent dispatched is the Product Owner — parentage and plan placement are its records."
+  - "Coverage must EXECUTE the gate against a real store with exactly two offending records among many clean ones, and assert the dispatch payload contains those two ids and no others. A test that greps for the dispatch call does not satisfy this AC."
+delivers_to:
+  agent: product-owner
+  contract: "The offending-record payload: for each record, its id, the rule it violates, and the resolution required"
+expects_from:
+  - ac_id: ACS-1400b-2
+    contract: "The store-wide parent-link report, each record classified; only records classified as needing action feed the payload"
+  - ac_id: ACS-1700b-1
+    contract: "The approval-claim finding: approved feature records no plan phase claims"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Re-pointed per the ACS-1700 / ACS-1400 split (README.md hand-off).
+      expects_from changed from ACS-1700a-1 (retired) to ACS-1400b-2's classified
+      report plus ACS-1700b-1's finding. Criteria gained one clause: a record
+      classified as a deliberate exclusion, or reported as left alone by the
+      adjudicated pass, is never named in the dispatch (ACS-1700c's 2026-12-16
+      notes). Dispatching on those would push the owner into the repairs
+      ACS-1400c exists to prevent. covered_by gains ACS-1700c-1-ii and
+      ACS-1700c-1-iii, re-minted from ACS-1700a-7 and ACS-1700a-7-i. The question
+      of where the dispatch runs is recorded in notes and NOT decided.
+superseded_by: null
+covered_by: [ACS-1700c-1-i, ACS-1700c-1-ii, ACS-1700c-1-iii]
+implemented_by: []
+notes: |
+  OPEN QUESTION, NOT DECIDED HERE (business-analyst, 2026-12-17): WHERE DOES THE
+  DISPATCH RUN? This record was modelled on the glossary-coverage pre-commit hook.
+  The project CLAUDE.md now states that hook "cannot dispatch agents", so a
+  commit-time hook may not be able to dispatch the requirement owner at all. The
+  candidates named in ACS-1700c's notes are the store-wide run's delivery
+  (ACS-1400b-1) or a workflow. The user has asked for this to stay open. Two things
+  depend on the answer and are left as written until then: this record's clause
+  "whether the run was the commit gate or the continuous-integration gate", and the
+  re-entrancy guard in ACS-1700c-5, which was designed around a pre-commit origin.
+  Settle the origin before the IT-PO enriches this record or ACS-1700c-5.
+
+  FINDINGS SOURCE (2026-12-17). Parent-link findings come from ACS-1400: the
+  store-wide report classifies them (ACS-1400b-2). Only records classified as
+  needing action are dispatched. That includes a record whose parent does not
+  exist, the first Given above. Deliberate exclusions, abstentions and advisories
+  (a live child under a retired parent, ACS-1400b-2-i) are never dispatched.
+  Rule B findings (ACS-1700b-1) and a non-empty unclassified list (ACS-1700e-2)
+  remain triggers.
+
+  Shared remedy for ACS-1400's parent-link findings and ACS-1700b's plan-claim
+  findings, specified once here rather than duplicated under each rule. (Written
+  2026-08-13 as "for BOTH ACS-1700a and ACS-1700b"; ACS-1700a is retired.)
+change_target: code
+risk_surface: internal

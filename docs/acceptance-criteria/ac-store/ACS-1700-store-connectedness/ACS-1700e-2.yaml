@@ -1,0 +1,70 @@
+id: ACS-1700e-2
+title: "A record that still cannot be classified is quarantined and surfaced on every run"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e.yaml"
+criteria: |
+  Given a record that declares no level and whose id shape does not yield a level
+    unambiguously,
+  When the connectedness check classifies it,
+  Then it is placed on the run's unclassified list rather than skipped,
+  And the entry names the record and states why its level could not be determined,
+  And the unclassified list is emitted by every run of both the commit gate and the
+    continuous-integration gate, including runs that find no rule violations,
+  And a run whose unclassified list is non-empty dispatches the requirement owner
+    on those records, in the same way a rule violation does,
+  And the run states the size of the unclassified list.
+depends_on: [ACS-1700e, ACS-1700e-1, ACS-1700c-1, ACS-1700c-5]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "QUARANTINE, NOT BLOCK, for records already in the store — see the notes for the reasoning and for the ratchet (ACS-1700e-3) that makes quarantine safe."
+  - "Quarantined records must not be counted as passing either rule; they are reported as unjudged, which is a third outcome distinct from pass and violation."
+  - "The dispatch this triggers is subject to the re-entrancy guard in ACS-1700c-5: at most one dispatch per invocation and one generation deep. This trigger is the likeliest source of a dispatch loop, because the requirement owner's own repair commit touches exactly these records and ACS-1700e-3 blocks a commit that touches a level-less record without adding a level."
+  - "Coverage must execute the gate against a store containing a quarantined record and a clean remainder, and assert the list is emitted on a run with zero rule violations."
+delivers_to:
+  agent: product-owner
+  contract: "The unclassified-record list — record id plus the reason classification failed — dispatched on the same path as the offending-record payload"
+expects_from:
+  ac_id: ACS-1700e-1
+  contract: "The records left over after id-shape inference"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700e-2-i, ACS-1700e-2-ii]
+implemented_by: []
+notes: |
+  BLOCK-vs-QUARANTINE DECISION (BA, 2026-08-13) — quarantine for records already in
+  the store, hard block for anything staged (ACS-1700e-3). Reasoning:
+  (1) A whole-store block on the level-less residue reproduces exactly the adoption
+      deadlock that ACS-1700d exists to prevent, but with no bulk remedy available:
+      by definition this residue is the set that cannot be repaired mechanically.
+  (2) It would punish authors who cannot fix it — a commit to an unrelated component
+      would be blocked by a record its author has no standing to classify.
+  (3) The user's requirement is "surfaced and classified, never silently skipped".
+      Quarantine satisfies it: the list is emitted on EVERY run of BOTH surfaces,
+      it is counted, it is reported as unjudged rather than passing, and it
+      auto-dispatches the requirement owner — so it is actively worked, not filed.
+  (4) The ratchet in ACS-1700e-3 makes it strictly shrinking: no new unclassified
+      record can enter the store, and touching an existing one forces its
+      classification. Quarantine is therefore a closing window, not a permanent
+      exemption.
+  Scale at authoring time (context only): 66 level-less records, most of which
+  ACS-1700e-1 resolves without human input.
+  AMENDED 2026-08-13 (adversarial-review remediation): ACS-1700e-2-ii added, so the
+  "closing window" claim in point (4) is observable rather than asserted; and the
+  dispatch this AC triggers is now explicitly bound by the re-entrancy guard.
+change_target: code
+risk_surface: contract_boundary
