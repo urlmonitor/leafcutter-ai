@@ -43,16 +43,90 @@ doc_links:
     status: exists
     relevance: "Defines the superseded-child exclusion that the shared callable applies — the exclusion this self-report must declare with its ground."
   - path: templates/scripts/commit_guardian/check_ac_limits.py
+    relationship: modifies
+    status: exists
+    relevance: "One of the two live copies of the child-counting logic (766 lines; the second is templates/scripts/commit_guardian/hooks/check_ac_limits.py at 637 lines — both still present, re-verified 2026-12-16). Extending a return value across two divergent copies is not possible — ACS-100h-7a must land first, and this AC extends whatever single callable it leaves behind."
+  - path: templates/scripts/commit_guardian/hooks/check_ac_limits.py
     relationship: related
     status: exists
-    relevance: "One of the two live copies of the child-counting logic (675 lines; the second is templates/scripts/commit_guardian/hooks/check_ac_limits.py at 637 lines, verified 2026-08-13). Extending a return value across two divergent copies is not possible — ACS-100h-7a must land first."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+    relevance: "The second live copy. Named explicitly so an implementer discovers the duplication from the record rather than from a failing test — extending one copy and not the other is the likely wrong outcome if ACS-100h-7a has not landed."
+  - path: scripts/build_phases.py
+    relationship: related
+    status: exists
+    relevance: "The build deploy manifest. check_ac_limits runs from the DEPLOYED layout at scripts/commit_guardian/, so a return-value change verified only in templates/ leaves the running hook unchanged, and any new module it imports must be deployed or the hook raises ModuleNotFoundError at commit time (M2)."
+  - path: docs/known-issues/commit-guardian.md
+    relationship: describes
+    status: exists
+    relevance: "KI-CG-012 — the hooks' test seams disagree on variable name and separator (HOOK_TEST_FILES newline-split here versus HOOK_TEST_STAGED_FILES pathsep-split elsewhere), and the wrong one exits 0 having examined nothing. Any verification of this AC through that seam must first prove the hook actually saw the files."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "This is an ADDITIVE change to ONE existing return value, never a new callable and never a second traversal. ACS-100h-7a's delivers_to already fixes the violation-set shape; the examined count and the exclusion list are additional fields on that same return value. An implementation that adds a sibling function reporting coverage has forked the traversal this AC exists to avoid."
+  - "PREREQUISITE, NOT BACKGROUND: ACS-100h-7a is approved but work_status: todo, and the duplication is live — templates/scripts/commit_guardian/check_ac_limits.py and templates/scripts/commit_guardian/hooks/check_ac_limits.py are both present and divergent, re-verified 2026-08-25. 'Both callers receive the same examined count' is unimplementable against two copies. Build ACS-100h-7a first; depends_on encodes this."
+  - "The self-report must be part of the RETURN VALUE both callers receive, not a print or a warning. A figure emitted only to an operator stream cannot be inherited by ACS-1100d-1's propagation and cannot be asserted on by a caller."
+  - "The exclusion list must carry a GROUND per excluded child, drawn from the single published grounds list of ACS-1100b-1. The superseded-child exclusion of ACS-100c-6 is the one instance known today; a bare list of excluded ids with no grounds does not satisfy this AC."
+  - "Both enforcement points must be exercised. The commit-time path and the scaffold-time path are the two callers named in the criteria; a change verified through one of them leaves the other free to report different coverage, which is the exact condition the criterion forbids."
+  - "DEPLOYED-LAYOUT VERIFICATION: the hook runs from scripts/commit_guardian/, not from templates/. Acceptance must include invoking the DEPLOYED copy after build.py. A templates-only edit leaves the running gate unchanged, and any new import must be in the deploy manifest or the hook raises ModuleNotFoundError at commit time (M2)."
+  - "If verification uses the hooks' environment test seam, prove the hook actually received the files before trusting the exit code. check_ac_limits reads HOOK_TEST_FILES split on NEWLINES; a colon-separated list resolves to one nonexistent path, examines nothing and exits 0 (KI-CG-012). Silence from this hook is not a pass."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, YAML and git I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+test_spec:
+  - name: test_the_shared_callable_returns_an_examined_parent_count_with_its_violation_set
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Invoking the shared child-counting callable over a real on-disk AC tree returns, in one value, both the limit-violation set and the count of parent records it examined, matching a count the test performs itself."
+  - name: test_each_excluded_child_is_returned_with_a_ground
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A tree containing superseded children yields an exclusion list in which each excluded child is paired with a ground, and the ground for the superseded ones is the ACS-100c-6 superseded-status ground rather than a bare id list."
+  - name: test_examined_plus_excluded_reconciles_against_the_tree_the_test_counted
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "The examined count plus the declared exclusions equals the number of records the test independently walked from the tree root, so the self-report reconciles rather than merely being present."
+  - name: test_a_narrowed_invocation_reports_both_the_scoped_and_the_store_parent_count
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Invoking the callable over a staged subset of parents returns both the number of parents examined and the number of parents under the store root, so the scoped figure cannot read as a complete picture."
+  - name: test_both_callers_receive_the_same_examined_count_and_exclusion_list
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Driving the commit-time path and the scaffold-time path over the same on-disk tree yields identical examined counts and identical exclusion lists — the property that is unimplementable while two divergent copies of the counter exist."
+  - name: test_the_self_report_is_in_the_return_value_not_only_in_operator_output
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A caller that captures only the return value, with stdout and stderr discarded, still reads the examined count and the exclusion list."
+  - name: test_no_second_traversal_of_the_ac_tree_is_introduced
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "With the tree-walk entry point instrumented, a full invocation enters it exactly once — proving the coverage self-report was satisfied by extending the single callable rather than by the second traversal ACS-100h-7a forbids."
+  - name: test_the_deployed_hook_reports_the_same_self_report_after_build
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "After build.py deploys, the copy under scripts/commit_guardian/ invoked as the pre-commit runner invokes it emits the examined count and exclusion list — proving the change reached the running gate and did not stop at templates/."
+test_rationale: "The surface under test is a pre-commit hook whose characteristic failure is silence that reads as a pass, so no descriptor asserts on exit status. Three descriptors exist specifically to catch a passing no-op: the deployed-hook descriptor catches a templates-only edit that leaves the running gate unchanged (this hook has two source copies and a deployed third), the single-traversal descriptor catches the wrong implementation of the coverage rule — adding the traversal ACS-100h-7a forbids — and the both-callers descriptor catches the state that exists on disk today, where extending one of the two divergent copies would satisfy every other test. Verification through HOOK_TEST_FILES must be treated as suspect until the hook is shown to have received the files (KI-CG-012)."
+delivers_to:
+  - agent: python-coder
+    contract: "An extension of ACS-100h-7a's single shared child-counting return value: the existing limit-violation set, plus an integer count of parent records examined, plus a list of excluded children each carrying a ground from ACS-1100b-1's published grounds list, plus the count of parents under the store root when the invocation was narrowed. Consumed identically by the commit-time and scaffold-time callers; consumed by ACS-1100a-3 as the evidence that the exempt surface meets the coverage requirement without an independent total."
+expects_from:
+  - ac_id: ACS-100h-7a
+    contract: "Exactly one shared child-counting callable for the AC tree, replacing the two divergent copies of check_ac_limits.py, with a fixed violation-set return shape. This AC adds fields to that return value; there is nothing to extend until it exists."
+declared_files:
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 (blocked by KI-CG-015 until #1488) carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, eight test_spec entries, test_rationale, delivers_to, expects_from (ACS-100h-7a), check_ac_limits.py promoted to modifies and three doc_links added (second check_ac_limits.py copy, scripts/build_phases.py, KI-CG-012 register). Re-checked against main: both copies still present (line count corrected 675 -> 766), HOOK_TEST_FILES seam unchanged. IT-PO BLOCKER note marked resolved; declared_files added. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -77,3 +151,24 @@ notes: |
   the child-counting logic is still two copies of check_ac_limits.py (675 and 637
   lines). "Both callers receive the same examined count" is unimplementable against two
   divergent copies, so ACS-100h-7a has been promoted from doc_links into depends_on.
+
+  ==========================================================================
+  IT-PO BLOCKER (2026-08-25) — RESOLVED 2026-12-16, NO CRITERIA REWORD NEEDED.
+  ==========================================================================
+  The enrichment on this record was written on 2026-08-25 and held back because
+  check-ac-schema's declares_side_effect derivation was negation-blind: it read "no
+  second traversal of the AC tree is written to produce a total for it" as a claimed
+  side-effect and then refused every honest value (KI-CG-015). That derivation defect
+  was fixed in #1488. On 2026-12-16 check-ac-schema accepts this record with no
+  declares_side_effect authored, so the criteria stay as the BA wrote them and the record
+  is left at readiness draft for the normal approval step. The prerequisite is unchanged:
+  ACS-100h-7a is still todo and both copies of check_ac_limits.py are still present
+  (766 and 637 lines, re-checked 2026-12-16).
+
+  IT-PO NOTE — THE EDIT SURFACE AND THE THREE COPIES. Before this pass the only
+  non-AC doc_link was one of the two source copies of check_ac_limits.py, marked
+  `related`, so no edit surface was derivable. Both copies are now named, the primary one
+  is marked `modifies`, and the deploy manifest is linked — because the copy that
+  actually gates a commit is a third one, under scripts/commit_guardian/, produced by
+  build.py. A change proven only against templates/ changes nothing a committer will ever
+  hit.

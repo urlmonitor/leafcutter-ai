@@ -78,10 +78,116 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The worked example of a method record, and the reason the provenance clauses exist. Its shipped edge note declares scope, enforcing test and measurement date (2026-08-13) — everything this criterion asks for — and it is still the record whose figure has since been contradicted by a second count nobody could reconcile against it. Declared age is the gap it left; this AC closes it. Do NOT re-implement that surface here: it is owned by KM-ADM-100 and inherits this contract."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/ac_store/validate_ac_schema.py
+    relationship: modifies
+    status: exists
+    relevance: "Carries a live undeclared exclusion this AC forbids: _resolve_ac_yaml_paths drops index.yaml from every directory walk (`p.name != 'index.yaml'`) and no output states that it did. A filter applied and never declared is the laundering channel this criterion closes."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M3 — the change-scoped blind spot. The outside-the-requested-scope ground is what lets a diff-scoped caller be honest instead of broken, but only together with the dual-total clause; without it, the ground becomes M3 with a label on it."
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - "The method record must travel inside the SERIALISED answer, not only in a log line. scripts/ac_store/scan_ac_store.py's --json payload (emitted by _print_json) is the only form scripts/ac_store/ac_prioritizer.py ever sees; a method written to stderr is unreachable to every downstream consumer and cannot satisfy the travels-with-the-answer clause."
+  - "The published list of legitimate grounds must have exactly ONE source. ACS-1100e-1 writes the prose section; the code must read the list from a machine-readable key and the prose must cite that key rather than restating it. Two lists that agree today and are checked by nothing is the drift this contract exists to remove — and it is the same shape as KI-CG-010, where a schema and a hook governed one file and disagreed for months because one of them never ran."
+  - "EVERY exclusion the code applies must be surfaced with a ground, including the ones applied today in silence. The known live instance is scripts/ac_store/validate_ac_schema.py::_resolve_ac_yaml_paths, which drops index.yaml from every directory walk and states so nowhere in its output. An exclusion applied but not declared is indistinguishable from a blind spot."
+  - "The store total reported alongside a scope total must be MEASURED at answer time by the independent enumeration of ACS-1100a-2, never a constant. A hardcoded store total is the hand-typed figure the bug-symptom clause forbids, one indirection removed."
+  - "Measurement dates must be ISO-8601 (YYYY-MM-DD) so an age can be computed rather than read. A date embedded in a prose sentence satisfies the letter of the clause and defeats its purpose."
+  - "The provenance field must be present on every answer, with `computed` as a value and never as an absence. An absent field that means 'fresh' to one reader and 'unknown' to another is the ambiguity the criterion names explicitly."
+  - "Staleness is DECLARED here and must not gate anything. Do not add a maximum-age check, a threshold, or a warning that escalates — ACS-1100c's trigger set stays exactly the reconciliation arithmetic, and ACS-1100b-1's notes record why widening it was rejected."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, YAML and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must execute the real answer path and assert on the emitted figures. Asserting only an exit status cannot distinguish an honest scoped verdict from a silent one — both legitimately exit 0, which is the whole difficulty this AC addresses."
+test_spec:
+  - name: test_method_names_the_root_the_inclusion_rule_and_each_exclusion_with_a_ground
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing a real query over an on-disk store yields a method record naming the enumerated root, the in-scope rule, and every exclusion as a count paired with a stated ground."
+  - name: test_covered_plus_declared_exclusions_sums_to_the_total
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Over a fixture store of 180 records with 148 covered and exclusions of 24 and 8, the emitted figures satisfy 148 + 24 + 8 == 180, with the total independently counted by the test."
+  - name: test_an_exclusion_with_no_stated_ground_is_reported_as_an_unexplained_shortfall
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer whose excluded records carry no ground reports them as an unexplained shortfall, not as a legitimate exclusion, and the shortfall count is named."
+  - name: test_a_ground_absent_from_the_published_list_counts_as_no_ground
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Supplying the ground 'the query did not reach it' produces the same unexplained-shortfall report as supplying no ground at all."
+  - name: test_the_grounds_list_is_read_from_its_single_source
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Adding a ground to the machine-readable grounds key changes which grounds the executed answer accepts — proving the list is data with one source rather than a second copy compiled into the code."
+  - name: test_the_index_yaml_exclusion_is_declared_with_a_ground
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A directory walk over a directory containing index.yaml declares that removal as an exclusion with a stated ground, and the in-scope count plus declared exclusions equals the test's own unfiltered count of the directory."
+  - name: test_a_scoped_answer_reports_both_its_scope_total_and_the_store_total
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A run narrowed to 3 staged paths against a real store emits both figures — the scope total and a store total measured at answer time — with the out-of-scope records declared under the outside-the-requested-scope ground."
+  - name: test_a_scope_total_with_no_store_total_alongside_it_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer emitting only its scope figure is refused, so scope cannot be used to present a narrow denominator as a complete one."
+  - name: test_the_store_total_is_measured_at_answer_time_not_carried_as_a_constant
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Adding a record to the on-disk store between two runs changes the reported store total — proving the figure is measured rather than hardcoded."
+  - name: test_a_recorded_constant_declares_its_measurement_date_in_iso_form
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer carrying a recorded constant emits both the figure and an ISO-8601 measurement date from which the test computes an age."
+  - name: test_a_recorded_constant_with_no_measurement_date_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A recorded constant offered without a date is refused rather than returned with the provenance field silently absent."
+  - name: test_a_computed_figure_declares_itself_computed_rather_than_leaving_provenance_absent
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A figure recomputed at answer time emits provenance == computed, so an absent provenance field is never a valid answer in either reading."
+  - name: test_the_join_normalisation_is_named_in_the_method
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The method names the identifier normalisation actually applied, and a second measurement driven from the method alone reproduces the same figure."
+  - name: test_a_stale_recorded_constant_is_returned_with_its_age_and_does_not_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A correctly reconciled answer whose recorded constant is months old is returned with the age attached and raises no halt, confirming staleness is declared here and gates nothing."
+  - name: test_the_method_survives_into_the_serialised_payload
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Running the query as a subprocess and parsing stdout shows the full method record in the JSON payload — proving it travels with the answer rather than only to an operator log."
+test_rationale: "The distinguishing difficulty of this AC is that an honest scoped answer and a silently narrow one both exit 0, so exit status carries no information and every descriptor asserts on emitted figures instead. Four descriptors exist to catch a passing no-op: the grounds-list descriptor catches a second copy of the list compiled into the code (which would drift from the published one invisibly), the measured-store-total descriptor catches a hardcoded denominator, the index.yaml descriptor catches a filter that is applied but never declared, and the serialised-payload descriptor catches a method that exists in-process but never reaches the only consumer that reads the JSON. A descriptor asserting that the string 'exclusion' appears in scan_ac_store.py would stay green on all four."
+delivers_to:
+  - agent: python-coder
+    contract: "The method record, as a field of the ACS-1100a-1 envelope: the enumerated root, the in-scope inclusion rule, the applied identifier normalisation, the provenance (computed | recorded-constant with an ISO-8601 measurement date), and a list of exclusions each carrying a count and a ground drawn from the single published grounds list. ACS-1100c-1 consumes covered + declared-exclusion counts as its reconciliation arithmetic; ACS-1100c-2 consumes the same figures as its pass condition; ACS-1100d-1 carries the whole record across each consuming hop; ACS-1100b-4 constrains which grounds may appear in it."
+expects_from:
+  - ac_id: ACS-1100a-2
+    contract: "The independently derived population figure and the identifier normalisation rule applied when joining that population against the observed set. The method record names both; it does not derive either."
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
+  - path: scripts/ac_store/_scan_output.py
+    state: existing
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
 amended_by:
@@ -95,6 +201,10 @@ amended_by:
       explicit negative stating that staleness is declared here and never halts here, and
       a bug-symptom clause. Title extended to name measurement age. ACS-1100c's notes
       carry the matching negative. No existing clause was altered or removed.
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity L, nine it_requirements, fifteen test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100a-2) and two doc_links (validate_ac_schema.py as modifies, false-green-mechanisms.md M3). Re-checked against main: the undeclared index.yaml exclusion is still in _resolve_ac_yaml_paths and the --json payload (_print_json, now in _scan_output.py) still carries no method record. declared_files added from the named surfaces. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -168,3 +278,26 @@ notes: |
   reports 259 of 641 (2026-08-17). Three figures for one pile. Every one of them is
   defensible; none of them is reproducible from what is written next to it. Provenance
   plus inclusion rule plus normalisation is precisely the missing set.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — TWO CONSTRAINTS WORTH READING BEFORE BUILDING.
+  ==========================================================================
+  1. THE GROUNDS LIST NEEDS ONE SOURCE, AND THAT IS AN OPEN SEAM WITH ACS-1100e-1. This
+     criterion enforces "a ground not on the published list is no ground", ACS-1100b-4
+     adds an entry to the NEGATIVE side of that list, and ACS-1100e-1 writes the list in
+     prose in docs/reference/ac-schema.md. Prose is not readable by the code that has to
+     enforce it. The it_requirement therefore fixes the shape: the list lives in one
+     machine-readable key, the code reads it, and e-1's section cites that key instead of
+     restating it. Nothing in this tree currently CREATES that key — that is a real gap
+     and is recorded in the IT-PO hand-back rather than invented here as a new AC.
+     If it is not closed, the two lists will agree on the day they are written and
+     nothing will ever check them again: KI-CG-010's shape exactly.
+
+  2. THE UNDECLARED EXCLUSION ALREADY IN THE STORE'S OWN VALIDATOR. Naming a concrete
+     live instance matters more than restating the rule.
+     scripts/ac_store/validate_ac_schema.py::_resolve_ac_yaml_paths drops index.yaml from
+     every directory walk. The exclusion is defensible — index.yaml is a component
+     registry, not an acceptance criterion — and it is invisible: no output states that a
+     file was removed from the population. Under this criterion a defensible exclusion is
+     still an exclusion and must be declared with its ground. It is the cheapest possible
+     first instance of this contract, and it is in-component.
