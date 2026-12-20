@@ -172,6 +172,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from _workflow_engine_agent_mock_js import AGENT_MOCK_JS
 from _workflow_engine_workspace import *  # noqa: F403 -- re-export of the BO-4300 workspace helpers
 from _workflow_engine_workspace import _fill_workspace_answer, _handed_in_verify_default
 
@@ -237,81 +238,7 @@ SANDBOX_BACK_COMPAT_GLOBALS: tuple[str, ...] = ("console",)
 # the problem for a VALUE that was itself built in the driver realm before
 # being placed into that shell.
 _MOCK_GLOBAL_JS_SNIPPETS: dict[str, str] = {
-    "agent": r"""
-/**
- * Recording mock for agent(). Accepts both E2-style (prompt, opts) and
- * E1-style ({agentType, input}) signatures so structural tests still pass.
- *
- * Label-aware: when opts.label (or promptOrOpts.label for object-style calls)
- * matches a key in __labelResponses__, that custom object is returned instead
- * of the default stub. This allows tests to control planner/gate outcomes
- * without modifying the workflow script under test.
- */
-async function agent(promptOrOpts, opts) {
-  // ─── Instruction-less dispatch check (BP-1100f-4) ────────────────────────
-  // A dispatch is instruction-less when its first argument is not a non-empty
-  // (non-whitespace) string. This check fires unconditionally — before any
-  // label_responses lookup — so a return-value stub cannot suppress it.
-  var _isInstructionless = (
-    typeof promptOrOpts !== 'string' ||
-    promptOrOpts.trim() === ''
-  );
-  if (_isInstructionless) {
-    var _step = (
-      (opts && opts.label)
-        ? String(opts.label)
-        : (typeof promptOrOpts === 'object' && promptOrOpts !== null
-            ? JSON.stringify(promptOrOpts).slice(0, 80)
-            : String(promptOrOpts))
-    );
-    __contractViolations__.push({
-      type: 'instruction_less_dispatch',
-      step: _step,
-      received_type: typeof promptOrOpts,
-      detail: (
-        'agent() first argument must be a non-empty instruction string ' +
-        '(E2 API contract). An object, null, undefined, empty string, or ' +
-        'whitespace-only string carries no instruction. ' +
-        'Dispatch: agent(<' + typeof promptOrOpts + '>, ...). ' +
-        'To fix: pass a non-empty string as the first argument, e.g. ' +
-        'agent("Do the thing", { agentType: "..." }).'
-      ),
-    });
-  }
-  // ───────────────────────────────────────────────────────────────────────
-
-  var label =
-    (opts && opts.label) ||
-    (typeof promptOrOpts === 'object' && promptOrOpts && promptOrOpts.label) ||
-    null;
-
-  var response;
-  var _unscripted = false;
-  if (label !== null && Object.prototype.hasOwnProperty.call(__labelResponses__, label)) {
-    response = __labelResponses__[label];
-  } else {
-    // BO-4300c-3-ii: an unscripted dispatch is NEVER a success. It gets an
-    // error-shaped reply naming the label, and the call is flagged so the
-    // harness result can list it. Success only comes back for a label a test
-    // scripted.
-    _unscripted = true;
-    response = {
-      status: 'error',
-      exit_code: 1,
-      message: 'harness: unscripted dispatch (no scripted reply for label ' +
-        JSON.stringify(label) + ')',
-    };
-  }
-
-  __capturedCalls__.push({
-    prompt: promptOrOpts,
-    opts: opts || null,
-    reply: response === undefined ? null : response,
-    unscripted: _unscripted,
-  });
-  return response;
-}
-""",
+    "agent": AGENT_MOCK_JS,
     "parallel": r"""
 /**
  * parallel() — HARDENED E2 contract (ticket 08).

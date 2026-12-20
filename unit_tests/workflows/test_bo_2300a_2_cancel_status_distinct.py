@@ -55,6 +55,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import pause_reply  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -105,7 +106,9 @@ def test_ac2_midgate_cancel_status_is_distinct_from_ok():
         },
         # Fail-closed contract (ADR-024): resolveGate applies a resume_answer
         # only when read-pause-record confirms a durable record exists.
-        "read-pause-record": {"exists": True, "stale": False},
+        # ACD-1300e-3: peek and read both find the record of the gate being resumed (an unscripted peek is no longer waved through).
+        "peek-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "gate-ba"}}),
+        "read-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "gate-ba"}}),
     }
     args = {
         "run_id": "test-ac2-midgate-cancel",
@@ -199,7 +202,9 @@ def test_ac2_pt_gate_cancel_status_is_distinct_from_ok():
         },
         # Fail-closed contract (ADR-024): resolveGate applies a resume_answer
         # only when read-pause-record confirms a durable record exists.
-        "read-pause-record": {"exists": True, "stale": False},
+        # ACD-1300e-3: peek and read both find the record of the gate being resumed (an unscripted peek is no longer waved through).
+        "peek-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "pt-gate-mockdata"}}),
+        "read-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "pt-gate-mockdata"}}),
     }
     args = {
         "run_id": "test-ac2-pt-gate-cancel",

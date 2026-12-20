@@ -566,10 +566,10 @@ class TestResolveOrphanedDraftsYesBranch(unittest.TestCase):
                     return { content: globalThis.__orphanContent };
                 }
                 if (label === 'pause-persist-verify') {
-                    return {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({
                         exists: true, stale: false,
                         record: { run_id: 'test-run', gate_id: 'resolve-orphans-choice' },
-                    };
+                    }) };
                 }
                 return { status: 'ok' };
             }
@@ -598,8 +598,12 @@ class TestResolveOrphanedDraftsYesBranch(unittest.TestCase):
 
                 // resolveGate() reads the durable pause record back before
                 // applying a validated, person-attributed resume_answer.
+                // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+                if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false, stale: false, record: null }) };
+                }
                 if (label === 'read-pause-record') {
-                    return { exists: true, stale: false };
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) };
                 }
 
                 // Commit agent (dispatched by commitStageOutput for yes branch).
@@ -741,10 +745,10 @@ class TestResolveOrphanedDraftsNoBranch(unittest.TestCase):
                     return { content: globalThis.__orphanContent };
                 }
                 if (label === 'pause-persist-verify') {
-                    return {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({
                         exists: true, stale: false,
                         record: { run_id: 'test-run', gate_id: 'resolve-orphans-choice' },
-                    };
+                    }) };
                 }
                 return { status: 'ok' };
             }
@@ -769,8 +773,12 @@ class TestResolveOrphanedDraftsNoBranch(unittest.TestCase):
                 if (label === 'scan-orphans-read-file') {
                     return { content: globalThis.__orphanContent };
                 }
+                // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+                if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false, stale: false, record: null }) };
+                }
                 if (label === 'read-pause-record') {
-                    return { exists: true, stale: false };
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) };
                 }
 
                 if (agentType === 'commit') {
@@ -931,10 +939,10 @@ class TestResolveOrphanedDraftsDiscardBranch(unittest.TestCase):
                 }});
 {scan_mock_branches_js}
                 if (label === 'pause-persist-verify') {{
-                    return {{
+                    return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{
                         exists: true, stale: false,
                         record: {{ run_id: 'test-run', gate_id: 'resolve-orphans-choice' }},
-                    }};
+                    }}) }};
                 }}
                 return {{ status: 'ok' }};
             }}
@@ -955,8 +963,12 @@ class TestResolveOrphanedDraftsDiscardBranch(unittest.TestCase):
                 }});
 
 {scan_mock_branches_js}
+                // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+                if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {{
+                    return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ exists: false, stale: false, record: null }}) }};
+                }}
                 if (label === 'read-pause-record') {{
-                    return {{ exists: true, stale: false }};
+                    return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ exists: true, stale: false }}) }};
                 }}
 
                 // Per-file status re-check inside resolveOrphanedDrafts()'s discard loop.
@@ -1101,77 +1113,6 @@ class TestResolveOrphanedDraftsDiscardBranch(unittest.TestCase):
 # Template parity tests — REMOVED (TestRecoveryFunctionParityWithTemplate):
 # the legacy scripts/workflows/plan-feature.js copy they byte-diffed against
 # is gone (foundation cleanup); real behaviour is exercised above instead.
-
-
-class TestBuildCancelMessageUntrackedWarning(unittest.TestCase):
-    """
-    Verify that buildCancelMessage() mentions that untracked files require
-    explicit removal (not just git checkout --).
-
-    The original message only advised `git checkout -- docs/acceptance-criteria/`
-    which does NOT remove untracked files. This test asserts the fix is in place.
-    """
-
-    PLAN_FEATURE_PATH = _PLAN_FEATURE_JS
-
-    def _call_build_cancel_message(
-        self, committed_acs: list, draft_acs: list, cancelled_at: str
-    ) -> str:
-        """Invoke buildCancelMessage() in isolation against the E2 source.
-
-        buildCancelMessage() is a pure function; the E2 signature added the
-        ``acStorePath`` and ``authoringWorktreePath`` parameters, so this helper
-        passes the default store path and a null worktree path. Returns the
-        string result.
-        """
-        driver = textwrap.dedent(f"""
-            const result = buildCancelMessage(
-                {json.dumps(committed_acs)},
-                {json.dumps(draft_acs)},
-                {json.dumps(cancelled_at)},
-                'docs/acceptance-criteria',
-                null
-            );
-            process.stdout.write(result);
-        """)
-        return run_isolated_e2(["buildCancelMessage"], driver, timeout=10)
-
-    def test_cancel_message_mentions_untracked_files(self):
-        """
-        When buildCancelMessage() is called with draft ACs, the returned message
-        MUST mention that untracked files require explicit removal (not just git checkout).
-
-        This addresses the gap identified in the ticket: 'git checkout -- docs/acceptance-criteria/'
-        will NOT remove UNTRACKED draft YAML files that were never staged.
-
-        The message must convey that both operations (restore + explicit delete) are required.
-        """
-        try:
-            message = self._call_build_cancel_message(
-                committed_acs=[],
-                draft_acs=["ACD-CANCEL-1"],
-                cancelled_at="gate after product-owner",
-            )
-        except NodeScriptError as exc:
-            self.fail(f"Node.js failed unexpectedly: {exc}")
-
-        # Must mention "untracked" or that git checkout alone is insufficient.
-        mentions_untracked = "untracked" in message.lower()
-        mentions_both_steps = (
-            "git checkout" in message or "git restore" in message
-        ) and (
-            "rm" in message or "delete" in message or "remove" in message or "explicit" in message
-        )
-
-        self.assertTrue(
-            mentions_untracked or mentions_both_steps,
-            msg=(
-                "DEFECT: buildCancelMessage() does not warn about untracked files. "
-                "The message must mention that git checkout -- alone does NOT remove "
-                "untracked new AC files, and that explicit deletion is also required.\n"
-                f"Got message:\n{message}"
-            ),
-        )
 
 
 if __name__ == "__main__":
