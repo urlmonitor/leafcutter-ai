@@ -51,6 +51,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from unit_tests._standalone_package_sources import copy_runtime_sources
+
 import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -93,6 +95,7 @@ def _copy_synthetic_package(workspace: Path) -> Path:
             pkg_root / "docs" / "product-truth",
             ignore=ignore,
         )
+    copy_runtime_sources(_REPO_ROOT, pkg_root)
     return pkg_root
 
 

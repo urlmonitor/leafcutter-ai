@@ -4,6 +4,7 @@ The package and its inputs move together. Expected results remain outside the
 consumer. No test patches the shipped code or puts the checkout on PYTHONPATH.
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -201,6 +202,11 @@ def test_output_cannot_target_the_canonical_store(deployed, workspace):
 def test_installed_dependencies(deployed):
     # covers: DK-700e-1
     assert not [path for path in ASSETS if not (deployed / path).is_file()]
+    mappings = read(deployed.parent / ".build_manifest.json")["output_mappings"]
+    for launcher in ("bin/leafcutter", "bin/leafcutter.cmd"):
+        entry = mappings[f".leafcutter/{launcher}"]
+        assert entry["template"].endswith(f"templates/{launcher}")
+        assert entry["expected_output_hash"] == hashlib.sha256((deployed / launcher).read_bytes()).hexdigest()
 
 
 def test_can_move_the_installation_and_run_without_checkout(deployed, workspace):

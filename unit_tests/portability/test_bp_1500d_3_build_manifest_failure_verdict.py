@@ -179,6 +179,8 @@ import sys
 from pathlib import Path
 
 import pytest
+
+from unit_tests._standalone_package_sources import copy_runtime_sources
 import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -257,6 +259,7 @@ def _copy_package(dest_pkg_root: Path) -> Path:
     shutil.copytree(_CONFIG_DIR, dest_pkg_root / "config", ignore=shutil.ignore_patterns("__pycache__"))
     for rel in _extra_package_dirs():
         shutil.copytree(_REPO_ROOT / rel, dest_pkg_root / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    copy_runtime_sources(_REPO_ROOT, dest_pkg_root)
     return dest_pkg_root
 
 
