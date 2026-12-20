@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -45,7 +45,9 @@ amended_by:
     note: "Settled BA flag #3 (second half): now-passing-but-allowlisted is a HARD violation (fails the check), not a warning. Added it_requirements (hard-fail; outcome-based vs the time-based expiry of -i; named message). Confirmed python-coder / S."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/known_failing_tests.py
+  - config/known_failing_tests.yaml
 notes: |
   The second anti-rot direction: an exemption for a test that recovered must not
   linger. Distinct from -i (time-based expiry); this is outcome-based staleness.

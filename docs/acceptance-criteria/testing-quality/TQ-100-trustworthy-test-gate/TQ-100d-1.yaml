@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -53,7 +53,9 @@ covered_by:
   - TQ-100d-1-i
   - TQ-100d-1-ii
   - TQ-100d-1-iii
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/known_failing_tests.py
+  - config/known_failing_tests.yaml
 notes: |
   Mechanism (settled): build the known_failing_tests allowlist at
   config/known_failing_tests.yaml, read by a known_failing_tests module under
