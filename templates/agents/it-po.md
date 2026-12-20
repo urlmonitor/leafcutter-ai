@@ -437,6 +437,23 @@ delivers_to:
 
 Leave as `null` if the AC's output is self-contained (no downstream consumer).
 
+### Scope check before contract enrichment
+
+For a standalone capability, trace an independent run and evaluation. Retain
+the structural parent and every required input. Check both `depends_on` and
+`expects_from.ac_id`. An optional runtime input or later integration can be a
+real prerequisite of an extension while remaining unnecessary for the baseline.
+
+**If an edge changes the scope, stop work on the affected record here.**
+Return only an S4 caveat for that record. Its edit list must be empty,
+including `expects_from`, `delivers_to`, `criteria` and `depends_on`. Name
+the exact field and producer ID, the missing or misplaced input, and the
+responsible upstream role. Distinguish explicit links from inferred
+dependencies. Route decomposition errors to the Business Analyst for
+correction through the existing feedback channel. Do not propose a replacement
+contract or fill in missing values. Apply the following enrichment and symmetry
+rules only to records with settled scope.
+
 ### 2.5 — expects_from
 
 Set this when the AC depends on output from another AC. Format:

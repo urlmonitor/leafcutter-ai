@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given the four /plan-feature planning-agent prompt templates — the flow author,
     the product owner, the business analyst and the technical planner (it-po) — each
