@@ -11,14 +11,26 @@ ARCHITECTURE: Wraps kernel.contracts.base.new_id and kernel.contracts.work.Capab
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from kernel.contracts.base import canonical_json, new_id, sha256_hex
+from kernel.contracts.verbatim import VerbatimJson
 from kernel.contracts.work import CapabilityInvocation
 
 CAPABILITY_ID = "ba.decompose-l1"
 BA_INPUT = "standalone-ba-input@1"
 
 
-def build_invocation(ba_input: dict[str, object]) -> CapabilityInvocation:
+class BaInput(TypedDict):
+    """The four fields validated by standalone-ba-input.schema.json."""
+
+    parent: str
+    flow: str
+    nodes: list[str]
+    mock_data: str
+
+
+def build_invocation(ba_input: BaInput) -> CapabilityInvocation:
     """Build the one validated CapabilityInvocation for this run.
 
     Args:
@@ -29,15 +41,19 @@ def build_invocation(ba_input: dict[str, object]) -> CapabilityInvocation:
     Returns:
         CapabilityInvocation: attempt 1, no continuation, no child outcomes.
     """
+    payload: dict[str, VerbatimJson] = {
+        "parent": ba_input["parent"], "flow": ba_input["flow"],
+        "nodes": [*ba_input["nodes"]], "mock_data": ba_input["mock_data"],
+    }
     version = "1.0.0"
-    fingerprint = "sha256:" + sha256_hex(canonical_json(ba_input))
+    fingerprint = "sha256:" + sha256_hex(canonical_json(payload))
     return CapabilityInvocation(
         id=new_id("inv"),
         work_item_id=new_id("work"),
         capability_id=CAPABILITY_ID,
         capability_version=version,
         input_payload_schema=BA_INPUT,
-        input_payload=ba_input,
+        input_payload=payload,
         input_fingerprint=fingerprint,
         versions={"input_schema": BA_INPUT, "capability": version},
         attempt=1,

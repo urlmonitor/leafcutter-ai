@@ -49,7 +49,7 @@ def _check_links(records: dict[str, dict], parent: str, flow: FlowContext, catal
     for node_id, node in flow.nodes.items():
         ac_id = by_node[node_id]
         record = records[ac_id]
-        expected = parent if node.kind == "step" else by_node.get(node.from_node)
+        expected = parent if node.kind == "step" else by_node.get(node.from_node or "")
         children = {by_node[n] for n, child in flow.nodes.items() if child.from_node == node_id}
         level = "L2" if node.kind == "step" else "L3"
         if (record.get("level") != level or record.get("depends_on") != [expected]

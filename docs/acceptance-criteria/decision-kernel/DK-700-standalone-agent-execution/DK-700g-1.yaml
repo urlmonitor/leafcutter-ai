@@ -1,4 +1,4 @@
-id: DK-700a-5
+id: DK-700g-1
 title: "How-to: run one specialist standalone with supplied context"
 component: decision-kernel
 components:
@@ -18,7 +18,7 @@ criteria: |
   And it shows how an unknown assignment, a blocked prerequisite and an
   interrupted-then-retried run each surface.
 depends_on:
-  - DK-700a
+  - DK-700g
   - DK-700a-1
   - DK-700a-2
   - DK-700a-4
@@ -44,4 +44,4 @@ implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
-  Documentation AC for DK-700a documentation_triggers: how-to. Documents DK-700a-1/-2/-4.
+  Documentation AC for DK-700g documentation_triggers: how-to. Documents DK-700a-1/-2/-4.

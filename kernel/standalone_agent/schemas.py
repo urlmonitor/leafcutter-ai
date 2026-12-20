@@ -65,7 +65,7 @@ def load_schema(install_root: Path, name: str) -> dict[str, Any]:
     return schema
 
 
-def validate_against(install_root: Path, name: str, payload: dict[str, Any]) -> None:
+def validate_against(install_root: Path, name: str, payload: object) -> None:
     """Validate `payload` against the named installed schema, blocking admission on failure.
 
     Args:

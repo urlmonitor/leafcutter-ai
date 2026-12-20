@@ -1,4 +1,4 @@
-id: DK-700e-5
+id: DK-700g-3
 title: "How-to: install into an unrelated repo and run the offline smoke"
 component: decision-kernel
 components:
@@ -19,7 +19,7 @@ criteria: |
   offline case from outside the source tree with no credentials,
   And it shows how a missing packaged asset and a supported update each behave.
 depends_on:
-  - DK-700e
+  - DK-700g
   - DK-700e-1
   - DK-700e-2
 doc_links:
@@ -44,4 +44,4 @@ implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
-  Documentation AC for DK-700e documentation_triggers: how-to.
+  Documentation AC for DK-700g documentation_triggers: how-to.

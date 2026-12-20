@@ -24,7 +24,7 @@ from kernel.standalone_agent.errors import (
     fail_admission,
 )
 from kernel.standalone_agent.paths import resolve_in_workspace
-from kernel.standalone_agent.runner import run_assignment
+from kernel.standalone_agent.runner import proposal_files, run_assignment
 
 _EXIT_SUCCESS = 0
 _EXIT_ADMISSION = 2
@@ -118,7 +118,7 @@ def main(argv: list[str], *, install_root: Path) -> int:
         _print_receipt("failed", provider, [], str(exc))
         return _EXIT_OUTPUT
 
-    files = sorted((result.output_payload or {}).get("files", []))
+    files = sorted(proposal_files(result))
     sys.stderr.write(
         f"invocation {invocation.id}: resolved and wrote {len(files)} proposal(s) to "
         f"{output_dir}; provider '{provider}', no credentials or model calls\n"

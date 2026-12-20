@@ -47,9 +47,6 @@ doc_links:
       sessions, role permissions, safe idempotent retries, typed non-results).
 delivers_to: null
 expects_from: null
-documentation_triggers:
-  - how-to
-  - sequence-diagram
 origin_agent: product-owner
 created: 2026-12-20
 amended_by: []
@@ -59,8 +56,6 @@ covered_by:
   - DK-700a-2
   - DK-700a-3
   - DK-700a-4
-  - DK-700a-5
-  - DK-700a-6
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
@@ -84,5 +79,4 @@ notes: |
   an L3 offering "Notify me" at zero stock, both with valid links, a missing or
   invalid file blocks publication) belongs here as a worked scenario.
 
-  Docs: a how-to for running one specialist standalone, and a sequence diagram
-  for you -> wrapper -> executor -> host -> one validated result.
+  DK-700g owns the related guide and diagram. They are independent documentation work.

@@ -53,9 +53,6 @@ doc_links:
       Decision 8 (no new external reach; legacy workflows stay usable).
 delivers_to: null
 expects_from: null
-documentation_triggers:
-  - how-to
-  - component-diagram
 origin_agent: product-owner
 created: 2026-12-20
 amended_by: []
@@ -65,8 +62,6 @@ covered_by:
   - DK-700e-2
   - DK-700e-3
   - DK-700e-4
-  - DK-700e-5
-  - DK-700e-6
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
@@ -95,6 +90,4 @@ notes: |
   dependency set are themselves decisions to be made explicitly downstream, not
   assumed.
 
-  Docs: a how-to for installing into an unrelated repo and running the offline
-  smoke, and a component diagram for what ships and where it resolves paths from
-  (install-relative assets vs consumer inputs).
+  DK-700g owns the related guide and diagram. They are independent documentation work.

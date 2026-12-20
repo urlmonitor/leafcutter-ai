@@ -1,4 +1,4 @@
-id: DK-700e-6
+id: DK-700g-4
 title: "Component diagram: what ships and where paths resolve from"
 component: decision-kernel
 components:
@@ -19,7 +19,7 @@ criteria: |
   And it marks which paths resolve from the install and which from the consumer
   project.
 depends_on:
-  - DK-700e
+  - DK-700g
   - DK-700e-1
 doc_links:
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -43,4 +43,4 @@ implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
-  Documentation AC for DK-700e documentation_triggers: component-diagram.
+  Documentation AC for DK-700g documentation_triggers: component-diagram.

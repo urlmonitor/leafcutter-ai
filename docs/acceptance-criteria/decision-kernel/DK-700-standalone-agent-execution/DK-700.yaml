@@ -33,7 +33,7 @@ doc_links:
     relevance: >-
       The reviewed process draft this goal is derived from. Its journey steps
       (install, assign, prepare, invoke, retrieve, validate, evaluate) and their
-      branches expand into the sub-flows the six L1 children are derived from.
+      branches expand into the sub-flows the six runtime L1 children are derived from.
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
@@ -71,6 +71,7 @@ covered_by:
   - DK-700d
   - DK-700e
   - DK-700f
+  - DK-700g
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
@@ -98,7 +99,7 @@ notes: |
   packaging; checked DK-100..DK-104 and DK-200/300/400/500/600 (2026-12-20).
 
   L1 CHOICE AND WHAT I CHANGED FROM THE BRIEF.
-  - Six distinct L1s, one per independently testable outcome the BA asked for:
+  - Six runtime L1s, one per independently testable outcome the BA asked for:
     the standalone run (a), optional preparation (b), in-session additional
     context (c), the comparison/evaluation (d), clean install and update (e), and
     standalone/automated-flow equivalence (f).
@@ -124,6 +125,7 @@ notes: |
     standalone-agent-execution / evaluate                    -> DK-700d
     standalone-agent-execution / install + upgrade + legacy  -> DK-700e
     standalone-agent-execution / graphParity + directSuppliedInput -> DK-700f
+    Installation and standalone run guides and diagrams      -> DK-700g
   Planned evaluation cases: A and G -> a/f; B -> b; C and D -> c/d; D -> d; M -> e.
 
   DONE ONLY WITH EVIDENCE. This L0 and its L1s are composites and are not marked

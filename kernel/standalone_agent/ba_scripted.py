@@ -183,6 +183,9 @@ def build_proposals(
         proposals.append(Proposal(f"{ac_id}.yaml", record))
         for proposal in proposals:
             if proposal.data["id"] == step_ac_id:
-                proposal.data["covered_by"] = [*proposal.data["covered_by"], ac_id]
+                children = proposal.data["covered_by"]
+                if not isinstance(children, list):
+                    fail_admission(f"Invalid children for {step_ac_id}")
+                children.append(ac_id)
 
     return proposals
