@@ -1,0 +1,146 @@
+"""
+MODULE: kernel.standalone_agent.runner
+GOAL: Run exactly one installed specialist from a single explicitly supplied assignment:
+    admit it, invoke one specialist through the one versioned contract, and publish only the
+    files that validate — no scheduler, no LangGraph service, no context preparation or
+    retrieval, no live model adapter.
+BUSINESS CONTEXT: DK-700a-1 through DK-700a-4 and DK-700f-2. The caller identity, consumer
+    workspace and role selection come from the invocation (CLI or direct call), never as new
+    fields added to the supplied assignment.
+ARCHITECTURE: The one Python API this package exposes: run_assignment(). Every step raises a
+    typed StandaloneAgentError subclass (AdmissionError / ProviderUnavailableError /
+    OutputRejectedError) the CLI surface maps to its fixed exit codes; nothing is written to
+    output_dir, and no provider starts, until the step responsible for it is reached.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from time import monotonic
+
+import jsonschema
+
+from kernel.contracts.capability import CapabilityResult
+from kernel.contracts.work import CapabilityInvocation
+from kernel.standalone_agent import output, schemas
+from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
+from kernel.standalone_agent.flow_resolution import FlowContext, load_flow, resolve_nodes
+from kernel.standalone_agent.invocation import build_invocation
+from kernel.standalone_agent.mock_data import resolve_mock_data
+from kernel.standalone_agent.parent_lookup import load_parent_meta
+from kernel.standalone_agent.paths import resolve_output_target
+from kernel.standalone_agent.providers import run_provider
+from kernel.standalone_agent.read_budget import ReadLedger
+
+#: Roles this build actually ships a specialist for.
+SUPPORTED_ROLES = ("business-analyst",)
+
+#: The specialist payload fields forwarded from the outer assignment (never role/goal/limits).
+_BA_INPUT_FIELDS = ("parent", "flow", "nodes", "mock_data")
+
+
+def _admit_role(assignment: dict[str, object], install_root: Path) -> str:
+    """Confirm the requested role is both supported and installed; return it."""
+    role = assignment.get("role")
+    if role not in SUPPORTED_ROLES:
+        fail_admission(f"Unknown or unsupported role '{role}'. No provider started.")
+    schemas.require_role_definition(install_root, role)
+    return role
+
+
+def _build_ba_input(assignment: dict[str, object], install_root: Path) -> dict[str, object]:
+    """Project the outer assignment onto the specialist's own payload and validate it."""
+    ba_input = {key: assignment[key] for key in _BA_INPUT_FIELDS}
+    schemas.validate_against(install_root, "ba-input", ba_input)
+    return ba_input
+
+
+def _check_scenarios(flow_ctx: FlowContext) -> None:
+    """Require the scripted provider's source scenario for each step and branch."""
+    for node in flow_ctx.nodes.values():
+        if not node.scenario or not all(isinstance(node.scenario.get(key), str)
+                                        for key in ("given", "when", "then")):
+            fail_admission(f"Missing acceptance scenario for {node.node_id}")
+        if node.kind == "branch" and node.from_node not in flow_ctx.nodes:
+            fail_admission(f"Missing source step for {node.node_id}")
+
+
+def run_assignment(
+    assignment: dict[str, object], *, workspace: Path, install_root: Path,
+    output_dir: Path, provider: str = "scripted",
+) -> tuple[CapabilityInvocation, CapabilityResult]:
+    """Admit, run and publish exactly one specialist invocation.
+
+    Args:
+        assignment: The parsed outer assignment (role, goal, parent, flow, nodes, mock_data,
+            role_policy, limits) — caller identity, workspace and role selection come from the
+            invocation surface, never from new fields added here.
+        workspace: The consumer workspace root the run is confined to.
+        install_root: The deployed .leafcutter install root (schemas, agent definitions).
+        output_dir: The directory the run is permitted to write validated proposals into.
+        provider: The selected backend ('scripted' is the only one this build runs).
+
+    Returns:
+        tuple[CapabilityInvocation, CapabilityResult]: The one validated invocation and its
+            completed result. The validated proposals are already written under output_dir.
+
+    Raises:
+        AdmissionError: If the assignment, role or a required prerequisite is invalid.
+        ProviderUnavailableError: If the selected provider cannot run.
+        OutputRejectedError: If the output destination or a proposed file is invalid.
+    """
+    started = monotonic()
+    workspace = workspace.resolve()
+    install_root = install_root.resolve()
+    resolved_output = resolve_output_target(workspace, str(output_dir))
+
+    schemas.validate_against(install_root, "cli-assignment", assignment)
+    _admit_role(assignment, install_root)
+    if not assignment["goal"].strip():
+        fail_admission("A non-empty goal is required")
+    if "required_rule" in assignment:
+        fail_admission("Additional rule resolution is unavailable in supplied-input mode")
+    manifest_schema = schemas.load_schema(install_root, "ba-output")
+    receipt_schema = schemas.load_schema(install_root, "cli-result")
+    ac_schema = schemas.load_schema(install_root, "ac-store")
+
+    read_roots = list(assignment["role_policy"]["read_roots"])
+    ba_input = _build_ba_input(assignment, install_root)
+    ledger = ReadLedger(limit=int(assignment["limits"]["reads"]))
+
+    flow_doc = load_flow(workspace, ba_input["flow"], read_roots, ledger)
+    if flow_doc.get("mock_data_ref") != ba_input["mock_data"]:
+        fail_admission("The catalog reference does not match the selected flow")
+    try:
+        flow_ctx = resolve_nodes(flow_doc, ba_input["flow"], list(ba_input["nodes"]))
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        fail_admission(f"Invalid flow nodes: {exc}")
+    _check_scenarios(flow_ctx)
+    resolve_mock_data(workspace, ba_input["mock_data"], read_roots, ledger)
+    parent_meta = load_parent_meta(workspace, ba_input["parent"], read_roots, ledger)
+
+    if monotonic() - started >= assignment["limits"]["seconds"]:
+        fail_admission("Assignment time limit exceeded before invocation")
+    invocation = build_invocation(ba_input)
+    result, proposals = run_provider(
+        provider, invocation, list(ba_input["nodes"]), flow_ctx, parent_meta,
+        ba_input["mock_data"],
+    )
+
+    if monotonic() - started >= assignment["limits"]["seconds"]:
+        fail_output_rejected("Assignment time limit exceeded")
+    if result.invocation_id != invocation.id or result.status.value != "completed":
+        fail_output_rejected("Expected a completed result for this invocation")
+    try:
+        jsonschema.validate(result.output_payload, manifest_schema)
+        result_files = result.output_payload["files"]
+        jsonschema.validate({"status": "completed", "provider": provider,
+                             "files": result_files, "error": None}, receipt_schema)
+    except jsonschema.ValidationError as exc:
+        fail_output_rejected(f"Invalid output manifest or receipt: {exc.message}")
+    output.write_batch(
+        resolved_output, proposals, result_files, ac_schema,
+        parent=parent_meta.id, flow=flow_ctx, catalog=ba_input["mock_data"],
+    )
+
+    return invocation, result
