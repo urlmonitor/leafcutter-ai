@@ -1,0 +1,1166 @@
+{
+  "id": "leafcutter/standalone-agent-cli",
+  "component": "decision-kernel",
+  "name": "Run one installed Leafcutter specialist from the CLI",
+  "level": "journey",
+  "summary": "Run one installed specialist from the CLI with supplied context and receive validated files or a clear failure.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "standalone-runner",
+    "cli",
+    "packaging",
+    "eval",
+    "target-design"
+  ],
+  "entities": [
+    "SpecialistInvocation",
+    "SpecialistResult"
+  ],
+  "mock_data_ref": "leafcutter/standalone-agent-runner",
+  "steps": [
+    {
+      "id": "install-cli",
+      "label": "Install the CLI",
+      "description": "Installing Leafcutter in an unrelated project deploys the command-line runner, its role instructions, schemas and offline backend so one specialist can run later without the original source.",
+      "agent": "leafcutter-build",
+      "actor_kind": "deterministic",
+      "order": 1,
+      "io_contracts": {
+        "not_applicable": "Installing the command-line runner copies the entry point, role instructions, schemas and the offline scripted backend into the consumer with install-relative paths; it is a build-time file deployment with no serialized JSON handoff passed to the next step."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "accept-assignment",
+      "label": "Accept the assignment",
+      "description": "The command-line runner reads one assignment file, confirms it is valid, and separates the caller's role, goal, limits and allowed reading area from the specialist's own input.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "order": 2,
+      "writes": [
+        "SpecialistInvocation"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "cli_assignment",
+            "fields": [
+              {
+                "path": "/role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/flow",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/nodes",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/mock_data",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/role_policy",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/limits",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ba_input",
+            "fields": [
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/flow",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/nodes",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/mock_data",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "cli_assignment",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Complete outer assignment supplied by the coordinator; identical fields to the consumer fixture",
+            "value": {
+              "role": "business-analyst",
+              "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+              "parent": "UXP-920a",
+              "flow": "fern-and-fig/customer-buys-a-plant",
+              "nodes": [
+                "detail",
+                "notify"
+              ],
+              "mock_data": "fern-and-fig/catalog",
+              "role_policy": {
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ],
+                "write_mode": "proposal-only"
+              },
+              "limits": {
+                "reads": 25,
+                "tokens": 40000,
+                "seconds": 180
+              }
+            }
+          },
+          {
+            "contract": "ba_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Only the inner selection is passed as the specialist input; role, goal, limits and role_policy stay on the command surface",
+            "value": {
+              "parent": "UXP-920a",
+              "flow": "fern-and-fig/customer-buys-a-plant",
+              "nodes": [
+                "detail",
+                "notify"
+              ],
+              "mock_data": "fern-and-fig/catalog"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "cli_assignment/role: string (required)",
+        "cli_assignment/goal: string (required)",
+        "cli_assignment/parent: string (required)",
+        "cli_assignment/flow: string (required)",
+        "cli_assignment/nodes: array (required)",
+        "cli_assignment/mock_data: string (required)",
+        "cli_assignment/role_policy: object (required)",
+        "cli_assignment/limits: object (required)"
+      ],
+      "produces": [
+        "ba_input/parent: string (required)",
+        "ba_input/flow: string (required)",
+        "ba_input/nodes: array (required)",
+        "ba_input/mock_data: string (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "run-specialist",
+      "label": "Run one specialist",
+      "description": "The runner starts one isolated specialist through the offline backend and completes it from the supplied context alone, with no credentials and no live model call.",
+      "agent": "scripted-specialist",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The invocation the command builds for the offline scripted backend",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1"
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed from supplied context by the scripted stand-in; cost stays unavailable offline",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "native",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/usage: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "emit-result",
+      "label": "Write files and print the result",
+      "description": "The runner checks the proposed files, writes only the validated ones to the chosen output folder, prints one machine-readable result and sends diagnostics to a separate channel.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "order": 4,
+      "reads": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              }
+            ]
+          },
+          {
+            "contract": "ba_output",
+            "fields": [
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The completed result whose proposed files are checked before any write",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "status": "completed",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Success receipt printed to the user, projecting the kernel result; relative file names without a results/ prefix",
+            "value": {
+              "status": "completed",
+              "provider": "scripted",
+              "files": [
+                "UXP-920a-1.yaml",
+                "UXP-920a-1-i.yaml"
+              ],
+              "error": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "ba_output/files: array (required)",
+        "ba_output/files/*: string (each present item/value)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/files/*: string (each present item/value)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "liveProvider",
+      "from": "run-specialist",
+      "condition": "the command selects an authorized live host instead of the offline backend",
+      "label": "Live host provider",
+      "description": "The same command run against an authorized live host starts one specialist on that host under a separately authorized run, using the identical request shape.",
+      "agent": "standalone-cli",
+      "actor_kind": "llm",
+      "outcome_kind": "alternative",
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Identical invocation shape; the chosen host is a command-surface concern, not part of the invocation",
+            "value": {
+              "work_item_id": "work-00000000000000b2",
+              "capability_id": "ba.decompose-l1",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1"
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Success receipt from one authorized live host; one live host is sufficient and the receipt shape is unchanged",
+            "value": {
+              "status": "completed",
+              "provider": "claude",
+              "files": [
+                "UXP-920a-1.yaml",
+                "UXP-920a-1-i.yaml"
+              ],
+              "error": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "invalidInput",
+      "from": "accept-assignment",
+      "condition": "the assignment, role or a required prerequisite is invalid",
+      "label": "Invalid input, role or prerequisite",
+      "description": "When the assignment, role or a required prerequisite is invalid, the runner refuses before starting any backend, writes no output files and reports the reason.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "cli_assignment",
+            "fields": [
+              {
+                "path": "/role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "cli_assignment",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Business analyst selected but its role definition is missing from this installation",
+            "value": {
+              "role": "business-analyst",
+              "parent": "UXP-920a"
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Blocked receipt naming the reason, with no files written; the command exits 2",
+            "value": {
+              "status": "blocked",
+              "provider": "scripted",
+              "files": [],
+              "error": "Missing installed business-analyst role definition. No provider started."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "cli_assignment/role: string (required)",
+        "cli_assignment/parent: string (required)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "providerFailed",
+      "from": "run-specialist",
+      "condition": "the chosen provider is unavailable or fails mid-run",
+      "label": "Provider unavailable or failed",
+      "description": "When the chosen backend is unavailable or fails, the runner produces no output files and reports which provider could not complete.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A valid invocation whose live host cannot be reached",
+            "value": {
+              "work_item_id": "work-00000000000000c3",
+              "capability_id": "ba.decompose-l1",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Failed receipt naming the provider, with no files written; the command exits 3",
+            "value": {
+              "status": "failed",
+              "provider": "claude",
+              "files": [],
+              "error": "Provider 'claude' is unavailable: no authorized host session could be started."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "invalidOutput",
+      "from": "emit-result",
+      "condition": "a proposed file is invalid or a write targets a path outside the output folder",
+      "label": "Invalid output or forbidden write",
+      "description": "When a proposed file is invalid or a write falls outside the allowed output folder, the runner writes nothing, makes no change to the canonical store and reports the problem.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The manifest names a proposed file whose contents fail AC validation",
+            "value": {
+              "invocation_id": "inv-00000000000000d4",
+              "status": "completed",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml"
+                ]
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Failed receipt with nothing written and the canonical store unchanged; the command exits 4",
+            "value": {
+              "status": "failed",
+              "provider": "scripted",
+              "files": [],
+              "error": "UXP-920a-1.yaml is missing its parent link. No files written."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "install-cli",
+      "given": "an unrelated consumer project with an existing user file, a target path containing spaces, and no Leafcutter source checkout",
+      "when": "Leafcutter is installed and the command is run from a directory outside the package source with no credentials set",
+      "then": "the runner, role instructions, schemas and offline backend all resolve from install-relative paths and the offline case runs using only consumer inputs and deployed assets"
+    },
+    {
+      "for": "accept-assignment",
+      "given": "a fresh copy of the consumer directory whose assignment names role business-analyst with inner selection parent UXP-920a, flow fern-and-fig/customer-buys-a-plant, nodes detail and notify, and mock_data fern-and-fig/catalog",
+      "when": "the consumer runs 'leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results'",
+      "then": "the outer role, goal, limits and role_policy are consumed by the command surface while only parent, flow, nodes and mock_data become the specialist input, the allowed reading area comes from role_policy.read_roots, and an unknown or malformed assignment is refused before any backend starts"
+    },
+    {
+      "for": "run-specialist",
+      "given": "a validated assignment and the offline backend chosen by --provider scripted",
+      "when": "the runner invokes one isolated specialist",
+      "then": "the specialist completes from the supplied context alone with no credentials and no live model call, producing exactly the two proposed files for the detail and notify nodes"
+    },
+    {
+      "for": "emit-result",
+      "given": "a completed specialist result proposing UXP-920a-1.yaml and UXP-920a-1-i.yaml",
+      "when": "the runner checks the files and writes the output",
+      "then": "exactly those two files appear under ./results with no results/ prefix, no write is made to the canonical store, stdout carries one JSON result {\"status\": \"completed\", \"provider\": \"scripted\", \"files\": [\"UXP-920a-1.yaml\", \"UXP-920a-1-i.yaml\"], \"error\": null}, diagnostics go to stderr, and the exit code is 0"
+    },
+    {
+      "for": "liveProvider",
+      "given": "the same assignment and one authorized live host",
+      "when": "the consumer runs the command with --provider claude or --provider codex as a separately authorized run",
+      "then": "one specialist runs on that host through the identical request shape, one live host is sufficient, offline and live runs stay separate, and stdout reports the chosen provider with the same receipt shape"
+    },
+    {
+      "for": "invalidInput",
+      "given": "an assignment with an unknown role, a malformed field or a missing required prerequisite",
+      "when": "the command is run",
+      "then": "the runner refuses before starting any provider, writes no file under ./results, prints a diagnostic to stderr, emits {\"status\": \"blocked\", \"provider\": \"scripted\", \"files\": [], \"error\": \"<reason>\"} on stdout and exits 2"
+    },
+    {
+      "for": "providerFailed",
+      "given": "a valid assignment but a chosen provider that is unavailable or fails mid-run",
+      "when": "the command is run",
+      "then": "no file is written under ./results, stdout reports {\"status\": \"failed\", \"provider\": \"claude\", \"files\": [], \"error\": \"<provider reason>\"} and the exit code is 3"
+    },
+    {
+      "for": "invalidOutput",
+      "given": "a completed result whose proposed file is invalid or whose write target is outside ./results",
+      "when": "the runner checks the output",
+      "then": "nothing is written under ./results, the canonical store is unchanged, stdout reports {\"status\": \"failed\", \"provider\": \"scripted\", \"files\": [], \"error\": \"<reason>\"} and the exit code is 4"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (parallel plan-feature handback draft)",
+      "date": "2026-12-20",
+      "note": "First separately usable journey for ADR-083: run one installed specialist from the command line, no graph, scheduler, preparation, retrieval or upstream criteria generation. Kernel invocation and result transports are real; the command-line assignment and compact receipt are proposed designs. Illustrative consumer-only fixture with the Fern and Fig catalog; expected results stay outside the role read roots. The business-analyst will map the steps to requirements after source review."
+    }
+  ],
+  "contract_definitions": {
+    "cli_assignment": {
+      "schema": "docs/product-truth/schemas/standalone-cli-assignment.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed full outer assignment supplied by the coordinator, with the identical fields to eval/standalone-agent/consumer/assignment.json. A design awaiting implementation; the command surface consumes role, goal, limits and role_policy and forwards only the inner selection as the specialist input."
+    },
+    "cli_result": {
+      "schema": "docs/product-truth/schemas/standalone-cli-result.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed compact command-line receipt that projects the kernel capability result for the user; it is not a second kernel model. Required fields are status (completed|blocked|failed), provider (scripted|claude|codex), files (relative file names without a results/ prefix) and error (string or null), and no others."
+    },
+    "ba_input": {
+      "schema": "docs/product-truth/schemas/standalone-ba-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload; reused here for the inner selection the command forwards to the specialist."
+    },
+    "ba_output": {
+      "schema": "docs/product-truth/schemas/standalone-ba-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload; reused here for the proposed file batch the command checks before writing."
+    },
+    "capability_invocation": {
+      "model": "capability_invocation",
+      "authority": "runtime",
+      "note": "Validated single-capability invocation of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_result": {
+      "model": "capability_result",
+      "authority": "runtime",
+      "note": "Normalised five-state capability result of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    }
+  },
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 8,
+    "total": 8,
+    "asof": "2026-12-20"
+  }
+}

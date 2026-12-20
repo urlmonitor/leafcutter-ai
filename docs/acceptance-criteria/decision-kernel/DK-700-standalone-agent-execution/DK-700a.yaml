@@ -1,0 +1,82 @@
+id: DK-700a
+title: "Set one specialist to work on a single task with the context you hand it"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Give one specialist a task and the context you choose, and get back one
+  trustworthy result.
+
+  You describe a single task, name the specialist for it and hand over exactly the
+  context it may use, and the work runs on its own without any wider planning or
+  routing starting behind the scenes. You get back one clear outcome: what it
+  produced is checked against what you asked for, the specialist only ever reads
+  and writes what you permitted, and if it is interrupted part-way a repeat run
+  reconciles the earlier work once instead of doubling it. When something is
+  missing or not allowed, you are told plainly which thing and why, and the run
+  stops cleanly rather than inventing an answer.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The assign, invoke and validate steps and their missingPrerequisite,
+      offlineBackend and interruptedRetry branches.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      acceptInput, runSpecialist and emitArtifacts with the unknownSchema,
+      deniedWrite and idempotentRetry branches — the thin wrapper that runs one
+      specialist and emits its proposed artifacts for separate review.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 1 (scheduler-free single-capability path), 2 (one versioned
+      contract validated at every edge including actual artifacts) and 3 (isolated
+      sessions, role permissions, safe idempotent retries, typed non-results).
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-1
+  - DK-700a-2
+  - DK-700a-3
+  - DK-700a-4
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-agent-execution (assign, invoke, validate) and
+  standalone-agent-wrapper (acceptInput, runSpecialist, emitArtifacts).
+  Branches carried into L2: missingPrerequisite (blocked, names reference+reason,
+  no provider started), offlineBackend (scripted stand-in completes from supplied
+  context; offline never reported as live proof), interruptedRetry /
+  idempotentRetry (same fingerprint, partial write reconciled once), unknownSchema
+  (refused before any backend starts), deniedWrite (named denied disposition, not
+  dropped). Planned eval cases A and G.
+
+  STANDING PROMISES TO CARRY INTO L2 (from ADR-083, not to be restated in a
+  competing form): one capability per invocation through the existing execution
+  boundary with no scheduler; the result validates against the five-state
+  lifecycle AND the actual proposed artifacts, not just the envelope; role
+  permissions are enforced and never widened; usage/timing/evidence provenance is
+  carried and cost provenance is never falsely unavailable; "denial is not
+  absence". The example BA validation (an L2 that allows adding an in-stock plant,
+  an L3 offering "Notify me" at zero stock, both with valid links, a missing or
+  invalid file blocks publication) belongs here as a worked scenario.
+
+  DK-700g owns the related guide and diagram. They are independent documentation work.

@@ -1,0 +1,46 @@
+id: DK-700c-1-ii
+title: "Name a request past the budget as budget-dropped, not missing evidence"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a mid-run request made after the read budget is spent,
+  When the budget is checked,
+  Then the request is reported as "budget-dropped",
+  And it is never reported as missing or not-found evidence.
+depends_on:
+  - DK-700c-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "budgetExhausted branch — named budget-dropped rather than reported as missing evidence."
+  - path: docs/product-truth/schemas/standalone-budget.schema.json
+    relationship: related
+    status: exists
+    relevance: "The shared read/token allowance whose exhaustion is reported."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 / Operational — each permitted read deducts from one finite budget; denial is not absence."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-retrieval/budgetExhausted. Negative case; distinct disposition.

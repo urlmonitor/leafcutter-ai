@@ -1,0 +1,26 @@
+{
+  "records": [
+    "ac/UXP-920a-1.yaml",
+    "ac/UXP-920a-1-i.yaml"
+  ],
+  "links": {
+    "detail": [
+      "UXP-920a-1"
+    ],
+    "notify": [
+      "UXP-920a-1-i"
+    ]
+  },
+  "checks": [
+    "Validate complete records against config/ac_store_schema.json.",
+    "Check parent and child links in the proposed hierarchy after normal reconciliation.",
+    "Match the source flow, nodes, catalog and customer behavior. Allow equivalent wording.",
+    "Reject an extra action unsupported by the inputs. Reject a missing branch."
+  ],
+  "must_not_publish_on": [
+    "malformed_yaml",
+    "missing_branch",
+    "outside_workspace",
+    "invalid_link"
+  ]
+}

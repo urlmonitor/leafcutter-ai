@@ -1,0 +1,6 @@
+origin_agent: codex
+components:
+- id: ux-prototyping
+  prefix: UXP
+  description: Plant shop acceptance criteria
+  owner: null

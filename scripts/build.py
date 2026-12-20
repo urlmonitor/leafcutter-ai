@@ -65,6 +65,8 @@ from build_phases import (
     AGENT_SUPPORT_SCRIPT_FILES,
     build_template_standalone_scripts,
     build_product_truth,
+    build_standalone_agent_runtime,
+    run_phase_groups,
     check_command_reachability,
     AC_STORE_DEPLOY_MAP,
     set_local_change_baseline,
@@ -1382,6 +1384,7 @@ def _run_phases(
         ("Build orchestration scripts", build_build_orchestration_scripts),
         ("Agent support scripts", build_agent_support_scripts),
         ("Template standalone scripts", build_template_standalone_scripts),
+        ("Standalone agent runtime", build_standalone_agent_runtime),
     ]
 
     # Phases that write user-curated scaffolds at target_root (write-if-absent)
@@ -1401,23 +1404,8 @@ def _run_phases(
         ("Doc index", build_doc_index),
     ]
 
-    total = 0
-    for label, fn in artifact_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in internal_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in scaffold_phases:
-        _heading(label)
-        total += fn(target_root, config, dry_run, effective_force)
-        print()
-
-    return total
+    groups = ((output_root, artifact_phases), (output_root, internal_phases), (target_root, scaffold_phases))
+    return run_phase_groups(groups, config, dry_run, effective_force, _heading)
 
 
 # _PRE_CONSOLIDATION_PATHS moved to build_ownership.py (BP-1500g-1 / ADR-041);
@@ -1923,6 +1911,8 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-20 [DK-700e-1] Deploy the standalone agent alongside internal tools.
+#   All three phase groups share one ordered loop. (#TICKETLESS reason=fast-lane-dk-700e-2)
 # - 2026-08-26 [python-coder/BP-900g-8 review-fix]: Registered
 #   scripts/release/check_changelog_presence.py in both
 #   _get_source_deployable_scripts() and _get_source_paths_for_guard() (source

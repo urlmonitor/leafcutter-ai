@@ -1,0 +1,58 @@
+id: DK-700a-2-ii
+title: "Run on a live Claude Code or Codex host under the same contract, kept separate from offline"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the same versioned contract and a live Claude Code or Codex host,
+  When the runner targets the live host for the invocation,
+  Then the specialist completes under that one contract with the same input,
+  tool-request and artifact boundaries as the offline run,
+  And the live-provider run is recorded as a separate, explicitly labelled case
+  that is never substituted as proof for what the offline suite asserts.
+  And each provider is checked independently. If one CLI is missing or cannot
+  start, the run names that provider and reason. The other remains selectable.
+depends_on:
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "liveBackend branch — completes under one contract on a live host; live pass kept separate from the offline suite's claims."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-cli.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      liveProvider branch — the installed CLI's "--provider claude" or
+      "--provider codex" run on one authorized live host, the separately
+      selectable live proof for the direct CLI case (DK-700f-2); one live
+      host is sufficient and it stays separate from the offline suite.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — each live adapter launches one specialist via Claude Code or Codex CLI; hosting a skill alone does not satisfy this."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-wrapper/liveBackend, standalone-agent-cli/liveProvider.
+  Cross-ref DK-700f (surface parity), DK-700d (offline/live separation), and
+  DK-700f-2 (the direct CLI entry point whose separately authorized live run
+  this owns). Selecting DK-700e-2 is the offline acceptance target; this live
+  proof is separately selectable and never substituted for the offline suite.

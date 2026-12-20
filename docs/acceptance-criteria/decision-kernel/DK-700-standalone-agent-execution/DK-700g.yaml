@@ -1,0 +1,53 @@
+id: DK-700g
+title: "Understand how to install and run a specialist in your own project"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_pipeline
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a project with no Leafcutter source checkout or model credentials,
+  When a reader follows the installation and standalone execution guides,
+  Then they can run the offline example, identify its input and output files
+  and recognize a missing installed asset.
+  The diagrams show which components ship with Leafcutter, which inputs the
+  project supplies and how a single invocation returns its validated result.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Defines the standalone invocation and installation boundaries."
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: "Supplies the offline case the reader should be able to reproduce."
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - how-to
+  - component-diagram
+  - sequence-diagram
+origin_agent: codex
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700g-1
+  - DK-700g-2
+  - DK-700g-3
+  - DK-700g-4
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  The four guides and diagrams are separate from implementation. Their
+  individual prerequisites remain on the child records so that documenting
+  one path does not require the other path to be complete.

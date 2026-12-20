@@ -1,0 +1,43 @@
+id: DK-700f-1-i
+title: "Keep the direct path free of any dependency on a running scheduler or graph service"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the direct run path,
+  When a specialist is run directly with no graph node present,
+  Then it completes with no dependency on a running decision scheduler or
+  LangGraph service,
+  And it imports no LangGraph run state to produce its result.
+depends_on:
+  - DK-700f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "graphParity branch — the simple direct path has no dependency on a running scheduler."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 1 — scheduler-free path; MUST NOT import LangGraph run state."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/graphParity; ADR-083 Decision 1. Safe-retry promise (resume cannot reapply a write) is stated once on DK-700a-2-iv, not re-specified here.

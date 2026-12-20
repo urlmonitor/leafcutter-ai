@@ -1,0 +1,52 @@
+id: DK-700a-2-iv
+title: "Reconcile a partial prior write exactly once on a safe retry"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a run was interrupted part-way through writing its artifacts,
+  When it is retried with the same input fingerprint and a retry continuation
+  (resume_reason "retry") carrying the already-staged work,
+  Then the earlier partial write is reconciled exactly once and never applied a
+  second time,
+  And the completed result's artifact set is identical to a clean single-pass
+  run.
+  And only an explicitly retryable failed attempt can trigger an automatic retry.
+  A changed fingerprint cannot reuse the staged write.
+depends_on:
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "interruptedRetry branch — same fingerprint and retry continuation; partial write reconciled once."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "idempotentRetry branch — the earlier partial write is reconciled exactly once and never applied twice."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — retries are idempotent using attempt, input_fingerprint and Continuation."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/interruptedRetry, standalone-agent-wrapper/idempotentRetry. Case G.
+  Reused for the root interruptedRetry branch and the wrapper idempotentRetry branch (same behaviour).

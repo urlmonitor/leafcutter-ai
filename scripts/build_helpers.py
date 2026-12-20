@@ -692,23 +692,9 @@ def _compute_output_mappings(
                 inject_config(antigravity_tpl.read_text(encoding="utf-8"), config),
             )
 
-    # --- claude settings.json (BP-100k-5) ---
-    # Mirrors build_claude_settings(): a single raw (no config injection)
-    # byte-for-byte copy, shimmed via install_shims()'s single-FILE
-    # file_shims list (".claude/settings.json" -> "settings.json") rather
-    # than the directory-shim shim_map table used everywhere else above.
-    # Gated on the PRE-shim ``output_root/settings.json`` existing, for the
-    # identical shim-timing reason as the antigravity section immediately
-    # above — the ``.claude/settings.json`` file-shim is also created by
-    # install_shims(), which runs after the manifest is written.
-    settings_tpl = templates_dir / "settings.json"
-    settings_output_root_path = output_root / "settings.json"
-    if settings_tpl.is_file() and settings_output_root_path.exists():
-        _add(
-            settings_tpl,
-            target_root / ".claude" / "settings.json",
-            settings_tpl.read_bytes(),
-        )
+    from build_verbatim_outputs import record_verbatim_outputs
+
+    record_verbatim_outputs(templates_dir, output_root, target_root, _add)
 
     # --- config scaffolds landing under .claude/ (BP-100k-5) ---
     # build_config_scaffolds() is a write-if-absent "scaffold" phase, but

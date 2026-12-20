@@ -1,0 +1,46 @@
+id: DK-700g-4
+title: "Component diagram: what ships and where paths resolve from"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the installed consumer layout,
+  When the component diagram is produced,
+  Then it shows the shipped runner, specialist definitions, schemas and context
+  assets as install-relative components distinct from the consumer's own inputs,
+  And it marks which paths resolve from the install and which from the consumer
+  project.
+depends_on:
+  - DK-700g
+  - DK-700e-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 — install-relative assets vs consumer inputs shown on the diagram."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: related
+    status: exists
+    relevance: "The component the diagram extends."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700g documentation_triggers: component-diagram.

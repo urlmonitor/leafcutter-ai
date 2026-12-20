@@ -1,0 +1,12 @@
+{
+  "components": {
+    "ux_prototyping": {
+      "id": "ux_prototyping",
+      "name": "Plant shop",
+      "type": "utility",
+      "description": "Customer purchase flow",
+      "parents": [],
+      "status": "active"
+    }
+  }
+}

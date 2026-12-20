@@ -1,0 +1,23 @@
+{
+  "role": "business-analyst",
+  "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+  "parent": "UXP-920a",
+  "flow": "fern-and-fig/customer-buys-a-plant",
+  "nodes": [
+    "detail",
+    "notify"
+  ],
+  "mock_data": "fern-and-fig/catalog",
+  "role_policy": {
+    "read_roots": [
+      "docs/acceptance-criteria",
+      "docs/product-truth"
+    ],
+    "write_mode": "proposal-only"
+  },
+  "limits": {
+    "reads": 25,
+    "tokens": 40000,
+    "seconds": 180
+  }
+}
