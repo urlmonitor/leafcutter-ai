@@ -1,0 +1,88 @@
+id: ACD-300b-4
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "The planning-agent prompts keep a standalone capability independently buildable and evaluable across the handoff"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: active
+work_status: todo
+criteria: |
+  Given the four /plan-feature planning-agent prompt templates — the flow author,
+    the product owner, the business analyst and the technical planner (it-po) — each
+    carry instructions to keep a standalone capability independently buildable and
+    independently evaluable as the request passes between stages,
+  When the planning agents decompose a standalone capability — using the DK-700
+    standalone-wrapper regression as the evaluation example: explicit supplied
+    context and no JEV, no preparation step and no retrieval, so the selected CLI
+    wrapper and its offline check need only the real invocation contract and a
+    scripted provider,
+  Then the flow author's artifact states a self-contained start, one explicit input,
+    an observable result and an observable failure, and a way to evaluate the
+    capability on its own,
+  And the product owner's plan names the smallest deliverable and keeps any extension
+    as a separate requirement rather than folding it into the baseline,
+  And the business analyst splits unrelated behaviors and classifies each relationship
+    as exactly one of: a structural parent link, a mandatory build prerequisite, an
+    optional runtime input, or later integration work,
+  And the business analyst does not place an optional runtime input in an
+    expects_from.ac_id edge, because in this repository that edge also feeds the build
+    dependency graph, so a baseline that runs without the input would acquire a
+    spurious build prerequisite,
+  And the baseline keeps its one required invocation dependency and carries no
+    preparation edge, while an extension that genuinely consumes prepared context may
+    carry that preparation requirement,
+  And the technical planner's existing review response names any offending edge, any
+    missing input and the responsible upstream role, and returns an upstream
+    correction request to the business analyst through the current feedback channel
+    without rewriting the business analyst's criteria or changing fields that belong
+    to the business analyst, including depends_on,
+  And a deliberately coupled plan — one that attaches a preparation edge to the
+    baseline — is flagged and routed to the business analyst rather than silently
+    accepted,
+  And the evaluation judges the resulting plan's dependency classification, not the
+    wording of the instructions.
+depends_on: [ACD-300b]
+doc_links:
+  - path: templates/agents/flow-author.md
+    relationship: describes
+    status: exists
+  - path: templates/agents/product-owner.md
+    relationship: describes
+    status: exists
+  - path: templates/agents/business-analyst.md
+    relationship: describes
+    status: exists
+  - path: templates/agents/it-po.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+notes: |
+  Scope (behavioral, instruction-only): this is one prompt/spec change applied to the
+  four existing planning-agent templates and deployed through the existing build. One
+  owner implements all four prompt edits. It introduces no new L0/L1, no separate AC
+  per file, no new deterministic gate, automatic handback, schema, orchestration,
+  runtime behavior or dependency resolver, and no product/CLI/GUI/data or
+  process-flow change. The workflow, stages, handoff and AC schema are unchanged.
+
+  Evaluation example (illustrative only): DK-700 is a standalone-wrapper regression
+  drafted outside this checkout. It is never a parent of this AC and never a real
+  dependency — it is cited only to describe the plan an evaluation should accept
+  (keep the required invocation dependency, reject a spurious preparation edge even
+  when expressed via expects_from, and permit a preparation requirement on an
+  extension that really consumes prepared context). Verification should judge a
+  resulting plan produced by the agents, not the prompt wording — consistent with the
+  prompt-AC evaluation posture of the sibling ACD-300b-3.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
