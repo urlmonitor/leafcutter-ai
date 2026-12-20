@@ -1,0 +1,71 @@
+id: DK-700a-1
+title: "Accept one explicitly supplied assignment as a single validated request"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a caller supplies an assignment naming a goal, the specialist role
+  "business-analyst", the permitted reading area and the required source
+  references (an L0, L1, standing rules, a flow with detail and notify nodes
+  and the linked catalog), while the caller identity, the consumer workspace
+  and the role selection are provided by the CLI or runtime invocation rather
+  than as new fields added to the supplied assignment.json,
+  When the runner receives the assignment,
+  Then it is accepted as exactly one validated request carrying its input
+  payload schema, versions and input fingerprint,
+  And no scheduler, routing, split, interaction or planning step is started
+  implicitly by accepting it.
+depends_on:
+  - DK-700a
+doc_links:
+  - path: docs/product-truth/schemas/standalone-ba-input.schema.json
+    relationship: related
+    status: exists
+    relevance: "Design contract for the corresponding payload."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "assign step — write and accept one validated assignment."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "acceptInput step — validate against the declared input contract; start no scheduler implicitly."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 1 (scheduler-free single-capability path) and Decision 2 (one versioned contract validated at every edge)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-2
+    contract: "One validated CapabilityInvocation."
+  - agent: python-coder
+    ac_id: DK-700f-2
+    contract: "The curated assignment built straight into an invocation."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/assign, standalone-agent-wrapper/acceptInput. Case A.
+  Reused for the root journey's assign step and the wrapper's acceptInput step
+  (same behaviour). The refusal half is DK-700a-1-i.
+  Caller identity, consumer workspace and role selection come from the CLI or
+  runtime invocation (DK-700f-2's "agent run <role> ... --output" surface), not
+  as new fields added to the supplied assignment.json. A second installed role
+  under its own input/output schema is deferred — not required for this first
+  build — so no second-role admission is specified here.

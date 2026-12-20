@@ -1,0 +1,58 @@
+id: DK-700a-4
+title: "Validate the result and the actual proposed files before any publication"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a completed business-analyst result for the detail and notify nodes of
+  the plant-shop fixture flow,
+  When the runner checks the actual proposed YAML files and their links,
+  Then the L2 file allows adding an in-stock plant to the cart and the L3 file
+  offers "Notify me" in place of "Add to cart" at zero stock,
+  And every proposed file carries valid parent and flow links,
+  And the result envelope and the files it names agree on the produced set.
+depends_on:
+  - DK-700a
+  - DK-700a-3
+doc_links:
+  - path: docs/product-truth/schemas/standalone-ba-output.schema.json
+    relationship: related
+    status: exists
+    relevance: "Design contract for the corresponding payload."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "validate step — check the actual proposed YAML files, their links and the result."
+  - path: config/ac_store_schema.json
+    relationship: related
+    status: exists
+    relevance: "The AC store schema each proposed file is checked against."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 2 — validate the actual artifacts a capability produces, not only the result envelope."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-700a-3
+  contract: "The proposed acceptance-criteria files and the result envelope naming them."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-4-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/validate. Case A. The worked BA output check the
+  brief requires (in-stock add-to-cart L2, zero-stock Notify-me L3, valid links).

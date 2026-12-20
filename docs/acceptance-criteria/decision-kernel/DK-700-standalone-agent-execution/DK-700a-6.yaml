@@ -1,0 +1,45 @@
+id: DK-700a-6
+title: "Sequence diagram: caller to wrapper to executor to host to one validated result"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the standalone run path,
+  When the sequence diagram is produced,
+  Then it shows the ordered interaction caller -> wrapper -> executor -> host ->
+  one validated result,
+  And it marks the validation edge and the single-result return, with no
+  scheduler participant on the path.
+depends_on:
+  - DK-700a
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The run path the diagram depicts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 1 — scheduler-free single-capability path shown on the diagram."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700a documentation_triggers: sequence-diagram.

@@ -1,0 +1,91 @@
+id: DK-700d
+title: "See which way of supplying context actually produces better work"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Measure the specialist, preparation and in-run retrieval on the same frozen
+  task, each against an independent right answer.
+
+  On one fixed task against a frozen snapshot of a project, you can measure four
+  ways of working side by side: the specialist given curated context, context
+  prepared for it, a minimal start plus asking as it goes, and preparation plus
+  asking as it goes. You can also measure the specialist, preparation and in-run
+  retrieval each on their own. Every run is scored against a right answer worked
+  out independently and kept apart from what the specialist can see — never judged
+  by whether the runs happen to agree with each other — and the effort each run
+  cost is shown next to its quality. Routine checks run offline against a stand-in,
+  and any check that uses a live service is run and reported separately so an
+  offline pass is never mistaken for proof of a live one.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The evaluate step — the curated / prepared / minimal+retrieval /
+      prepared+retrieval comparison scored against independent expected evidence.
+  - path: docs/analysis/agent-execution-context-consumers.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The planned evaluation cases EVAL-A..EVAL-N, the four comparison arms and
+      their independent controls (execution success is not answerability; declared
+      links are not observed proof; one case does not generalize).
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 5 (offline and live kept apart) and Decision 6 (separately
+      measurable evaluation with independent controls, scored against a frozen
+      golden, never by inter-arm consensus).
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - how-to
+  - reference-doc
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700d-1
+  - DK-700d-2
+  - DK-700d-3
+  - DK-700d-4
+  - DK-700d-5
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-agent-execution/evaluate and the controlled BA
+  comparison in the prerequisites doc (runs A/B/C/D). Planned eval case D (the
+  four-arm compare) with A/B/C as the agent-alone, prep-alone and retrieval-alone
+  measurements that feed it.
+
+  STANDING PROMISES TO CARRY INTO L2: all arms receive the identical pinned goal
+  and the same frozen snapshot; each is scored against an independent golden
+  computed outside the capability under test; usage/cost is reported beside
+  quality; the offline stand-in is the default and any live run is a separate,
+  explicitly-labelled case; a planned case stays distinct from a runnable test and
+  from a recorded result; an empty or forbidden result cannot score as complete.
+  Second graph component testing_quality reflects that this outcome is also the
+  evaluation-trustworthiness surface (the AC-store namespace stays decision-kernel).
+
+  MISSING-INPUT NOTE FOR THE BA: the pinned sample has example children but no
+  UXP-210 parent file at the pinned revision; fixture-only parents (L0 UXP-920,
+  L1 UXP-920a) must be supplied in an isolated store before invoking the BA under
+  eval. UXP-920* are synthetic eval data only — never a parent of DK-700*.
+
+  Docs: a how-to for running the four-arm comparison on a pinned case, and a
+  reference doc for what each arm is scored on and how offline and live are kept
+  apart.

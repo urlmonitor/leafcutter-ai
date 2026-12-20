@@ -1,0 +1,154 @@
+id: DK-700
+title: "Put a single Leafcutter specialist to work in your own project, with the context you choose"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Run one expert on one task, anywhere, on exactly the information you allow —
+  and trust the result.
+
+  After you install Leafcutter into any project of your own, you can set a single
+  specialist to work on one task and hand it exactly the context you decide it
+  should see. You get back one clear outcome you can rely on: it is checked
+  against what was asked, it only ever reads what you permitted, and when it
+  cannot proceed it tells you plainly why rather than guessing or going quiet. You
+  can optionally have the task's background gathered and checked for you first,
+  and you can let the specialist ask for more approved information while it works.
+  Because every run is measured the same way, you can see which way of supplying
+  context actually produces better work. It runs on your own machine, offline, with
+  no deep setup and no account needed for a first check, keeps working after an
+  update, and leaves everything else in your project exactly as it was.
+depends_on: []
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The reviewed process draft this goal is derived from. Its journey steps
+      (install, assign, prepare, invoke, retrieve, validate, evaluate) and their
+      branches expand into the sub-flows the six L1 children are derived from.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The standing decision every child inherits: reuse the existing single
+      execution boundary without the scheduler, one versioned contract validated
+      at every edge, kernel-owned permission and budget stay authoritative, denial
+      is never represented as absence, offline and live proof are kept apart, and
+      the runner ships install-relative to any consumer and is provable offline.
+  - path: docs/analysis/agent-execution-context-consumers.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The ADR-064 consumer-discovery catalog and its planned evaluation cases
+      (EVAL-A..EVAL-N) that this tree's outcomes must serve.
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The build order, clean-consumer installation test and controlled comparison
+      the children's success and failure outcomes rest on.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a
+  - DK-700b
+  - DK-700c
+  - DK-700d
+  - DK-700e
+  - DK-700f
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-20, product-owner, for the /plan-feature standalone-agent
+  handoff). This is the strategic L0/L1 framing only; L2/L3 decomposition,
+  technical constraints, agent assignment and test design are downstream (BA and
+  IT PO). The tree lands in the decision-kernel namespace (prefix DK) under the
+  reviewed drafts in docs/product-truth/flows/leafcutter/ and ADR-083.
+
+  SCOPE. Planning only. A portable, separately-callable single-specialist runner
+  plus independently measurable context capabilities, reusing the kernel's
+  existing CapabilityInvocation / CapabilityExecutor / CapabilityResult boundary
+  WITHOUT the decision scheduler. Explicitly EXCLUDED from this tree (user
+  decision): coding the implementation, tickets, the Atlas UI, a full workflow
+  migration, and review panels. The plant-shop UXP-920* material is synthetic
+  evaluation data only and is never a parent for these records.
+
+  WHY THIS IS AN L0, NOT AN L1 UNDER DK-600. DK-600 is the "decide once, reuse"
+  decision lifecycle. This is a different customer outcome — running any one
+  specialist standalone with chosen context, portable to a consumer repo — so it
+  opens a new L0 rather than extending the decision-forming tree. No existing
+  decision-kernel L0/L1 covers standalone execution, context preparation as a
+  separate call, in-session retrieval, the four-arm comparison, or consumer
+  packaging; checked DK-100..DK-104 and DK-200/300/400/500/600 (2026-12-20).
+
+  L1 CHOICE AND WHAT I CHANGED FROM THE BRIEF.
+  - Six distinct L1s, one per independently testable outcome the BA asked for:
+    the standalone run (a), optional preparation (b), in-session additional
+    context (c), the comparison/evaluation (d), clean install and update (e), and
+    standalone/automated-flow equivalence (f).
+  - Preparation (b) and in-session retrieval (c) are kept as SEPARATE L1s rather
+    than folded into the run. ADR-083 §4/§6 require each to be measurable on its
+    own (prep-alone, retrieval-alone and the four arms are impossible otherwise),
+    and the handoff lists them as distinct flows with their own branches.
+  - Equivalence (f) is its own L1 rather than a clause on (a), because the brief
+    explicitly asks to "include standalone/node equivalence" and it carries its
+    own parity and offline/live-separation behavior (graphParity, directSuppliedInput).
+  - Packaging (e) is a first-class L1, not an afterthought: the recorded consumer
+    installation need is the spine of the whole request, and the clean-consumer
+    offline proof is the acceptance bar the discovery catalog converges on.
+  - "Denial is not absence", role-permission enforcement and the typed
+    outcome lifecycle are stated at this L0 and carried into each child rather
+    than made their own L1; they are cross-cutting promises, not a single stage.
+
+  FLOW-TO-L1 MAP (journey + sub-flows; branch maps are in each L1's notes)
+    standalone-agent-execution / assign + invoke + validate -> DK-700a
+    standalone-agent-wrapper                                 -> DK-700a
+    standalone-context-preparation                           -> DK-700b
+    standalone-context-retrieval                             -> DK-700c
+    standalone-agent-execution / evaluate                    -> DK-700d
+    standalone-agent-execution / install + upgrade + legacy  -> DK-700e
+    standalone-agent-execution / graphParity + directSuppliedInput -> DK-700f
+  Planned evaluation cases: A and G -> a/f; B -> b; C and D -> c/d; D -> d; M -> e.
+
+  DONE ONLY WITH EVIDENCE. This L0 and its L1s are composites and are not marked
+  done at authoring. A composite is done only when every direct child is done;
+  covered_by lists direct children only. Leaf ACs become done only with a
+  resolving implemented_by and a resolving covered_by test. That is BA/IT-PO and
+  coder work, not this record's.
+
+  ROADMAP. phase_1. Advances the current outcome — "Stable MVP that installs into
+  any project ... portable, self-onboarding, and reliable enough to use across
+  multiple repos." No vision or roadmap change was needed or made; this feature
+  is squarely within the stated phase_1 direction.
+
+  RISK SURFACE. contract_boundary (not internal like DK-600): unlike the in-repo
+  decision kernel, this capability is deliberately shipped across the package
+  boundary to consumer projects under one versioned contract.
+
+  PRIORITY. medium by authoring default; the user sets priority at approval.
+
+  IDENTIFIER. DK-700 — next free hundred in the decision-kernel namespace after
+  DK-600 (DK-100..DK-104, DK-200/300/400/500/600 exist; no DK-700 anywhere,
+  checked 2026-12-20).
+
+  MISSING INPUTS / GAPS reported to the BA: the sampled UXP-920* files are
+  synthetic eval data only; the pinned fixture (prerequisites doc) notes the
+  sample has no UXP-210 parent file at the pinned revision and that fixture-only
+  parents must be supplied in an isolated store before invoking the BA — a test
+  setup concern for the eval L1 (d), not a parent of these records.

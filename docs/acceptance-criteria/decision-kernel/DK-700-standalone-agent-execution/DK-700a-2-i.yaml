@@ -1,0 +1,45 @@
+id: DK-700a-2-i
+title: "Complete offline from supplied context without reporting it as live proof"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an offline check with network and credentials unset,
+  When the runner invokes the specialist through the scripted stand-in backend,
+  Then the specialist completes from the supplied context alone with no live
+  model call and no credentials,
+  And the result records its provider as the offline stand-in,
+  And the offline pass is never labelled or reported as live-provider proof.
+depends_on:
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "offlineBackend branch — scripted stand-in completes from supplied context; offline never reported as live proof."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — offline and live kept apart; ScriptedJev only fakes Jev assessments."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/offlineBackend. Cases A, M.
+  Observation: provider recorded as offline stand-in, cost provenance stays unavailable offline.

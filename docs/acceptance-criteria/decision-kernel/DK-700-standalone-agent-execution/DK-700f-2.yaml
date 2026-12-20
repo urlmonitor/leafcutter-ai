@@ -1,0 +1,88 @@
+id: DK-700f-2
+title: "Run one installed specialist directly from the CLI with curated context, no preparation and no in-session reads"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a clean consumer with the installed command, the business-analyst role,
+  the scripted provider, and the supplied consumer fixture at its root,
+  When the caller runs
+  "leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results",
+  Then one specialist runs with the supplied context, without credentials,
+  a model call, context preparation, additional reads or a graph service.
+  And the runner enforces role, goal, limits and policy at the invocation
+  boundary. Only parent, flow, nodes and mock_data form this fixture's BA payload.
+  And a successful run exits 0 and writes only the validated proposals
+  UXP-920a-1.yaml and UXP-920a-1-i.yaml under ./results. The store is unchanged.
+  And stdout contains exactly one JSON receipt with status, provider, files
+  and error. File names are relative to ./results. Diagnostics go to stderr.
+  And invalid input, role or prerequisites block before invocation (exit 2).
+  A provider failure exits 3. Invalid output or a forbidden write exits 4.
+  Each failure names its cause, reports an empty file list, and writes nothing.
+depends_on:
+  - DK-700f
+  - DK-700a-1
+  - DK-700a-2
+  - DK-700a-2-i
+  - DK-700a-3
+  - DK-700a-4
+  - DK-700e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-cli.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The direct CLI path and its failure cases. DK-700a-2-ii covers liveProvider.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "directSuppliedInput branch — curated context runs directly, no preparation, no in-session reads."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — neither optional context stage can block the curated-input baseline when deliberately disabled; Decision 5 — the installed command path calls the same library entry under one versioned contract."
+  - path: docs/product-truth/schemas/standalone-cli-assignment.schema.json
+    relationship: related
+    status: exists
+    relevance: Outer assignment for the installed BA example.
+  - path: docs/product-truth/schemas/standalone-cli-result.schema.json
+    relationship: related
+    status: exists
+    relevance: Portable receipt on stdout for successes and failures.
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: workflow-architect
+    ac_id: DK-700e-2
+    contract: "The installed CLI direct entry point the clean-install offline proof selects and exercises."
+expects_from:
+  ac_id: DK-700a-1
+  contract: "The curated assignment built straight into an invocation."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/directSuppliedInput, Case A,
+  standalone-agent-cli/install-cli, standalone-agent-cli/accept-assignment,
+  standalone-agent-cli/run-specialist, standalone-agent-cli/emit-result,
+  standalone-agent-cli/invalidInput, standalone-agent-cli/providerFailed,
+  standalone-agent-cli/invalidOutput.
+  Use eval/standalone-agent/consumer as the consumer fixture. Only the evaluator
+  sees the expected answers. Simulate a provider failure with the scripted
+  adapter. Compare the receipt with the files actually proposed.
+  The command projects the shared kernel result. DK-700e-2 checks the
+  relocated installation. DK-700a-2-ii owns standalone-agent-cli/liveProvider
+  with one authorized Claude or Codex host. DK-700f-1 owns graph parity.
+  Those proofs and optional context preparation are outside this baseline.

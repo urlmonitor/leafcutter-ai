@@ -1,0 +1,43 @@
+id: DK-700a-3-i
+title: "Refuse a write outside the permitted scope with a named denied disposition"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a proposed write whose target lies outside the permitted scope,
+  When the runner checks the write target,
+  Then the write is refused with a named denied disposition that carries the
+  rule it breached,
+  And the refusal is surfaced explicitly rather than dropped silently.
+depends_on:
+  - DK-700a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "deniedWrite branch — a write outside permitted scope is refused with a named denied disposition, not dropped silently."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — denial is not absence; role write scope is enforced and never widened."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-wrapper/deniedWrite. Negative case; denial-not-absence.

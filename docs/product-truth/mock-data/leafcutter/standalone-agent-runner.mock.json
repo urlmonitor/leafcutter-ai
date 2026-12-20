@@ -1,0 +1,1689 @@
+{
+  "id": "leafcutter/standalone-agent-runner",
+  "component": "decision-kernel",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 3,
+  "shape_version": 2,
+  "reusable": true,
+  "realization": "spec",
+  "tags": [
+    "standalone-runner",
+    "capability-invocation",
+    "context-preparation",
+    "retrieval",
+    "eval",
+    "packaging",
+    "adr-083",
+    "cli"
+  ],
+  "invariants": [
+    "SpecialistResult.invocation resolves to a SpecialistInvocation.id (one result per invocation).",
+    "SpecialistResult.status == 'blocked' iff SpecialistResult.blocked_prerequisite != null; a blocked result carries empty requests and continuation_state_id == null.",
+    "SpecialistResult.status == 'waiting' iff requests is non-empty AND continuation_state_id != null.",
+    "SpecialistResult.status == 'partial' requires at least one limitations entry and empty requests.",
+    "SpecialistResult.status == 'failed' requires error != null; only a failed result with retry_permitted == true allows an automatic retry.",
+    "SpecialistResult.status == 'completed' requires continuation_state_id == null and error == null.",
+    "SpecialistResult.usage.cost_provenance is never 'unavailable' when usage.cost is a known number (it is 'reported' or 'estimated').",
+    "A SpecialistInvocation with attempt > 1 carries a continuation whose resume_reason == 'retry', and its retry reconciles the prior partial write rather than re-applying it (idempotent).",
+    "A granted retrieval that had to wait for permission resumes the SAME session: the resuming invocation keeps the waiting invocation's session_id, carries a continuation whose continuation_state_id equals the WAITING result's continuation_state_id and whose resume_reason == 'interaction_answered', and its result is 'completed' with the granted RetrievalRequest's receipt (its result_reference ContextReference) incorporated as evidence — the pending request and its receipt are one linked trace, never two unrelated runs.",
+    "Every RunnerEvalCase.independent_golden_ref points at an actual repo-relative expected file under eval/standalone-agent/expected/ — never an invented eval/golden/ path; the six pinned cases map to baseline.json, prepare.json, retrieve.json, compare.json, retry.json and installation.json as declared in eval/standalone-agent/cases.json.",
+    "ContextPreparation.status == 'gathered' iff every ContextPreparation.mandatory_references id appears in resolved_references AND limitations is empty.",
+    "An enabled preparation with an unresolved mandatory reference reports partial or unavailable and names the gap. A disabled preparation performs no reads.",
+    "ContextPreparation.budget.reads_used <= budget.limit_reads and tokens_used <= limit_tokens.",
+    "ContextReference.content_hash != null iff its disposition is 'used' or 'resolved-fresh'.",
+    "ContextReference with disposition in {denied-by-scope, denied-by-permission, stale-rejected, budget-dropped, unresolved} is an explicit named disposition carrying its rule — denial is not absence, never an omitted entry.",
+    "ContextReference.disposition == 'stale-rejected' implies freshness.within == false.",
+    "RetrievalRequest.authorization == 'pending' iff RetrievalRequest.disposition == 'pending' (the owning invocation's result is WAITING).",
+    "RetrievalRequest.disposition == 'gathered' requires authorization == 'granted' and scope_checked, freshness_checked, budget_checked all true and result_reference != null.",
+    "RetrievalRequest.invocation resolves to a SpecialistInvocation.id.",
+    "RunnerEvalCase.scoring == 'against-golden' for every case — an arm is scored against its independent golden, never by inter-arm consensus.",
+    "RunnerEvalCase with provider != 'offline-scripted' is an explicitly labelled live case and must not be substituted as proof for what the offline suite asserts.",
+    "A RunnerEvalCase whose arms list all four of curated / prepared / minimal+retrieval / prepared+retrieval is a four-arm comparison and runs them on one pinned_input against one repo_snapshot.",
+    "A SpecialistInvocation with surface == 'cli' carries a non-null provider, cli_command, assignment_ref and output_target, and separates runner_control (role, goal, limits, role_policy) from agent_input_payload (parent, flow, nodes, mock_data) — the two objects never share a key, and the specialist receives only agent_input_payload.",
+    "A CLI SpecialistResult maps cli_exit_code to status exactly: exit 0 iff status == 'completed'; any non-zero exit (2, 3 or 4) iff a non-completed outcome. Every non-zero exit carries output_files == [] (nothing written on failure and never a canonical store write); only exit 0 lists the produced files under output_dir.",
+    "cli_exit_code semantics are fixed: 2 == invalid input/role/prerequisite (rejected at admission), 3 == provider unavailable or failed, 4 == invalid output or forbidden write (batch rejected atomically). Both stdout_result and output_files are consistent with the code.",
+    "For the CLI, the scripted provider uses zero model tokens and no credentials. Check its success against the independent baseline in reproducible_golden. Check negative examples against their expected status, exit code and empty output. A live provider requires separate authorization and cannot replace offline evidence.",
+    "A successful CLI business-analyst run (exit 0, provider scripted) writes exactly results/UXP-920a-1.yaml and results/UXP-920a-1-i.yaml under output_dir './results' and nothing else, matching eval/standalone-agent/expected/baseline.json."
+  ],
+  "entities": {
+    "SpecialistInvocation": {
+      "fields": {
+        "id": "string — stable invocation id",
+        "capability_id": "string — registered capability under test (ADR-055 admission)",
+        "capability_version": "string — semver of the pinned capability",
+        "role": "string — invoked specialist role whose permissions bound the run",
+        "surface": "enum: cli | cli-claude-code | cli-codex | langgraph-node | eval-harness | scripted-offline — the invocation surface, all under one contract. 'cli' is the provider-agnostic `leafcutter agent run` command surface (first standalone journey), where the model host is chosen by the separate `provider` field rather than being baked into the surface.",
+        "provider": "enum: scripted | claude | codex — the CLI `--provider` selection, kept deliberately separate from `surface`. 'scripted' is the offline deterministic evaluator (no credentials, no model calls); 'claude' and 'codex' are live hosts, each invoked only under its own separate explicit authorization (one live host is sufficient to exercise the journey).",
+        "cli_command": "string | null — the literal command line as run from the installed consumer root, or null for a non-CLI surface.",
+        "assignment_ref": "string | null — consumer-relative path to the validated outer assignment file passed as --input, or null when not a CLI run.",
+        "runner_control": "object | null — the keys lifted from the outer assignment that govern the RUN and are NOT forwarded into the specialist payload: { role, goal, limits, role_policy }.",
+        "agent_input_payload": "object | null — the specialist (BA) input payload, separated from runner_control and forwarded to the agent: { parent, flow, nodes, mock_data }.",
+        "allowed_context": "object | null — the explicit allowed context supplied to the run, derived from role_policy: { read_roots, write_mode }. Nothing outside read_roots is readable; there is no implicit ambient context.",
+        "output_target": "string | null — the --output directory (consumer-relative) the run is permitted to write into, or null.",
+        "install_preconditions": "array of string | null — the install-relative deployed assets the CLI surface requires to run at all (entrypoint, agent definition, schemas), or null for a non-CLI surface.",
+        "context_mode": "enum: curated | prepared | minimal+retrieval | prepared+retrieval",
+        "input_schema_id": "string — declared input schema the payload is validated against",
+        "input_fingerprint": "string — content hash of the validated input payload",
+        "attempt": "integer — 1-based attempt counter",
+        "continuation": "object | null — { resume_reason, continuation_state_id } when resuming, else null. resume_reason is 'retry' (a new attempt that reconciles an interrupted write) or 'interaction_answered' (same-session continuation of a WAITING result after an in-session retrieval was authorized)",
+        "session_id": "string — isolated session that cannot mutate shared run state",
+        "versions": "object — pinned {registry_snapshot, role_template, input_schema} echoed into the result",
+        "created_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "inv-ba-decompose-0001",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli-claude-code",
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-ba-0001",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T09:14:03Z"
+        },
+        {
+          "id": "inv-ba-retry-0002",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli-codex",
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:5a7b3c9d1e6f204a",
+          "attempt": 2,
+          "continuation": {
+            "resume_reason": "retry",
+            "continuation_state_id": "cont-ba-retry-0002"
+          },
+          "session_id": "sess-ba-retry-0002",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T09:41:55Z"
+        },
+        {
+          "id": "inv-ba-prep-blocked-0003",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "eval-harness",
+          "context_mode": "prepared",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:0d4e8f12a6b7c390",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-ba-0003",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T10:02:18Z"
+        },
+        {
+          "id": "inv-retrieval-wait-0004",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli-claude-code",
+          "context_mode": "minimal+retrieval",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:7f2a1b8c4d9e6035",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-ba-0004",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T10:27:41Z"
+        },
+        {
+          "id": "inv-coder-fail-0005",
+          "capability_id": "coder.apply-patch",
+          "capability_version": "2.1.0",
+          "role": "python-coder",
+          "surface": "scripted-offline",
+          "context_mode": "curated",
+          "input_schema_id": "coder.apply-patch.input@2",
+          "input_fingerprint": "sha256:3e6d2c7a9f1b4850",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-coder-0005",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "python-coder@11",
+            "input_schema": "coder.apply-patch.input@2"
+          },
+          "created_at": "2026-12-20T10:53:09Z"
+        },
+        {
+          "id": "inv-ba-partial-0006",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "langgraph-node",
+          "context_mode": "prepared+retrieval",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:b81c4f05d27e3a69",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-ba-0006",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T11:08:22Z"
+        },
+        {
+          "id": "inv-retrieval-resume-0007",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli-claude-code",
+          "context_mode": "minimal+retrieval",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:7f2a1b8c4d9e6035",
+          "attempt": 1,
+          "continuation": {
+            "resume_reason": "interaction_answered",
+            "continuation_state_id": "cont-ba-0004"
+          },
+          "session_id": "sess-ba-0004",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T10:28:07Z"
+        },
+        {
+          "id": "inv-ba-prepared-grant-0008",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli-claude-code",
+          "context_mode": "prepared+retrieval",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-ba-0008",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T12:00:00Z"
+        },
+        {
+          "id": "inv-cli-ba-scripted-0110",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "notify"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:06f5c9af01c2e1e0798dabfc419cb8673d3b4b414bb8a6528358b922aafef0c4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0110",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T13:02:11Z"
+        },
+        {
+          "id": "inv-cli-ba-claude-0111",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "claude",
+          "cli_command": "leafcutter agent run business-analyst --provider claude --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "notify"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:06f5c9af01c2e1e0798dabfc419cb8673d3b4b414bb8a6528358b922aafef0c4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0111",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T13:19:40Z"
+        },
+        {
+          "id": "inv-cli-ba-codex-0112",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "codex",
+          "cli_command": "leafcutter agent run business-analyst --provider codex --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "notify"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:06f5c9af01c2e1e0798dabfc419cb8673d3b4b414bb8a6528358b922aafef0c4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0112",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T13:31:05Z"
+        },
+        {
+          "id": "inv-cli-ba-invalid-input-0113",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "checkout"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:0ed3d595ef5e150e6367e970962394d49354ce11e7edeabcbb2c9144299ceb11",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0113",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T13:44:52Z"
+        },
+        {
+          "id": "inv-cli-provider-down-0114",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "claude",
+          "cli_command": "leafcutter agent run business-analyst --provider claude --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "notify"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:06f5c9af01c2e1e0798dabfc419cb8673d3b4b414bb8a6528358b922aafef0c4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0114",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T13:58:17Z"
+        },
+        {
+          "id": "inv-cli-forbidden-write-0115",
+          "capability_id": "ba.decompose-l1",
+          "capability_version": "1.4.0",
+          "role": "business-analyst",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "business-analyst",
+            "goal": "Derive L2 and L3 criteria for plant availability, with their parent links and source nodes.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "nodes": [
+              "detail",
+              "notify"
+            ],
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/business-analyst.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-ba-input.schema.json",
+            ".leafcutter/schemas/standalone-ba-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "ba.decompose-l1.input@3",
+          "input_fingerprint": "sha256:06f5c9af01c2e1e0798dabfc419cb8673d3b4b414bb8a6528358b922aafef0c4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0115",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "business-analyst@7",
+            "input_schema": "ba.decompose-l1.input@3"
+          },
+          "created_at": "2026-12-20T14:10:33Z"
+        }
+      ]
+    },
+    "SpecialistResult": {
+      "fields": {
+        "id": "string",
+        "invocation": "string — SpecialistInvocation.id this result answers",
+        "status": "enum: completed | waiting | partial | blocked | failed — the five-state lifecycle",
+        "output_schema_id": "string | null — schema of the produced payload, null when no artifact was produced",
+        "output_payload_ref": "string | null — pointer to the validated produced artifact",
+        "blocked_prerequisite": "string | null — the named unmet prerequisite; non-null only when status == blocked",
+        "requests": "array — pending authorization requests; non-empty only when status == waiting",
+        "continuation_state_id": "string | null — resumable state id; non-null iff status == waiting",
+        "limitations": "array of string — named gaps; at least one when status == partial",
+        "error": "object | null — { type, message, retryable }; non-null only when status == failed",
+        "usage": "object — { tokens_in, tokens_out, cost, cost_provenance, wall_ms }",
+        "evidence": "array of string — Evidence ids backing the output",
+        "findings": "array of string — Finding ids the report claims map to",
+        "retry_permitted": "boolean — whether an automatic retry is allowed (only meaningful for failed)",
+        "cli_exit_code": "integer | null — process exit code for a CLI run: 0 success, 2 invalid input/role/prerequisite, 3 provider unavailable or failed, 4 invalid output or forbidden write. null for a non-CLI surface.",
+        "stdout_result": "string | null — serialised JSON matching standalone-cli-result.schema.json. File names are relative to output_dir. The exit code is a process property. Diagnostics go to stderr.",
+        "stderr_diagnostics": "string | null — human-readable diagnostics emitted to stderr, kept out of the stdout JSON; null when none.",
+        "output_dir": "string | null — the consumer-relative directory the run was permitted to write into, or null.",
+        "output_files": "array of string — validated files actually written under output_dir; EMPTY on every non-zero exit (nothing is written on failure, and no canonical store artifact is ever written).",
+        "output_check": "string | null — how the produced output was checked before it was accepted (schema + parent/child link + output-directory containment), or null.",
+        "reproducible_golden": "string | null — repo-relative independent expected file a scripted run's pass/fail is reproducibly scored against, or null for a live or unscored run.",
+        "finished_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "res-0001",
+          "invocation": "inv-ba-decompose-0001",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "artifacts/ba-0001/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 8420,
+            "tokens_out": 2160,
+            "cost": 0.0731,
+            "cost_provenance": "reported",
+            "wall_ms": 14880
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-flow-branch",
+            "ev-mock-snake-plant"
+          ],
+          "findings": [
+            "find-branch-l3",
+            "find-happy-l2"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T09:14:18Z"
+        },
+        {
+          "id": "res-0002",
+          "invocation": "inv-ba-retry-0002",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "artifacts/ba-retry-0002/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 6110,
+            "tokens_out": 1340,
+            "cost": 0.0488,
+            "cost_provenance": "reported",
+            "wall_ms": 20310
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-flow-branch"
+          ],
+          "findings": [
+            "find-reconciled-write"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T09:42:31Z"
+        },
+        {
+          "id": "res-0003",
+          "invocation": "inv-ba-prep-blocked-0003",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "Required standing rule SHOP-100 denied by caller grant (cref-ancestry-ac).",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": null,
+            "cost_provenance": "unavailable",
+            "wall_ms": 28
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T10:02:24Z"
+        },
+        {
+          "id": "res-0004",
+          "invocation": "inv-retrieval-wait-0004",
+          "status": "waiting",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [
+            "ret-0004a"
+          ],
+          "continuation_state_id": "cont-ba-0004",
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 3380,
+            "tokens_out": 410,
+            "cost": 0.0192,
+            "cost_provenance": "reported",
+            "wall_ms": 7640
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T10:27:55Z"
+        },
+        {
+          "id": "res-0005",
+          "invocation": "inv-coder-fail-0005",
+          "status": "failed",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": {
+            "type": "UnhandledCapabilityError",
+            "message": "KeyError 'files_touched' while assembling the patch plan",
+            "retryable": true
+          },
+          "usage": {
+            "tokens_in": 5020,
+            "tokens_out": 220,
+            "cost": 0.0271,
+            "cost_provenance": "reported",
+            "wall_ms": 9130
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": true,
+          "finished_at": "2026-12-20T10:53:21Z"
+        },
+        {
+          "id": "res-0006",
+          "invocation": "inv-ba-partial-0006",
+          "status": "partial",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "artifacts/ba-0006/UXP-920a-1.yaml",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [
+            "Read budget exhausted after the in-stock case. The notify branch is still pending."
+          ],
+          "error": null,
+          "usage": {
+            "tokens_in": 9900,
+            "tokens_out": 2740,
+            "cost": 0.0914,
+            "cost_provenance": "estimated",
+            "wall_ms": 23470
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [
+            "find-happy-l2"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T11:09:05Z"
+        },
+        {
+          "id": "res-0007",
+          "invocation": "inv-retrieval-resume-0007",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "artifacts/ba-0004/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 4120,
+            "tokens_out": 1680,
+            "cost": 0.0369,
+            "cost_provenance": "reported",
+            "wall_ms": 11240
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-pattern-notify-restock",
+            "cref-pattern-read"
+          ],
+          "findings": [
+            "find-happy-l2",
+            "find-notify-branch-l3"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T10:28:52Z"
+        },
+        {
+          "id": "res-0008",
+          "invocation": "inv-ba-prepared-grant-0008",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "artifacts/ba-0008/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 4120,
+            "tokens_out": 1680,
+            "cost": 0.0369,
+            "cost_provenance": "reported",
+            "wall_ms": 11240
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-pattern-notify-restock",
+            "cref-pattern-read"
+          ],
+          "findings": [
+            "find-happy-l2",
+            "find-notify-branch-l3"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-20T12:00:19Z"
+        },
+        {
+          "id": "res-cli-0110",
+          "invocation": "inv-cli-ba-scripted-0110",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 640
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-flow-branch",
+            "ev-mock-snake-plant"
+          ],
+          "findings": [
+            "find-happy-l2",
+            "find-notify-branch-l3"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"UXP-920a-1.yaml\",\"UXP-920a-1-i.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "resolved 5 explicit references within read_roots; scripted provider, no credentials or model calls; wrote 2 proposals to ./results",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920a-1.yaml",
+            "results/UXP-920a-1-i.yaml"
+          ],
+          "output_check": "Each file validated against config/ac_store_schema.json, parent/child links (UXP-920a-1 -> detail, UXP-920a-1-i -> notify) resolved, and both paths confirmed inside ./results (no write outside output_dir, no canonical store write).",
+          "reproducible_golden": "eval/standalone-agent/expected/baseline.json",
+          "finished_at": "2026-12-20T13:02:12Z"
+        },
+        {
+          "id": "res-cli-0111",
+          "invocation": "inv-cli-ba-claude-0111",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 8210,
+            "tokens_out": 2040,
+            "cost": 0.0689,
+            "cost_provenance": "reported",
+            "wall_ms": 15120
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-flow-branch",
+            "ev-mock-snake-plant"
+          ],
+          "findings": [
+            "find-happy-l2",
+            "find-notify-branch-l3"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"claude\",\"files\":[\"UXP-920a-1.yaml\",\"UXP-920a-1-i.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "live claude host (separately authorized); same versioned contract as the scripted run; wrote 2 proposals to ./results",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920a-1.yaml",
+            "results/UXP-920a-1-i.yaml"
+          ],
+          "output_check": "Each file validated against config/ac_store_schema.json, parent/child links resolved, both paths confirmed inside ./results. Live run: scored by review, never substituted for the offline golden.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T13:19:55Z"
+        },
+        {
+          "id": "res-cli-0112",
+          "invocation": "inv-cli-ba-codex-0112",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 7980,
+            "tokens_out": 1960,
+            "cost": 0.0527,
+            "cost_provenance": "reported",
+            "wall_ms": 16480
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-flow-branch",
+            "ev-mock-snake-plant"
+          ],
+          "findings": [
+            "find-happy-l2",
+            "find-notify-branch-l3"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"codex\",\"files\":[\"UXP-920a-1.yaml\",\"UXP-920a-1-i.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "live codex host (separately authorized); same versioned contract, provider chosen on the CLI only; wrote 2 proposals to ./results",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920a-1.yaml",
+            "results/UXP-920a-1-i.yaml"
+          ],
+          "output_check": "Each file validated against config/ac_store_schema.json, parent/child links resolved, both paths confirmed inside ./results. Live run: scored by review, never substituted for the offline golden.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T13:31:22Z"
+        },
+        {
+          "id": "res-cli-0113",
+          "invocation": "inv-cli-ba-invalid-input-0113",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "Unknown node 'checkout' in the selected flow. Supply only existing node IDs.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 34
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 2,
+          "stdout_result": "{\"status\":\"blocked\",\"provider\":\"scripted\",\"files\":[],\"error\":\"Unknown node 'checkout' in the selected flow. Supply only existing node IDs.\"}",
+          "stderr_diagnostics": "assignment rejected at admission before any provider was contacted; no model call, no files written",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Rejected at input admission; specialist never ran, so there was no output to check.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T13:44:52Z"
+        },
+        {
+          "id": "res-cli-0114",
+          "invocation": "inv-cli-provider-down-0114",
+          "status": "failed",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": {
+            "type": "ProviderUnavailable",
+            "message": "live claude provider could not be reached (no authorized session); the run was not started",
+            "retryable": true
+          },
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": null,
+            "cost_provenance": "unavailable",
+            "wall_ms": 210
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": true,
+          "cli_exit_code": 3,
+          "stdout_result": "{\"status\":\"failed\",\"provider\":\"claude\",\"files\":[],\"error\":\"live claude provider could not be reached (no authorized session); the run was not started\"}",
+          "stderr_diagnostics": "provider 'claude' unavailable; input validated fine; no files written; retry is permitted once a host is authorized",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "No output produced; the provider never ran.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T13:58:17Z"
+        },
+        {
+          "id": "res-cli-0115",
+          "invocation": "inv-cli-forbidden-write-0115",
+          "status": "failed",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": {
+            "type": "OutputRejected",
+            "message": "a proposed file resolved outside output_dir (../docs/acceptance-criteria/UXP-920a-1.yaml); proposal-only write-mode forbids any write outside ./results, so the whole batch was rejected and nothing was written",
+            "retryable": false
+          },
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 720
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 4,
+          "stdout_result": "{\"status\":\"failed\",\"provider\":\"scripted\",\"files\":[],\"error\":\"a proposed file resolved outside output_dir (../docs/acceptance-criteria/UXP-920a-1.yaml); proposal-only write-mode forbids any write outside ./results, so the whole batch was rejected and nothing was written\"}",
+          "stderr_diagnostics": "output containment check failed; batch rejected atomically; ./results left untouched and no canonical store write attempted",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Containment check failed: a proposed path escaped output_dir. The batch is rejected atomically, so no partial files remain under ./results.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:10:34Z"
+        }
+      ]
+    },
+    "ContextPreparation": {
+      "fields": {
+        "id": "string",
+        "goal": "string — the goal the mandatory-reference set is resolved for",
+        "workspace_root": "string — install-relative workspace/repository root",
+        "status": "enum: gathered | partial | unavailable | disabled | no_evidence",
+        "mandatory_references": "array of string — ContextReference ids that MUST resolve for 'gathered'",
+        "resolved_references": "array of string — ContextReference ids actually resolved",
+        "jev_ranking_enabled": "boolean — whether permitted evidence was optionally ranked with JEV",
+        "budget": "object — { limit_reads, reads_used, limit_tokens, tokens_used }",
+        "limitations": "array of string — one naming entry per unresolved mandatory reference / disabled source",
+        "for_invocation": "string | null — the invocation this prepared for, or null when called prep-alone",
+        "prepared_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "prep-0001",
+          "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "gathered",
+          "mandatory_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "resolved_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "jev_ranking_enabled": true,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 5,
+            "limit_tokens": 40000,
+            "tokens_used": 9120
+          },
+          "limitations": [],
+          "for_invocation": null,
+          "prepared_at": "2026-12-20T09:12:40Z"
+        },
+        {
+          "id": "prep-0002",
+          "goal": "Prepare context for decomposing L1 that cites an ancestry standing AC outside the caller grant.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "partial",
+          "mandatory_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml",
+            "cref-ancestry-ac"
+          ],
+          "resolved_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "jev_ranking_enabled": true,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 5,
+            "limit_tokens": 40000,
+            "tokens_used": 11860
+          },
+          "limitations": [
+            "Required standing rule SHOP-100 denied by caller grant (cref-ancestry-ac)."
+          ],
+          "for_invocation": "inv-ba-prep-blocked-0003",
+          "prepared_at": "2026-12-20T10:01:50Z"
+        },
+        {
+          "id": "prep-0003",
+          "goal": "Run the explicit-input baseline with preparation disabled.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "disabled",
+          "mandatory_references": [
+            "cref-l1-ac",
+            "cref-flow-buy-plant"
+          ],
+          "resolved_references": [],
+          "jev_ranking_enabled": false,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 0,
+            "limit_tokens": 40000,
+            "tokens_used": 0
+          },
+          "limitations": [
+            "Context preparation disabled by configuration. Explicit inputs are still required at admission."
+          ],
+          "for_invocation": null,
+          "prepared_at": "2026-12-20T10:18:33Z"
+        },
+        {
+          "id": "prep-0004",
+          "goal": "Prepare context when the AC-store index backend cannot answer.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "unavailable",
+          "mandatory_references": [
+            "cref-l1-ac",
+            "cref-index-yaml"
+          ],
+          "resolved_references": [
+            "cref-l1-ac"
+          ],
+          "jev_ranking_enabled": true,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 3,
+            "limit_tokens": 40000,
+            "tokens_used": 4400
+          },
+          "limitations": [
+            "Mandatory reference 'cref-index-yaml' is 'unavailable' — the enabled index backend timed out and could not serve the request (distinct from 'disabled' and from 'no_evidence')."
+          ],
+          "for_invocation": null,
+          "prepared_at": "2026-12-20T10:44:12Z"
+        },
+        {
+          "id": "prep-0005",
+          "goal": "Fresh preparation for the prepared+retrieval arm of the availability decomposition, resolved immediately before the specialist invocation it feeds.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "gathered",
+          "mandatory_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "resolved_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "jev_ranking_enabled": true,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 5,
+            "limit_tokens": 40000,
+            "tokens_used": 9480
+          },
+          "limitations": [],
+          "for_invocation": "inv-ba-partial-0006",
+          "prepared_at": "2026-12-20T11:07:02Z"
+        },
+        {
+          "id": "prep-0008",
+          "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+          "workspace_root": ".leafcutter-consumer/",
+          "status": "gathered",
+          "mandatory_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "resolved_references": [
+            "cref-l0-ac",
+            "cref-l1-ac",
+            "cref-flow-buy-plant",
+            "cref-mock-catalog",
+            "cref-index-yaml"
+          ],
+          "jev_ranking_enabled": true,
+          "budget": {
+            "limit_reads": 25,
+            "reads_used": 5,
+            "limit_tokens": 40000,
+            "tokens_used": 9120
+          },
+          "limitations": [],
+          "for_invocation": "inv-ba-prepared-grant-0008",
+          "prepared_at": "2026-12-20T11:59:58Z"
+        }
+      ]
+    },
+    "ContextReference": {
+      "fields": {
+        "id": "string",
+        "ref": "string — the cited reference (AC id, flow id, mock-data id, doc/ADR path, pattern id, source path)",
+        "kind": "enum: ac | flow | mock_data | doc | adr | pattern | source",
+        "mandatory": "boolean — whether the goal requires this reference to resolve",
+        "disposition": "enum: used | resolved-fresh | denied-by-scope | denied-by-permission | stale-rejected | budget-dropped | unresolved",
+        "rule": "string — the rule + version that produced this disposition",
+        "freshness": "object | null — { window_days, age_days, within } or null when freshness does not apply",
+        "content_hash": "string | null — content signature; non-null iff used / resolved-fresh",
+        "origin": "string | null — where the content was read from, else null"
+      },
+      "records": [
+        {
+          "id": "cref-l1-ac",
+          "ref": "UXP-920a (synthetic L1)",
+          "kind": "ac",
+          "mandatory": true,
+          "disposition": "used",
+          "rule": "read-scope:ba-l2-l3@2 (L1 is a permitted upward read)",
+          "freshness": {
+            "window_days": 30,
+            "age_days": 2,
+            "within": true
+          },
+          "content_hash": "sha256:d4aebc16a07f92f6590d224f69a0278e7fcf0f37cfd27e85bdea7defaccff715",
+          "origin": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml"
+        },
+        {
+          "id": "cref-flow-buy-plant",
+          "ref": "fern-and-fig/customer-buys-a-plant",
+          "kind": "flow",
+          "mandatory": true,
+          "disposition": "resolved-fresh",
+          "rule": "freshness:flow-window@1",
+          "freshness": {
+            "window_days": 30,
+            "age_days": 6,
+            "within": true
+          },
+          "content_hash": "sha256:62c94f6f2422a3a05ca87fd122754f85314608d6513686f3fbe139ce7e4a70ef",
+          "origin": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json"
+        },
+        {
+          "id": "cref-index-yaml",
+          "ref": "AC index",
+          "kind": "doc",
+          "mandatory": true,
+          "disposition": "used",
+          "rule": "read-scope:ba-l2-l3@2 (component index is permitted)",
+          "freshness": {
+            "window_days": 30,
+            "age_days": 1,
+            "within": true
+          },
+          "content_hash": "sha256:f279633278f8771960cb577ac9b97292b490f87c9cea121faf17cd1712098578",
+          "origin": "docs/acceptance-criteria/index.yaml"
+        },
+        {
+          "id": "cref-l0-ac",
+          "ref": "UXP-920 (synthetic L0)",
+          "kind": "ac",
+          "mandatory": true,
+          "disposition": "used",
+          "rule": "read-scope:ba-l2-l3@2 (parent goal)",
+          "freshness": {
+            "window_days": 90,
+            "age_days": 0,
+            "within": true
+          },
+          "content_hash": "sha256:48da7d3396a7ee8993cd040900d9df1b4d1ef9abe540e4f6f53721cf2b6858c6",
+          "origin": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml"
+        },
+        {
+          "id": "cref-mock-catalog",
+          "ref": "fern-and-fig/catalog",
+          "kind": "mock_data",
+          "mandatory": true,
+          "disposition": "used",
+          "rule": "read-scope:ba-l2-l3@2 (flow's mock_data_ref is permitted)",
+          "freshness": {
+            "window_days": 30,
+            "age_days": 6,
+            "within": true
+          },
+          "content_hash": "sha256:0167c39343162830b019c32b71517c7f1143415d4c9334992a9559bcbe12516f",
+          "origin": "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json"
+        },
+        {
+          "id": "cref-source-py",
+          "ref": "kernel/context_enrichment.py",
+          "kind": "source",
+          "mandatory": false,
+          "disposition": "denied-by-scope",
+          "rule": "read-scope:ba-l2-l3@2 (a .py source is outside the BA read scope)",
+          "freshness": null,
+          "content_hash": null,
+          "origin": null
+        },
+        {
+          "id": "cref-ancestry-ac",
+          "ref": "SHOP-100 (synthetic standing rule outside caller grant)",
+          "kind": "ac",
+          "mandatory": true,
+          "disposition": "denied-by-permission",
+          "rule": "caller-grant:consumer-readonly@1 (outside the caller's granted component set)",
+          "freshness": null,
+          "content_hash": null,
+          "origin": null
+        },
+        {
+          "id": "cref-stale-flow",
+          "ref": "fern-and-fig/track-an-order",
+          "kind": "flow",
+          "mandatory": false,
+          "disposition": "stale-rejected",
+          "rule": "freshness:flow-window@1 (age exceeds the 30-day window)",
+          "freshness": {
+            "window_days": 30,
+            "age_days": 54,
+            "within": false
+          },
+          "content_hash": null,
+          "origin": null
+        },
+        {
+          "id": "cref-pattern-budget",
+          "ref": "store-wide pattern: PAT-notify-on-restock",
+          "kind": "pattern",
+          "mandatory": false,
+          "disposition": "budget-dropped",
+          "rule": "budget:prep-reads@1 (read budget exhausted before this ranked item was fetched)",
+          "freshness": null,
+          "content_hash": null,
+          "origin": null
+        },
+        {
+          "id": "cref-pattern-read",
+          "ref": "store-wide pattern: PAT-notify-on-restock",
+          "kind": "pattern",
+          "mandatory": false,
+          "disposition": "used",
+          "rule": "Authorized in-session pattern lookup with remaining read budget",
+          "freshness": null,
+          "content_hash": "sha256:aedd8f2332102b16805bac5f73031c469c5436e8a32fb5d330fca6222e72b5e4",
+          "origin": "docs/product-truth/patterns/PAT-notify-on-restock.yaml"
+        }
+      ]
+    },
+    "RetrievalRequest": {
+      "fields": {
+        "id": "string",
+        "invocation": "string — SpecialistInvocation.id this retrieval runs inside",
+        "query": "string — the authorized retrieval query",
+        "authorization": "enum: pending | granted | denied",
+        "authorization_model": "enum: human-in-the-loop | config-policy | scripted-auto-approve",
+        "disposition": "enum: gathered | denied-by-permission | denied-by-scope | stale-rejected | budget-dropped | pending",
+        "scope_checked": "boolean",
+        "freshness_checked": "boolean",
+        "budget_checked": "boolean",
+        "result_reference": "string | null — ContextReference id of the gathered item, or null",
+        "requested_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "ret-0004a",
+          "invocation": "inv-retrieval-wait-0004",
+          "query": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour",
+          "authorization": "pending",
+          "authorization_model": "human-in-the-loop",
+          "disposition": "pending",
+          "scope_checked": true,
+          "freshness_checked": false,
+          "budget_checked": true,
+          "result_reference": null,
+          "requested_at": "2026-12-20T10:27:52Z"
+        },
+        {
+          "id": "ret-0004b",
+          "invocation": "inv-retrieval-resume-0007",
+          "query": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour",
+          "authorization": "granted",
+          "authorization_model": "human-in-the-loop",
+          "disposition": "gathered",
+          "scope_checked": true,
+          "freshness_checked": true,
+          "budget_checked": true,
+          "result_reference": "cref-pattern-read",
+          "requested_at": "2026-12-20T10:28:11Z"
+        },
+        {
+          "id": "ret-0005-denied",
+          "invocation": "inv-coder-fail-0005",
+          "query": "read the ancestry standing AC for the refund component",
+          "authorization": "denied",
+          "authorization_model": "config-policy",
+          "disposition": "denied-by-permission",
+          "scope_checked": true,
+          "freshness_checked": false,
+          "budget_checked": true,
+          "result_reference": null,
+          "requested_at": "2026-12-20T10:52:40Z"
+        },
+        {
+          "id": "ret-0006-dropped",
+          "invocation": "inv-ba-partial-0006",
+          "query": "second store-wide pattern candidate for partial-shipment notifications",
+          "authorization": "granted",
+          "authorization_model": "scripted-auto-approve",
+          "disposition": "budget-dropped",
+          "scope_checked": true,
+          "freshness_checked": true,
+          "budget_checked": true,
+          "result_reference": null,
+          "requested_at": "2026-12-20T11:07:14Z"
+        },
+        {
+          "id": "ret-0008",
+          "invocation": "inv-ba-prepared-grant-0008",
+          "query": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour",
+          "authorization": "granted",
+          "authorization_model": "config-policy",
+          "disposition": "gathered",
+          "scope_checked": true,
+          "freshness_checked": true,
+          "budget_checked": true,
+          "result_reference": "cref-pattern-read",
+          "requested_at": "2026-12-20T12:00:07Z"
+        }
+      ]
+    },
+    "RunnerEvalCase": {
+      "fields": {
+        "id": "string",
+        "covers": "string — origin need id from the consumer catalog (e.g. BA-1, CODER-3, PKG-4)",
+        "eval_id": "string — planned eval case id (EVAL-A … EVAL-N)",
+        "pinned_input": "string — the pinned case description",
+        "arms": "array of enum: curated | prepared | minimal+retrieval | prepared+retrieval",
+        "provider": "enum: offline-scripted | live-claude-code | live-codex",
+        "repo_snapshot": "string — frozen repository SHA the case runs against",
+        "independent_golden_ref": "string — pointer to the independently-authored expected evidence",
+        "scoring": "enum: against-golden — always scored against the golden, never inter-arm consensus",
+        "kind": "enum: planned | runnable-test | recorded-result — three distinct ids per case",
+        "status": "enum: planned | ready | retired"
+      },
+      "records": [
+        {
+          "id": "evalcase-A",
+          "covers": "BA-1",
+          "eval_id": "EVAL-A",
+          "pinned_input": "Fixture UXP-920a with detail and notify plus the Fern and Fig catalog. Expect an in-stock L2 and a zero-stock L3.",
+          "arms": [
+            "curated"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/baseline.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-B",
+          "covers": "BA-2",
+          "eval_id": "EVAL-B",
+          "pinned_input": "Resolve the five required references. Repeat with the L0 missing, optional ranking unavailable and preparation disabled. Measure preparation without invoking a specialist.",
+          "arms": [
+            "prepared"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/prepare.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-C",
+          "covers": "BA-4",
+          "eval_id": "EVAL-C",
+          "pinned_input": "Resolve PAT-notify-on-restock within a single session. Repeat under the denied, stale and exhausted conditions defined in retrieve.json. No preparation required.",
+          "arms": [
+            "minimal+retrieval"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/retrieve.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-D-offline",
+          "covers": "TEST-4",
+          "eval_id": "EVAL-D",
+          "pinned_input": "UXP-920a availability case, same frozen consumer copy and independent golden for each arm.",
+          "arms": [
+            "curated",
+            "prepared",
+            "minimal+retrieval",
+            "prepared+retrieval"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/compare.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-D-live-codex",
+          "covers": "TEST-4",
+          "eval_id": "EVAL-D-live",
+          "pinned_input": "UXP-920a availability case, same frozen consumer copy and independent golden for each arm.",
+          "arms": [
+            "curated",
+            "prepared",
+            "minimal+retrieval",
+            "prepared+retrieval"
+          ],
+          "provider": "live-codex",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/compare.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-D-live-claude",
+          "covers": "TEST-4",
+          "eval_id": "EVAL-D-live",
+          "pinned_input": "UXP-920a availability case, same frozen consumer copy and independent golden for each arm.",
+          "arms": [
+            "curated",
+            "prepared",
+            "minimal+retrieval",
+            "prepared+retrieval"
+          ],
+          "provider": "live-claude-code",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/compare.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-G",
+          "covers": "CODER-3",
+          "eval_id": "EVAL-G",
+          "pinned_input": "BA decomposition emits exactly two proposed AC files, ac/UXP-920a-1.yaml and ac/UXP-920a-1-i.yaml. The run is interrupted after the first file is staged, then resumed on attempt 2 with resume_reason 'retry'. The resumed run reconciles rather than re-applies, so both validated files match a clean two-file run with no duplicated change, no new effect and no missing file. A changed input fingerprint rejects the resume.",
+          "arms": [
+            "curated"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/retry.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        },
+        {
+          "id": "evalcase-M",
+          "covers": "PKG-4",
+          "eval_id": "EVAL-M",
+          "pinned_input": "Install from a producer checkout into a new consumer and run the offline scripted BA from outside the source tree with no network, credentials or producer imports. Check relocation, update and legacy behavior.",
+          "arms": [
+            "curated"
+          ],
+          "provider": "offline-scripted",
+          "repo_snapshot": "faf3050ca367ee67888307e11e835709beb61afb",
+          "independent_golden_ref": "eval/standalone-agent/expected/installation.json",
+          "scoring": "against-golden",
+          "kind": "planned",
+          "status": "planned"
+        }
+      ]
+    }
+  },
+  "used_by": {
+    "mockups": [],
+    "tests": [],
+    "flows": [
+      "leafcutter/standalone-agent-execution",
+      "leafcutter/standalone-agent-wrapper",
+      "leafcutter/standalone-context-preparation",
+      "leafcutter/standalone-context-retrieval",
+      "leafcutter/standalone-agent-cli"
+    ]
+  },
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mock-data-author (plan-feature product-truth phase, ADR-083)",
+      "date": "2026-12-20",
+      "note": "Synthetic evaluation records for ADR-083. SpecialistInvocation and SpecialistResult are fixture summaries keyed by case, never alternative wire contracts. The flow shows kernel field names. Credentials, usage, timestamps and hash examples are illustrative."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature product-truth phase, ADR-083 review revision)",
+      "date": "2026-12-20",
+      "note": "Reconciled to the eval/standalone-agent fixture as authority. All six planned RunnerEvalCase goldens now point at the actual repo-relative eval/standalone-agent/expected/*.json files (baseline, prepare, retrieve, compare, retry, installation); the invented eval/golden/ paths are gone. Added independent EVAL-B (preparation) and EVAL-C (retrieval) planned cases. Harmonized the retry case to the two proposed AC files (ac/UXP-920a-1.yaml and ac/UXP-920a-1-i.yaml) matching expected/retry.json. Added inv-retrieval-resume-0007 / res-0007 so a granted in-session retrieval leads to an explicit COMPLETED resumption in the same session sess-ba-0004 (WAITING ret-0004a request and granted ret-0004b receipt are one linked trace). Added gathered prep-0005 linked to inv-ba-partial-0006 so fresh preparation is linkable to an invocation, keeping preparation on and off, budgets and denials. Preserved the independent failed (res-0005) and partial (res-0006) cases. Synthetic record ids are fixture labels, distinct from the runtime kernel schema; consumer data references stay consumer-relative, goldens stay repo-relative. Planned coverage only."
+    },
+    {
+      "action": "extended",
+      "by": "planning review",
+      "date": "2026-12-20",
+      "note": "Verified fixture references against consumer inputs. Session 0004 resumes with the kernel interaction_answered reason after a recorded grant. Session 0008 shows an already authorized tool call following successful preparation."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature product-truth phase, ADR-083 CLI first-journey revision)",
+      "date": "2026-12-20",
+      "note": "Added the first separately-usable journey 'Run one installed Leafcutter specialist from the CLI' (surface 'cli'): six linked CLI examples on the existing SpecialistInvocation/SpecialistResult entities — no new entity_registry entries. The journey has NO graph, scheduler, preparation, JEV, retrieval, test-comparison or upstream AC-generation dependency, so no ContextPreparation/RetrievalRequest/RunnerEvalCase records were added for it. New fields model the PROPOSED (not implemented) contract: `provider` (scripted|claude|codex) kept separate from the `cli` surface; runner_control (role, goal, limits, role_policy) separated from agent_input_payload (parent, flow, nodes, mock_data); allowed_context from role_policy.read_roots; install_preconditions as install-relative deployed assets; and on the result cli_exit_code (0/2/3/4), stdout_result (one machine-readable JSON object), stderr_diagnostics, output_dir, output_files, output_check and reproducible_golden. The scripted success (res-cli-0110) writes exactly results/UXP-920a-1.yaml and results/UXP-920a-1-i.yaml and is reproducibly scored against the existing eval/standalone-agent/expected/baseline.json; --provider claude and codex are shown as independent, separately-authorized live successes. Invalid-input (exit 2), provider-unavailable (exit 3) and forbidden-write (exit 4) all write zero output files and no canonical artifact. Scripted records use no credentials and zero model tokens. All outcomes are illustrative fixtures, not claimed real runs; the matching 'leafcutter/standalone-agent-cli' flow is authored separately by the flow author. No ACs or approvals changed."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+origin_agent: codex
+id: PAT-notify-on-restock
+slots:
+- item
+- availability
+- action
+rule: When {item} has {availability}, present {action} in place of purchasing.

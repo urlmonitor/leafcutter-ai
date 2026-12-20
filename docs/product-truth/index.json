@@ -35,7 +35,13 @@
     "FlowNavigation",
     "Decomposition",
     "FlowNode",
-    "FlowFinderQuery"
+    "FlowFinderQuery",
+    "SpecialistInvocation",
+    "SpecialistResult",
+    "ContextPreparation",
+    "ContextReference",
+    "RetrievalRequest",
+    "RunnerEvalCase"
   ],
   "artifacts": [
     {
@@ -711,6 +717,40 @@
       }
     },
     {
+      "id": "leafcutter/standalone-agent-execution",
+      "type": "flow",
+      "title": "Run one specialist standalone in a consumer project",
+      "summary": "Run one specialist in an installed project, control context access and validate the resulting artifacts.",
+      "kind": "data",
+      "source": "real",
+      "component": "decision-kernel",
+      "path": "flows/leafcutter/standalone-agent-execution.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "ContextReference",
+        "RetrievalRequest",
+        "RunnerEvalCase"
+      ],
+      "tags": [
+        "standalone-runner",
+        "packaging",
+        "eval",
+        "target-design"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 15,
+        "total": 15,
+        "asof": "2026-12-20"
+      }
+    },
+    {
       "id": "leafcutter/retrieval-registered-query",
       "type": "flow",
       "title": "Choose and execute a registered query",
@@ -1380,6 +1420,160 @@
         "shareable-query",
         "step-link"
       ]
+    },
+    {
+      "id": "leafcutter/standalone-agent-runner",
+      "type": "mock_data",
+      "title": "Standalone specialist agent runner",
+      "summary": "Synthetic specialist runs with five outcomes, bounded context access, a CLI first-journey (`leafcutter agent run`) with provider-separated exit codes, and separate offline and live evaluation cases.",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "ContextReference",
+        "RetrievalRequest",
+        "RunnerEvalCase"
+      ],
+      "tags": [
+        "standalone-runner",
+        "capability-invocation",
+        "context-preparation",
+        "retrieval",
+        "eval",
+        "packaging",
+        "adr-083",
+        "cli"
+      ]
+    },
+    {
+      "component": "decision-kernel",
+      "id": "leafcutter/standalone-agent-wrapper",
+      "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
+      "kind": "data",
+      "source": "real",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult"
+      ],
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "tags": [
+        "standalone-runner",
+        "wrapper",
+        "offline",
+        "live",
+        "adr-083"
+      ],
+      "type": "flow",
+      "path": "flows/leafcutter/standalone-agent-wrapper.flow.json",
+      "title": "Standalone specialist wrapper",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 7,
+        "total": 7,
+        "asof": "2026-12-20"
+      }
+    },
+    {
+      "component": "decision-kernel",
+      "id": "leafcutter/standalone-context-preparation",
+      "summary": "Resolve mandatory evidence before optional ranking and report budget use and gaps.",
+      "kind": "data",
+      "source": "real",
+      "entities": [
+        "ContextPreparation",
+        "ContextReference"
+      ],
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "tags": [
+        "context-preparation",
+        "budget",
+        "gaps",
+        "jev",
+        "adr-083"
+      ],
+      "type": "flow",
+      "path": "flows/leafcutter/standalone-context-preparation.flow.json",
+      "title": "Standalone context preparation",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 6,
+        "total": 6,
+        "asof": "2026-12-20"
+      }
+    },
+    {
+      "component": "decision-kernel",
+      "id": "leafcutter/standalone-context-retrieval",
+      "summary": "Authorize a specialist’s request for more evidence, return the receipt and resume the same session.",
+      "kind": "data",
+      "source": "real",
+      "entities": [
+        "RetrievalRequest",
+        "ContextReference",
+        "SpecialistResult"
+      ],
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "tags": [
+        "retrieval",
+        "in-session",
+        "authorization",
+        "denial-is-not-absence",
+        "adr-083"
+      ],
+      "type": "flow",
+      "path": "flows/leafcutter/standalone-context-retrieval.flow.json",
+      "title": "Standalone in-session context retrieval",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 6,
+        "total": 6,
+        "asof": "2026-12-20"
+      }
+    },
+    {
+      "component": "decision-kernel",
+      "id": "leafcutter/standalone-agent-cli",
+      "summary": "Run one installed specialist from the CLI with supplied context and receive validated files or a clear failure.",
+      "kind": "data",
+      "source": "real",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult"
+      ],
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "tags": [
+        "standalone-runner",
+        "cli",
+        "packaging",
+        "eval",
+        "target-design"
+      ],
+      "type": "flow",
+      "path": "flows/leafcutter/standalone-agent-cli.flow.json",
+      "title": "Run one installed Leafcutter specialist from the CLI",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 8,
+        "total": 8,
+        "asof": "2026-12-20"
+      }
     }
   ],
   "by_component": {
@@ -1398,6 +1592,19 @@
         "leafcutter/python-coder-internal"
       ],
       "mock_data": [],
+      "mockups": []
+    },
+    "decision-kernel": {
+      "flows": [
+        "leafcutter/standalone-agent-cli",
+        "leafcutter/standalone-agent-execution",
+        "leafcutter/standalone-agent-wrapper",
+        "leafcutter/standalone-context-preparation",
+        "leafcutter/standalone-context-retrieval"
+      ],
+      "mock_data": [
+        "leafcutter/standalone-agent-runner"
+      ],
       "mockups": []
     },
     "decision_kernel": {
@@ -1504,6 +1711,29 @@
       "flows": {
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
+        ]
+      }
+    },
+    "ContextPreparation": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-execution",
+          "leafcutter/standalone-context-preparation"
+        ]
+      }
+    },
+    "ContextReference": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-execution",
+          "leafcutter/standalone-context-preparation",
+          "leafcutter/standalone-context-retrieval"
         ]
       }
     },
@@ -1711,6 +1941,52 @@
         ],
         "ux-prototyping": [
           "leafcutter/author-product-truth"
+        ]
+      }
+    },
+    "RetrievalRequest": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-execution",
+          "leafcutter/standalone-context-retrieval"
+        ]
+      }
+    },
+    "RunnerEvalCase": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-execution"
+        ]
+      }
+    },
+    "SpecialistInvocation": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-cli",
+          "leafcutter/standalone-agent-execution",
+          "leafcutter/standalone-agent-wrapper"
+        ]
+      }
+    },
+    "SpecialistResult": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/standalone-agent-cli",
+          "leafcutter/standalone-agent-execution",
+          "leafcutter/standalone-agent-wrapper",
+          "leafcutter/standalone-context-retrieval"
         ]
       }
     },
@@ -2331,6 +2607,130 @@
         "leafcutter/retrieval-source-traversal"
       ],
       "parents": []
+    },
+    "leafcutter/standalone-agent-cli": {
+      "component": "decision-kernel",
+      "level": "journey",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult"
+      ],
+      "mock_data_ref": "leafcutter/standalone-agent-runner",
+      "path": "flows/leafcutter/standalone-agent-cli.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 8,
+        "total": 8,
+        "asof": "2026-12-20"
+      },
+      "expands": [],
+      "parents": []
+    },
+    "leafcutter/standalone-agent-execution": {
+      "component": "decision-kernel",
+      "level": "journey",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "ContextReference",
+        "RetrievalRequest",
+        "RunnerEvalCase"
+      ],
+      "mock_data_ref": "leafcutter/standalone-agent-runner",
+      "path": "flows/leafcutter/standalone-agent-execution.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 15,
+        "total": 15,
+        "asof": "2026-12-20"
+      },
+      "expands": [
+        "leafcutter/standalone-agent-wrapper",
+        "leafcutter/standalone-context-preparation",
+        "leafcutter/standalone-context-retrieval"
+      ],
+      "parents": []
+    },
+    "leafcutter/standalone-agent-wrapper": {
+      "component": "decision-kernel",
+      "level": "pipeline",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult"
+      ],
+      "mock_data_ref": "leafcutter/standalone-agent-runner",
+      "path": "flows/leafcutter/standalone-agent-wrapper.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 7,
+        "total": 7,
+        "asof": "2026-12-20"
+      },
+      "expands": [],
+      "parents": [
+        {
+          "flow": "leafcutter/standalone-agent-execution",
+          "step": "invoke"
+        }
+      ]
+    },
+    "leafcutter/standalone-context-preparation": {
+      "component": "decision-kernel",
+      "level": "pipeline",
+      "entities": [
+        "ContextPreparation",
+        "ContextReference"
+      ],
+      "mock_data_ref": "leafcutter/standalone-agent-runner",
+      "path": "flows/leafcutter/standalone-context-preparation.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 6,
+        "total": 6,
+        "asof": "2026-12-20"
+      },
+      "expands": [],
+      "parents": [
+        {
+          "flow": "leafcutter/standalone-agent-execution",
+          "step": "prepare"
+        }
+      ]
+    },
+    "leafcutter/standalone-context-retrieval": {
+      "component": "decision-kernel",
+      "level": "pipeline",
+      "entities": [
+        "RetrievalRequest",
+        "ContextReference",
+        "SpecialistResult"
+      ],
+      "mock_data_ref": "leafcutter/standalone-agent-runner",
+      "path": "flows/leafcutter/standalone-context-retrieval.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 6,
+        "total": 6,
+        "asof": "2026-12-20"
+      },
+      "expands": [],
+      "parents": [
+        {
+          "flow": "leafcutter/standalone-agent-execution",
+          "step": "retrieve"
+        }
+      ]
     }
   },
   "by_ac": {

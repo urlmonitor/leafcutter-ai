@@ -1,0 +1,51 @@
+id: DK-700a-3
+title: "Emit the specialist's acceptance criteria as separate reviewable files, not applied silently"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a completed result whose output payload names the acceptance-criteria
+  files the specialist produced,
+  When the runner emits those artifacts,
+  Then each proposed acceptance criterion is presented as a separate reviewable
+  file that the consumer store must still accept,
+  And none of them is applied to the store silently as an accepted record.
+depends_on:
+  - DK-700a
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "emitArtifacts step — written as separate reviewable files the store still has to accept, not applied silently."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 2 — validate the actual artifacts, not only the result envelope."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-4
+    contract: "The proposed acceptance-criteria files and the result envelope naming them."
+expects_from:
+  ac_id: DK-700a-2
+  contract: "The completed CapabilityResult naming the produced files."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-wrapper/emitArtifacts.

@@ -1,0 +1,68 @@
+id: DK-700e-1
+title: "Ship the runner and its assets install-relative into an unrelated consumer"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an unrelated consumer project with no Leafcutter source checkout,
+  When the installer deploys Leafcutter into it (including into a target path
+  containing spaces),
+  Then the runner, the specialist definitions, the rules they follow, the
+  schemas and each enabled context mode's assets are present in the consumer and
+  resolve from where they were installed rather than from any build machine,
+  And the shipped set is classified in the package boundary and carried by a
+  build phase added beside the existing phases.
+  And the normal build includes the runtime dependency closure and every data
+  file an enabled role reads. The supplied-input path requires no JEV, Neo4j
+  or running graph service.
+depends_on:
+  - DK-700e
+  - DK-700a-2
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "install step — deploy the portable runner and its assets with install-relative paths."
+  - path: config/package_boundary.json
+    relationship: related
+    status: exists
+    relevance: "Where the shipped set is classified (zero kernel entries today)."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 — ship install-relative, classified in the package boundary, carried by an added build phase."
+assigned_agent: workflow-architect
+estimated_complexity: L
+delivers_to:
+  - agent: workflow-architect
+    ac_id: DK-700e-2
+    contract: "The deployed consumer layout."
+  - agent: workflow-architect
+    ac_id: DK-700e-4
+    contract: "The build layout with the added runner phase."
+expects_from:
+  ac_id: DK-700a-2
+  contract: "The runner being packaged for deployment."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/install. Cases M, EVAL-K. Portable subset + shipped
+  dependency set are explicit downstream decisions (runner absent from any manifest at faf3050ca).

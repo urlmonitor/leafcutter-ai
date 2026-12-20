@@ -1,0 +1,44 @@
+id: DK-700b-1-i
+title: "Name an unresolvable mandatory reference as a gap, never gathered-with-a-hole"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an enabled preparation and a mandatory reference that cannot be resolved,
+  When resolution runs,
+  Then the status is reported as partial or unavailable and the missing
+  reference is named as a specific gap,
+  And the result is never reported as "gathered" while that mandatory reference
+  is unresolved.
+depends_on:
+  - DK-700b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "missingMandatory branch — reports partial/unavailable and names the gap instead of gathered-with-a-hole."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — status gathered only when every mandatory reference resolved."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-preparation/missingMandatory. Negative case; denial-not-absence.

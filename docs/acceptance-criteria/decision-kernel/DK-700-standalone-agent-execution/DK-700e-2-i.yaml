@@ -1,0 +1,50 @@
+id: DK-700e-2-i
+title: "Fail loud with a named path when a packaged asset is missing"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a deployed consumer in a disposable copy with one required packaged
+  schema or data file removed,
+  When the offline case is run,
+  Then the run fails loudly with a diagnostic naming the missing path and a
+  non-zero exit,
+  And it does not silently fall back to a narrower built-in default or to the
+  developer checkout.
+depends_on:
+  - DK-700e-2
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: "Installation test — remove one required packaged schema in a disposable copy and require a named missing-dependency diagnostic."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 — closure guard covers every data file the runner reads at runtime; EVAL-L catches the silent-fallback case."
+assigned_agent: workflow-architect
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/install (missing-asset clause); EVAL-L. Negative case; guard the silent-fallback, not only FileNotFoundError.

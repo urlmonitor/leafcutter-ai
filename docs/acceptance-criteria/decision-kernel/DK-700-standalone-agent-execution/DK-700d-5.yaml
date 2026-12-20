@@ -1,0 +1,47 @@
+id: DK-700d-5
+title: "Reference: what each arm is scored on and how offline and live are kept apart"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader looking up the evaluation design,
+  When they consult the reference doc,
+  Then it tabulates each arm, the independent evidence it is scored against, and
+  the usage fields reported beside quality,
+  And it states the rule that keeps the offline default and any live run as
+  separate, distinctly labelled cases.
+depends_on:
+  - DK-700d
+  - DK-700d-1
+  - DK-700d-3
+doc_links:
+  - path: docs/product-truth/schemas/standalone-evaluation.schema.json
+    relationship: related
+    status: exists
+    relevance: "The arm-report fields the reference enumerates."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5/6 the reference records."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700d documentation_triggers: reference-doc.

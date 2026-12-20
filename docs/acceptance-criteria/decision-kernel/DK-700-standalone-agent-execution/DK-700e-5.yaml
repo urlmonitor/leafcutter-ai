@@ -1,0 +1,47 @@
+id: DK-700e-5
+title: "How-to: install into an unrelated repo and run the offline smoke"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader with an unrelated project,
+  When they follow the how-to guide for installing the runner and running the
+  offline smoke,
+  Then the guide walks them from building into their project through running the
+  offline case from outside the source tree with no credentials,
+  And it shows how a missing packaged asset and a supported update each behave.
+depends_on:
+  - DK-700e
+  - DK-700e-1
+  - DK-700e-2
+doc_links:
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: "The consumer installation test the how-to turns into a procedure."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 the how-to must stay consistent with."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700e documentation_triggers: how-to.

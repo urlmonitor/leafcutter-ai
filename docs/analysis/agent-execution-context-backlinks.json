@@ -1,0 +1,127 @@
+{
+  "flow_backlinks": {
+    "install": [
+      "DK-700e-1",
+      "DK-700e-2",
+      "DK-700e-2-i"
+    ],
+    "assign": [
+      "DK-700a-1",
+      "DK-700a-1-i"
+    ],
+    "prepare": [
+      "DK-700b-1",
+      "DK-700b-3"
+    ],
+    "invoke": [
+      "DK-700a-2"
+    ],
+    "retrieve": [
+      "DK-700c-1",
+      "DK-700c-2",
+      "DK-700c-3"
+    ],
+    "validate": [
+      "DK-700a-4",
+      "DK-700a-4-i"
+    ],
+    "evaluate": [
+      "DK-700d-1",
+      "DK-700d-1-i",
+      "DK-700d-1-ii",
+      "DK-700d-2",
+      "DK-700d-3",
+      "DK-700d-3-i"
+    ],
+    "missingPrerequisite": [
+      "DK-700a-2-iii"
+    ],
+    "offlineBackend": [
+      "DK-700a-2-i"
+    ],
+    "retrievalRequested": [
+      "DK-700c-1"
+    ],
+    "interruptedRetry": [
+      "DK-700a-2-iv"
+    ],
+    "graphParity": [
+      "DK-700f-1",
+      "DK-700f-1-i"
+    ],
+    "directSuppliedInput": [
+      "DK-700f-2"
+    ],
+    "upgrade": [
+      "DK-700e-3"
+    ],
+    "legacy": [
+      "DK-700e-4"
+    ]
+  },
+  "child_flow_backlinks": {
+    "leafcutter/standalone-agent-wrapper": {
+      "acceptInput": [
+        "DK-700a-1"
+      ],
+      "runSpecialist": [
+        "DK-700a-2"
+      ],
+      "emitArtifacts": [
+        "DK-700a-3"
+      ],
+      "unknownSchema": [
+        "DK-700a-1-i"
+      ],
+      "liveBackend": [
+        "DK-700a-2-ii"
+      ],
+      "deniedWrite": [
+        "DK-700a-3-i"
+      ],
+      "idempotentRetry": [
+        "DK-700a-2-iv"
+      ]
+    },
+    "leafcutter/standalone-context-preparation": {
+      "resolveMandatory": [
+        "DK-700b-1"
+      ],
+      "rankOptional": [
+        "DK-700b-2"
+      ],
+      "reportBudgetGaps": [
+        "DK-700b-3"
+      ],
+      "missingMandatory": [
+        "DK-700b-1-i"
+      ],
+      "disabledPrep": [
+        "DK-700b-1-ii"
+      ],
+      "backendUnavailable": [
+        "DK-700b-1-iii"
+      ]
+    },
+    "leafcutter/standalone-context-retrieval": {
+      "requestRetrieval": [
+        "DK-700c-1"
+      ],
+      "gatherEvidence": [
+        "DK-700c-2"
+      ],
+      "resumeComplete": [
+        "DK-700c-3"
+      ],
+      "deniedRetrieval": [
+        "DK-700c-1-i"
+      ],
+      "missingEvidence": [
+        "DK-700c-2-i"
+      ],
+      "budgetExhausted": [
+        "DK-700c-1-ii"
+      ]
+    }
+  }
+}

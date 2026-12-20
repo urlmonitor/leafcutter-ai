@@ -1,0 +1,75 @@
+id: DK-700c
+title: "Let the specialist ask for more approved context while it is working"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  During a run the specialist can request more context, and only approved,
+  current material is ever handed over.
+
+  While a specialist is working — whether or not its background was prepared
+  first — it can ask for more context without starting over. The run pauses with a
+  clear record of what it asked for and enough state to carry on, and when it
+  resumes it finishes in the same session using what it was given. Only material
+  that is in scope, permitted, current and within your allowance is handed over.
+  Anything you did not permit is reported as a named refusal that carries the rule
+  behind it, a request that simply matches nothing is reported as "not found", and
+  a request that runs past your allowance is reported as such — never silently
+  treated as though the information did not exist.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      requestRetrieval, gatherEvidence and resumeComplete with the deniedRetrieval,
+      missingEvidence and budgetExhausted branches.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 4 (on-demand retrieval within one invocation, with or without prior
+      preparation, enforcing scope/permission/freshness/budget) and Decision 3
+      ("denial is not absence").
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - sequence-diagram
+  - state-diagram
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700c-1
+  - DK-700c-2
+  - DK-700c-3
+  - DK-700c-4
+  - DK-700c-5
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-context-retrieval (all steps). Branches carried into L2:
+  deniedRetrieval (named denied disposition carrying its rule, not an absent fact),
+  missingEvidence (explicit not-found, kept distinct from a denial), budgetExhausted
+  (named budget-dropped, not reported as missing evidence). Planned eval cases C
+  and D (as the minimal+retrieval and prepared+retrieval arms).
+
+  STANDING PROMISES TO CARRY INTO L2: one complete permitted request pauses the
+  run with resume state; the same session resumes once with the item incorporated,
+  never a fresh session; scope, permission, freshness and budget are all enforced
+  per gathered item; denied / not-found / budget-dropped / stale are distinct named
+  dispositions. Retrieval must work both after preparation and from a minimal start.
+
+  Docs: a sequence diagram for request -> pause -> authorize+gather -> resume, and
+  a state diagram for the run's waiting/resumed states (the WAITING -> COMPLETED
+  lifecycle a request drives).

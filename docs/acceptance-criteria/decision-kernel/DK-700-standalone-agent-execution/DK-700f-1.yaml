@@ -1,0 +1,54 @@
+id: DK-700f-1
+title: "Return the same validated result through a thin graph node as a direct run"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the same recorded assignment input,
+  When it is driven through a thin graph node instead of directly,
+  Then the validated result matches the direct run's validated result,
+  And the graph surface holds no private contract of its own beyond the one
+  shared library entry.
+  And replaying the LangGraph node after an interrupted artifact write produces
+  the same validated file set without repeating the write.
+  And the CLI and the one-node graph invoke the same specialist contract used
+  by the library and evaluation harness.
+depends_on:
+  - DK-700f
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "graphParity branch — the thin node matches the direct run; the graph surface holds no private contract."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — the CLI, eval harness and thin graph node call the same library entry under one versioned contract."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-700a-2
+  contract: "The direct run's validated result to compare against, on identical recorded input."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700f-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/graphParity. Case A (shared pinned input for the parity check).
+  The surface-parity clause (CLI, one-node graph, library and evaluation
+  harness call the same specialist contract) was consolidated here from
+  DK-700f-2 so the parity statement lives with the graph-node parity check.

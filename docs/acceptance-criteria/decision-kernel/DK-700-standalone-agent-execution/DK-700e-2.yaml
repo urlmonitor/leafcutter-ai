@@ -1,0 +1,69 @@
+id: DK-700e-2
+title: "Run a first check entirely offline from a clean consumer with no source and no credentials"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a clean consumer produced by building into a fresh target, with the
+  source checkout hidden and network and credentials unset,
+  When the offline case is run from a working directory outside the package
+  source tree,
+  Then it completes using only consumer inputs and the deployed assets,
+  And no developer import path or absolute source-tree path is embedded in any
+  copied file,
+  And a pass sourced from the package's own workspace is not accepted as proof.
+  And the installed CLI runs the BA against the isolated consumer assignment
+  with only the offline provider. Both proposed records and the zero-stock
+  branch are checked against the independent expected outputs.
+depends_on:
+  - DK-700e
+  - DK-700e-1
+  - DK-700a-4
+  - DK-700f-2
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "install step — the installed offline case runs outside the checkout without credentials."
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: "Consumer installation test — run from outside the source tree, offline, resolve consumer data vs install-relative assets."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 — prove from a clean consumer, offline, no dev paths, no credentials."
+assigned_agent: workflow-architect
+estimated_complexity: L
+delivers_to:
+  - agent: workflow-architect
+    ac_id: DK-700e-3
+    contract: "The installed baseline the update refreshes."
+expects_from:
+  - ac_id: DK-700e-1
+    contract: "The deployed consumer layout."
+  - ac_id: DK-700f-2
+    contract: "The installed CLI direct entry point this clean-install offline proof selects and exercises."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700e-2-i
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/install (offline acceptance). Case M; EVAL-K negative control (grep copied files for absolute source paths).
