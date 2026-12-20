@@ -212,6 +212,13 @@ to the user for confirmation until its subject is generic.
 - **Criteria body**: 1-2 sentences expanding the tagline. Still in benefit
   language. No Gherkin — the BA writes Gherkin at L2.
 
+### Standalone delivery
+
+Identify the smallest deliverable a user can run and evaluate independently.
+State the required inputs, the result they can inspect and what proves it
+works. Keep optional extensions and later integration separate. Reuse an
+existing outcome when it fits. Defer additional requirements until requested.
+
 ### Forbidden in L0/L1 titles and taglines
 
 Never use: API, endpoint, refactor, schema, migration, module, class,
