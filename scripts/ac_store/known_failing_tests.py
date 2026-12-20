@@ -93,7 +93,7 @@ def classify_entry(entry, today: datetime.date) -> tuple[str, str]:
     expiry = parse_expiry(entry.get("expiry"))
     if expiry is None and "expiry" not in missing:
         missing.append("expiry")
-    if missing:
+    if missing or expiry is None:  # expiry None always lands in missing; the test narrows the type
         return "invalid", f"entry {test} rejected: missing/invalid required field(s) {', '.join(missing)}"
     if expiry < today:
         return "expired", f"entry {test} expired: expiry {expiry.isoformat()} has passed (ticket {entry['ticket_ref']})"
