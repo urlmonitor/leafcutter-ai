@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -39,6 +39,14 @@ doc_links:
     relevance: "Same reference page as TQ-700c-5; this record specifies the red-and-green section."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The red-and-green section must live in the one reference page docs/reference/run-tests-answer.md and state each rule in the gate's own terms, linking verify_red_baseline's and verify_green_and_coverage's documentation rather than paraphrasing a different rule."
+  - "It must be written after TQ-700f-1 and TQ-700f-2 land, so it describes the gates as they then behave."
+test_required: false
+test_rationale: "TQ-700f-5 is the red-and-green section of the run-tests reference page, naming which gate owns each rule; the rules are proved by the TQ-700f-1 and TQ-700f-2 gate tests, so no executable test observes the section's prose."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

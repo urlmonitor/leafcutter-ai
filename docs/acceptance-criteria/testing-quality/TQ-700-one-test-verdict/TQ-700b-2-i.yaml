@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -28,6 +28,22 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+it_requirements:
+  - "Selection equality must compare the requested selections as sets of normalised nodeids, so order never matters and a single extra id always does."
+  - "The selection refusal must name each id requested in only one of the two runs."
+test_intent:
+  - clause: comparable is true and every test is sorted
+    needs_test: true
+    reason: An order-sensitive comparison would refuse equal selections, which only a reordered request shows.
+  - clause: given instead a current run requested for [t1, t2, t3, t4]
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: comparable is false, reason runs_not_comparable, the differing fact is "selection", and t4 is named as requested in only one of the two runs
+    needs_test: true
+    reason: Naming the one extra id is computed from the two selections and a set mistake would hide it.
 delivers_to: null
 expects_from:
   ac_id: TQ-700b-2

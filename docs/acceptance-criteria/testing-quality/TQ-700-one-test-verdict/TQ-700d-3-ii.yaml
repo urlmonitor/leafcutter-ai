@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -36,6 +36,26 @@ doc_links:
     relevance: "KI-TQ-004."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "Staleness must be decided by content only, so a copy that differs from its source only in modification times is fresh."
+  - "The KI-TQ-004 regression test must execute the step against a copy whose stale module would be imported first by bare name (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "The tests of this record edit a copy, so they must declare shared_layout_mutator (CLAUDE.md, TQ-600a-5)."
+test_intent:
+  - clause: the answer's layout is fresh
+    needs_test: true
+    reason: A timestamp-based check would refuse a rebuilt identical copy, which only a copy with shifted times shows.
+  - clause: given instead a prepared copy in which only fx_shadow.py differs from its source, where a test imports fx_shadow by bare module name so the prepared copy would be found first
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the outcome is error with reason layout_stale naming fx_shadow.py, and no test session is started that could import the stale copy
+    needs_test: true
+    reason: A single differing module is the narrowest stale case and the one that shadows the canonical module.
+  - clause: this scenario is the regression check for KI-TQ-004 (bare-name module caching lets a stale prepared copy shadow the canonical module for a whole session) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700d-3

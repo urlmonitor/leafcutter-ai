@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,6 +39,25 @@ doc_links:
     relevance: "Owns the parallel run as the standard run; this step keeps it."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+it_requirements:
+  - "The pytest command the step builds must add no option that changes the worker count or the default deselection; the suite's own pytest.ini settings decide both (TQ-600a-13, TQ-600b-5)."
+  - "The only selection option the step may add is the AC-linked manual opt-in of TQ-700a-1-i, and only for an AC-id scope."
+  - "The answer's command field must be the exact argument list the step started, so a reader can verify which options were added."
+test_intent:
+  - clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    needs_test: true
+    reason: Only a test that observes the worker it ran in can show the step did not force a single-process run.
+  - clause: no test marked manual is run in either request
+    needs_test: true
+    reason: A step that clears the default deselection would run manual tests, which only a run with a manual test can reveal.
+  - clause: the answer's command lists no option the step added to change the worker count or the default deselection
+    needs_test: true
+    reason: The command is assembled by the step, and a stray override option would be visible only in the real answer.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

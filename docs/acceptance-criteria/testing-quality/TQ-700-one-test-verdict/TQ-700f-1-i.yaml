@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -40,6 +40,25 @@ doc_links:
     relevance: "Decision (2): the step reports xfail as its own outcome; verify_red_baseline alone decides."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "Counting an xfailed new test as red must remain verify_red_baseline's decision under its existing one-red rule; the step must report the outcome only (TQ-700 decision 2)."
+  - "The KI-TQ-011 red-form regression test must execute both the step and the gate on a real strictly-marked test (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: the test-run step's answer reports t_xs with outcome xfailed and carries no red verdict
+    needs_test: true
+    reason: The step must stay neutral on red, which only its real answer for a strict xfail can show.
+  - clause: the gate lists t_xs as red and passes, under its one-red rule
+    needs_test: true
+    reason: The gate's xfail-is-red branch is computed and must survive the switch to the step's answer.
+  - clause: once the code under test makes t_xs's body pass, the step reports t_xs as failed with pytest's strict unexpected-pass message, so the marked red cannot stay unnoticed after the work lands
+    needs_test: true
+    reason: The strict unexpected-pass is what stops a stale mark from hiding finished work, which only a real pass of the body triggers.
+  - clause: this scenario is the regression check for the red-form half of KI-TQ-011 and runs the step and the gate themselves
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step and the gate, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700c-2

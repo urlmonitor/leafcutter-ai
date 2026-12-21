@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -38,6 +38,15 @@ doc_links:
     relevance: "The step's one reference page; TQ-700c-5, -d-5, -e-5, -f-5 and -g-4 each specify one section."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The strictness and per-test outcome section must live in the one reference page docs/reference/run-tests-answer.md shared with TQ-700d-5, TQ-700e-5, TQ-700f-5 and TQ-700g-4."
+  - "It must link TQ-100b and TQ-100d for the policies instead of restating them."
+  - "The page must carry the project's document frontmatter and be registered in docs/INDEX.md per the documentation conventions."
+test_required: false
+test_rationale: "TQ-700c-5 is the strictness and per-test-outcome section of the run-tests reference page, one-sentence definitions whose behaviour the TQ-700c-1 to TQ-700c-4 tests already prove, so no executable test observes the definitions themselves."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

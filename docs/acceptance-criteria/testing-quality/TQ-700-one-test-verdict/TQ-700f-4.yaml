@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: config
@@ -53,9 +53,60 @@ doc_links:
     relationship: modifies
     status: exists
     relevance: "One of ten eval fixture settings files under scripts/evals/sets/*/projects/*/.claude/skills_config.json that carry the retired keys; all ten are in scope."
+  - path: docs/architecture/components/bootstrap-installer.md
+    relationship: describes
+    status: exists
+    relevance: "The installer that writes a fresh install's settings today."
 assigned_agent: python-coder
-estimated_complexity: S
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: config/skills_config.schema.json
+    state: existing
+  - path: config/skills_config.default.json
+    state: existing
+  - path: scripts/bootstrap_install.py
+    state: existing
+  - path: scripts/config_loader.py
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/empty-window-database-shape/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/no-test-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/stored-procedure-regression/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/missing-setting-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/missing-setting-no-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/no-test-collected/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/configured-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/missing-setting-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/missing-setting-no-database-work/.claude/skills_config.json
+    state: existing
+it_requirements:
+  - "Retiring a key must warn, never refuse: an install whose settings still carry a retired key must keep loading and running (BA choice in the record notes)."
+  - "The warning must name the retired key and the test-run step as its replacement, and be raised once per key per validation, at the same place project settings are validated today."
+  - "The retired keys must be removed from the schema, the shipped defaults, the installer and all ten eval fixture settings files in one change, so no shipped artefact still carries them."
+  - "The eval fixtures must keep exercising what they exercised before; removing a key must not change any eval's expected outcome."
+  - "This is a LATER SLOT record: it must not be built before TQ-700f-1, TQ-700f-2, TQ-700f-3 and TQ-700g-3 are done and the quick-fix graph has passed its ADR-086 §5.3 cut-over."
+test_intent:
+  - clause: the fresh install's settings, the shipped default settings and the eval fixture projects' settings carry neither key
+    needs_test: true
+    reason: A fresh install's settings are produced by the installer, so only running it shows the retired keys are no longer written.
+  - clause: on the older install each key draws one warning naming the retired key and naming the test-run step as its replacement
+    needs_test: true
+    reason: The warning is emitted by settings validation and only validating a settings file with the keys proves it fires once per key.
+  - clause: no route or gate reads either value to decide how to run tests
+    needs_test: true
+    reason: A remaining reader would silently keep the old command alive, which a test that sets a poisoned value and runs the gates exposes.
+delivers_to:
+  agent: llm-expert
+  contract: "Settings keys test_command_live_trader and testing_context.test_command retired from config/skills_config.schema.json, config/skills_config.default.json and scripts/bootstrap_install.py; agent instructions may no longer reference them. Read by TQ-700f-4-ia (templates) and TQ-700f-4-ib (quick-fix.js STRICT_NOTE)."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
@@ -63,6 +114,8 @@ amended_by: []
 superseded_by: null
 covered_by:
   - TQ-700f-4-i
+  - TQ-700f-4-ia
+  - TQ-700f-4-ib
 implemented_by: []
 notes: |
   LATER SLOT (L0 notes): ordered after adoption, never a first step. The ADR-086 §5.3 cut-over of the

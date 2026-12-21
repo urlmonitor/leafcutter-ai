@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -29,6 +29,22 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "Per-test results must be read from pytest's structured per-test and per-collection reports, never by matching text prefixes such as FAILED or ERROR in the terminal output (catalog section 3 defect 1)."
+  - "A requested nodeid whose file failed to collect must be mapped to that file's collection report, so its entry carries the file's verbatim error line and is never reported as not_collected."
+test_intent:
+  - clause: 'test_a''s entry has outcome error, kind not-run, reason collection_error, and a message holding the verbatim line "ModuleNotFoundError: No module named ''mypkg.missing''"'
+    needs_test: true
+    reason: Attributing a file's collection error to a requested test inside it is computed mapping that a nodeid-only lookup would miss.
+  - clause: test_gone's entry has outcome not-run with reason not_collected
+    needs_test: true
+    reason: A requested id with no file behind it must still produce an entry, which only a run with a missing id can show.
+  - clause: neither entry is omitted, and the two carry different reasons
+    needs_test: true
+    reason: Collapsing both cases into one reason is the specific confusion this record exists to prevent.
 delivers_to: null
 expects_from:
   ac_id: TQ-700a-3

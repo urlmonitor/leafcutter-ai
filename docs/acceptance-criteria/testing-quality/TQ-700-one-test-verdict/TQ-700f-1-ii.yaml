@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -42,6 +42,22 @@ doc_links:
     relevance: "verify_red_baseline, the gate judged here."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "verify_red_baseline must read no part of a test writer's report when deciding its verdict; the step's answer is its only input for Python test results."
+  - "The KI-TQ-20260901-1655 red-definition regression test must execute the step and the gate with the writer's report present, absent and contradictory (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    needs_test: true
+    reason: The verdict must come from the answer even when a report beside it disagrees, which only a real run with a report shows.
+  - clause: the verdict is identical whether the writer's report is present, absent, or claims "0 of 3", so it does not depend on the writer's report
+    needs_test: true
+    reason: Independence from the report is a property that holds only if a test varies the report and compares verdicts.
+  - clause: this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and runs the step and the gate themselves
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step and the gate, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700f-1

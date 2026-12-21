@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -44,9 +44,40 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "_run_pytest_and_parse sets the strict child environment (hardened source)."
+  - path: docs/architecture/components/phantom-done-prevention.md
+    relationship: describes
+    status: exists
+    relevance: "The strict enforcement plugin and the done-proof runner whose strict child environment this step reuses."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Strict enforcement must be set in the child environment of every test session by the step itself, from done_proof's strict child-environment mechanics reused by import, whatever the caller's environment holds."
+  - "The step must offer no option, argument or environment switch that turns strict enforcement off."
+  - "The masking regression tests (KI-TQ-011 masking half and KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script) must execute the step with the caller's strict setting unset; a test that reads template or JS text does not satisfy them (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: test_fails has outcome failed with its verbatim assertion message, never xfailed and never skipped
+    needs_test: true
+    reason: Masking turns this failure into xfailed under a non-strict caller, so only a run with strict unset in the caller proves it stays failed.
+  - clause: test_holds has outcome passed
+    needs_test: true
+    reason: Forcing strict must not change a passing test's result, which the same run confirms.
+  - clause: the run outcome is failed and the answer's strict field is true
+    needs_test: true
+    reason: The run outcome and strict flag are derived and a masked run would report passed with strict false.
+  - clause: this scenario is the regression check for the masking half of KI-TQ-011 and for KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script, and runs the step itself
+    needs_test: true
+    reason: The parity rule requires both known issues' regression tests to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Every test session the step starts has AC_ENFORCE_STRICT='1' in its child environment; run field strict: bool reports the value the tests observed. Read by TQ-700c-1-i."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

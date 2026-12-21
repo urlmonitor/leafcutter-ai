@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -44,12 +44,51 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "DC-1, TR-1, TW-1; section 3 defect 6 (four definitions of red)."
+  - path: docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
+    relationship: describes
+    status: exists
+    relevance: "Where verify_red_baseline sits in the fast-lane loop today."
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: describes
+    status: exists
+    relevance: "The fast lane whose red gate becomes the one definition of red."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "verify_red_baseline must obtain every Python covering-test result from the step's answer for those nodeids, and must stop calling done_proof's runner directly; its reason vocabulary and partition rules (BO-2400a-3, TQ-500f-3) stay unchanged."
+  - "The verdict must cite the answer's run_id and copy interpreter and strict from that answer, never compute them separately."
+  - "The .ts/.tsx vitest judge (TQ-500f-3-vii) is out of scope and must keep working unchanged."
+  - "The deployed fast lane must still import and run from a consumer layout after the change; every module the step needs must be reachable through the deploy manifest (CLAUDE.md 'New Hook / Gate Dependencies', closure guard BP-900g-8)."
+  - "Must not edit templates/workflows-js/quick-fix.js or fast-lane-ship.js (ADR-086 §7.1, cited by name)."
+test_intent:
+  - clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    needs_test: true
+    reason: Partitioning new tests into red, inconclusive and green is the gate's computed verdict and must keep its rules on the new source.
+  - clause: the gate asks the test-run step for the covering tests by their nodeids, so each of t_red, t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i)
+    needs_test: true
+    reason: Requesting by nodeid is what keeps a collection-error test visible, and a path request would lose it.
+  - clause: the verdict cites the run_id of the test-run step answer it judged, and every outcome the verdict lists equals the outcome that answer gives for the same nodeid
+    needs_test: true
+    reason: Agreement between verdict and answer is the single-definition property, and a second parse would break it silently.
+  - clause: the verdict's interpreter and strict values equal those in that answer
+    needs_test: true
+    reason: Copying run facts from the answer rather than recomputing them is checked only on a real verdict.
+  - clause: given instead only t_err as the newly added test, the gate fails with reason no_red_outcome_among_new_tests, never treating a collection error as red
+    needs_test: true
+    reason: Counting a collection error as red is one of the four disagreeing red rules this record retires.
+delivers_to:
+  - agent: python-coder
+    contract: "Red-gate verdict {passed: bool, reason: str | null, red: list[str], inconclusive: list[str], green_at_baseline: list[str], run_id: str, interpreter: {path, version}, strict: bool}, nodeids rootdir-relative. Read by TQ-700f-1-ii."
+  - agent: llm-expert
+    contract: "How agents invoke the red gate and read its verdict (fields above, plus the step's run_id), cited by the agent instructions of TQ-700f-3."
 expects_from:
-  ac_id: TQ-700g-1
-  contract: "One JSON answer per run with run_id, interpreter, strict and per-test outcome and kind."
+  - ac_id: TQ-700g-1
+    contract: "One JSON answer per run with run_id, interpreter, strict and per-test outcome and kind."
+  - ac_id: TQ-700e-4
+    contract: "Per-test kind assertion | absence | not-run, read from the run."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

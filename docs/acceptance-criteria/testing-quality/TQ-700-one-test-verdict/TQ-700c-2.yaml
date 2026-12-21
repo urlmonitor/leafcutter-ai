@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -35,6 +35,29 @@ doc_links:
     relevance: "Decision (2) by BrainCandy at the PO gate: xfail is its own per-test outcome; verify_red_baseline alone decides red."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The per-test outcome vocabulary must be defined once, as a closed set the answer and its readers share, so a reader can refuse an outcome it does not know."
+  - "The step must emit no red, green or pass/fail verdict field per test; deciding red and green stays with verify_red_baseline and verify_green_and_coverage (TQ-700 decision 2)."
+  - "A strict xfail that passes must be reported failed with pytest's own message, taken from pytest's report rather than composed by the step."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the per-test outcomes are xfailed for t_xf, xpassed for t_xp, failed for t_xs with pytest's strict unexpected-pass message, skipped for t_sk with reason "needs db", and passed for t_ok
+    needs_test: true
+    reason: Mapping pytest's report states to five distinct outcomes is computed behaviour where xfail and xpass are easily collapsed.
+  - clause: no xfailed or xpassed test is reported as passed or failed
+    needs_test: true
+    reason: Folding expected failures into passed or failed is the misreport that lets the gates disagree, which a run pins.
+  - clause: the answer counts passed 1, failed 1, xfailed 1, xpassed 1 and skipped 1
+    needs_test: true
+    reason: Counts are aggregated from per-test outcomes and a wrong bucket would show only in the real totals.
+  - clause: the answer carries no red or green verdict field for any test; whether t_xf counts as red is decided only by the red gate (TQ-700f-1)
+    needs_test: true
+    reason: A verdict field creeping into the answer would create a second definition of red, which a test on the answer shape catches.
 delivers_to:
   agent: python-coder
   contract: "Per-test outcome vocabulary passed | failed | error | xfailed | xpassed | skipped | not-run | known_failing, consumed by the red and green gates (TQ-700f-1, TQ-700f-2)."

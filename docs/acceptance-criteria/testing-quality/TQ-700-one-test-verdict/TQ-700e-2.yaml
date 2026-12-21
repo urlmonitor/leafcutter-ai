@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -40,7 +40,35 @@ doc_links:
     relevance: "Hardened source: the incomplete sentinel on timeout and on returncode outside 0/1."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The time budget must come from done_proof's file-count-scaled budget, reused by import, and be stated in the answer as budget_seconds."
+  - "On a timeout the step must stop the whole test process tree, keep every result reported before the cut-off, and mark every other requested or collected test not-run; it must never report a test as failed because time ran out."
+  - "The timeout path must leave no orphan test or worker process behind."
+  - "The KI-TQ-20260914-1050 regression test must execute the step with a real slow test (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is incomplete with reason timeout, and the answer states the 5-second budget
+    needs_test: true
+    reason: Only a run that really exceeds its budget exercises the timeout path and the stated budget.
+  - clause: test_fast has outcome passed and test_slow has outcome not-run with kind not-run
+    needs_test: true
+    reason: Keeping earlier results while marking the rest not-run requires streaming results, which a cut-short run proves.
+  - clause: no test is reported failed
+    needs_test: true
+    reason: Reporting the interrupted test as failed is the exact defect of KI-TQ-20260914-1050.
+  - clause: this scenario is the regression check for KI-TQ-20260914-1050 (a timeout reported as failing nodeids) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Run field budget_seconds: number; outcome incomplete with reason timeout | killed | interrupted keeps per-test results reported before the cut-off and marks the rest {outcome: 'not-run', kind: 'not-run'}. Read by TQ-700e-2-i and TQ-700e-2-ii."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

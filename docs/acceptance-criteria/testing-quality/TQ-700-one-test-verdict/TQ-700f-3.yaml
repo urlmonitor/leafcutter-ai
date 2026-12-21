@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: prompt
@@ -46,12 +46,43 @@ doc_links:
     relationship: modifies
     status: exists
     relevance: "Green verification at :307, :334-339 (TR-2)."
+  - path: docs/architecture/adrs/ADR-027-tdd-workflow-enforcement.md
+    relationship: describes
+    status: exists
+    relevance: "TDD order and the red-before-green discipline the agent instructions must cite rather than redefine."
 assigned_agent: llm-expert
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: templates/agents/test-writer.md
+    state: existing
+  - path: templates/agents/test-runner.md
+    state: existing
+  - path: templates/agents/python-coder.md
+    state: existing
+it_requirements:
+  - "Edit only the source templates under templates/agents/; never the deployed .claude/ copies (ADR-001)."
+  - "The instructions must name the step's deployed command and the two gates by name and point to docs/reference/run-tests-answer.md for the answer's fields, without restating the red or green rule."
+  - "Non-Python test runs (SQL, vitest) are out of scope and their existing instructions must keep working."
+  - "The verifying test must read the deployed instructions from the shared reference layout and declare shared_layout_reader (CLAUDE.md, TQ-600a-5)."
+  - "Each edited template must stay within the agent template size limits and keep requires_verification and the other frontmatter the registry validator checks."
+test_intent:
+  - clause: it tells the agent to run them through the test-run step and gives no raw pytest command line of its own for Python test runs
+    needs_test: true
+    reason: A raw pytest line left in any of the three deployed instructions would bypass the step, and only reading the deployed text shows it.
+  - clause: none of the three states its own rule for red or green, such as "non-zero exit", "all new tests must fail", "an ImportError counts as red" or "an error is not red"
+    needs_test: true
+    reason: A competing red rule surviving in one template is the defect-6 disagreement, which a check of the deployed text catches.
+  - clause: each names the red gate as the decider of failing as expected and the green gate as the decider of now working, and tells the agent to report the gate's verdict and the step's run_id rather than its own judgement
+    needs_test: true
+    reason: Each of three templates must name both gates, and a check across the deployed set catches the one that was missed.
+  - clause: the test-writer instructions neither forbid nor recommend expected-failure marks, and say the red gate decides how such a test counts
+    needs_test: true
+    reason: The xfail ban at test-writer.md:958 is a known stale sentence that a deployed-text check can catch returning.
 expects_from:
-  ac_id: TQ-700f-1
-  contract: "The red gate's verdict shape and how to invoke it."
+  - ac_id: TQ-700f-1
+    contract: "The red gate's verdict shape and how to invoke it."
+  - ac_id: TQ-700f-2
+    contract: "The green gate's verdict shape and how to invoke it."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

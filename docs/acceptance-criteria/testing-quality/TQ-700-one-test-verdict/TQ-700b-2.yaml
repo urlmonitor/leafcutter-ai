@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -46,7 +46,40 @@ doc_links:
     relevance: "FT-5 run-level comparability flag; section 3 defect 3 (baseline and post-merge runs not comparable)."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Comparability must be judged on resolved interpreter path and version, strict value, requested selection and layout state, never on interpreter_source and never on fresh versus rebuilt."
+  - "A base run the step makes itself must use the current workspace's resolved interpreter and strict setting, never an interpreter found in the base checkout."
+  - "A refusal must name every differing fact with both sides' values, so a reader never has to diff the two answers by hand."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the base answer names the same interpreter path and version and the same strict value as the current answer, because the base run uses the current workspace's resolved interpreter and strict setting
+    needs_test: true
+    reason: Which interpreter the base run uses is a resolution decision a checkout without a .venv would silently change.
+  - clause: comparable is true and every test is sorted
+    needs_test: true
+    reason: A comparable pair must reach sorting, and an over-eager refusal would only show in a real comparison.
+  - clause: comparable stays true when one side's layout is fresh and the other's is rebuilt
+    needs_test: true
+    reason: Treating rebuilt as different from fresh would refuse every comparison after a refresh, which a test pins.
+  - clause: given instead a recorded base answer whose interpreter is a different path or a different version (for example Python 3.11.9), the comparison answer has comparable false, outcome error and reason runs_not_comparable, names the differing fact "interpreter" with both paths and versions, and sorts no test
+    needs_test: true
+    reason: Comparing runs under different interpreters is the misleading difference this refusal exists to stop.
+  - clause: two runs whose interpreter_source differs but whose interpreter path and version are equal are comparable
+    needs_test: true
+    reason: Keying comparability on the source label would refuse equal interpreters, which only a test with differing sources shows.
+  - clause: the refusal names "strict" when the strict values differ, "selection" when the requested selections differ, and "layout" when either side's layout is refused or one side imported a prepared copy and the other the source, and names every fact that differs when more than one does
+    needs_test: true
+    reason: Each differing fact is a separate branch, and naming only the first would hide the others from the reader.
+delivers_to:
+  agent: python-coder
+  contract: "Comparability check over two run answers: comparable: bool; when false, outcome error, reason runs_not_comparable and differing: list[{fact: 'interpreter' | 'strict' | 'selection' | 'layout', base: any, current: any}] naming every differing fact. Read by TQ-700b-2-i."
 expects_from:
   ac_id: TQ-700b-1
   contract: "The comparison answer that sorts tests when the runs are comparable."

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -29,6 +29,19 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+it_requirements:
+  - "A test with no base per-test entry must take its base outcome from its file's collection_error entry when one exists, and must be treated as having no base result, never as failing at the base."
+  - "When the rule is uncertain whether a failure pre-existed, the sorting must err towards newly_failing; TQ-100 alone decides whether that blocks."
+test_intent:
+  - clause: t5 is sorted newly_failing, never already_failing
+    needs_test: true
+    reason: Excusing a current failure because the base could not run is the unsafe direction this rule exists to block.
+  - clause: t5's entry records base outcome error and current outcome failed
+    needs_test: true
+    reason: The base outcome is derived from a file-level entry rather than a per-test one, so the derivation needs a real run.
 delivers_to: null
 expects_from:
   ac_id: TQ-700b-1

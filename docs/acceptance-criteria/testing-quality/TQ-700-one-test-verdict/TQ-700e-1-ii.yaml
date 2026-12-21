@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -38,6 +38,29 @@ doc_links:
     relevance: "Section 3 defect 4: exit codes 2-5 flattened into one run_failed."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "pytest exit codes 2, 3, 4 and 5 must each map to their own outcome and reason, with exit_code kept unchanged; no code path may flatten them into one failure reason (catalog section 3 defect 4)."
+  - "An exit code 2 caused by collection errors must be told apart from a user interrupt by the collection reports, not by the exit code."
+  - "The flattening regression test must execute the step and provoke each exit code for real (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: the outcomes and reasons are incomplete / interrupted, error / internal_error, error / usage_error and error / empty_selection respectively
+    needs_test: true
+    reason: Each exit code is a separate branch of the mapping and each needs a session that really ends that way.
+  - clause: each answer's exit_code holds pytest's own code (2, 3, 4, 5) unchanged
+    needs_test: true
+    reason: Rewriting the code would hide what pytest said, and only real sessions show the recorded value.
+  - clause: no two of the four answers share the same reason
+    needs_test: true
+    reason: Distinct reasons are the whole point of this record and a shared fallback branch would collapse them.
+  - clause: a session that pytest stops with exit code 2 because of errors during collection (a suite that does not continue past collection errors) is reported error / collection_error naming the file, not incomplete / interrupted
+    needs_test: true
+    reason: Exit code 2 has two causes and only a run with a collection error shows the step tells them apart.
+  - clause: this scenario is the regression check for the flattening half of catalog section 3 defect 4 and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700e-1

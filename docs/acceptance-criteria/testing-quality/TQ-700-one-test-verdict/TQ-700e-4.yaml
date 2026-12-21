@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -40,6 +40,25 @@ doc_links:
     relevance: "TQ-500f-3-i absence red: import/name/attribute lookup error raised before any code under test ran."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The absence kind must follow the fast lane's existing definition (TQ-500f-3-i): an import, name or attribute lookup error raised before any code under test ran. The definition must exist once, shared by the step and verify_red_baseline, never as two copies that can drift."
+  - "Kind must be derived from what the run observed (the exception and where it was raised), never from a test's name, docstring or the writer's report."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: t_assert's kind is assertion, t_absent's kind is absence and t_skip's kind is not-run
+    needs_test: true
+    reason: Classifying a failure's kind is computed from the run and each kind is a separate branch.
+  - clause: t_absent's kind is absence although its name and docstring describe an assertion
+    needs_test: true
+    reason: A classifier that reads labels would be fooled here, which only a deliberately mislabelled test exposes.
+  - clause: a passed test carries no kind
+    needs_test: true
+    reason: A kind on a passed test would mislead the red gate, and the shape rule is checked on a real answer.
 delivers_to:
   agent: python-coder
   contract: "Per-test kind assertion | absence | not-run, consumed by the red gate (TQ-700f-1)."

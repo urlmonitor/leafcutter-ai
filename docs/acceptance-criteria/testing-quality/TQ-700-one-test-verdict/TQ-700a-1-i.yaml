@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -32,8 +32,28 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "_manual_opt_in_args: the done-proof opt-in this record reuses (KI-ACS-20261013)."
+  - path: docs/acceptance-criteria/testing-quality/TQ-600-suite-feedback-latency/TQ-600a-13.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the suite's default deselection that this opt-in must not widen beyond linked tests."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+it_requirements:
+  - "The manual opt-in must reuse done_proof's existing opt-in (KI-ACS-20261013) by import, so the step and the done-proof oracle can never disagree about which manual tests an AC-scoped run includes."
+  - "The opt-in must apply only to the nodeids the AC id resolved to; the suite's own default deselection must stay in force for every other test and for path and full-suite scopes (TQ-600a-13)."
+test_intent:
+  - clause: the answer holds a result for test_manual_probe and for test_one, each from a real run
+    needs_test: true
+    reason: Opting a linked manual test into an AC-scoped run is selection logic that a missing opt-in would silently drop.
+  - clause: test_other_manual is not run and does not appear in the answer
+    needs_test: true
+    reason: An opt-in that widens to every manual test would run unlinked manual tests, and only a run with an unlinked one shows it.
+  - clause: a full-suite request on the same workspace does not run test_manual_probe, because the suite's own default deselection still holds there
+    needs_test: true
+    reason: Leaking the AC-scoped opt-in into a full-suite run would override the suite's own settings, which only a full-suite run can reveal.
 delivers_to: null
 expects_from:
   ac_id: TQ-700a-1

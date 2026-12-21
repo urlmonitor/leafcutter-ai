@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -41,9 +41,45 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Hardened mechanics (L0 notes): AC-id to linked-file resolution the step reuses."
+  - path: docs/architecture/components/phantom-done-prevention.md
+    relationship: describes
+    status: exists
+    relevance: "Where the done-proof runner (the hardened mechanics this step reuses) sits today."
+  - path: docs/architecture/adrs/ADR-028-test-fixture-convention.md
+    relationship: describes
+    status: exists
+    relevance: "Fixture convention the step's own tests follow."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "AC-id scope must be resolved through the store's one covers-tag recognition rule (TQ-100b-5) and done_proof's linked-file resolution, imported, never a second tag regex or a second linking table."
+  - "The resolved scope must be computed from what pytest actually collected for the run, not echoed from the request, so a request and its answer can differ and the difference is visible."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change, and the step must run from a consumer layout built with build.py --target-dir, not only from the package source tree (CLAUDE.md 'New Hook / Gate Dependencies')."
+  - "The step's tests must declare shared_layout_reader and reuse the shared reference layout; only a test that mutates the package before building may declare shared_layout_mutator (CLAUDE.md, TQ-600a-5)."
+  - "Must handle AC-store and file read errors per the project error handling policy, turning each into a named outcome in the answer rather than an uncaught traceback."
+test_intent:
+  - clause: the AC-id answer's scope has kind "ac_ids", lists the requested id FX-100a-1, the one file it resolved to (tests/test_fx.py) and exactly the nodeids test_one and test_two, and its collected count is 2
+    needs_test: true
+    reason: Resolving an AC id to its linked files and nodeids is computed behaviour that a wrong link lookup would silently widen or narrow.
+  - clause: the path answer's scope has kind "paths", lists tests/test_fx.py and every nodeid collected from it
+    needs_test: true
+    reason: The path scope must list what was collected, which only a real collection run can show.
+  - clause: the full-suite answer's scope has kind "full", and its collected count is 5 with all 5 nodeids listed
+    needs_test: true
+    reason: A full-suite count that drifts from what pytest collected is exactly the misreport this scope field exists to prevent.
+  - clause: in every answer the scope lists the files and nodeids the run actually resolved to; an answer whose scope only repeats the request text is a failure of this criterion
+    needs_test: true
+    reason: An echoed request looks correct on the happy path, so only a test where request and resolution differ can tell them apart.
+delivers_to:
+  agent: python-coder
+  contract: "Answer field scope = {kind: 'ac_ids' | 'paths' | 'full', requested: list[str], files: list[str] (rootdir-relative), nodeids: list[str] (rootdir-relative, as collected)}; plus run field collected: int and whole_suite: bool. Read by TQ-700a-1-i (manual opt-in) and TQ-700a-2 (whole_suite)."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

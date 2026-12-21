@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,28 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "The step's entry point must turn every failure before a test session starts (unknown option, unreadable AC store, unexpected internal exception) into one JSON answer with outcome error and its own reason, log the cause at WARNING or higher on standard error, and exit with the error status (2)."
+  - "The internal-error path must still print a well-formed object even when building the normal answer fails, per the project error handling policy (no silent swallow, no bare traceback on standard output)."
+test_intent:
+  - clause: standard output for each holds exactly one JSON object with outcome error and reason request_invalid, ac_store_unreadable and step_internal_error respectively
+    needs_test: true
+    reason: Each pre-session failure is a separate path through the entry point and each must still produce an answer.
+  - clause: each object names the cause in plain words and has exit_code null, because no test session was started
+    needs_test: true
+    reason: The cause text and the null exit code are set on the failure path, which only a provoked failure exercises.
+  - clause: none of the three uses usage_error or internal_error, which are kept for pytest's own exit codes 4 and 3 (TQ-700e-1-ii)
+    needs_test: true
+    reason: Reusing pytest's reasons for step errors would blur who failed, which a test across the three cases pins.
+  - clause: standard output is never empty and never holds only a traceback
+    needs_test: true
+    reason: An uncaught exception is exactly what produces a traceback-only output, so the internal-error case must be provoked.
+  - clause: the process exit status is the one for error
+    needs_test: true
+    reason: Callers reading only the status must see error for these cases, which only invoking the command shows.
 delivers_to: null
 expects_from:
   ac_id: TQ-700g-1

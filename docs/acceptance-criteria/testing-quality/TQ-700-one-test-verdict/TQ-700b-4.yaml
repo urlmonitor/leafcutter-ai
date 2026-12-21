@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -37,8 +37,35 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "FT-1: a baseline needs the commit sha it checked."
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+    relevance: "Workspace rules the base checkout must respect: the workspace is never switched, stashed or reset."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The base tree must be materialised outside the workspace (for example a temporary detached checkout or an exported tree) and removed afterwards; the workspace's HEAD, index, working files and untracked files must never be switched, stashed, reset or cleaned."
+  - "Git calls must use an argument list and an explicit repository path (git -C), never the shell and never GIT_DIR, so a shared core.worktree cannot redirect them."
+  - "A failure to materialise or clean up the base tree must be reported as a named outcome in the answer and must leave the workspace untouched, per the project error handling policy."
+  - "commit must be the full 40-character hash, and commit_dirty must be computed from the tree actually run, not from the workspace when the base is a separate checkout."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the base answer's commit is the full hash of B with commit_dirty false, and the current answer's commit is the full hash of C with commit_dirty true
+    needs_test: true
+    reason: Which commit each run checked is derived from two different trees, and confusing them is a silent mislabel.
+  - clause: the base answer's interpreter (path and version) and strict value equal the current answer's, because the base run uses the current workspace's resolved interpreter and strict setting even though the checkout of B holds no interpreter of its own
+    needs_test: true
+    reason: A base checkout without its own interpreter would fall back to another one unless the step carries the workspace's over, which a test pins.
+  - clause: after the comparison the workspace's HEAD is still C, src/mod.py and notes.txt are byte-identical to before, and the workspace's change listing shows exactly the same entries as before
+    needs_test: true
+    reason: Materialising a base tree can destroy uncommitted work, and only a test with a dirty workspace proves it is left intact.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

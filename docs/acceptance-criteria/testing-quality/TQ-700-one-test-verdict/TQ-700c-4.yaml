@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,6 +39,29 @@ doc_links:
     relevance: "Done and approved: a listed, unexpired failure does not count against the overall run outcome (:19-22). This record matches it."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The known-failing list must be read through the project's existing known-failing list reader (scripts/ac_store/known_failing_tests.py), reused by import, so entry matching and expiry follow TQ-100d's one rule."
+  - "A listed failure must be counted as known_failing and keep its verbatim failure message, expiry and reference; it must never be counted as passed."
+  - "Expired or stale entries are TQ-100d-1-i/-ii's concern; the step must not invent its own expiry policy."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: test_known has outcome known_failing, with its verbatim failure message, the expiry 2027-01-31 and the reference TICKET-FX-1
+    needs_test: true
+    reason: Matching a failure to its list entry and carrying the entry's facts is computed behaviour a wrong nodeid match would break.
+  - clause: test_known is never reported as passed
+    needs_test: true
+    reason: Reporting an exemption as passed is the quiet excuse this record forbids, which a run pins.
+  - clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    needs_test: true
+    reason: The run-level effect of a listed failure is a precedence decision that must match TQ-100d-1.
+  - clause: given instead a third test test_new, which is not on the list and fails, the run outcome is failed, with known_failing 1, failed 1 and passed 1
+    needs_test: true
+    reason: An unlisted failure must still fail the run beside a listed one, which only a mixed run shows.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

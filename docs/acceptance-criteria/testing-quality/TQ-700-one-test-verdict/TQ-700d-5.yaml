@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -38,6 +38,14 @@ doc_links:
     relevance: "Same reference page as TQ-700c-5; this record specifies the interpreter and prepared-copy section."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The interpreter and prepared-copy section must live in the one reference page docs/reference/run-tests-answer.md and use the exact reason names the step emits."
+  - "Its next-step advice for each refusal must point to the existing how-to or command that fixes it (for example the workspace maker for a broken install) rather than describe a new procedure."
+test_required: false
+test_rationale: "TQ-700d-5 is the interpreter and prepared-copy section of the run-tests reference page, listing the resolution order, layout values and refusal reasons that the TQ-700d-1 to TQ-700d-4 tests already prove, so no executable test observes the prose section."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

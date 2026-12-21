@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,19 @@ doc_links:
     relevance: "Section 4: function AST-resolved, async and decorated included."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "The function field must be resolved from the source file's syntax tree (catalog section 4), not from the runtime object's name, so wrappers that do not preserve names cannot change it."
+  - "The resolution must agree with the covers-tag matching rule the store uses (TQ-100b-5), so a test's function and its covers tag always link."
+test_intent:
+  - clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    needs_test: true
+    reason: Async, decorated and class-based tests each take a different resolution path, and each needs a real file.
+  - clause: no entry's function is the decorator's inner wrapper name
+    needs_test: true
+    reason: A runtime-name lookup returns the wrapper for a non-preserving decorator, which only such a decorator exposes.
 delivers_to: null
 expects_from:
   ac_id: TQ-700g-2

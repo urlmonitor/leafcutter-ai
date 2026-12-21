@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -35,6 +35,25 @@ doc_links:
     relevance: "DC-3: every parametrised case of a linked test, not the first match."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "Results must be keyed by the full parametrised nodeid, so no reader can stop at the first entry that matches a function name (KI-ACS-20260925-done-proof-parametrised-first-match, cited)."
+  - "Case ids must be kept exactly as pytest names them, including spaces and non-ASCII characters, with the answer encoded as UTF-8 JSON."
+test_intent:
+  - clause: the answer holds three entries for test_cases, with case_id "first", "with space" and "é-2" exactly as pytest names them
+    needs_test: true
+    reason: Spaces and non-ASCII case ids are where naive splitting or encoding breaks, which only real cases show.
+  - clause: only the "with space" entry has outcome failed
+    needs_test: true
+    reason: Attributing the failure to the right case is computed per nodeid and a first-match reader would misattribute it.
+  - clause: no single entry summarises test_cases as a whole
+    needs_test: true
+    reason: A summary entry would let a first-match reader see one result for all cases, which the answer shape must exclude.
+  - clause: this scenario is the regression check for KI-ACS-20260925-done-proof-parametrised-first-match as cited in the catalog (DC-3) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the cited issue's regression test to execute the step, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700g-2

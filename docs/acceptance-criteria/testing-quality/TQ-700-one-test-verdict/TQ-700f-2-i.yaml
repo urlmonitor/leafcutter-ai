@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,21 @@ doc_links:
     relevance: "TR-2: status per nodeid to match each red-baseline entry."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_coverage.py
+    state: existing
+it_requirements:
+  - "The green gate must request the red-baseline tests by their exact nodeids and judge each by its own entry; a passing test under a different nodeid must never stand in for a missing one."
+test_intent:
+  - clause: green is false and t2 is named with outcome not-run and reason not_collected
+    needs_test: true
+    reason: A renamed red test disappears from a path run, so only a nodeid request with a rename shows it is caught.
+  - clause: t2_new passing does not stand in for t2
+    needs_test: true
+    reason: Matching by file or by name similarity would let the new test substitute, which a rename scenario exposes.
+  - clause: given instead t1 and t2 both passing by their original nodeids, green is true
+    needs_test: true
+    reason: A gate that is never green would also pass the other clauses, so the positive case must be proved too.
 delivers_to: null
 expects_from:
   ac_id: TQ-700a-3

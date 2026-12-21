@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,6 +39,30 @@ doc_links:
     relevance: "verify_red_baseline reasons project_package_not_importable and test_interpreter_unusable."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The refusal checks must reuse project_python.py's existing project-import and pytest-usability checks by import, with the fast lane's reason names, so the gates and the step read one vocabulary."
+  - "A refusal must be decided before results are reported, and a refused run must report no test as passed or failed."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is error with reason project_package_not_importable
+    needs_test: true
+    reason: Telling a missing project package apart from failing tests is the refusal logic this record adds.
+  - clause: the answer names the interpreter path, its interpreter_source venv and the package "fxpkg"
+    needs_test: true
+    reason: The named facts are assembled from the resolution and the import probe, and a wrong one misleads the fix.
+  - clause: no test is reported failed and no test is reported passed
+    needs_test: true
+    reason: Reporting import failures as test failures is the misreport this refusal replaces.
+  - clause: given instead an interpreter that cannot import pytest itself, the outcome is error with reason test_interpreter_unusable, naming that interpreter
+    needs_test: true
+    reason: An unusable pytest is a separate branch with its own reason that needs its own setup.
 delivers_to: null
 expects_from:
   ac_id: TQ-700d-1

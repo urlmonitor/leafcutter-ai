@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -27,6 +27,21 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "The per-test result must be combined from all three phases (setup, call, teardown) into one entry, with an error in any phase taking precedence over a passed call."
+test_intent:
+  - clause: 'test_td appears exactly once in the answer, with outcome error and the verbatim "OSError: cleanup failed" message'
+    needs_test: true
+    reason: pytest reports such a test twice, so merging the two reports into one error entry is computed behaviour.
+  - clause: test_td is not also listed as passed
+    needs_test: true
+    reason: A reader that keeps the first report per nodeid would list it as passed, which only a real teardown error shows.
+  - clause: the run outcome is error
+    needs_test: true
+    reason: The teardown error must reach the run outcome, which a wrong merge would lose.
 delivers_to: null
 expects_from:
   ac_id: TQ-700e-3

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -38,8 +38,34 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Use types FT-1 and FT-2: a full-suite run is the only whole-change verdict."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Fast-lane green gate whose scoped-run misreport (KI-BO-20260831-1520) this record replaces at the step."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+it_requirements:
+  - "whole_suite must be true only for a full-suite scope and derived from the resolved scope kind, never inferred from the outcome or the number of tests collected."
+  - "The KI-BO-20260831-1520 regression test must execute the step itself; a test that copies or reads the fast lane's green gate text does not satisfy it (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "The answer of a scoped run must contain only tests inside the resolved scope, so an unrelated failure can never leak into or vanish from a scoped answer."
+test_intent:
+  - clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    needs_test: true
+    reason: whole_suite is derived state that a wrong derivation would set true on a scoped pass, recreating the misread verdict.
+  - clause: test_unrelated appears nowhere in the answer
+    needs_test: true
+    reason: A scoped run that collects outside its scope would carry the unrelated failure, and only a run with such a failure shows it.
+  - clause: a full-suite request on the same workspace answers outcome failed, names test_unrelated as failed, and carries whole_suite true
+    needs_test: true
+    reason: The contrast with a full-suite run is what proves the scoped pass was scoped rather than blind.
+  - clause: this scenario is the regression check for KI-BO-20260831-1520 and runs the step itself, not a copy of the fast lane's green gate
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700a-1

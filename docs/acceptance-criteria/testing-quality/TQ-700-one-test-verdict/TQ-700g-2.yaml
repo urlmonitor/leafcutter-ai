@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -42,6 +42,34 @@ doc_links:
     relevance: "Section 4 per-test fields ac_proof needs; TW-4."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Every per-test entry must carry the same key set, with null for an inapplicable value, so ac_proof can decide from the answer alone without key-existence checks."
+  - "message and traceback_tail must be pytest's text verbatim; the step must not reword, truncate mid-line or re-wrap them."
+  - "rerun_command must be an argument list that invokes the step for exactly that one nodeid, never a shell string."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: each per-test entry holds nodeid, file, function, case_id, outcome, kind, covers and message
+    needs_test: true
+    reason: The per-test shape is the ac_proof contract and a missing field only shows in a real answer.
+  - clause: case_id is null for t_pass and t_fail and is "a" and "b" for the two t_param entries
+    needs_test: true
+    reason: Splitting the case id from the nodeid is computed and a wrong split would merge cases.
+  - clause: t_fail's message holds its failure text verbatim, including "assert 1 == 2", and t_pass's message is null
+    needs_test: true
+    reason: Verbatim failure text is taken from pytest's report and any rewording would break later matching.
+  - clause: t_fail's entry carries traceback_tail, the last lines of its traceback verbatim, and rerun_command, a request to the test-run step that, when run, reports exactly t_fail and no other test; passed entries carry neither
+    needs_test: true
+    reason: The rerun command must really select one test, which only running it proves.
+  - clause: a consumer given only this answer, with no test re-run and no free-text parsing, decides "every case of every test covering FX-100a-1 passed" as false, and decides it true once t_fail passes
+    needs_test: true
+    reason: Sufficiency of the fields for ac_proof's decision is the purpose of this record and is proved by a consumer fixture on real answers.
 delivers_to:
   agent: python-coder
   contract: "Per-test entry nodeid, file, function, case_id, outcome, kind, covers, message; read by the later ac_proof step (ADR-086 §4.1)."

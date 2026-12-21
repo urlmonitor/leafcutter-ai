@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -46,7 +46,39 @@ doc_links:
     relevance: "Owns that a broken file does not abort the run; this record only reports the fact."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Collection errors and setup or teardown errors must be read from pytest's structured collection and per-phase reports, never by matching FAILED or ERROR text lines (catalog section 3 defect 1)."
+  - "A file that fails to collect must be reported as exactly one file-level entry whose nodeid is the rootdir-relative file path."
+  - "The step must keep the suite's own continue-on-collection-errors setting and add no option that changes it (TQ-100a owns the policy)."
+  - "The defect-1 regression test must execute the step (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: tests/test_a.py is reported as one file-level entry whose nodeid is the file path "tests/test_a.py", whose function and case_id are null, with outcome error, reason collection_error and the verbatim ModuleNotFoundError line
+    needs_test: true
+    reason: A file that will not load has no test ids, so the file-level entry is synthesised by the step and needs a real broken file.
+  - clause: 'test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message'
+    needs_test: true
+    reason: A setup error must be told apart from a test failure, which only a fixture that really raises can show.
+  - clause: test_ok has outcome passed
+    needs_test: true
+    reason: The passing test beside the errors must keep its result, which the same run confirms.
+  - clause: the run outcome is error, never passed and never failed
+    needs_test: true
+    reason: Dropping error lines lets such a run pass, which is the defect this record replaces.
+  - clause: when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed, then passed
+    needs_test: true
+    reason: Precedence is a computed ordering and a swapped pair would read an erroring run as an ordinary failure list.
+  - clause: this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so an erroring test counts as cleared) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Per-test error reporting: setup, call and teardown errors give one entry {outcome: 'error', kind: 'not-run' | ..., message: str (verbatim)}; a file that fails to collect gives one entry {nodeid: <file path>, function: null, case_id: null, outcome: 'error', reason: 'collection_error'}. Read by TQ-700e-3-i."
 expects_from:
   ac_id: TQ-700e-1
   contract: "Run outcome vocabulary and reasons."

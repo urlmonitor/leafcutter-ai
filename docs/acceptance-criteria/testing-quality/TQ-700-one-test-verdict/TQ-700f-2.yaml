@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -40,9 +40,39 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "DC-2 (no covering test vs covering test failed); TR-2 (exit 0 or xfailed is not green)."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "The fast-lane green gate whose results source changes to the step."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: scripts/build_orchestration/_fl_coverage.py
+    state: existing
+it_requirements:
+  - "verify_green_and_coverage must obtain every covering-test result from the step's answer and decide coverage from its structured per-test covers field, never from re-parsing test source or terminal text."
+  - "Every parametrised case must count separately, and xfailed, xpassed, skipped and not-run must never count as passing (BO-2500a-2-i kept)."
+  - "An AC with no covering test and an AC whose covering test failed must stay two distinct results in the verdict (DC-2)."
+  - "The deployed fast lane must still import and run from a consumer layout after the change (CLAUDE.md 'New Hook / Gate Dependencies', closure guard BP-900g-8)."
+test_intent:
+  - clause: green is false and the failing tests are t2, t3 and t4
+    needs_test: true
+    reason: Which outcomes count as not passing is the green rule, and xfailed and skipped are the easy ones to miscount.
+  - clause: the uncovered AC ids are exactly [FX-100a-2], and FX-100a-3 is not listed as uncovered
+    needs_test: true
+    reason: Telling no covering test apart from a failing one is computed from the covers field and a wrong join would merge them.
+  - clause: no xfailed, xpassed or skipped test counts as passing
+    needs_test: true
+    reason: Counting these as green is the TR-2 misread, which a batch containing each of them pins.
+  - clause: the verdict cites the run_id of the test-run step answer it judged
+    needs_test: true
+    reason: The citation ties the verdict to one answer and is set only on the real path.
+  - clause: given instead a batch where every covering test passed and every AC has one, green is true and coverage_ok is true
+    needs_test: true
+    reason: A gate that is never green would also pass the other clauses, so the positive case must be proved too.
+delivers_to:
+  agent: llm-expert
+  contract: "Green-gate verdict {green: bool, coverage_ok: bool, failing: list[str], uncovered_ac_ids: list[str], run_id: str} and how agents invoke it, cited by the agent instructions of TQ-700f-3."
 expects_from:
   ac_id: TQ-700g-1
   contract: "One JSON answer per run with per-test outcome and covers."

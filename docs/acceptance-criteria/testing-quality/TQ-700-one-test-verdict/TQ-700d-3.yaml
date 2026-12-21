@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,9 +39,46 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy."
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "Source templates versus the deployed build output: the prepared copy whose staleness this record detects."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Staleness must be judged by file content against the build's own source-to-output mapping, never by modification times and never by a second hand-kept path table."
+  - "The staleness check must run before any test session starts, and a refused layout must start no session."
+  - "The check must complete within 5 seconds on this repository's deployed layout, so it never becomes a significant share of a single-test run."
+  - "The tests of this record mutate a source file after the copy is prepared, so they must declare shared_layout_mutator and build their own copy (CLAUDE.md, TQ-600a-5)."
+  - "The KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy regression test must execute the step (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates, and every data file the check reads, must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is error with reason layout_stale and the answer's layout is refused
+    needs_test: true
+    reason: Detecting a changed source behind a prepared copy is the core check, and only a mutated source shows it fires.
+  - clause: the answer names templates/scripts/fx_mod.py as the source that differs from the prepared copy
+    needs_test: true
+    reason: The named source is computed from the comparison and a wrong path would send the reader to the wrong file.
+  - clause: no test is run
+    needs_test: true
+    reason: Running tests against a stale copy is the silent false green this refusal prevents.
+  - clause: given instead a workspace whose prepared copy matches its source, the answer's layout is fresh, its prepared_copy names that copy's root directory, and the tests run
+    needs_test: true
+    reason: A check that refuses matching copies would block every run, so the fresh branch must be proved too.
+  - clause: given a project that has no prepared copy, whose tests import its source directly, the answer's layout is fresh and its prepared_copy is none, so it is never mistaken for a prepared copy that went undetected
+    needs_test: true
+    reason: A project without a prepared copy is a separate branch that must report none rather than a guessed path.
+  - clause: this scenario is the regression check for KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy (a change to the source proves nothing while the tests import the unchanged copy, and it fails green) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Run fields layout: 'fresh' | 'rebuilt' | 'refused' and prepared_copy: str (absolute root) | null; on refusal outcome error, reason layout_stale | layout_refresh_failed and stale_sources: list[str] (repo-relative source paths). Read by TQ-700d-3-i and TQ-700d-3-ii."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

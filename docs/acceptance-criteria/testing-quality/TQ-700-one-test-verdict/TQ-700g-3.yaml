@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,8 +39,37 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Section 3 defect 2; FT-2 post-merge run; FT-5 triage input."
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+    relevance: "Finalize's post-merge run, whose malformed-reply fallback (catalog section 3 defect 2) this reader replaces for the graph."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/run_tests_answer.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The answer-reading function must be the one shared reader that every graph node imports to call the step and read its answer; graph code must not parse the step's output itself (ADR-084 §3.1, cited by name)."
+  - "It must call the step with an argument list and no shell, never through an agent or shell-runner (ADR-084 §3.2, ADR-086 §7.1, cited by name)."
+  - "An unreadable reply must return outcome error, reason answer_unreadable and the raw reply text, with the failing-tests and per-test fields absent; it must never default them to empty lists."
+  - "A well-formed answer must be returned as typed values whose outcome and reason are validated against the step's closed vocabularies; an unknown value must be treated as answer_unreadable."
+  - "Must not edit templates/workflows-js/finalize-feature.js; its graph replacement is the adopter (ADR-086 §7.1, cited by name)."
+  - "scripts/ac_store/run_tests_answer.py must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    needs_test: true
+    reason: Each malformed reply is a separate parse failure and each must map to error rather than to a default.
+  - clause: for the first three its result carries no failing-tests list and no per-test entries at all (the fields are absent, not empty), so no consumer can read the result as nothing failed
+    needs_test: true
+    reason: An empty list where a field should be absent is exactly the defect-2 fallback, so the result shape must be checked.
+  - clause: for the well-formed answer it returns outcome failed with t1 as a typed per-test entry
+    needs_test: true
+    reason: A reader that rejects valid answers would also pass the malformed cases, so the positive case must be proved.
+  - clause: this scenario is the regression check for catalog section 3 defect 2 (a malformed post-merge reply falls back to an empty failure list) and runs the step and the answer-reading function themselves
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step and the reader, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700g-1

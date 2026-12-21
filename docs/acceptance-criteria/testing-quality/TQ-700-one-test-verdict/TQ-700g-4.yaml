@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -40,6 +40,28 @@ doc_links:
     relevance: "Same reference page as TQ-700c-5; this record specifies the answer-shape section."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The answer-shape section must live in the one reference page docs/reference/run-tests-answer.md, and its example answer must be produced by running the step, not written by hand."
+  - "The exit statuses it states must be the ones TQ-700g-1 fixes (0 passed, 1 failed, 2 error, 3 incomplete)."
+test_intent:
+  - clause: it lists every run field and every per-test field the step emits, each with its type, its allowed values and when it is null or empty
+    needs_test: false
+    reason: Whether each field has a type, values and a null rule is a content check a reviewer makes by reading the page.
+  - clause: it shows one complete example answer for a failed run, and that example parses as the step's real output does
+    needs_test: true
+    reason: A hand-edited example drifts from the real output, which only parsing it beside a real answer catches.
+  - clause: it states the process exit status for each outcome
+    needs_test: false
+    reason: This is a prose statement whose behaviour is already tested under TQ-700g-1.
+  - clause: it states that a reply that does not parse as one object is outcome error with reason answer_unreadable
+    needs_test: false
+    reason: This is a prose statement whose behaviour is already tested under TQ-700g-3.
+  - clause: every field the step emits in a real run appears in the list, and no listed field is absent from the step's real output
+    needs_test: true
+    reason: Field lists drift whenever the step gains or loses a field, so a test must compare the page's list with a real answer.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

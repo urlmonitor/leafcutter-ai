@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -29,6 +29,21 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "A refresh must rebuild only the workspace's own prepared copy with an explicit target directory; it must never write through a symlinked or shared install (user memory: make_build_package target leak)."
+  - "A refresh must happen only when the request asks for it; without the request a stale copy is refused (TQ-700d-3)."
+  - "A failed refresh must be reported with the build's verbatim error per the project error handling policy and must start no test session."
+  - "The tests of this record build and alter a copy, so they must declare shared_layout_mutator (CLAUDE.md, TQ-600a-5)."
+test_intent:
+  - clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    needs_test: true
+    reason: The refresh path must leave a copy that really carries the changed source, which only the passing test after refresh proves.
+  - clause: given instead a refresh that itself fails, the outcome is error with reason layout_refresh_failed, the layout is refused, the answer holds the refresh's verbatim error, and no test is run
+    needs_test: true
+    reason: A failed refresh that falls through to testing the old copy would reproduce the stale-copy false green.
 delivers_to: null
 expects_from:
   ac_id: TQ-700d-3

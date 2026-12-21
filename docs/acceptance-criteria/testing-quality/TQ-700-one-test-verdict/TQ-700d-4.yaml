@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,8 +39,38 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Today's strict wrong-version run (TQ-500g); a consumer of this step."
+  - path: docs/architecture/diagrams/c3-035-wrong-version-runner-components.md
+    relationship: describes
+    status: exists
+    relevance: "The wrong-version runner (DC-4) that will run its altered copies through this step."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "A run against a named copy must import the code under test from that copy only, and must read but never write the workspace's own source or prepared copy."
+  - "Two runs of the same request must give answers that differ only in run_id and duration_seconds; nothing else may depend on time, randomness or the order of filesystem listing."
+  - "The staleness check of TQ-700d-3 must not be applied to an explicitly named altered copy."
+  - "Must not edit scripts/build_orchestration/_wvr_pytest.py; the wrong-version runner's adoption of the step belongs to TQ-500."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the answer's code_root is /tmp/wv-1
+    needs_test: true
+    reason: The reported code root must match the copy actually imported, which only a run against a named copy shows.
+  - clause: test_value's outcome is failed with its verbatim assertion message, coming from the altered copy
+    needs_test: true
+    reason: A failure proves the altered copy was imported, whereas a pass would show the workspace code was used instead.
+  - clause: the workspace's own source and prepared copy are byte-identical to before the run
+    needs_test: true
+    reason: A run against a copy must not write into the workspace, which only a byte comparison after a real run proves.
+  - clause: running the same request a second time gives an answer equal to the first in every field except run_id and duration_seconds
+    needs_test: true
+    reason: Mutation proof depends on repeatable answers and any hidden nondeterminism would only show across two real runs.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

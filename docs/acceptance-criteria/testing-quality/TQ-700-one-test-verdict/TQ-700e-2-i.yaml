@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -36,6 +36,30 @@ doc_links:
     relevance: "BO-2500a-7: a killed run is detected by a returncode outside 0/1."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "A controlling process that ends by a signal must be detected from its termination status (done_proof's returncode-outside-0/1 rule, reused) and reported as incomplete / killed with that status in exit_code."
+  - "A worker that dies while the controlling process finishes the session must be reported on the affected test as error / worker_crashed with the worker's name, and must not turn the run incomplete."
+test_intent:
+  - clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    needs_test: true
+    reason: A killed controller produces no pytest exit code, so only a real kill shows the step reports the signal.
+  - clause: the first test has outcome passed, the second and third have outcome not-run
+    needs_test: true
+    reason: Results before the kill must survive it, which requires the step to have recorded them as they arrived.
+  - clause: no test is reported failed
+    needs_test: true
+    reason: Turning a killed test into a failure is the misreport this record exists to prevent.
+  - clause: given instead a parallel run in which one worker process dies with signal 9 while running test_w and the controlling process finishes the session
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: test_w has outcome error with reason worker_crashed and the worker's name in its message, the other tests keep their own results, and the run outcome is error, not incomplete and not failed
+    needs_test: true
+    reason: A worker crash is a distinct path from a controller kill and the two are easily confused without a real crash.
 delivers_to: null
 expects_from:
   ac_id: TQ-700e-2

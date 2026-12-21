@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -34,6 +34,25 @@ doc_links:
     relevance: "FT-4 recovered baseline; section 3 defect 4."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+it_requirements:
+  - "A requested test that is absent at the base must affect only its own entry; it must never refuse, truncate or discard the rest of the comparison (catalog section 3 defect 4)."
+  - "The defect-4 regression test must execute the step against two real runs; a test that reads finalize-feature.js text does not satisfy it (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: t9 is sorted absent_at_base
+    needs_test: true
+    reason: Recognising a test that exists only on the branch is a computed branch of the sorting rule.
+  - clause: t1 and t2 are sorted from their own base and current results
+    needs_test: true
+    reason: The other tests must keep their own sorting beside the absent one, which only a mixed comparison can show.
+  - clause: the comparison is neither refused nor discarded because of t9
+    needs_test: true
+    reason: Discarding the whole baseline for one absent id is the exact defect being replaced and a refusal path could reintroduce it.
+  - clause: this scenario is the regression check for catalog section 3 defect 4 (a recovered baseline naming one id absent from main discards the whole baseline) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
 delivers_to: null
 expects_from:
   ac_id: TQ-700b-1

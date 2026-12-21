@@ -1,0 +1,64 @@
+id: TQ-700f-4-ib
+components:
+  - testing_quality
+  - build_orchestration
+title: "If quick-fix.js is still shipped after its graph cut-over, its strict-mode instruction block is gone"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: contract_boundary
+criteria: |
+  Given the settings retirement of TQ-700f-4 has landed,
+  When the agent instructions and workflow guides shipped by a fresh install are read,
+  Then, only if quick-fix.js is still shipped after the quick-fix graph cut-over, its strict-mode
+    instruction block (STRICT_NOTE) is no longer in it; when quick-fix.js is no longer shipped this
+    clause holds vacuously.
+depends_on:
+  - TQ-700f-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The record this one was split from by the IT PO; it holds the second clause of its criteria verbatim."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "STRICT_NOTE :404-424; retired only after the quick-fix graph replaces this route (ADR-086 §5.3)."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/workflows-js/quick-fix.js
+    state: existing
+it_requirements:
+  - "templates/workflows-js/quick-fix.js must not be touched before the quick-fix graph has passed its ADR-086 §5.3 cut-over (ADR-086 §7.1 freeze, cited by name); if the JS route has been retired by then, this record is done with no edit."
+  - "Only the STRICT_NOTE block and its interpolations are removed; no behaviour of the route changes in the same edit (ADR-086 §6.1, cited by name)."
+  - "Edit the source template, never the deployed workflow copy (ADR-001)."
+  - "The verifying test must read the deployed layout from the shared reference layout and declare shared_layout_reader (CLAUDE.md, TQ-600a-5)."
+test_intent:
+  - clause: only if quick-fix.js is still shipped after the quick-fix graph cut-over, its strict-mode instruction block (STRICT_NOTE) is no longer in it; when quick-fix.js is no longer shipped this clause holds vacuously
+    needs_test: true
+    reason: The conditional depends on what the install ships, so a check of the deployed layout decides it for both branches.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-4
+  contract: "Settings keys retired."
+origin_agent: it-po
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Split by the IT PO from TQ-700f-4-i (2026-12-21): the surface map assigns
+  templates/workflows-js/quick-fix.js to python-coder, so this record carries the STRICT_NOTE clause
+  of TQ-700f-4-i verbatim, with its Given and When. LATER SLOT; likely vacuous, because ADR-086 §6.1
+  removes the JS route in its own change once the graph route passes its real run.

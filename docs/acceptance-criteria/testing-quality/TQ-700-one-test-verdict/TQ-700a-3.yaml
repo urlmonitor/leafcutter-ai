@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -31,9 +31,42 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "FT-3 deploy-parity re-run: a missing id has not cleared; section 3 defect 1."
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+    relevance: "Finalize's deploy-parity re-run (FT-3), the consumer that needs a result for every requested id."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Requested nodeids must be matched against collected nodeids in the one rootdir-relative normalised form (TQ-700b-3), so a spelling difference never turns a collected test into not_collected."
+  - "The answer must hold exactly one entry per requested nodeid, in addition to any entries for other collected tests, and must not drop or merge entries for ids pytest did not collect."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+  - "Must not edit templates/workflows-js/finalize-feature.js; the finalize graph node is the adopter (ADR-086 §7.1, cited by name)."
+test_intent:
+  - clause: the answer holds exactly two per-test entries, one for each requested nodeid
+    needs_test: true
+    reason: Entry cardinality per requested id is computed and a reader keyed only on collected ids would drop the missing one.
+  - clause: test_gone's entry has outcome not-run, kind not-run and reason not_collected
+    needs_test: true
+    reason: The missing-id entry is synthesised by the step, so only a run with a missing id proves it is produced with the right fields.
+  - clause: the run outcome is error with reason requested_test_not_collected, never passed
+    needs_test: true
+    reason: A missing requested id must change the run outcome, which is the deploy-parity defect a wrong rule would reintroduce.
+  - clause: test_one's entry has outcome passed from the real run
+    needs_test: true
+    reason: The present test's result must still come from the real run beside the synthesised entry, which a test confirms.
+delivers_to:
+  agent: python-coder
+  contract: "For every requested nodeid exactly one per-test entry {nodeid: str, outcome: 'not-run' | <real outcome>, kind: 'not-run' | ..., reason: 'not_collected' | 'collection_error' | null}; run outcome error / requested_test_not_collected when any requested id was not collected. Read by TQ-700a-3-i and the green gate (TQ-700f-2-i)."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

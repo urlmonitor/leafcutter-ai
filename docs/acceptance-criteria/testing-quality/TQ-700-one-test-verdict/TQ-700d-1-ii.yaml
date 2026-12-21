@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,22 @@ doc_links:
     relevance: "Hardened source: _resolve_pytest_run_cwd rootdir anchoring (BO-2900a-3)."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "The run's working directory must be anchored at the test rootdir by done_proof's existing rootdir anchoring (BO-2900a-3), reused by import, whatever the step's own working directory is."
+  - "With no test settings above a file, the rootdir must be bounded at that file's own directory, never a distant ancestor such as the home directory."
+test_intent:
+  - clause: test_q's outcome is passed
+    needs_test: true
+    reason: The plugin-supplied fixture loads only when the run is anchored at the project, which a run started from / proves.
+  - clause: the answer's rootdir is /tmp/fx-proj
+    needs_test: true
+    reason: The reported rootdir is computed and must match the anchoring actually used.
+  - clause: given a test file under a temporary directory with no test settings above it, the answer's rootdir is that file's own directory, never a distant ancestor such as the home directory
+    needs_test: true
+    reason: An unbounded search would pick up an unrelated ancestor's settings, which only a settings-free file shows.
 delivers_to: null
 expects_from:
   ac_id: TQ-700d-1

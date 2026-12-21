@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -36,6 +36,27 @@ doc_links:
     relevance: "FT-5: identically normalised ids in both runs, with a file per id."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Nodeid normalisation must be defined once and applied to every answer, compared or not, and to requested ids before matching (shared with TQ-700a-3)."
+  - "Normalisation must preserve parametrised case ids exactly as pytest names them, including spaces and non-ASCII characters."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    needs_test: true
+    reason: Runs made in different directories expose an absolute prefix only when the two locations differ, which a test sets up.
+  - clause: each test matches its counterpart across the two runs, so none is sorted absent_at_base because of where the run was made
+    needs_test: true
+    reason: A normalisation slip would mark every test absent at the base, which only a cross-location comparison reveals.
+  - clause: each per-test entry names its file as "tests/test_fx.py"
+    needs_test: true
+    reason: The file field is derived from the nodeid and a wrong split would break per-file consumers.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

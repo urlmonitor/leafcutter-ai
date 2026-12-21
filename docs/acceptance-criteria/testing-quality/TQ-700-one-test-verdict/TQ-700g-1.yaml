@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -36,8 +36,40 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Section 4 run fields; TW-4 (citable run id); TW-1 (command and interpreter used)."
+  - path: docs/architecture/adrs/ADR-070-shell-runner-runs-workflow-shell-commands.md
+    relationship: describes
+    status: exists
+    relevance: "The shell-runner relay that graph routes must not use to call this step (ADR-084 §3.2, cited by name)."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The step must be one script callable as a command and importable by a graph node, starting pytest as a subprocess with an argument list and no shell, and printing exactly one JSON object on standard output (ADR-084 §3.1 and ADR-086 §4.1, cited by name)."
+  - "Process exit status must be 0 for passed, 1 for failed, 2 for error and 3 for incomplete, and the same mapping must be stated in docs/reference/run-tests-answer.md (TQ-700g-4)."
+  - "run_id must be unique per run without coordination between concurrent runs in different workspaces."
+  - "Every answer field must be present in every answer, null when not applicable, so a reader never has to test for key existence."
+  - "scripts/ac_store/run_tests.py must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change, and the deployed copy must run from a consumer layout built with build.py --target-dir (CLAUDE.md 'New Hook / Gate Dependencies')."
+  - "Must handle subprocess, file and git errors per the project error handling policy (CLAUDE.md), turning each into an answer with a named reason rather than a traceback."
+test_intent:
+  - clause: standard output for each run holds exactly one JSON object and nothing else
+    needs_test: true
+    reason: Graph nodes parse standard output whole, and any stray line would break them, which only the real command output shows.
+  - clause: each object holds the run fields run_id, scope, collected, strict, interpreter (path and version), interpreter_source, layout, prepared_copy, code_root, rootdir, commit, commit_dirty, command, budget_seconds, duration_seconds, exit_code, outcome, reason and warnings, plus one per-test entry for every test the run reports
+    needs_test: true
+    reason: A missing field breaks a consumer at run time, and only the real answer across the four outcomes proves the full set is present.
+  - clause: exit_code is null in an answer for which no test session was started
+    needs_test: true
+    reason: A defaulted exit code on a refused run would look like a pytest result, which a refused run pins.
+  - clause: run_id differs between any two runs
+    needs_test: true
+    reason: Verdicts cite run_id, and a repeated id would let a verdict point at the wrong answer.
+  - clause: the process exit status is 0 for passed and is non-zero and different for each of failed, error and incomplete
+    needs_test: true
+    reason: Callers that only see the exit status must still tell the outcomes apart, which only invoking the command shows.
 delivers_to:
   agent: python-coder
   contract: "One JSON object per run on standard output with the run fields named here; consumed by the red and green gates (TQ-700f-1, TQ-700f-2) and the graph nodes (TQ-700g-3)."

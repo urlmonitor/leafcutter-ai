@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,6 +39,31 @@ doc_links:
     relevance: "Section 3 defect 5: quick-fix checks strict mode by substring of a reported command."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "The strict field must be derived from the value observed inside the test session, never from the step's own setting and never from a substring of the reported command (catalog section 3 defect 5)."
+  - "Observing the strict value must add no test to the user's selection and must not change any reported count."
+  - "An unknown or forbidden option (such as --no-strict) must be refused before any test session starts, with exit_code null."
+test_intent:
+  - clause: in both runs the failing test has outcome failed, the fixture test reports the value "1", and the answer's strict is true
+    needs_test: true
+    reason: Both an unset-to-zero and an empty caller value must be overridden, and each is a separate environment path.
+  - clause: a request carrying the option --no-strict starts no test session and answers outcome error with reason request_invalid and exit_code null
+    needs_test: true
+    reason: Accepting the option silently would reopen the non-strict mode, which only a request with the option can show.
+  - clause: given instead a project whose test configuration sets AC_ENFORCE_STRICT to "0" at the start of every test session, overriding what the step set
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the fixture test reports "0", the answer's strict is false, the run outcome is error with reason strict_not_observed, and the answer's warnings list holds one entry naming the observed value "0"
+    needs_test: true
+    reason: Detecting an override inside the session requires observing the child, and a step that trusts its own setting would miss it.
+  - clause: the strict field is never true in an answer whose tests observed a value other than "1"
+    needs_test: true
+    reason: This is the invariant that makes the strict field trustworthy, and a test across both cases pins it.
 delivers_to: null
 expects_from:
   ac_id: TQ-700c-1

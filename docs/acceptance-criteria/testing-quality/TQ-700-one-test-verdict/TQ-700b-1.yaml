@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -61,9 +61,56 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "TR-3 regression check against a before run; FT-1/FT-2 baseline and post-merge runs."
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+    relevance: "Finalize's baseline, post-merge and recovered-baseline runs (FT-1, FT-2, FT-4), the comparison's main consumers via the finalize graph node."
 assigned_agent: python-coder
-estimated_complexity: M
-delivers_to: null
+estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The per-test sorting must be one table-driven rule that reads only the per-test outcomes of the two run answers, so every row of the criteria table is reachable and no outcome falls through to a default category."
+  - "The comparison must consume two complete run answers of the step's own shape (TQ-700g-1) and embed both unchanged, never re-parse pytest output itself."
+  - "Refusals (run_incomplete, run_not_judgeable) must be decided before any test is sorted, and a refused comparison must carry no sorted entries at all."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+  - "Must not edit templates/workflows-js/finalize-feature.js or quick-fix.js; the finalize and quick-fix graph nodes are the adopters (ADR-086 §7.1, cited by name)."
+test_intent:
+  - clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    needs_test: true
+    reason: Category assignment is the core computed behaviour and any wrong branch would mislabel a new breakage as old.
+  - clause: each sorted entry carries both its base outcome and its current outcome
+    needs_test: true
+    reason: The two recorded outcomes are copied from separate answers and a mix-up between them would only show in a real comparison.
+  - clause: the comparison answer carries both underlying run answers, each complete on its own
+    needs_test: true
+    reason: Embedding the runs is answer assembly that could silently drop fields, which a test on the real answer catches.
+  - clause: 'the sorting reads per-test outcomes by this rule: | outcome | at the base | at the current tree | | passed | passing | passing | | xpassed | passing | passing | | failed | failing | failing | | known_failing | failing | failing | | error | no base result | failing | | no per-test entry, but its file has a file-level collection_error entry in that answer | no base result (base outcome error) | failing | | not-run, reason not_collected, or no entry in the base answer while its file collected at the base | absent at base: sorted absent_at_base | failing | | not-run, any other reason | no base result | failing | | xfailed | neither: sorted not_compared | neither: sorted not_compared | | skipped | neither: sorted not_compared | neither: sorted not_compared | so a test absent at the base is sorted absent_at_base whatever its current outcome, a test with no base result is newly_failing when failing now and fixed when passing now, and a test that is xfailed or skipped in either run is sorted not_compared with both outcomes recorded'
+    needs_test: true
+    reason: Each table row is a separate branch of the sorting rule, and an untested row is where a pre-existing failure gets excused.
+  - clause: a comparison in which either run's outcome is incomplete is refused with comparable false, outcome error and reason run_incomplete, sorting no test
+    needs_test: true
+    reason: Sorting a cut-short run would report missing tests as fixed or absent, so the refusal must be proved by a run.
+  - clause: given a base run that ended error with a run-level reason under which no test reached a result, namely project_package_not_importable or test_interpreter_unusable (TQ-700d-2), request_invalid, step_internal_error or ac_store_unreadable (TQ-700g-1-ii), or pytest's internal_error (exit 3) or usage_error (exit 4) (TQ-700e-1-ii), or a current run that ended so
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the comparison is refused with comparable false, outcome error and reason run_not_judgeable, naming which run and its reason, and sorts no test
+    needs_test: true
+    reason: Distinguishing run-level from test-level errors is a computed decision that a wrong reason list would get wrong.
+  - clause: given instead a base run that ended error only because of test-level errors, namely a file with collection_error, a test whose setup or teardown errored, a test with worker_crashed, or a requested test with requested_test_not_collected, while other tests reached results
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: 'the comparison is made test by test: comparable is true, the tests that reached results are sorted by the rule above, and each errored test is sorted from its own entry, or from its file''s collection_error entry when it has none'
+    needs_test: true
+    reason: A comparison refused on any test-level error would discard a whole baseline, which is the defect this branch prevents.
+delivers_to:
+  agent: python-coder
+  contract: "Comparison answer {comparable: bool, outcome: 'passed' | 'failed' | 'error', reason: str | null, differing: list[{fact: str, base: any, current: any}], base: <run answer>, current: <run answer>, tests: list[{nodeid: str, file: str, category: 'newly_failing' | 'already_failing' | 'fixed' | 'absent_at_base' | 'unchanged_passing' | 'not_compared', base_outcome: str | null, current_outcome: str}]}; tests is empty when comparable is false. Read by TQ-700b-1-i, TQ-700b-1-ii and TQ-700b-2."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -36,6 +36,29 @@ doc_links:
     relevance: "The how-to guide this record specifies (location is a proposal; documentation-expert decides)."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/how-to/run-tests.md
+    state: to_be_created
+it_requirements:
+  - "Every example answer in the guide must be produced by running the step on the example's request, not written by hand, and must match the field names of docs/reference/run-tests-answer.md."
+  - "The guide must link the reference page for field definitions instead of restating them, so the two pages cannot drift."
+  - "The page must carry the project's document frontmatter and be registered in docs/INDEX.md per the documentation conventions."
+test_intent:
+  - clause: 'the guide shows one worked request and its answer for each scope: by AC ids, by paths, and the full suite'
+    needs_test: false
+    reason: Whether the guide shows three worked examples is a content check a reviewer makes by reading it.
+  - clause: it states that a passed answer with whole_suite false is not a verdict on the whole change
+    needs_test: false
+    reason: This is a prose statement in the guide with no behaviour a test could run.
+  - clause: it states that every test named in the request gets its own result, including not_collected
+    needs_test: false
+    reason: This is a prose statement whose underlying behaviour is already tested under TQ-700a-3.
+  - clause: it states that an empty selection is outcome error with reason empty_selection, never passed
+    needs_test: false
+    reason: This is a prose statement whose underlying behaviour is already tested under TQ-700e-1.
+  - clause: every example answer in the guide matches the answer the step gives for that request
+    needs_test: true
+    reason: Example answers drift from the step's real output silently, and only running the step on each example request can catch it.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

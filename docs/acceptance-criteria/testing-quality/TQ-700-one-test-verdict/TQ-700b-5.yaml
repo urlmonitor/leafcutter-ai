@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: docs
@@ -41,6 +41,15 @@ doc_links:
     relevance: "Same guide as TQ-700a-5; this record specifies its comparison section."
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/how-to/run-tests.md
+    state: to_be_created
+it_requirements:
+  - "The comparison section must live in the same how-to guide as TQ-700a-5 and link the reference page for every field name it uses."
+  - "Its worked comparison and both refused comparisons must be produced by running the step, not written by hand."
+  - "It must link TQ-100 for the blocking policy instead of restating it."
+test_required: false
+test_rationale: "TQ-700b-5 is the comparison section of the run-tests how-to guide, a prose walk-through whose statements describe sorting and refusal behaviour already proved by the TQ-700b-1 and TQ-700b-2 tests, so no executable test observes the section itself."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

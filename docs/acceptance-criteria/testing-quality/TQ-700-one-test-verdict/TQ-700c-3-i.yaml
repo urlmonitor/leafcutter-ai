@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -32,6 +32,18 @@ doc_links:
     relevance: "Policy for such a test (enforced, not skipped); this record supplies the fact."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "An AC id on a covers tag that the store does not hold must be reported with work_status not_in_store; it must never be dropped and never be given a defaulted status."
+test_intent:
+  - clause: test_orphan's covers lists FX-999z-9 with work_status not_in_store and FX-100a-1 with work_status todo
+    needs_test: true
+    reason: The not_in_store marker is produced only on a failed store lookup, which a test with an orphan id exercises.
+  - clause: FX-999z-9 is not omitted from covers and is not given any work_status the store did not state
+    needs_test: true
+    reason: Silently dropping or defaulting an orphan id would hide it from the policy that must enforce it.
 delivers_to: null
 expects_from:
   ac_id: TQ-700c-3

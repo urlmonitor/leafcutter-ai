@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,21 @@ doc_links:
     relevance: "Today logs a warning when uv is missing; the answer must carry it."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "Every warning project_python.py raises during resolution must reach the answer's warnings list, not only the error stream, so a caller reading only the answer sees the fallback."
+test_intent:
+  - clause: the answer's interpreter_source is current and its interpreter is the one that launched the step
+    needs_test: true
+    reason: The fallback branch with uv missing is a separate resolution path that needs its own environment.
+  - clause: the answer's warnings list holds one entry naming that the workspace is uv-managed and uv was not found
+    needs_test: true
+    reason: A warning logged but not carried in the answer is invisible to graph nodes, which only the real answer can show.
+  - clause: the run is not reported as if its interpreter came from the workspace
+    needs_test: true
+    reason: Mislabelling the fallback as a workspace interpreter is the quiet substitution this record forbids.
 delivers_to: null
 expects_from:
   ac_id: TQ-700d-1

@@ -1,0 +1,95 @@
+id: TQ-700f-4-ia
+components:
+  - testing_quality
+  - build_orchestration
+title: "The retired settings disappear from every shipped agent instruction, workflow guide and onboarding step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: contract_boundary
+criteria: |
+  Given the settings retirement of TQ-700f-4 has landed,
+  When the agent instructions and workflow guides shipped by a fresh install are read,
+  Then none of them mentions test_command_live_trader, the testing_context.test_command fallback, or
+    a live_trader suite row,
+  And the onboarding instructions no longer ask for or propose a value for either retired setting.
+depends_on:
+  - TQ-700f-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The record this one was split from by the IT PO; it holds the first and third clauses of its criteria verbatim."
+  - path: templates/agents/test-runner.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/test-writer.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/python-coder.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/onboard.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/agents/onboard-config-section.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/workflows/test.md
+    relationship: modifies
+    status: exists
+    relevance: "Carries a live-trader suite row today."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/test-runner.md
+    state: existing
+  - path: templates/agents/test-writer.md
+    state: existing
+  - path: templates/agents/python-coder.md
+    state: existing
+  - path: templates/agents/onboard.md
+    state: existing
+  - path: templates/agents/onboard-config-section.md
+    state: existing
+  - path: templates/workflows/test.md
+    state: existing
+it_requirements:
+  - "Edit only source templates under templates/; never the deployed copies (ADR-001)."
+  - "Only the retired settings and suite rows are removed; unrelated mentions of a live_trader module in examples stay."
+  - "The verifying test must read the deployed instructions from the shared reference layout and declare shared_layout_reader (CLAUDE.md, TQ-600a-5)."
+  - "This is a LATER SLOT record: it must not be built before TQ-700f-4 is done."
+test_intent:
+  - clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    needs_test: true
+    reason: A retired setting left in one deployed instruction keeps agents reaching for it, which a check across the deployed set catches.
+  - clause: the onboarding instructions no longer ask for or propose a value for either retired setting
+    needs_test: true
+    reason: Onboarding that still proposes the key would write it back into new installs, which a deployed-text check catches.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-4
+  contract: "Settings keys retired."
+origin_agent: it-po
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Split by the IT PO from TQ-700f-4-i (2026-12-21): the surface map assigns
+  templates/workflows-js/quick-fix.js to python-coder, so the STRICT_NOTE clause moved to
+  TQ-700f-4-ib and this record keeps the template clauses for llm-expert. Criteria are the first and
+  third clauses of TQ-700f-4-i verbatim, with its Given and When. LATER SLOT. Not an adoption of the
+  step by a JS route (ADR-086 §7.1 freeze respected).

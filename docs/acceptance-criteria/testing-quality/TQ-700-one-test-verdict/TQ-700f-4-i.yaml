@@ -5,10 +5,10 @@ components:
 title: "The retired settings and the strict-mode instruction block disappear from every shipped instruction and workflow guide"
 component: testing-quality
 level: L3
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: prompt
@@ -58,9 +58,15 @@ expects_from:
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
-superseded_by: null
+superseded_by:
+  - TQ-700f-4-ia
+  - TQ-700f-4-ib
 covered_by: []
 implemented_by: []
 notes: |
   LATER SLOT. Not an adoption of the step by a JS route (ADR-086 §7.1 freeze respected): it removes
   prose from a route already replaced by its graph.
+  Split by the IT PO on 2026-12-21 into TQ-700f-4-ia (llm-expert: the template clauses) and
+  TQ-700f-4-ib (python-coder: the STRICT_NOTE clause), because the surface map assigns
+  templates/workflows-js/quick-fix.js to python-coder. The union of the two children's criteria is
+  this record's criteria.

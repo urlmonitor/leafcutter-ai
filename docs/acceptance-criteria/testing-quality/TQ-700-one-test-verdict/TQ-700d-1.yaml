@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -43,7 +43,37 @@ doc_links:
     relevance: "FT-1 needs the interpreter; section 3 defect 3."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The interpreter must be resolved by scripts/ac_store/project_python.py resolve_for_files, reused by import; the step must not carry a second resolution order."
+  - "The answer's interpreter version must be the version the resolved interpreter itself reports, never the version of the interpreter that launched the step."
+  - "The interpreter regression test (catalog section 3 defect 3, interpreter half) must execute the step launched by a different interpreter than the workspace's (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change, and project_python.py must stay deployed beside it (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the fixture test reports the workspace's .venv interpreter path
+    needs_test: true
+    reason: Only a test that observes its own interpreter can show the step did not run tests under its launcher.
+  - clause: the answer's interpreter path is that same .venv path, its interpreter version is the version that interpreter reports, and its interpreter_source is venv
+    needs_test: true
+    reason: The reported interpreter is derived separately from the one used and the two can disagree unless a test ties them.
+  - clause: given instead a workspace whose settings configure a test interpreter command, the tests run under that command and interpreter_source is configured, even when a .venv is also present
+    needs_test: true
+    reason: The precedence of configured over .venv is a resolution branch a reordering would break.
+  - clause: given a workspace with neither, managed by uv with uv available, interpreter_source is uv, and with none of the three, interpreter_source is current and the interpreter is the one that launched the step
+    needs_test: true
+    reason: The uv and current fallbacks are the remaining branches of the order and each needs its own setup.
+  - clause: this scenario is the regression check for the interpreter half of catalog section 3 defect 3 (finalize runs tests with python3, not the workspace interpreter) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Run fields interpreter: {path: str (absolute), version: str} and interpreter_source: 'configured' | 'venv' | 'uv' | 'current'; tests run under that interpreter with cwd at rootdir: str (absolute). Read by TQ-700d-1-i, TQ-700d-1-ii and TQ-700d-2."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

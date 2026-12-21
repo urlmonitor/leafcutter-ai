@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -39,7 +39,29 @@ doc_links:
     relevance: "The one coverage-tag recognition rule the step must reuse, not re-implement."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Covers tags must be recognised by the store's one shared recognition rule (TQ-100b-4, TQ-100b-5), reused by import; the step must not carry its own tag pattern."
+  - "Each covered AC's work_status must be read from the AC store at run time, once per run, and the store being unreadable must become a named outcome (ac_store_unreadable), never an empty covers list."
+  - "A test's outcome must never depend on the work_status of the ACs it covers; the caller applies TQ-100b's policy from these facts."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    needs_test: true
+    reason: Joining tag ids with store status is computed behaviour and a stale or missed lookup would mislead every policy that reads it.
+  - clause: test_plain's covers is an empty list
+    needs_test: true
+    reason: An untagged test must carry an empty list rather than a missing or null field, which a test on the shape pins.
+  - clause: test_both's outcome is failed whatever the work_status of the ACs it covers
+    needs_test: true
+    reason: Letting work_status change the outcome would reintroduce masking through the back door, which only a failing not-done test shows.
+delivers_to:
+  agent: python-coder
+  contract: "Per-test field covers: list[{ac_id: str, work_status: <store work_status> | 'not_in_store'}], one item per AC id on the test's covers tag, [] when untagged. Read by TQ-700c-3-i and the green gate (TQ-700f-2)."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

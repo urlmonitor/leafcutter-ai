@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -33,6 +33,21 @@ doc_links:
     relevance: "TR-4: no relevant change kept apart from no test ran."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "empty_selection (nothing collected in scope) and nothing_ran (collected, but every test skipped or deselected) must be decided from the collected count and the per-test outcomes, never from pytest's exit code alone."
+test_intent:
+  - clause: the outcome is error with reason nothing_ran, collected 3, and each of the three tests listed with outcome skipped and its skip reason
+    needs_test: true
+    reason: An all-skipped run exits 0 in pytest, so only the step's own rule can turn it into an error, which a run proves.
+  - clause: given instead a file with two skipped tests and one passing test, the outcome is passed with counts passed 1 and skipped 2
+    needs_test: true
+    reason: A rule that errors on any skip would block legitimate runs, so the mixed case must be proved too.
+  - clause: the reasons empty_selection (nothing in scope) and nothing_ran (tests in scope, none ran) are never used for each other
+    needs_test: true
+    reason: The two reasons answer different questions for TR-4, and swapping them is an easy branch mistake.
 delivers_to: null
 expects_from:
   ac_id: TQ-700e-1

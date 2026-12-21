@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -30,6 +30,18 @@ doc_links:
     relevance: "Hardened source: _resolve_pytest_timeout_seconds (file-count scaled, overridable; KI-TQ-20260901-1310)."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "The default budget must be done_proof's file-count-scaled budget, reused by import; an explicit override must be used exactly and validated as a positive number, an invalid value being refused as request_invalid."
+test_intent:
+  - clause: the answer for 10 files states a budget strictly larger than the answer for 1 file
+    needs_test: true
+    reason: Scaling with file count is computed behaviour and a constant budget would time out large selections.
+  - clause: given an explicit budget override of 42 seconds, the answer states a budget of exactly 42 seconds for either request
+    needs_test: true
+    reason: An override that is scaled or ignored would make the budget unpredictable, which a test pins.
 delivers_to: null
 expects_from:
   ac_id: TQ-700e-2

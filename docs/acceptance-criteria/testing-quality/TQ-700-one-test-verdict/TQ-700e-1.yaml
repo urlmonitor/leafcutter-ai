@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -49,8 +49,44 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Hardened semantics :404-471 (outcome passed|failed|error); :705 is the behaviour this record overrides in the step only (ADR-086 §7.1: quick-fix.js is not edited)."
+  - path: docs/architecture/diagrams/c3-done-proof-evaluation-sequence.md
+    relationship: describes
+    status: exists
+    relevance: "How the done-proof oracle reads a run today, including its incomplete sentinel, the hardened mechanics this outcome rule builds on."
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The run outcome must be computed by one function from the per-test outcomes and the session's end state, applying the criteria table and the precedence incomplete, error, failed, passed; no other code path may set the run outcome."
+  - "The outcome and reason vocabularies must be closed sets defined once and shared by the answer, the comparison and the answer reader."
+  - "The step's empty-selection rule overrides quick-fix.js:705 only inside the step; templates/workflows-js/quick-fix.js must not be edited (ADR-086 §7.1, cited by name)."
+  - "The empty-set regression test (catalog section 3 defect 5, empty-set half) must execute the step (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is error with reason empty_selection and collected 0
+    needs_test: true
+    reason: An empty selection reaching the outcome rule is the case today's runners report as passed, so it needs a real empty run.
+  - clause: the outcome is never passed, overriding today's quick-fix behaviour that reports an empty set of related tests as passed
+    needs_test: true
+    reason: The override is the decision taken at the PO gate and a regression would silently restore the pass.
+  - clause: across every answer the step gives, outcome is exactly one of passed, failed, error and incomplete, and reason is set on every outcome other than passed
+    needs_test: true
+    reason: The closed vocabulary and the reason invariant hold across all paths only if a test checks them on each kind of run.
+  - clause: outcome passed requires that the run completed, that at least one test reached a result (passed, xfailed, xpassed or known_failing), and that no test failed or errored
+    needs_test: true
+    reason: The pass rule combines three conditions and dropping any one lets an empty or broken run pass.
+  - clause: 'each per-test outcome affects the run outcome exactly as this table states, with the precedence incomplete, then error, then failed, then passed (TQ-700e-3): | per-test outcome | counts as a result | effect on the run outcome | | passed | yes | none; allows passed | | failed | yes | run is failed | | error | no | run is error | | xfailed | yes | none; allows passed; counted as xfailed | | xpassed | yes | none; allows passed; counted as xpassed | | skipped | no | none; when every collected test is skipped, run is error / nothing_ran | | not-run | no | run is error / requested_test_not_collected when the test was requested and not collected; inside a cut-short run, part of incomplete | | known_failing | yes | none; allows passed; counted as known_failing |'
+    needs_test: true
+    reason: Each table row and the precedence between them are separate branches of the outcome function, and an untested row is where a broken run passes.
+  - clause: this scenario is the regression check for the empty-set half of catalog section 3 defect 5 and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
 delivers_to:
   agent: python-coder
   contract: "Run outcome passed | failed | error | incomplete with reason; precedence incomplete > error > failed > passed (TQ-700e-3)."

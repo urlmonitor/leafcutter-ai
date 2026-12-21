@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 change_target: pipeline
@@ -28,6 +28,22 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "pytest's own standard output and standard error must be captured by the step and never passed through to the step's standard output; the step's diagnostics go only to standard error."
+  - "Results must be taken from a structured channel separate from the test's printed output, so printed text that looks like JSON can never be mistaken for the answer."
+test_intent:
+  - clause: standard output still parses as exactly one JSON object whose outcome is failed
+    needs_test: true
+    reason: A test printing JSON-like text is the adversarial case for the one-object rule and needs a real run.
+  - clause: the printed text and the warning do not appear outside that object on standard output
+    needs_test: true
+    reason: Leaking pytest output onto standard output corrupts the answer, which only capturing the real output shows.
+  - clause: the step's own diagnostic lines appear only on the error stream
+    needs_test: true
+    reason: Diagnostics on the wrong stream break every parser, and the separation is visible only in a real run.
 delivers_to: null
 expects_from:
   ac_id: TQ-700g-1
