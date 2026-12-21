@@ -30,11 +30,15 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "gr-build-0301 and gr-build-0311 node runs are the paths the diagram shows."
+    relevance: gr-build-0301 and gr-build-0311 node runs are the paths the diagram shows.
   - path: docs/architecture/components/build-orchestration.md
     relationship: related
     status: exists
-    relevance: "Component doc the diagram is linked from."
+    relevance: Component doc the diagram is linked from.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 3 and 5: the step scripts and the checkpointer the diagram shows.'
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
 declared_files:
@@ -45,6 +49,7 @@ declared_files:
 it_requirements:
   - The diagram must be linked from the build-orchestration component doc.
   - Model steps and code steps must be visually distinct, and the failed-red-gate stop must be its own path.
+  - The checkpointer and run directory, and the shared step scripts the code steps call, must appear as named participants (ADR-084 sections 3 and 5).
 test_required: false
 test_rationale: DK-800b-4 is a Markdown sequence diagram of one ten-step build run; it describes the run for readers and has no executable part a test could exercise.
 delivers_to: null
@@ -53,6 +58,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

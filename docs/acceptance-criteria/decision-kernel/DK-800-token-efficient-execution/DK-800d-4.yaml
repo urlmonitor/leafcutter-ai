@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,18 +32,49 @@ doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-4.yaml
     relationship: related
     status: exists
-    relevance: "The build-run sequence diagram; this is its planning-run counterpart and should use the same notation."
+    relevance: The build-run sequence diagram; this is its planning-run counterpart and should use the same notation.
   - path: templates/skills/plan-feature/SKILL.md
     relationship: describes
     status: exists
+  - path: docs/architecture/diagrams/c3-008-plan-feature-decision-gate-sequence.md
+    relationship: related
+    status: exists
+    relevance: The existing gate sequence of the JS route; the new diagram is the graph-route counterpart.
+  - path: docs/architecture/components/ac-driven-dev.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 4 and 5: gates as interrupt() and the checkpointer the diagram shows.'
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: planned
+    relevance: Parked draft flow on origin/ac/plan-feature-langgraph-flow (13592f04b), 17 steps, with plan-feature-run, plan-feature-stage and plan-feature-gate-decision schemas. To be adapted to option C (ADR-086 section 2.1) before it seeds ACs; the planning graph aligns to it rather than defining a second format.
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-plan-feature-graph-run-sequence.md
+    state: to_be_created
+  - path: docs/architecture/components/ac-driven-dev.md
+    state: existing
+it_requirements:
+  - The diagram must be linked from the ac-driven-dev component doc and use the same notation as the build-run sequence diagram of DK-800b-4.
+  - Model steps and code steps must be visually distinct; gates must be shown as interrupt() pauses persisted in the run directory, with the person's answer entering through Atlas or the terminal answer command (ADR-084 section 4, ADR-085 section 2).
+  - It must not contradict c3-008-plan-feature-decision-gate-sequence.md without marking which of the two describes the graph route.
+test_required: false
+test_rationale: DK-800d-4 is a Markdown sequence diagram of one planning graph run from triage to the test designer with its gates; it documents the route for readers and has no code a test could run.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-2
   contract: "Observable planning steps, gates and stage saves."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

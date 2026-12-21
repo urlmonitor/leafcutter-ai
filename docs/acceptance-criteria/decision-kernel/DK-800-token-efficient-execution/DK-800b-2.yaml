@@ -29,31 +29,36 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "GraphNodeRun nr-0301-2 and nr-0301-4 (context_source graph-state, context_budget_tokens 40,000, state_keys_read); invariant: context_tokens <= budget and = input + cache write + cache read."
+    relevance: 'GraphNodeRun nr-0301-2 and nr-0301-4 (context_source graph-state, context_budget_tokens 40,000, state_keys_read); invariant: context_tokens <= budget and = input + cache write + cache read.'
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-1.yaml
     relationship: related
     status: exists
-    relevance: "Each model step is the same specialist contract the one-node wrapper runs."
+    relevance: Each model step is the same specialist contract the one-node wrapper runs.
   - path: docs/architecture/components/build-orchestration.md
     relationship: describes
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2.1-2.3: one invocation per agent node, fresh CLI process, provider and tier from configuration.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_model_step.py
+  - path: kernel/graphs/model_step.py
     state: to_be_created
 it_requirements:
-  - A model step's starting context must be assembled only from named run-state keys, and the step record lists the keys it read.
-  - Each model step starts a fresh provider session; no conversation from an earlier model step is carried in.
+  - A model step's starting context must be assembled only from named keys of the checkpointed run state, and the step record lists the keys it read.
+  - Each model step starts a fresh host-CLI process through kernel/standalone_agent/graph_node.py; no conversation from an earlier model step is carried in (ADR-084 sections 2.1 and 2.2).
   - The measured starting-context size must equal what the provider then reports as new input plus cache-write plus cache-read for the same request; an estimate that can disagree with the provider is not acceptable.
-  - The allowance is a per-step setting read from configuration (default 40,000 tokens), not a constant in code.
-  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
-  - 'Unmet dependency: DK-700f-1 is on PR #1513, not on main, and its record declares no delivers_to; this AC must not be built before it merges.'
+  - The allowance is a per-step setting read from configuration (default 40,000 tokens), not a constant in code; provider and model tier also come from configuration (ADR-084 section 2.3).
+  - 'Exactly one route-graph runtime (kernel/graphs/runtime.py: open or load a run, record step runs, run a code step, run a model step) is shared by DK-800a, DK-800b, DK-800c and DK-800d; whichever is built first creates it and the others extend it, never duplicate it.'
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
 test_intent:
   - clause: 'its starting context is built only from the run''s recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer''s conversation'
     needs_test: true
@@ -68,6 +73,9 @@ delivers_to:
   - agent: python-coder
     ac_id: DK-800b-2-i
     contract: A model step with a stated allowance (context_budget_tokens, int) and a measured starting-context size (context_tokens, int) known before the provider call.
+  - agent: python-coder
+    ac_id: DK-800d-1
+    contract: 'The same model-step context assembly for planning steps: starting context built from named checkpointed state keys (state_keys_read, list of strings), its measured size (context_tokens, int) and the per-step allowance (context_budget_tokens, int), checked before the provider call.'
 expects_from:
   ac_id: DK-700f-1
   contract: "One specialist run inside a graph node returning the same validated result as a direct run."
@@ -75,6 +83,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

@@ -26,21 +26,24 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "ckpt-0205 / gr-plan-0205: the refused-stale pause the restart choice follows."
+    relevance: 'ckpt-0205 / gr-plan-0205: the refused-stale pause the restart choice follows.'
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 1.2: starting and continuing runs is offered by the run-control surface; the choice itself carries no person-gate proof.'
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
-  - path: kernel/standalone_agent/graph_resume.py
+  - path: kernel/graphs/pause.py
     state: to_be_created
-  - path: kernel/standalone_agent/cli.py
-    state: existing
 it_requirements:
   - A fresh start must only be possible through an explicit caller choice; no default, retry or timeout may start it.
-  - The fresh run gets its own run id and run thread, and its usage is never added to the refused run's totals.
+  - The fresh run gets its own run id, run directory and thread, and its usage is never added to the refused run's totals.
   - 'A refused-stale pause record is terminal: every later continuation attempt is refused.'
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
 test_intent:
   - clause: 'the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped'
     needs_test: true
@@ -59,6 +62,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

@@ -41,7 +41,9 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
-  - path: kernel/standalone_agent/graph_delivery.py
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
     state: to_be_created
 it_requirements:
   - Any answer status other than committed must end the run as failed before the push step.
@@ -68,6 +70,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

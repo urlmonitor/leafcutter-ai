@@ -27,21 +27,28 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "GraphNodeRun nr-0301-9 (waiting) and nr-0301-10 (passed), trigger background-notification, zero tokens; contrast gr-baseline-0300's 107 wake-ups costing 68,000,000 tokens."
+    relevance: GraphNodeRun nr-0301-9 (waiting) and nr-0301-10 (passed), trigger background-notification, zero tokens; contrast gr-baseline-0300's 107 wake-ups costing 68,000,000 tokens.
   - path: docs/architecture/components/build-orchestration.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.3: a waiting run resumes from its checkpoint in any later process.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 4: the shared pull-request step the merge watch reads through.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_build.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_run.py
+  - path: kernel/graphs/build_run.py
     state: to_be_created
 it_requirements:
-  - The merge-watch step reads the pull request's required-check and merge state through a command, with no model, and decides waiting or completed from it.
+  - The merge-watch step is a code node that reads the pull request's required-check and merge state through the shared pull-request step being extracted from the JS routes (open_pr.py, ADR-086 sections 4.1 and 4.3, BO-4500's delivery slot) and decides waiting or completed from its JSON answer, with no model.
   - The set of required checks must come from the repository's configuration, not a hard-coded count.
-  - A waiting build run must continue on a notification received by a later process without re-running or re-reading earlier steps.
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
+  - A notification resumes the checkpointed run in whatever process receives it, without re-running or re-reading earlier steps; how a notification reaches the runner is DK-800e's surface.
   - A notification arriving after the run completed must not reopen or change it.
 test_intent:
   - clause: each notification starts one merge-watch step that calls no model and has no usage record
@@ -61,6 +68,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

@@ -32,22 +32,24 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint ckpt-0205 (refused-stale, refusal_reason), GraphNodeRun nr-0205-3 (resume-check code step, zero tokens), GraphRun gr-plan-0205 (blocked)."
+    relevance: RunCheckpoint ckpt-0205 (refused-stale, refusal_reason), GraphNodeRun nr-0205-3 (resume-check code step, zero tokens), GraphRun gr-plan-0205 (blocked).
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.5: input_fingerprint per ADR-083 section 3 is the retry and staleness key.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_resume.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_pause.py
+  - path: kernel/graphs/pause.py
     state: to_be_created
 it_requirements:
-  - Staleness is decided by comparing assignment fingerprints only; the step must not ask a model whether the change matters.
-  - The refusal reason must name both fingerprints and every assignment input whose identity changed.
+  - The stale check is a code node between the accepted answer and the model node; staleness is decided by comparing the stored and current input fingerprints only, and no model is asked whether the change matters.
+  - The refusal reason must name both fingerprints and every assignment input whose digest changed.
   - The step must decide before any provider call is made and must record no usage.
-  - On refusal neither a continuation nor a fresh run may start.
+  - On refusal neither a continuation nor a fresh run may start; the refused-stale status and the blocked run status are written through the run store.
 test_intent:
   - clause: a check step compares the two fingerprints before any model step runs and refuses the continuation as stale
     needs_test: true
@@ -72,6 +74,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

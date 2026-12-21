@@ -30,11 +30,19 @@ doc_links:
   - path: docs/architecture/components/build-orchestration.md
     relationship: related
     status: exists
-    relevance: "Component doc the diagram is linked from."
+    relevance: Component doc the diagram is linked from.
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
-    relevance: "The single-specialist boundary each model step keeps."
+    relevance: The single-specialist boundary each model step keeps.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7.2: route graphs reuse kernel pieces, not the kernel service.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.2: the AC-driven build graph the component diagram belongs to.'
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
 declared_files:
@@ -45,6 +53,7 @@ declared_files:
 it_requirements:
   - The diagram must be linked from the build-orchestration component doc.
   - The shared commit step and the existing scripted gates must appear as external components the run calls, not as parts of the run.
+  - The kernel pieces the run reuses (checkpointer, run store, interaction core, tracer) must appear as reused components, not as parts of the build graph (ADR-084 section 7.2).
 test_required: false
 test_rationale: DK-800b-5 is a Markdown component diagram grouping the build run's code steps, model steps and the shared steps it calls; a diagram file carries no behaviour for a test to run.
 delivers_to: null
@@ -53,6 +62,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

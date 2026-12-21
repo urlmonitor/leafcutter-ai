@@ -32,34 +32,42 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "NodeTokenUsage nu-0301-4 and nu-0301-2; invariant: exactly one usage record per model node run, total = input + output + cache write + cache read."
+    relevance: 'NodeTokenUsage nu-0301-4 and nu-0301-2; invariant: exactly one usage record per model node run, total = input + output + cache write + cache read.'
   - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-1.yaml
     relationship: related
     status: exists
-    relevance: "Existing per-invocation telemetry record (duration, input, output, cache-read tokens) whose field names this record reuses."
+    relevance: Existing per-invocation telemetry record (duration, input, output, cache-read tokens) whose field names this record reuses.
   - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-2.yaml
     relationship: related
     status: exists
-    relevance: "Agent identity tagging on each telemetry record, reused here."
+    relevance: Agent identity tagging on each telemetry record, reused here.
   - path: docs/architecture/components/agent-telemetry.md
     relationship: describes
     status: exists
   - path: docs/reference/build-telemetry.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 5.2 and 8: run-store files in the run directory; tracing optional.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_usage.py
+  - path: kernel/observability/run_usage.py
     state: to_be_created
+  - path: kernel/persistence/run_store.py
+    state: existing
 it_requirements:
-  - 'The usage record is a sibling of the BO-2400d telemetry record, not an extension of it: the shared fields (input_tokens, output_tokens, cache_read_tokens, agent identity) keep BO-2400d-1''s names, types and meanings exactly, and the standalone runtime must not import scripts/agent-health, which does not ship with it.'
+  - 'The usage record is a sibling of the BO-2400d telemetry record, not an extension of it: the shared fields (input_tokens, output_tokens, cache_read_tokens, agent identity) keep BO-2400d-1''s names, types and meanings exactly, and the shipped runtime must not import scripts/agent-health, which does not ship with it.'
   - Counts must be taken from the provider-reported usage on the specialist result, never estimated.
   - total_tokens must be computed as input + output + cache_write + cache_read, never supplied separately.
   - Recording the same step twice must not create a second record.
   - Code steps must get no usage record.
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - Usage records are files in the run's own directory written and read through kernel/persistence/run_store.py, beside the step-run records; no second store.
+  - Nodes emit traces through the kernel Tracer protocol; a missing or unreachable Langfuse must not fail or block the run (ADR-084 section 8).
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
 test_intent:
   - clause: exactly one usage record exists for that step, naming run gr-build-0301 and step nr-0301-4
     needs_test: true
@@ -76,7 +84,10 @@ test_intent:
 delivers_to:
   - agent: python-coder
     ac_id: DK-800c-2
-    contract: "One usage record per live model step: run id, step id, agent, provider, model_id, usage_kind, source, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens."
+    contract: 'One usage record per live model step: run id, step id, agent, provider, model_id, usage_kind, source, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens.'
+  - agent: python-coder
+    ac_id: DK-800c-1-i
+    contract: The usage record of a live model step, in which each of the four counts is an int or the distinct unknown value, with an unknown_reason string or null.
 expects_from:
   ac_id: BO-2400d-1
   contract: "The per-invocation telemetry record field names input_tokens, output_tokens, cache_read_tokens."
@@ -84,6 +95,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

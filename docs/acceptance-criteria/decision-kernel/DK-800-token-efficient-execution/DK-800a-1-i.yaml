@@ -27,20 +27,23 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint ckpt-0203 (status open, resume_attempts []) and GraphRun gr-plan-0203 (status waiting, total 25,400)."
+    relevance: RunCheckpoint ckpt-0203 (status open, resume_attempts []) and GraphRun gr-plan-0203 (status waiting, total 25,400).
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5: the waiting run is its checkpoint; a waiting gate costs nothing (Consequences).'
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
-  - path: kernel/standalone_agent/graph_pause.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_run.py
+  - path: kernel/graphs/pause.py
     state: to_be_created
 it_requirements:
-  - A notification that is not an answer to the open pause must leave the run record and the pause record unchanged.
+  - A notification that is not an accepted answer to the open pause must leave the checkpoint, the interaction file and the run record unchanged.
   - A waiting run must have no timeout and no automatic restart; it stays waiting until answered.
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
   - The step must decide before any provider call is made and must record no usage.
 test_intent:
   - clause: the run is still "waiting" and ckpt-0203 is still "open" with no continuation attempts listed
@@ -60,6 +63,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

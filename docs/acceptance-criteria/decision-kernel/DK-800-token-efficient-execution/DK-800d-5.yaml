@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -30,18 +30,40 @@ doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-5.yaml
     relationship: related
     status: exists
-    relevance: "The build-run component diagram; this is its planning-run counterpart."
+    relevance: The build-run component diagram; this is its planning-run counterpart.
   - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/ac-driven-dev.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7.2: kernel pieces reused, kernel service not.'
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-plan-feature-graph-run-components.md
+    state: to_be_created
+  - path: docs/architecture/components/ac-driven-dev.md
+    state: existing
+it_requirements:
+  - The diagram must be linked from the ac-driven-dev component doc.
+  - The shared commit step, the AC-store checks and the reused kernel pieces (checkpointer, run store, interaction core) must appear as external components the run calls, not as parts of the planning graph (ADR-084 section 7.2).
+test_required: false
+test_rationale: DK-800d-5 is a Markdown component diagram grouping the planning graph's code steps, model steps and the shared steps and kernel pieces it calls; a picture of components holds no behaviour for a test to observe.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-1
   contract: "The split of planning steps into code steps and model steps."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

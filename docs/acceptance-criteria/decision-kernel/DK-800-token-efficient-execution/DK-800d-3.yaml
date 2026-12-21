@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -36,23 +36,59 @@ doc_links:
   - path: templates/skills/plan-feature/SKILL.md
     relationship: describes
     status: exists
-    relevance: "Gate behaviour: edit re-invokes the same agent with the person's feedback."
+    relevance: 'Gate behaviour: edit re-invokes the same agent with the person''s feedback.'
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-2.yaml
     relationship: related
     status: exists
-    relevance: "Fresh start from recorded state within an allowance; reused, not restated."
+    relevance: Fresh start from recorded state within an allowance; reused, not restated.
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-2-i.yaml
     relationship: related
     status: exists
-    relevance: "Over-allowance stop before the model call."
+    relevance: Over-allowance stop before the model call.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2.1 and 2.2: each agent node is a fresh CLI process with its context passed explicitly.'
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/model_step.py
+    state: to_be_created
+it_requirements:
+  - '''edit'' re-invokes the authoring node as a new step run with its own step id in the same run and thread; the first step''s run and usage records are kept unchanged.'
+  - The fresh step's starting context comes from checkpointed state keys (the stage inputs, the drafted records and the feedback) through the model-step module of DK-800b-2; no earlier conversation and no session continuation is carried in.
+  - The existing limit on edit retries per gate is read from configuration and unchanged.
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+test_intent:
+  - clause: the business-analyst step runs again as a new step of the same run, with its own usage record
+    needs_test: true
+    reason: A new step with its own usage record is what keeps the second attempt's cost visible and separate.
+  - clause: 'its starting context is built only from the run''s recorded state: the stage''s inputs, the 25 drafted records and the feedback text, and contains no part of the first business-analyst step''s conversation'
+    needs_test: true
+    reason: Carrying the first attempt's conversation in is the cost pattern this AC removes and shows in the recorded state keys.
+  - clause: its starting context stays within the step's allowance as DK-800b-2 defines, and a context over the allowance stops the step before any model call as DK-800b-2-i defines
+    needs_test: true
+    reason: The allowance check must apply to the edit step as to any model step, stopping it before the model call when exceeded.
+  - clause: after the step the run is "waiting" at the same business-analyst gate with the revised draft
+    needs_test: true
+    reason: Returning to the same gate with the revised draft is the loop the person relies on.
+  - clause: the first step's 52,000-token usage record is kept, and the run total counts both steps
+    needs_test: true
+    reason: Dropping the first step's usage record would understate the run total.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-1
   contract: "Authoring steps that start from recorded run state."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

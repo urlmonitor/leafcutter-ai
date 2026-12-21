@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,19 +28,52 @@ doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
     status: exists
-    relevance: "Record format rules and the tree limit (at most five L2 children per L1) the check step applies."
+    relevance: Record format rules and the tree limit (at most five L2 children per L1) the check step applies.
   - path: templates/skills/plan-feature/SKILL.md
     relationship: describes
     status: exists
-    relevance: "Gate choices approve / edit / cancel."
+    relevance: Gate choices approve / edit / cancel.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 1.3: a gate payload names the repository paths of the records it asks about.'
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - The check node runs the existing AC-store checks (scripts/ac_store/validate_ac_schema.py and scripts/ac_store/requirement_rule_check.py, the same checks the stage save would run) as commands and passes their result on unchanged; no format or tree-limit rule is restated in the graph.
+  - The tree limit comes from the AC-store schema configuration the checks read, never a constant in the graph.
+  - 'The gate''s offered choices are derived from the check result: while a check fails, approve is not offered.'
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+test_intent:
+  - clause: the check fails, naming DK-800b, its six L2 children and the limit of five
+    needs_test: true
+    reason: The failing verdict must name the L1, its six children and the limit, which the check's result carries and the graph must pass on.
+  - clause: the check step calls no model and has no usage record
+    needs_test: true
+    reason: A check that calls a model would put cost back into a routine step and shows as a usage record.
+  - clause: the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers "edit" and "cancel" but not "approve"
+    needs_test: true
+    reason: Offering approve on a failing draft would let the person approve work the save will refuse.
+  - clause: no stage save runs and no model step is started by the run to repair the draft
+    needs_test: true
+    reason: A save or a repair model step after a failed check would commit or rewrite a draft the person has not seen.
+  - clause: when the person chooses "edit", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-800d-3)
+    needs_test: true
+    reason: Passing the check result into the edit feedback is what lets the fresh step fix the named failure.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-1
   contract: "Check steps typed as code steps that run on each authoring step's output before its gate."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

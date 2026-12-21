@@ -31,37 +31,54 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint ckpt-0201 and GraphNodeRun nr-0201-2: the handback pause, its completed_steps, pause_kind, pause_ref and input_fingerprint."
+    relevance: 'RunCheckpoint ckpt-0201 and GraphNodeRun nr-0201-2: the handback pause, its completed_steps, pause_kind, pause_ref and input_fingerprint.'
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-1.yaml
     relationship: related
     status: exists
-    relevance: "The existing 'waiting' result with continuation state. This AC adds the question and handback pause kinds to it; it does not define a second result format."
+    relevance: The existing 'waiting' result with continuation state. This AC adds the question and handback pause kinds to it; it does not define a second result format.
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
-    relevance: "The five-state result lifecycle the 'waiting' status belongs to."
+    relevance: The five-state result lifecycle the 'waiting' status belongs to.
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 4.1 and 5: a pause is interrupt() persisted by the one SQLite checkpointer and the kernel run store in the run''s own directory.'
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: related
+    status: exists
+    relevance: The durable log root the run directory <operational_log_root>/runs/<run-id>/ sits under (ADR-084 section 5.2).
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
+  - path: kernel/graphs/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/graphs/pause.py
+    state: to_be_created
   - path: kernel/contracts/work.py
     state: existing
-  - path: kernel/standalone_agent/graph_run.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_pause.py
-    state: to_be_created
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/checkpointer.py
+    state: existing
 it_requirements:
   - 'Must add the question and handback pause kinds to DK-700c-1''s ''waiting'' result and its continuation state; no second result format and no second continuation type (mock invariant: the pause id appears in the paused result''s pending requests).'
-  - 'A saved pause record must survive a process restart: a later process in the same workspace reads it unchanged.'
-  - 'The assignment fingerprint must be deterministic: the same assignment inputs give the same fingerprint across processes and platforms, independent of line endings and key order.'
-  - The fingerprint must keep the identity of each assignment input (for example each criterion id) so a later stale check can name which input changed (needed by DK-800a-3).
+  - The pause is a LangGraph interrupt() in a pause node the route graph reaches by branching on the 'waiting' status. The pause record (ckpt-*) is that interrupt's persisted interaction file plus the checkpoint, holding the continuation state, the completed steps, the plain-words summary and the assignment fingerprint; there is no separate pause file.
+  - The assignment fingerprint is ADR-083 section 3's input_fingerprint, extended to keep a digest per assignment input (for example per criterion id) so the stale check of DK-800a-3 can name which input changed; it must be deterministic across processes and platforms, independent of line endings and key order.
   - Saving a pause must call no model and add no usage to the run.
-  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - 'Exactly one run-record shape (graph run plus its step runs) is shared by DK-800a, DK-800b and DK-800c: kernel/standalone_agent/graph_run.py is created by whichever of them is built first and extended, never duplicated, by the others.'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
+  - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
+  - 'A run must outlive the workspace it started in and be visible from every workspace of the project: resume loads state from the checkpoint and never rebuilds it by scanning git or the AC store (ADR-084 section 5.3).'
+  - Route graphs reuse kernel pieces only (contracts, checkpointer, run store, interaction core, tracer protocol); they must not run through RunService or the scheduler's routing, split and lifecycle nodes, and must not need a Jev credential (ADR-084 section 7).
+  - 'Exactly one route-graph runtime (kernel/graphs/runtime.py: open or load a run, record step runs, run a code step, run a model step) is shared by DK-800a, DK-800b, DK-800c and DK-800d; whichever is built first creates it and the others extend it, never duplicate it.'
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
   - 'Unmet dependency: DK-700c-1 (the ''waiting'' result with continuation state) is unbuilt and still draft; this AC must not be built before it.'
 test_intent:
   - clause: the step's result is the same "waiting" result with continuation state that a mid-run request for more context returns, carrying pause kind "handback" and the handback id "handback-itpo-0201" among its pending requests
@@ -76,7 +93,13 @@ test_intent:
 delivers_to:
   - agent: python-coder
     ac_id: DK-800a-2
-    contract: "An open pause record (continuation state, completed steps, assignment fingerprint, pause kind, pause id) to continue from."
+    contract: An open pause record (continuation state, completed steps, assignment fingerprint, pause kind, pause id) to continue from.
+  - agent: python-coder
+    ac_id: DK-800a-1-i
+    contract: An open pause record (interaction file status open, resume_attempts empty list) of a run whose run record status is waiting, with no step run after the pause.
+  - agent: python-coder
+    ac_id: DK-800a-3
+    contract: An open pause record carrying input_fingerprint (string, sha256:<hex>) and a digest per assignment input (mapping of input id to sha256 digest) it was saved from.
 expects_from:
   ac_id: DK-700c-1
   contract: "The 'waiting' result carrying pending requests and continuation state for the same run."
@@ -84,6 +107,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

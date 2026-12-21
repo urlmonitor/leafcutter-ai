@@ -32,41 +32,49 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint ckpt-0201 (resumed by inv-graph-itpo-0202) and GraphNodeRun nr-0201-3 (trigger resume, state_keys_read checkpoint.completed_steps, checkpoint.draft, handback_answer)."
+    relevance: RunCheckpoint ckpt-0201 (resumed by inv-graph-itpo-0202) and GraphNodeRun nr-0201-3 (trigger resume, state_keys_read checkpoint.completed_steps, checkpoint.draft, handback_answer).
   - path: docs/acceptance-criteria/decision-kernel/DK-200-context-enrichment/DK-200a-2.yaml
     relationship: related
     status: exists
-    relevance: "The same resume promise for kernel decision runs: keep the saved state, no second pass."
+    relevance: 'The same resume promise for kernel decision runs: keep the saved state, no second pass.'
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-3.yaml
     relationship: related
     status: exists
-    relevance: "Same-session continuation after an authorized retrieval; this AC is the question/handback counterpart."
+    relevance: Same-session continuation after an authorized retrieval; this AC is the question/handback counterpart.
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 4.1 and 5.3: resume through the submission check and ledger, state loaded from the checkpoint.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.2: every answer enters through the ledger''s one submission entry point.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
   - path: kernel/contracts/work.py
     state: existing
-  - path: kernel/standalone_agent/graph_resume.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_pause.py
-    state: to_be_created
-  - path: kernel/standalone_agent/cli.py
-    state: existing
 it_requirements:
+  - The answer resumes the same thread (thread_id = run id) with LangGraph Command(resume=...) only after it has passed the kernel submission check and been written to the first-write-wins ledger (ADR-084 section 4.1); no other resume path.
   - The resume reason must be the mock's 'handback_answered' (with its question counterpart) added to the existing continuation resume reasons, not a parallel list of values.
-  - The continuing step's starting context must be built only from the pause record (completed steps, saved draft) and the answer; the assignment's original sources must not be read again.
-  - Marking the pause record resumed and recording the continuing invocation must happen together, so a crash cannot leave one without the other.
-  - Continuing in the same session must go through the standalone provider seam; no provider-specific session handling outside the provider modules.
-  - Continuing a run must be reachable both as a library call and from the installed standalone command; the command loads graph modules only when a graph subcommand is used.
-  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - The continuing step's starting context must be built only from the checkpointed state (completed steps, saved draft) and the answer; the assignment's original sources must not be read again.
+  - 'The ledger entry is the single commit point: marking the pause record resumed and recording the continuing invocation must not be able to diverge after a crash.'
+  - Continuing in the same session must go through the standalone provider seam (ADR-083 Continuation); no provider-specific session handling outside the provider modules.
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the run continues in the same run thread "thread-plan-0201" and the same session as the paused step, carrying continuation state "cont-itpo-0201" and the resume reason "handback answered"
     needs_test: true
@@ -91,6 +99,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

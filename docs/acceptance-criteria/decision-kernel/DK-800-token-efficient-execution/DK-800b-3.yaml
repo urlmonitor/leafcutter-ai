@@ -33,32 +33,44 @@ doc_links:
   - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
     relationship: related
     status: exists
-    relevance: "One shared commit/deliver/setup step for every route; this run must be one more route using it."
+    relevance: One shared commit/deliver/setup step for every route; this run must be one more route using it.
   - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
     relationship: related
     status: exists
-    relevance: "The shared commit step's single machine-readable answer (committed | nothing_to_commit | refused | hook_failed) the run reads."
+    relevance: The shared commit step's single machine-readable answer (committed | nothing_to_commit | refused | hook_failed) the run reads.
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "GraphNodeRun nr-0301-7 (commit, 2 files) and nr-0301-8 (push, pull request opened), both code steps."
+    relevance: GraphNodeRun nr-0301-7 (commit, 2 files) and nr-0301-8 (push, pull request opened), both code steps.
   - path: docs/architecture/components/build-orchestration.md
     relationship: describes
     status: exists
   - path: docs/reference/shared-commit-step.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 3: deterministic steps call the shared step scripts directly.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 3-4: commit_changes.py exists; open_pr.py is one of the shared steps being extracted.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_delivery.py
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
     state: to_be_created
 it_requirements:
-  - The commit step must call the shared commit step (commit_changes.py, path resolved install-relative) as a command with exactly the changed files and a message file, and store its one JSON answer unchanged (answer_version 1, BO-4500a-4).
+  - The commit node must call the shared commit step templates/scripts/commit_changes.py (resolved install-relative) as a command with an argument list, exactly the changed files and a message file, and store its one JSON answer unchanged (answer_version 1, BO-4500a-4).
+  - The push node must deliver through the shared pull-request step being extracted from the JS routes (open_pr.py, ADR-086 sections 4.1 and 4.3, authored in BO-4500's reserved delivery slot) and record the pushed branch and the opened pull request from its answer; it is wired to that step, and no local push or pull-request procedure stands in for it.
+  - The commit and push nodes live in the one shared-steps module that the planning graph's stage save (DK-800d-2) also uses; neither graph carries its own copy.
   - The run must not stage, commit, push or open a pull request by any means other than the shared steps.
-  - 'Unmet dependency: the push step needs a shared push and open-pull-request step from BO-4500; no AC or script for it exists yet (BO-4500''s L0 names delivering, BO-4500a covers commit only). The push half must not be built until that shared step exists, and no local push procedure may stand in for it.'
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - Every deterministic step runs the shared step script as a subprocess with an argument list and no shell and parses its one JSON answer from stdout; no deterministic step is routed through an agent or the shell-runner relay (ADR-084 section 3).
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
 test_intent:
   - clause: the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record
     needs_test: true
@@ -83,6 +95,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

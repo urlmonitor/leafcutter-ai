@@ -28,14 +28,18 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint.status enum open | resumed | refused-stale and its invariants."
+    relevance: RunCheckpoint.status enum open | resumed | refused-stale and its invariants.
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-5.yaml
     relationship: related
     status: exists
-    relevance: "The existing waiting/resumed state diagram for context requests; this one covers question and handback pauses."
+    relevance: The existing waiting/resumed state diagram for context requests; this one covers question and handback pauses.
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5: the pause record is persisted by the one checkpointer and the kernel run store.'
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
 declared_files:
@@ -54,6 +58,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

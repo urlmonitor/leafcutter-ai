@@ -32,28 +32,33 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "GraphRun gr-baseline-0300 (session-driven-baseline, usage_kind session-transcript, baseline_observations) and baseline_ref on every live run."
+    relevance: GraphRun gr-baseline-0300 (session-driven-baseline, usage_kind session-transcript, baseline_observations) and baseline_ref on every live run.
   - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-3.yaml
     relationship: related
     status: exists
-    relevance: "Existing fast lane vs heavy pipeline comparison report; this comparison is against the session-driven baseline instead."
+    relevance: Existing fast lane vs heavy pipeline comparison report; this comparison is against the session-driven baseline instead.
   - path: docs/architecture/components/agent-telemetry.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.2: one run store under the durable log root, which also holds the fixed baseline records.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_baseline.py
+  - path: kernel/observability/run_usage.py
     state: to_be_created
-  - path: kernel/standalone_agent/cli.py
+  - path: kernel/persistence/run_store.py
     state: existing
 it_requirements:
-  - Baseline records must be stored as fixed records named by id; the comparison reads their stored figures and never recomputes them.
+  - Baseline records must be stored as fixed records named by id, in the same run store as graph runs (a run directory whose run record has execution mode session-driven-baseline, as gr-baseline-0300 in the mock); the comparison reads their stored figures and never recomputes them.
   - 'The comparison must label each figure''s source: session transcript for the baseline, live per-step records for the run.'
   - An offline-scripted run must get no comparison.
-  - The comparison must be readable from the installed standalone command as one JSON document, and that command path must not import LangGraph.
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - The comparison is computed from run-store files alone and must not import LangGraph.
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
 test_intent:
   - clause: it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window
     needs_test: true
@@ -68,6 +73,9 @@ delivers_to:
   - agent: python-coder
     ac_id: DK-800c-3-i
     contract: Baseline records stored by id (id, time window start/end, the four counts, total_tokens, wake_ups, wake_up_tokens, fresh_restarts, usage_kind session-transcript) and live runs that name one by baseline_ref.
+  - agent: python-coder
+    ac_id: DK-800c-3-ii
+    contract: A baseline writer that stores a new fixed baseline record by id (id, window start/end ISO-8601, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens, wake_ups, wake_up_tokens, fresh_restarts, usage_kind session-transcript, execution_mode session-driven-baseline) and refuses an id that already exists.
 expects_from:
   ac_id: DK-800c-2
   contract: "A run's per-step breakdown and total."
@@ -75,6 +83,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

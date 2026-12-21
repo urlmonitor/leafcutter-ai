@@ -30,27 +30,27 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "GraphRun.totals == per-field sum of its live NodeTokenUsage records; gr-build-0301 (70,100) and gr-plan-0201 (65,800)."
+    relevance: GraphRun.totals == per-field sum of its live NodeTokenUsage records; gr-build-0301 (70,100) and gr-plan-0201 (65,800).
   - path: docs/architecture/components/agent-telemetry.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.1: run-store files are read read-only without opening the checkpoint database.'
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/standalone_agent/graph_costs.py
+  - path: kernel/observability/run_usage.py
     state: to_be_created
-  - path: kernel/standalone_agent/graph_run.py
-    state: to_be_created
-  - path: kernel/standalone_agent/cli.py
-    state: existing
 it_requirements:
   - A run's total must always equal the per-field sum of its live usage records; a stored total that disagrees is an error, never shown.
   - A step without a usage record contributes 0 and shows no model.
   - The breakdown must work for any graph run, build or planning, with no graph-specific code.
-  - The breakdown must be readable from the installed standalone command as one JSON document, following the command's existing output conventions, and that command path must not import LangGraph.
-  - 'Exactly one run-record shape (graph run plus its step runs) is shared by DK-800a, DK-800b and DK-800c: kernel/standalone_agent/graph_run.py is created by whichever of them is built first and extended, never duplicated, by the others.'
-  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
-  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - The breakdown is computed from the run-store files alone, without opening the checkpoint database, so the run-control surface can read it read-only (ADR-085 section 2.1); it must not import LangGraph.
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
 test_intent:
   - clause: it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0
     needs_test: true
@@ -75,6 +75,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

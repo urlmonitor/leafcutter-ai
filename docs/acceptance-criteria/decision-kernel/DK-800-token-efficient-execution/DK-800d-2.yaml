@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,34 +35,101 @@ doc_links:
   - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
     relationship: related
     status: exists
-    relevance: "A gate pauses and persists instead of cancelling; the answer is applied at the same gate. Kept; this AC removes the model session that replays the run to reach the gate."
+    relevance: A gate pauses and persists instead of cancelling; the answer is applied at the same gate. Kept; this AC removes the model session that replays the run to reach the gate.
   - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-2.yaml
     relationship: related
     status: exists
-    relevance: "A run with a gate per stage is resumed through each gate in turn; this AC is one such continuation, at no model cost."
+    relevance: A run with a gate per stage is resumed through each gate in turn; this AC is one such continuation, at no model cost.
   - path: docs/acceptance-criteria/build-orchestration/BO-1500-safe-ac-authoring-delivery/BO-1500b-1.yaml
     relationship: related
     status: exists
-    relevance: "Each approved stage is committed before the next stage starts."
+    relevance: Each approved stage is committed before the next stage starts.
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-3.yaml
     relationship: related
     status: exists
-    relevance: "Shared commit step used for the stage save; reused, not restated."
+    relevance: Shared commit step used for the stage save; reused, not restated.
   - path: templates/skills/plan-feature/SKILL.md
     relationship: describes
     status: exists
-    relevance: "§RS resume by run id and gate id; §1-§3 commit-before-next-stage invariant."
+    relevance: §RS resume by run id and gate id; §1-§3 commit-before-next-stage invariant.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 4 and 5: gate as interrupt(), answer through the submission check, state from the checkpoint.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2 and 3: answers read from the run store and accepted only through a person channel.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2.1 and 3: the plan-feature graph and the shared steps it calls.'
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: planned
+    relevance: Parked draft flow on origin/ac/plan-feature-langgraph-flow (13592f04b), 17 steps, with plan-feature-run, plan-feature-stage and plan-feature-gate-decision schemas. To be adapted to option C (ADR-086 section 2.1) before it seeds ACs; the planning graph aligns to it rather than defining a second format.
 assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+it_requirements:
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+  - An approval resumes the same thread (thread_id = run id) with Command(resume=...) after the submission check and the ledger write; no node before the gate runs again, and no new orchestrating session is started.
+  - The stage save calls the shared commit step through the one shared-steps module of DK-800b-3 with exactly the stage's files, and the next authoring node starts only after a 'committed' answer (BO-1500b-1).
+  - The next authoring node's starting context is built from checkpointed state only (saved records and product-truth references), never from the previous author's conversation.
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
+  - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
+  - 'A run must outlive the workspace it started in and be visible from every workspace of the project: resume loads state from the checkpoint and never rebuilds it by scanning git or the AC store (ADR-084 section 5.3).'
+  - The planning graph must not call pause_store.py or write .leafcutter/paused_runs/ (ADR-086 sections 3 and 8), and must not change templates/workflows-js/plan-feature.js beyond ADR-086 section 7.2's blocker exception; the JS route stays installed until the graph passes a real run (ADR-086 section 5.3).
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
+  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
+test_intent:
+  - clause: the 25 drafted records are saved through the shared commit step, as DK-800b-3 defines, before the IT PO step starts
+    needs_test: true
+    reason: Saving the stage through the shared commit step before the next author starts is the commit-before-next-stage invariant.
+  - clause: the IT PO step then runs in the same run, under run id wf_799e0215-411 and its run thread, with no new orchestrating session started and no step dispatched by the person
+    needs_test: true
+    reason: Continuing under the same run id and thread with no new session is the promise that removes the replaying session.
+  - clause: 'no step before the gate runs again: not triage, not classification, not a product-truth stage and not the product-owner stage'
+    needs_test: true
+    reason: Re-running triage, classification or an earlier stage on resume is the resume defect class this graph removes.
+  - clause: 'the IT PO step starts fresh from the run''s recorded state: the saved L0/L1 and L2/L3 records and the saved product-truth references, and not from the business analyst''s conversation'
+    needs_test: true
+    reason: The IT PO's context sources are recorded state keys, and including the analyst's conversation would grow cost.
+  - clause: no step called a model between the pause at the gate and the approval
+    needs_test: true
+    reason: No model call between pause and approval proves that waiting at a gate is free.
 delivers_to:
   - agent: architecture-diagram-author
     ac_id: DK-800d-4
-    contract: "The planning run's gate pause, continuation and stage save as observable steps."
+    contract: The planning run's gate pause, continuation and stage save as observable steps.
+  - agent: python-coder
+    ac_id: DK-800d-2-i
+    contract: 'A planning run waiting at a gate: run status waiting, paused_at_gate (gate node id), an open interaction file for that gate and the run''s usage totals unchanged since the pause.'
+  - agent: python-coder
+    ac_id: DK-800d-2-ii
+    contract: Gate pause and continuation nodes whose pause counts as recorded only after the checkpoint and the interaction file read back as written, with step-run records naming each saved stage and its reported draft paths.
+  - agent: python-coder
+    ac_id: DK-800d-2-iii
+    contract: 'The stage-save node''s stored answer: the shared commit step''s JSON object verbatim (status committed | nothing_to_commit | refused | hook_failed, hook_name, failing_files, reason) and the gate it returns to.'
 expects_from:
   ac_id: DK-800d-1
   contract: "Typed planning steps and their usage records."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800d-2-i

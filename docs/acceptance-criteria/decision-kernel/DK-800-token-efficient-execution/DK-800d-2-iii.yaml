@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,19 +32,54 @@ doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-3-i.yaml
     relationship: related
     status: exists
-    relevance: "The shared commit step's answer is passed on unchanged and nothing repairs it by model inside the run; reused for stage saves."
+    relevance: The shared commit step's answer is passed on unchanged and nothing repairs it by model inside the run; reused for stage saves.
   - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-545b.yaml
     relationship: related
     status: exists
-    relevance: "Today a failed product-truth stage commit aborts the phase before the next agent runs; this AC keeps the stop and replaces the abort with a return to the gate."
+    relevance: Today a failed product-truth stage commit aborts the phase before the next agent runs; this AC keeps the stop and replaces the abort with a return to the gate.
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+it_requirements:
+  - Any commit answer other than 'committed' (hook_failed, refused, nothing_to_commit) routes the graph back to the same gate node; the next authoring node never starts on an unsaved stage (BO-1500b-1).
+  - The gate payload carries the shared commit step's JSON answer unchanged and names the stage that was not saved.
+  - The drafted files are neither committed, discarded nor moved by the failed save.
+  - '''retry save'' re-runs only the shared commit step for the same stage files; ''edit'' is the fresh authoring step of DK-800d-3; neither starts a repair model step.'
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+test_intent:
+  - clause: the IT PO step does not start
+    needs_test: true
+    reason: Starting the IT PO on an unsaved stage breaks the commit-before-next-stage invariant.
+  - clause: the run is "waiting" again at the business-analyst gate, showing the commit step's answer unchanged (status, hook name and failing file) and naming the stage that was not saved
+    needs_test: true
+    reason: Returning to the same gate with the commit answer unchanged is what lets the person act in the same run.
+  - clause: the drafted records are still on disk, not committed and not discarded
+    needs_test: true
+    reason: A failed save that committed or discarded the drafts would lose or half-save the person's work.
+  - clause: 'the gate offers three choices: "retry save" after the person has fixed the files, "edit" (a fresh business-analyst step with the answer as feedback, as DK-800d-3 defines) and "cancel"'
+    needs_test: true
+    reason: The three offered choices are derived from the failed save, and a missing retry-save choice forces a restart.
+  - clause: no model step is started by the run to repair the failure
+    needs_test: true
+    reason: A repair model step inside the run would add uncounted cost and is visible in the step records.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-2
   contract: "Stage save through the shared commit step and its single answer."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -31,7 +31,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
-  - path: kernel/standalone_agent/graph_baseline.py
+  - path: kernel/observability/run_usage.py
     state: to_be_created
 it_requirements:
   - Baseline ids must be unique, and a write that would change an existing baseline must be refused.
@@ -51,6 +51,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

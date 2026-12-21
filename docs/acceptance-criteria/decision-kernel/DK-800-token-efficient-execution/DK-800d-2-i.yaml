@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -27,19 +27,45 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "gr-baseline-0300: 107 wake-ups on background-task notifications cost 68,000,000 tokens in the session-driven way; this is the cost this AC rules out for planning runs."
+    relevance: 'gr-baseline-0300: 107 wake-ups on background-task notifications cost 68,000,000 tokens in the session-driven way; this is the cost this AC rules out for planning runs.'
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-1-i.yaml
     relationship: related
     status: exists
-    relevance: "The same rule for an unanswered specialist question; this AC holds it for an approval gate between stages."
+    relevance: The same rule for an unanswered specialist question; this AC holds it for an approval gate between stages.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Consequences: a waiting gate costs nothing because the run is only its checkpoint.'
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+it_requirements:
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
+  - A notification that is not an accepted gate answer must leave the checkpoint, the interaction file and the run record unchanged.
+  - A waiting gate has no timeout and no automatic continuation.
+test_intent:
+  - clause: the run is still "waiting" at the product-owner gate and its pause record is still open
+    needs_test: true
+    reason: An unrelated notification treated as an answer would move the run off its gate, which the run and interaction records show.
+  - clause: no step of the run has called a model since the pause and no session has read the run's earlier output again
+    needs_test: true
+    reason: A model call or a re-read of earlier output while waiting is the wake-up cost this AC forbids.
+  - clause: the run's usage total is still 41,000 tokens
+    needs_test: true
+    reason: An unchanged usage total proves nothing was charged while the run waited.
 delivers_to: null
 expects_from:
   ac_id: DK-800d-2
   contract: "A planning run waiting at a gate with a durable pause record."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

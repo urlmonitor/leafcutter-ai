@@ -27,21 +27,25 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "RunCheckpoint.resume_attempts records every attempt (accepted or refused); status resumed iff resumed_by is set."
+    relevance: RunCheckpoint.resume_attempts records every attempt (accepted or refused); status resumed iff resumed_by is set.
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 4.1: first-write-wins ledger before resume.'
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
-  - path: kernel/standalone_agent/graph_resume.py
-    state: to_be_created
-  - path: kernel/standalone_agent/graph_pause.py
+  - path: kernel/graphs/pause.py
     state: to_be_created
 it_requirements:
-  - The refusal must be decided from the pause record alone, before any provider call.
-  - Recording a refused attempt must only append to the attempts list and never change the record's status or its continuing invocation.
+  - The refusal must come from the ledger's first-write-wins rule, decided from the stored ledger entry before any resume or provider call.
+  - If a new rejection code is needed it is added to the submission check without renaming any existing code (ADR-085 section 3.2).
+  - Recording a refused attempt must only append to the pause's attempts list and never change its status or its continuing invocation.
   - Two continuation attempts racing on the same pause record must yield exactly one accepted continuation.
+  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the attempt is refused with a "blocked" result whose reason says the pause was already continued by "inv-graph-itpo-0202"
     needs_test: true
@@ -60,6 +64,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411
