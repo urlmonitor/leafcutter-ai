@@ -1,0 +1,63 @@
+id: DK-700f-4-v
+title: "Compile each role's ordered hook ids, prerequisites and bounded retry from template frontmatter into the installed catalog"
+component: decision-kernel
+components:
+  - build_pipeline
+  - agent_registry
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given canonical role template frontmatter that declares a role's ordered
+  optional hook ids, its declared prerequisites and its bounded retry options,
+  When Leafcutter is built for a consumer,
+  Then each active role's installed role-catalog entry carries that role's ordered
+  optional hook ids, declared prerequisites and bounded retry options compiled
+  from the same frontmatter the build already reads,
+  And the generic graph factory configures a role's graph from those catalog
+  fields with no per-role generated graph code,
+  And an unknown or ill-ordered hook id in a role's frontmatter is reported at
+  build time rather than compiled into the catalog.
+depends_on:
+  - DK-700f-4
+  - DK-700a-5-i
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "Hook ids are dotted registry identifiers (e.g. prenode.pin-snapshot-base); the catalog is the trusted source the graph reads."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: related
+    status: exists
+    relevance: "The build phase that already compiles installed prompts and emits the role catalog (DK-700a-5-i)."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — the catalog is produced only by the build; no second author-maintained list."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-700a-5-i
+  contract: "The build-generated role catalog this extends with per-role graph-configuration fields."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  Extends the DK-700a-5-i catalog with the graph-configuration fields the factory
+  reads; reuses the existing build and the catalog on main. Does NOT re-specify
+  catalog generation and does NOT copy the generic metadata or evaluation work
+  from DK-700a-5. No per-role generated graph code.

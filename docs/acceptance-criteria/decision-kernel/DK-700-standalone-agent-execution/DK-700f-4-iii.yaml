@@ -1,0 +1,53 @@
+id: DK-700f-4-iii
+title: "Reject unknown, duplicate, missing-required or unauthorized hook ids before any provider call"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a graph configuration whose declared hooks include an id that does not
+  resolve in the trusted callable registry, or a duplicate hook id, or omit a
+  required mandatory hook, or name a known hook that either the effective caller's
+  rights or the invocation's rights do not permit attaching,
+  When the factory configures the graph,
+  Then it is rejected before any provider call with a reason naming the offending
+  hook id and the cause,
+  And a known hook is admitted only when both the effective caller's rights and the
+  invocation's rights permit it — the right held by only one of them is refused,
+  And the provider-call count is zero and the publish count is zero for the
+  rejected configuration.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-unknown-hook-rejected (unregistered id, rejected
+      before the call) and sgc-known-hook-denied-rights (caller lacks
+      register-trusted-hook); both: 0 provider calls, 0 publishes.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Role and policy are enforced at the invocation boundary and never widened."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: sgc-unknown-hook-rejected, sgc-known-hook-denied-rights, and the
+  mandatory_graph_contract invariant (both checks run before any provider call).

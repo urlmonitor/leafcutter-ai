@@ -1,0 +1,48 @@
+id: DK-700f-5-i
+title: "Render into a disposable full-store snapshot that protects the parent, occupied ids and scope and never touches the original store"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the specialist's proposed criteria and a pinned base,
+  When the loop renders them into a throwaway complete copy of the acceptance-
+  criteria store taken at the pinned base,
+  Then the occupied ids and the allowed parents, prefixes and components of the
+  scope are protected from reuse, and the deterministic parent back-link and
+  coverage repairs are applied so the staged change holds the drafts plus the one
+  parent repair,
+  And the original index, store and publish path are never touched,
+  And the required bundled installed assets are resolved into the snapshot without
+  overwriting any consumer file.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The stage-snapshot step — a throwaway full copy at the pinned base, occupied ids and scope protected, deterministic repairs applied."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "AcStoreSnapshot records: disposable true, complete true, touches_original_store false; occupied_ids and scope protected."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/stage-snapshot; AcStoreSnapshot invariants.

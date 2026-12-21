@@ -1,0 +1,85 @@
+id: DK-700f-4
+title: "Build one runnable graph for any role from a single generic configurable factory around the shared runner"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given one programmatic graph factory that wraps the single shared specialist
+  runner and takes a role plus a declared graph configuration of ordered hooks,
+  When the factory is asked to build and run a role's graph with zero optional
+  hooks declared,
+  Then it produces the ordered events configure(hooks=[]), one provider call,
+  validate, publish-once — byte-for-byte the direct run_assignment path for the
+  same curated input,
+  And the run's disposition and published proposal batch match the direct run on
+  that input, so a zero-hook graph preserves the DK-700f-1 direct-versus-thin
+  parity,
+  And the factory reuses the existing shared runner, which yields a private
+  candidate result that is not yet externally visible, so every mandatory guard and
+  every post-validation check inspects that candidate before any externally visible
+  publication,
+  And a rejected candidate publishes zero times, an accepted candidate publishes
+  exactly once, and publication is atomic — a failure during publish leaves no
+  partial externally visible output,
+  And the factory is the only graph builder — there is no per-role generated
+  graph code path.
+depends_on:
+  - DK-700f
+  - DK-700f-1
+  - DK-700a-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The supply-case and run-ba steps the generic graph drives; sgc-no-hooks-parity
+      in the ba-lint-subgraph dataset is the zero-hook parity case.
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "SpecialistGraphCase sgc-no-hooks-parity: zero hooks, one provider call, one publish, consistent with run-first-pass."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — one shared library entry across surfaces; the generic graph adds no private contract."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700f-5
+    contract: "The configured graph the BA draft-lint-correct loop is assembled on top of."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700f-4-i
+  - DK-700f-4-ii
+  - DK-700f-4-iii
+  - DK-700f-4-iv
+  - DK-700f-4-v
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  NEW under DK-700f: the minimal independently buildable generic configurable
+  graph outcome. One programmatic factory around the shared runner; zero optional
+  nodes preserves DK-700f-1 parity and (per DK-700f-1-i) the direct CLI needs no
+  LangGraph. Independently Fast-Lane selectable: the zero-hook parity case
+  (sgc-no-hooks-parity / run-first-pass) is the smallest buildable slice.
+  Must NOT modify the parity records DK-700f-1 / DK-700f-1-i; this consumes them.
+  Does NOT copy the generic metadata or evaluation work from DK-700a-5.
+  Dependencies (gate-ba handback): the offline runner prerequisite is the
+  already-implemented leaf DK-700a-2-i, not the in-progress DK-700a-2 group, so the
+  live adapter (DK-700a-2-ii) is not pulled in; the existing graph prerequisite
+  DK-700f-1 is kept unchanged. The existing shared runner is consumed as-is, so no
+  delivery is expected from DK-700a-2-i (expects_from null). The recorded Claude
+  adapter seam moved to DK-700d-3-ii.

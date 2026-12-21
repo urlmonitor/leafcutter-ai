@@ -1,0 +1,55 @@
+id: DK-700f-5-iii
+title: "Stop a spent correction budget or a checker failure without publishing, and never treat a fail-open check as a pass"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given either a first failure already corrected once whose re-check still fails,
+  or a check that is skipped, empty or fail-open or that cannot resolve a required
+  bundled asset,
+  When the loop evaluates the verdict,
+  Then it stops without publishing — a rejected-with-evidence disposition once the
+  single correction budget is spent, or a stopped-checker-failure disposition for
+  the unsound check, including on the first round before any correction,
+  And the retained evidence covers exactly the rounds actually run — both rounds
+  for a spent budget, only the first round for a first-round checker failure — and
+  no evidence is recorded for a round that never ran,
+  And a skipped, empty or fail-open check (records_checked zero) is never counted
+  as a pass and never triggers a correction.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The correctionExhausted and checkerError branches — stop without claiming a pass."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-fail-twice (rejected-with-evidence after 2 calls) and
+      run-failed-checker (stopped-checker-failure; bundled-asset fail-open is a
+      checker error, never a pass).
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/correctionExhausted and checkerError; the
+  checker-failure and passed-requires-records-checked invariants. A checker failure
+  is never a BA-fixable failure and never triggers a correction.

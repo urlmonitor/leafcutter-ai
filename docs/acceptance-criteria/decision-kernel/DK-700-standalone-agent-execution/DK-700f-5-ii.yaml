@@ -1,0 +1,50 @@
+id: DK-700f-5-ii
+title: "Stop a scope breach or an empty staged diff with evidence after one call, never retrying"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a proposed id outside the allowed prefixes or parents, or colliding with an
+  occupied id, or a render that reproduces the pinned base and leaves an empty
+  staged diff,
+  When the loop checks the scope and the staged change before any correction,
+  Then it stops with evidence after exactly one specialist call without publishing,
+  recording a stopped-scope-breach disposition for the scope case and a
+  stopped-empty-diff disposition for the empty case,
+  And neither case consumes the correction budget and neither is retried.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The scopeMismatch and emptyDiff branches — both stop without accepting."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-scope-guard (stopped-scope-breach) and run-empty-diff
+      (stopped-empty-diff): each one BA call, never retried; verdict v-sg-guard
+      and v-ed1 report the breach / empty without failing open to a pass.
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/scopeMismatch and emptyDiff; the scope-breach /
+  empty-diff invariants (both stop with evidence after one BA call, never retried).

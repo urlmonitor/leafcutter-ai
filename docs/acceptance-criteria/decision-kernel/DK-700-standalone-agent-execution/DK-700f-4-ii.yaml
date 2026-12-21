@@ -1,0 +1,51 @@
+id: DK-700f-4-ii
+title: "Fire trusted-registry hooks in declared phase order around the one provider call, independent of the role"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a graph configuration declaring, in order, a template-declared preparation
+  hook, a trusted-extra pre-node hook and a trusted-extra post-validator hook, each
+  named by a dotted registry identifier that resolves in the trusted callable
+  registry, driving a distinct injected fake role that is not enabled as a CLI role,
+  When the factory builds and runs the graph,
+  Then the hooks fire in declared phase order around the single provider call —
+  preparation, pre-node, provider call, post-validator, validate, publish —
+  And the same declared order holds whether the role is the real catalog role or
+  the injected fake role, so hook ordering is role-independent,
+  And the injected fake role is never admitted as a CLI-invocable role.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-hook-order: three hooks fire in declared phase order
+      around one call to fake-specialist@1 (role_enabled_as_cli false).
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: related
+    status: exists
+    relevance: "The injected-specialist run-ba step the hooks wrap."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: sgc-hook-order. Proves role-independent ordering with the v4 second
+  injected test role (fake-specialist@1) and adds no new CLI admission.

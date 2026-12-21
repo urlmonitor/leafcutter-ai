@@ -1,0 +1,55 @@
+id: DK-700f-5-iv
+title: "Replay an interrupted run idempotently and keep it distinct from a correction"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a run interrupted during the artifact write,
+  When the run is replayed,
+  Then it resumes reusing the same invocation identity and the same input
+  fingerprint as the round it replays, does not reapply the interrupted artifact
+  write, and reaches the same staged result,
+  And the replay is recorded with replay kind, distinct from a correction (which
+  is a new invocation identity carrying diagnostics),
+  And the replay does not consume the correction budget.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The interruptedReplay branch — resumes under a replay identity, kept distinct from a correction."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-interrupted-replay: a replay reuses the same ba_call_id
+      and fingerprint (ba_call_is_new_invocation false) so it never consumes the
+      2-call budget; replay identity and correction identity are distinct.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "DK-700a-2-iv safe-retry — a resume after an artifact write cannot reapply that write."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/interruptedReplay; the replay-vs-correction identity
+  invariants. The safe-retry promise (resume cannot reapply a write) is stated on
+  DK-700a-2-iv and reused here, not re-specified.

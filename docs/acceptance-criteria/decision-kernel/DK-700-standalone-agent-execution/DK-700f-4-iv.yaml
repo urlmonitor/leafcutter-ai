@@ -1,0 +1,51 @@
+id: DK-700f-4-iv
+title: "Keep mandatory template-declared guards in the graph and admit no arbitrary code"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a configuration that tries to remove or disable a template-declared
+  mandatory preparation or post-validator, or supplies a hook as a shell command,
+  a filename, a path or a dynamic import target rather than a registered dotted
+  identifier,
+  When the factory configures the graph,
+  Then the configuration is refused before any provider call,
+  And the template-declared mandatory preparation and post-validators remain in
+  the run and cannot be stripped by the caller,
+  And no code is executed or imported outside the trusted callable registry.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      mandatory_graph_contract on every SpecialistGraphCase: caller_may_remove
+      _mandatory_checks false, dynamic_code_allowed false; a hook_id is always a
+      registry identifier, never a shell command, filename/path or import path.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — trusted installed source; mandatory guards cannot be bypassed."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: the mandatory_graph_contract invariant and the registry-identifier-only
+  hook invariant in the ba-lint-subgraph dataset.

@@ -1,0 +1,46 @@
+id: DK-700f-4-i
+title: "Keep the zero-hook baseline offline and independent of every live host, Jev and semantic evaluation"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the generic graph factory running its baseline cases with the scripted
+  offline provider,
+  When any baseline case executes,
+  Then it completes with no dependency on a live Claude or Codex host, no Jev
+  evaluator and no semantic evaluation,
+  And the run uses no credentials and makes zero external calls,
+  And each baseline round reports zero tokens and zero cost.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "Every LintSubgraphRun uses provider scripted, offline true, zero tokens and zero cost; no four-arm comparison, no Jev dependency."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Offline and live stay separate; the offline suite never depends on a live host."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-subgraph scripted-offline invariants. The recorded Claude
+  boundary seam is DK-700d-3-ii and is kept separate from this offline baseline.

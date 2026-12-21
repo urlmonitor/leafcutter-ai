@@ -1,0 +1,68 @@
+id: DK-700d-3-ii
+title: "Prove the catalog-selected installed BA body reaches the host and its recorded response determines the proposed YAML"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the recorded-boundary case driving provider claude in host_mode recorded —
+  the same production Claude adapter faked at the subprocess boundary with a
+  recorded transport — and the catalog-selected installed business-analyst compiled
+  prompt built from the real consumer assignment, carrying an installed prompt
+  marker,
+  When the graph runs that single adapter call,
+  Then the installed prompt marker reaches the host request, and the recorded
+  response marker reaches the validated proposal, its final AC title and the test
+  evidence,
+  And exactly one adapter call and one publish occur with zero external calls, no
+  credentials used and no live model-quality claim,
+  And this seam is proven with the claude provider and recorded transport, never
+  with the scripted provider.
+depends_on:
+  - DK-700d-3
+  - DK-700a-2-ii
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-recorded-claude-boundary: prompt_marker reaches
+      host_received_marker; response_marker reaches proposal_received_marker,
+      final_ac_title and test_evidence_ref; external_call_count 0;
+      live_quality_claim false.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — the live adapter launches the specialist via the Claude Code CLI; DK-700a-2-ii owns live provider execution."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Moved from DK-700f-4-vi (gate-ba handback) so it is separately selectable under
+  the offline/live evidence L2 DK-700d-3 and the generic-graph group DK-700f-4 no
+  longer pulls the live adapter. This is an integration test over the existing
+  provider API: DK-700a-2-ii (Claude adapter) and DK-700f-4 (graph factory) are
+  plain test prerequisites in depends_on; no new delivery is expected from either
+  (expects_from null).
+  Separate recorded Claude adapter seam, kept distinct from the offline fake-runner
+  baseline (DK-700f-4-i). New provider execution stays owned by DK-700a-2-ii; this
+  proves only that the catalog-selected installed BA body reaches the host request
+  and the recorded response determines the proposed YAML. Scripted provider is
+  never valid proof for this seam (it runs ba_scripted and bypasses the installed
+  instructions).

@@ -51,6 +51,8 @@ covered_by:
   - DK-700f-1
   - DK-700f-2
   - DK-700f-3
+  - DK-700f-4
+  - DK-700f-5
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
