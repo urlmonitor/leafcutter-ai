@@ -7,8 +7,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Choose what to check, and the answer names exactly what it covered.
@@ -31,7 +31,10 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by:
   - TQ-700a-1

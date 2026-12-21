@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 change_target: pipeline
 risk_surface: contract_boundary
@@ -94,7 +94,10 @@ test_design_opened_files:
   - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
 file_findings: []
 file_findings_opened_files: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 change_target: prompt
 risk_surface: contract_boundary
@@ -167,7 +167,10 @@ file_findings_opened_files:
   - templates/agents/test-runner.md
   - templates/agents/test-writer.md
   - templates/workflows/test.md
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: []
 implemented_by: []

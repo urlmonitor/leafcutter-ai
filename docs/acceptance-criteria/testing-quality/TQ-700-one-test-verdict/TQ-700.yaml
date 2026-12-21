@@ -9,8 +9,8 @@ level: L0
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   One meaning for pass and fail, everywhere, and an empty run is never a pass.
@@ -55,7 +55,10 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by:
   - TQ-700a
