@@ -1,8 +1,8 @@
 """
 MODULE: build_phases_standalone_agent
-GOAL: Install the offline agent command in the consumer's private output root.
+GOAL: Install the standalone agent command in the consumer's private output root.
 BUSINESS CONTEXT: DK-700e-1 requires a movable install with no graph service.
-ARCHITECTURE: Deploy two small Python packages, their schemas and launchers.
+ARCHITECTURE: Deploy the contracts and standalone packages, their schemas and launchers.
     The existing agent phase owns the compiled business analyst definition.
 """
 from __future__ import annotations
@@ -18,6 +18,11 @@ _REQUIRED = {
     "kernel/contracts/__init__.py",
     "kernel/contracts/work.py",
     "kernel/contracts/capability.py",
+    "kernel/standalone_agent/ba/__init__.py",
+    "kernel/standalone_agent/ba/claude.py",
+    "kernel/standalone_agent/ba/claude_host.py",
+    "kernel/standalone_agent/ba/records.py",
+    "kernel/standalone_agent/ba/scripted.py",
     "kernel/standalone_agent/__init__.py",
     "kernel/standalone_agent/runner.py",
     "kernel/standalone_agent/cli.py",
@@ -47,7 +52,7 @@ def _runtime_files(root: Path) -> dict[str, str]:
 def build_standalone_agent_runtime(
     target_root: Path, config: dict[str, Any], dry_run: bool, force: bool,
 ) -> int:
-    """Deploy the offline runtime using the normal overwrite and failure rules."""
+    """Deploy the standalone runtime using the normal overwrite and failure rules."""
     import build_phases as bp
 
     written = 0
@@ -75,5 +80,7 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
+# in each install. A missing provider module must be reported at build time.
 # 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.
 # Both move with the launcher and need no scheduler, retrieval service or checkout.
