@@ -7,7 +7,8 @@ level: L2
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -30,6 +31,95 @@ depends_on: [BO-2300e, BO-2300e-2, BO-2300e-3]
 assigned_agent: python-coder
 estimated_complexity: M
 declares_side_effect: false
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Output of the new read-only listing subcommand of scripts/pause_store.py (one JSON object on stdout, exit 0). The fixed gate-id table it falls back on is gate_id_table below."
+    type: object
+    required: [workflow, records, unclassified, unreadable]
+    properties:
+      workflow: {type: string, enum: [plan-feature, finalize]}
+      records:
+        type: array
+        items:
+          type: object
+          required: [run_id, gate_id, attribution, disagreement]
+          properties:
+            run_id: {type: string, description: "record path relative to the store, without .json"}
+            gate_id: {type: ["string", "null"]}
+            attribution: {type: string, enum: ["recorded", "classified by gate id"]}
+            disagreement:
+              oneOf:
+                - {type: "null"}
+                - type: object
+                  required: [recorded, table, gate_id]
+                  properties:
+                    recorded: {type: string}
+                    table: {type: string}
+                    gate_id: {type: string}
+      unclassified:
+        type: array
+        items:
+          type: object
+          required: [run_id, gate_id, reason]
+          properties:
+            run_id: {type: string}
+            gate_id: {type: ["string", "null"]}
+            reason: {type: string}
+      unreadable:
+        type: array
+        items:
+          type: object
+          required: [run_id, path, reason]
+          properties:
+            run_id: {type: string}
+            path: {type: string}
+            reason: {type: string}
+  gate_id_table:
+    plan-feature:
+      - resolve-orphans-choice
+      - covered-route-gate
+      - pt-gate-mockdata
+      - pt-gate-mockup
+      - pt-gate-flow
+      - gate-po
+      - gate-ba
+      - final-gate
+    finalize:
+      - step-3.5-closure-gate
+      - step-4-merge-gate
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "WHERE: a new read-only listing subcommand of scripts/pause_store.py, taking the workflow name (plan-feature | finalize) and the existing --store-dir. Framework-neutral Python (ADR-086 §7.1); no JS change. It retires with pause_store.py (ADR-086 §8.2)."
+    - "GATE-ID TABLE: one module-level constant in scripts/pause_store.py holding exactly the ten gate ids in gate_id_table above, no id under two workflows. Reason for a constant rather than a data file: pause_store.py is already deployed via AGENT_SUPPORT_SCRIPT_FILES (scripts/build_phases_script_deploy.py), so a constant needs no new deploy-manifest entry, whereas a separate data file read by a deployed script would have to be added to the deploy list (CLAUDE.md 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest') and fails silently in consumer installs if it is not."
+    - "The table is only a fallback for records without a `workflow` key: records written after BO-2300e-2/-3 carry their workflow, so a gate added to a workflow later needs no table entry. The ids come from the sources: plan-feature.js:2010, :2100, :2263 with stages at :967-969, :2579 with the non-final stages po/ba at :2367-2368 (gate-itpo cannot occur: the last authoring stage's gate is set to auto at :2388; the test-design stage uses final-gate), :2693; finalize-feature.js:1267, :1636."
+    - "Strictly read-only: the request opens no record for writing, creates or removes no file and no directory, and leaves the store byte-identical. A store directory that does not exist yields empty lists, not an error."
+    - "Must list every *.json file under the store, including files in sub-directories, and report run_id as the path relative to the store without .json. Finalize's merge gate uses the bare branch as run id (finalize-feature.js:1634), so a branch with a slash writes <store>/<prefix>/<rest>.json; a flat scan would silently miss it."
+    - "Must complete in under 2 seconds for a store of 500 records on local disk."
+    - "Errors reading a record are handled per the project error-handling policy (typed except, WARNING on stderr, no silent swallow); stdout carries only the one JSON object."
+    - "Output order is deterministic (sorted by run_id) so two runs over the same store are byte-identical."
+test_intent:
+  - clause: >-
+      the answer lists exactly the run ids "run-0001" and "run-0002"
+    needs_test: true
+    reason: Selecting records by recorded value or by table fallback is the core computed behaviour, and a wrong filter would add or drop a run id.
+  - clause: >-
+      each listed run id states how its workflow was established: "recorded" for "run-0001" and "classified by gate id" for "run-0002"
+    needs_test: true
+    reason: The attribution label is derived per record and a retirement notice relies on it to be honest about inferred records.
+  - clause: >-
+      asking for workflow "finalize" lists exactly "finalize-ac/x" (recorded) and "finalize-ac/y" (classified by gate id)
+    needs_test: true
+    reason: The finalize run ids contain a slash, so a test proves records under a sub-directory are found and named.
+  - clause: >-
+      the store's record files are unchanged by either request
+    needs_test: true
+    reason: A listing that touched or rewrote records would break the ADR-086 rule that records are never changed or deleted silently.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -42,12 +132,12 @@ doc_links:
     status: exists
 delivers_to:
   agent: python-coder
-  contract: "A per-workflow listing of pause records: for a workflow name (plan-feature | finalize), the run ids of every record attributed to it, each with its attribution source (recorded | classified by gate id). This is the input a JS-route retirement change uses to name every remaining record and declare it unresumable (ADR-086 §8.2)."
+  contract: "A per-workflow listing from the read-only listing subcommand of scripts/pause_store.py: for a workflow name (plan-feature | finalize), one JSON object on stdout, exit 0: { workflow: string, records: [{ run_id: string, gate_id: string|null, attribution: \"recorded\"|\"classified by gate id\", disagreement: null|{ recorded: string, table: string, gate_id: string } }], unclassified: [{ run_id: string, gate_id: string|null, reason: string }], unreadable: [{ run_id: string, path: string, reason: string }] }. This is the input a JS-route retirement change uses to name every remaining record and declare it unresumable (ADR-086 §8.2)."
 expects_from:
   - ac_id: BO-2300e-2
-    contract: "Plan-feature pause records carry \"workflow\": \"plan-feature\"."
+    contract: "Plan-feature pause records carry top-level \"workflow\": \"plan-feature\" (string)."
   - ac_id: BO-2300e-3
-    contract: "Finalize pause records carry \"workflow\": \"finalize\"."
+    contract: "Finalize pause records carry top-level \"workflow\": \"finalize\" (string)."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -7,7 +7,8 @@ level: L2
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -24,9 +25,45 @@ criteria: |
   And no pause record written by finalize carries the value "plan-feature" or
     lacks the "workflow" field.
 depends_on: [BO-2300e, BO-2300e-1]
-assigned_agent: llm-expert
+assigned_agent: python-coder
 estimated_complexity: S
 declares_side_effect: true
+declared_files:
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Shape of every pause record a finalize pause writes to .leafcutter/paused_runs/<run_id>.json after this change."
+    type: object
+    required: [run_id, gate_id, question, context, status, created_at, workflow]
+    properties:
+      workflow:
+        type: string
+        const: finalize
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python scripts/build.py --target-dir ."
+  constraints:
+    - "STAMPING LOCATION (same decision as BO-2300e-2): scripts/pause_store.py stamps the field from its required workflow argument. This AC's only change is passing that argument with value finalize on the one existing write command in finalize-feature.js pauseAtGate (the persistCmd). No new shell-runner step, no adoption of _shared/pause-store.js (ADR-086 §7.4 keeps that block plan-feature-only), no new _shared block (§7.1)."
+    - "The one write command serves BOTH finalize gates, step-3.5-closure-gate and step-4-merge-gate; both must produce records carrying workflow finalize, not only the merge gate the criteria name."
+    - "The value is the route name finalize, never the file name finalize-feature, and never inferred from the run id (finalize run ids are finalize-<branch> at the closure gate but the bare branch or args.run_id at the merge gate)."
+    - "MUST land in the same change as BO-2300e-2, which makes the store's workflow argument required; either AC alone leaves one writer failing every pause write."
+    - "The merge gate's existing write confirmation and read-back (gate_id match) must keep passing with the stamped field present."
+test_intent:
+  - clause: >-
+      the pause record that is written to the paused-runs store for that run id carries a top-level field "workflow" with the exact string value "finalize"
+    needs_test: true
+    reason: The finalize writer must pass its own workflow name to the store, and a missing or copied plan-feature value is a defect only a test of the written record catches.
+  - clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    needs_test: true
+    reason: Changing the write command could alter the record JSON finalize sends, which would break its read-back and resume.
+  - clause: >-
+      no pause record written by finalize carries the value "plan-feature" or lacks the "workflow" field
+    needs_test: true
+    reason: Finalize has two gates on one write step, and a test across both proves neither writes a record without the finalize value.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -42,10 +79,12 @@ doc_links:
     status: exists
 delivers_to:
   agent: python-coder
-  contract: "Every pause record written by a finalize pause carries top-level \"workflow\": \"finalize\" (exact string). Consumed by the workflow listing and legacy classification in BO-2300e-4."
+  contract: "Every pause record written by a finalize pause (gates step-3.5-closure-gate and step-4-merge-gate) carries top-level \"workflow\": \"finalize\" (string, non-null, exact) in .leafcutter/paused_runs/<run_id>.json. Consumed by the workflow listing in BO-2300e-4."
 expects_from:
-  ac_id: BO-2300e-1
-  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json with run_id, gate_id, question, context, status, created_at."
+  - ac_id: BO-2300e-1
+    contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json (JSON object: run_id string, gate_id string, question object, context object, status string, created_at int epoch seconds), written by scripts/pause_store.py write."
+  - ac_id: BO-2300e-2
+    contract: "scripts/pause_store.py write accepts a required workflow argument with values plan-feature | finalize and stamps it as the record's top-level `workflow` key; a write without it is refused."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -7,7 +7,8 @@ level: L2
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -26,9 +27,54 @@ criteria: |
   And the field is not derived from context.route, which keeps holding the
     triage category (for example "behavioral") unchanged.
 depends_on: [BO-2300e, BO-2300e-1]
-assigned_agent: llm-expert
-estimated_complexity: S
+assigned_agent: python-coder
+estimated_complexity: M
 declares_side_effect: true
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+  - path: templates/workflows-js/_shared/pause-store.js
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Shape of every pause record a plan-feature pause writes to .leafcutter/paused_runs/<run_id>.json after this change."
+    type: object
+    required: [run_id, gate_id, question, context, status, created_at, workflow]
+    properties:
+      workflow:
+        type: string
+        const: plan-feature
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python scripts/build.py --target-dir ."
+  constraints:
+    - "STAMPING LOCATION (decided, ADR-086 §7.1/§7.4): the workflow name is stamped by scripts/pause_store.py, not composed by the JS. The `write` subcommand takes a REQUIRED workflow argument whose only accepted values are plan-feature and finalize, and the store writes that value as the record's top-level `workflow` key. Reason: §7.1 freezes new work in E2-only mechanisms but allows framework-neutral Python, so the validation, the closed value set and the refusal of a record without a workflow live in the store; the E2 side changes by one argument on the write command that already exists."
+    - "The only JS change allowed by this AC is adding the workflow argument (value plan-feature) to the existing write step in pauseAtGate in templates/workflows-js/_shared/pause-store.js. No new _shared block, no new adoption of the block, no additional shell-runner step, and no second consumer of pause-store.js (ADR-086 §7.4). Edit the _shared source only; plan-feature.js carries empty PAUSE-STORE markers that the build fills."
+    - "A write without the workflow argument, with a value outside the closed set, or whose record JSON already carries a `workflow` key that disagrees with the argument, must be refused: nothing written, non-zero exit, one JSON error object on stdout, a WARNING on stderr (project error-handling policy)."
+    - "The field must never be derived from context.route, the run id, or the gate id; context and every existing key (run_id, gate_id, question, context, status, created_at) are written unchanged."
+    - "MUST land in the same change as BO-2300e-3: once the argument is required, the finalize writer (finalize-feature.js pauseAtGate) fails every pause write until it passes the argument too. Landing this AC alone breaks finalize's step-4-merge-gate pause (pause_persist_failed) and silently loses its step-3.5-closure-gate record (that gate does not confirm its write)."
+    - "Call-site audit required (CLAUDE.md 'Function Signature Extension'): every caller of the store's write path (CLI and any direct callers of the write function in tests) passes the workflow in the same change."
+    - "The plan-feature persist read-back (pauseRecordDiff in pause-store.js) tolerates extra fields, so a store-stamped `workflow` must not make a confirmed pause read as pause_persist_failed; verify this on the real read-back path."
+    - "pause_store.py is already deployed through AGENT_SUPPORT_SCRIPT_FILES (scripts/build_phases_script_deploy.py); this AC adds no new deployed file."
+test_intent:
+  - clause: >-
+      the pause record that is written to the paused-runs store for "run-0001" carries a top-level field "workflow" with the exact string value "plan-feature"
+    needs_test: true
+    reason: The field is written by the store from the argument the plan-feature writer passes, so a missing argument or wrong value is computed behaviour a test catches.
+  - clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    needs_test: true
+    reason: Stamping a new key while rebuilding the record could drop or rename an existing key, which would break resume.
+  - clause: >-
+      the same holds for a pause at every other plan-feature gate (for example "final-gate"): no plan-feature gate produces a pause record without "workflow": "plan-feature"
+    needs_test: true
+    reason: All plan-feature gates share one write step, and a test across a second gate proves no gate bypasses it.
+  - clause: >-
+      the field is not derived from context.route, which keeps holding the triage category (for example "behavioral") unchanged
+    needs_test: true
+    reason: Reusing or overwriting context.route is a plausible wrong implementation that only a test comparing both values would catch.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -44,10 +90,10 @@ doc_links:
     status: exists
 delivers_to:
   agent: python-coder
-  contract: "Every pause record written by a plan-feature pause carries top-level \"workflow\": \"plan-feature\" (exact string). Consumed by the workflow listing and legacy classification in BO-2300e-4."
+  contract: "(1) Every pause record written by a plan-feature pause carries top-level \"workflow\": \"plan-feature\" (string, non-null, exact) in .leafcutter/paused_runs/<run_id>.json; consumed by the workflow listing in BO-2300e-4. (2) scripts/pause_store.py `write` accepts a required workflow argument with values plan-feature | finalize and stamps it as the record's `workflow` key; consumed by the finalize writer in BO-2300e-3."
 expects_from:
   ac_id: BO-2300e-1
-  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json with run_id, gate_id, question, context, status, created_at."
+  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json (JSON object: run_id string, gate_id string, question object, context object, status string, created_at int epoch seconds), written by scripts/pause_store.py write."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

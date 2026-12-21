@@ -7,7 +7,8 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -27,6 +28,44 @@ depends_on: [BO-2300e-4]
 assigned_agent: python-coder
 estimated_complexity: S
 declares_side_effect: false
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "One entry of the listing's `unreadable` list (BO-2300e-4 output)."
+    type: object
+    required: [run_id, path, reason]
+    properties:
+      run_id: {type: string, description: "record path relative to the store, without .json"}
+      path: {type: string, description: "absolute path of the record file"}
+      reason: {type: string, minLength: 1, description: "why it could not be read: empty file, invalid JSON (with the parser message), not a JSON object, or the OS error"}
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Reading each record file is external I/O: handle failures per the project error-handling policy (named exception types, a WARNING on stderr per unreadable file, never a bare or blind except, never a silent skip). The `unreadable` entry in the output is what keeps a logged file from being an omission (ADR-086 §8.2)."
+    - "One unreadable file must not abort the listing: every other file is still classified and the command exits 0 with its one JSON object on stdout."
+    - "A file that parses but is not a JSON object (for example a list or a number) counts as unreadable, with that as its reason."
+    - "Read-only: unreadable files are never repaired, renamed, moved or deleted."
+test_intent:
+  - clause: >-
+      the answer lists "run-0001" as attributed to "plan-feature"
+    needs_test: true
+    reason: A valid record next to broken ones must still be classified, which fails if the listing stops early.
+  - clause: >-
+      the answer reports "run-0003" and "run-0004" separately as unreadable, each identified by the run id taken from its file name and each with the reason it could not be read
+    needs_test: true
+    reason: Empty and invalid-JSON files fail differently, and each must surface by run id instead of vanishing.
+  - clause: >-
+      the request completes and returns its answer instead of failing on the first unreadable file
+    needs_test: true
+    reason: An uncaught parse error is the default behaviour of a naive loop, so a test with a broken file first in order proves the listing survives it.
+  - clause: >-
+      all three record files are unchanged
+    needs_test: true
+    reason: A listing that repaired or removed broken files would delete records silently, against ADR-086.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -34,7 +73,7 @@ doc_links:
 delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
-  contract: "The per-workflow listing over every record file in the paused-runs store."
+  contract: "The read-only listing subcommand of scripts/pause_store.py over every *.json file under the store (sub-directories included), whose JSON output carries an `unreadable` list of { run_id: string, path: string, reason: string }."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

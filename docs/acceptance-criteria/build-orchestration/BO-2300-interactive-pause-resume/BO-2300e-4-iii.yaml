@@ -7,7 +7,8 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -24,8 +25,43 @@ criteria: |
     "gate-ba".
 depends_on: [BO-2300e-4]
 assigned_agent: python-coder
-estimated_complexity: XS
+estimated_complexity: S
 declares_side_effect: false
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "The `disagreement` value on a listed record (BO-2300e-4 output); null when the table agrees or has no entry for the gate."
+    oneOf:
+      - type: "null"
+      - type: object
+        required: [recorded, table, gate_id]
+        properties:
+          recorded: {type: string, description: "the record's own workflow value"}
+          table: {type: string, description: "the workflow the gate-id table assigns to gate_id"}
+          gate_id: {type: string}
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Precedence: a record's own `workflow` value decides the workflow it is listed under; the gate-id table is consulted for such a record only to detect a disagreement, never to re-attribute it."
+    - "Each record appears in the `records` list of at most one workflow's listing."
+    - "The disagreement is reported on the listing of the record's recorded workflow; it is data in the JSON answer, not a failure: the command still exits 0."
+test_intent:
+  - clause: >-
+      "run-0005" is listed under "finalize" with its workflow stated as "recorded"
+    needs_test: true
+    reason: A table-first implementation would list it under plan-feature, which only a record whose own value contradicts the table reveals.
+  - clause: >-
+      "run-0005" is not listed under "plan-feature"
+    needs_test: true
+    reason: Consulting the table for every record would list the run under two workflows, and only the second listing shows it.
+  - clause: >-
+      the answer for "finalize" flags "run-0005" as a disagreement between its recorded workflow "finalize" and the table's "plan-feature" for gate "gate-ba"
+    needs_test: true
+    reason: The disagreement entry is computed from the record and the table, and a missing entry would hide a stale table.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -33,7 +69,7 @@ doc_links:
 delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
-  contract: "The per-workflow listing with recorded-versus-classified attribution."
+  contract: "The read-only listing subcommand of scripts/pause_store.py, whose `records` entries carry attribution (\"recorded\" | \"classified by gate id\") and disagreement (null | { recorded: string, table: string, gate_id: string })."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

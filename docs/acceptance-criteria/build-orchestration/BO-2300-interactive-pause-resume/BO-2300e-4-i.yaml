@@ -7,7 +7,8 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: draft
+readiness: reviewed
+hold_reason: reference file pending
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -26,6 +27,44 @@ depends_on: [BO-2300e-4]
 assigned_agent: python-coder
 estimated_complexity: S
 declares_side_effect: false
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "One entry of the listing's `unclassified` list (BO-2300e-4 output)."
+    type: object
+    required: [run_id, gate_id, reason]
+    properties:
+      run_id: {type: string}
+      gate_id: {type: ["string", "null"]}
+      reason: {type: string, minLength: 1, description: "names the gate_id that no workflow's table entry holds"}
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Attribution of a record without a `workflow` key comes from the fixed gate-id table constant in scripts/pause_store.py and from nothing else: no default workflow, no run-id prefix (finalize-...), no context.route, no file location."
+    - "An unattributable record appears in the `unclassified` list of EVERY workflow's listing (plan-feature and finalize alike), never in `records`."
+    - "Completeness (ADR-086 §8.2): no record file under the store is silently omitted from a listing. That includes a legacy record with no gate_id (reason states the gate_id is missing) and a record whose `workflow` value is not plan-feature or finalize, or is empty or not a string (reason states the value); both go to `unclassified` on every listing."
+    - "Read-only: the unattributable record's file stays byte-identical."
+test_intent:
+  - clause: >-
+      "run-0009" appears in neither answer
+    needs_test: true
+    reason: A fallback that defaults unknown gates to one workflow would list the record, and only a test with an unknown gate id catches that.
+  - clause: >-
+      both answers report "run-0009" separately as unclassified, naming its gate_id "retired-gate-x" as the reason it could not be attributed
+    needs_test: true
+    reason: Dropping the record from both answers would hide it from every retirement notice, which a test across both workflows exposes.
+  - clause: >-
+      "run-0009" is not attributed to any workflow by a default, by its run id prefix, or by its context.route value
+    needs_test: true
+    reason: Run-id prefixes and context.route are tempting shortcuts, so a test record whose prefix and route point to a workflow proves they are ignored.
+  - clause: >-
+      the record file for "run-0009" is unchanged
+    needs_test: true
+    reason: The listing must not rewrite or tag a record it could not attribute, and a byte comparison catches any write.
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
@@ -33,7 +72,7 @@ doc_links:
 delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
-  contract: "The per-workflow listing with gate-id-table fallback for records without the field."
+  contract: "The read-only listing subcommand of scripts/pause_store.py, whose JSON output carries an `unclassified` list of { run_id: string, gate_id: string|null, reason: string } next to `records` and `unreadable`, with the fixed gate-id table constant as the only fallback for records without a `workflow` key."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
