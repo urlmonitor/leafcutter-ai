@@ -24,10 +24,28 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+  §4, §8).
+- Resume consumes exactly the one current host answer, matching the _child rule of research/needs.py.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: DK-800f-1
+  contract: continuation_state with batch (JevBatch, serialised), input_fingerprint (str), engine_setting
+    (str), unsure_reasons (list[str]) and jev_usage (list[Usage]).
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
@@ -38,6 +56,16 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
+test_intent:
+- clause: the template confirms that the batch fingerprint is still F
+  needs_test: true
+  reason: The fingerprint check on resume protects against applying an answer to a different question.
+- clause: it consumes exactly that one current host answer
+  needs_test: true
+  reason: Consuming exactly one current answer is the resume contract.
+- clause: it makes no Jev call during the resume
+  needs_test: true
+  reason: No Jev call on resume is the no-loop rule.
 notes: |
   Source: ADR-084 §4 item 1 ("On resume, the template MUST check that the fingerprint is
   unchanged ..., consume exactly the one current host answer, and MUST NOT call Jev again").

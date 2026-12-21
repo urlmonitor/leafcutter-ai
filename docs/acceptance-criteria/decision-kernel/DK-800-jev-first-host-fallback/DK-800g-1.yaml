@@ -27,10 +27,34 @@ doc_links:
   - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/capabilities/research/needs_assessment.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- Built on top of the retrieval-needs Jev path from the docs/retrieval-interpretation-truth work; that
+  work must merge first (or be rebuilt here), and its hard-wired engine="jev" and "no fallback" behaviour
+  are replaced, not kept beside the template (ADR-084 §1).
+- Build only after DK-700a-2-ii exists, so the host answerer port is built against both implementations
+  (ADR-084 §9).
+- Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
+  request or engine switch (ADR-084 §1).
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: DK-800a-1
+  contract: Template entry point taking (node_id, JevBatch, existing uncertain outcome) and returning
+    decided answers with provenance, a waiting CapabilityResult, or the node's own uncertain outcome.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
@@ -40,6 +64,15 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: it asks Jev through the shared template and runs as jev_then_host
+  needs_test: true
+  reason: Asking Jev through the template with the default setting is the adoption itself.
+- clause: 'the node has no engine choice of its own: setting it to jev or host in the kernel configuration
+    changes its behaviour exactly as for every other listed node'
+  needs_test: true
+  reason: Behaving like every other node under jev and host proves the node kept no engine choice of its
+    own.
 notes: |
   Source: ADR-084 §1 ("When the retrieval-needs Jev path merges, its hard-wired engine="jev" and
   its 'no fallback' behaviour MUST be replaced by this template"). Branch state checked

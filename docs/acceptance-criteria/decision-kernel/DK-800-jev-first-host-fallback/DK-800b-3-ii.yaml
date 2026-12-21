@@ -22,8 +22,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- Cancellation is checked before any host budget reservation or host request is built.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,5 +45,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the invocation stops as blocked with reason cancelled
+  needs_test: true
+  reason: Cancelled staying blocked is existing behaviour that the fallback must not turn into a host
+    call.
+- clause: no host request is issued and no host budget is reserved
+  needs_test: true
+  reason: Reserving host budget on a cancelled run would leak budget, which only counting reservations
+    shows.
 notes: |
   Source: ADR-084 §3 "not unsure" third bullet (cancelled in ask_jev stays blocked).

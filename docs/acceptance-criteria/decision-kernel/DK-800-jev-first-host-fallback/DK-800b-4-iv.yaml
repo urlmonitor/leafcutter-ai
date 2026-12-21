@@ -31,8 +31,33 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/assess.py
+  state: existing
+- path: kernel/capabilities/decision/executor.py
+  state: existing
+- path: kernel/capabilities/research/planning.py
+  state: existing
+- path: kernel/capabilities/research/collect.py
+  state: existing
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
+- Each node's fallback outcome is the one listed in ADR-084 §5; no node gains a new outcome type.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -43,6 +68,29 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: decision.assess returns its combine verdict needs_synthesis, needs_human or needs_evidence
+  needs_test: true
+  reason: The decision verdict mapping is node-specific behaviour.
+- clause: decision.precedent returns the precedent not judged with a limitation
+  needs_test: true
+  reason: The precedent limitation is node-specific behaviour.
+- clause: research.plan_needs returns its baseline needs with a limitation
+  needs_test: true
+  reason: Baseline needs with a limitation is node-specific behaviour.
+- clause: research.evaluate keeps the need partial with a limitation
+  needs_test: true
+  reason: Keeping the need partial is node-specific behaviour.
+- clause: retrieval.rerank returns the term-hit ranking with a limitation
+  needs_test: true
+  reason: The term-hit fallback is node-specific behaviour.
+- clause: research.interpret_needs returns its partial "unresolved" result
+  needs_test: true
+  reason: The unresolved partial result is node-specific behaviour.
+- clause: a node whose existing outcome for a provider failure is failed or blocked keeps that outcome
+    when the host also fails
+  needs_test: true
+  reason: Keeping failed or blocked when the host also fails guards against a silent downgrade to a guess.
 notes: |
   Source: ADR-084 §5 table and closing paragraph; L1 note "what happens when the host is also
   unable to answer (typed non-result, never a silent default)". The ADR calls its table the

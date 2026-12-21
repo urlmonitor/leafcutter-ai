@@ -23,8 +23,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+it_requirements:
+- The abstain check reads only an explicit abstain marker from the answer contract; it never infers a
+  refusal from other fields.
+- Reason codes are exactly the eight ADR-084 §3 codes, defined once in the template package and imported
+  by every consumer; no consumer spells a code as its own string literal.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +49,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the batch is unsure with reason code abstain and the host answerer receives all three questions
+  needs_test: true
+  reason: An abstain marker must trigger the whole-batch hand-off, which only a fake provider contract
+    can exercise.
+- clause: under today's answer contract, which has no abstain marker, no answer is classed abstain
+  needs_test: true
+  reason: No inferred abstain under today's contract guards against false hand-offs.
 notes: |
   Source: ADR-084 §3 abstain ("Jev's answer contract has no such field today; if a provider
   version adds one, it counts here"). The second clause prevents a refusal being inferred from

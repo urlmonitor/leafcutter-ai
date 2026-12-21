@@ -32,6 +32,16 @@ doc_links:
     status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/c3-039-decision-kernel-jev-fallback-template.md
+  state: to_be_created
+- path: docs/architecture/components/decision-kernel.md
+  state: existing
+it_requirements:
+- 'Follows the write-c4-diagram conventions: the next free c3 number at build time (c3-039 onward were
+  free on main on 2026-12-21), a declared diagram parent, and a link from the decision-kernel component
+  page.'
+- Node ids in the diagram are the six ids of ADR-084 §1, spelled exactly as in the configuration keys.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -42,6 +52,12 @@ covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
+test_required: false
+test_rationale: Delivered is a component diagram of the decision kernel showing the shared Jev-first template
+  as the only route from the six named nodes to Jev and to the host answerer port, with routing and intake
+  drawn outside it as deferred. Whether the boxes and arrows make that single route obvious to a reader
+  is a judgement of the drawing that no executable test can make; a reviewer checks it against ADR-084
+  §1 and §4.
 notes: |
   Documentation AC for DK-800a documentation_triggers: component-diagram. Source: ADR-084 §1,
   §4 (port, two implementations).

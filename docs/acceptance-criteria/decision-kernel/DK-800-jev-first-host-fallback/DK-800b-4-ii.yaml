@@ -24,8 +24,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/research/collect.py
+  state: existing
+it_requirements:
+- The host answer is checked against the same answer contract as a Jev answer and against the node's submission_violations
+  check where one exists (ADR-084 §4).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +50,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the host answer is refused with reason invalid_response
+  needs_test: true
+  reason: Each refused host answer shape is a validation branch that must map to invalid_response.
+- clause: 'the node returns its existing outcome: the need stays partial with a limitation naming the
+    refused host answer'
+  needs_test: true
+  reason: The partial need with a limitation is the node outcome that replaces a refused answer.
 notes: |
   Source: ADR-084 §4 (host answer validated deterministically against the same answer contract
   and the node's submission_violations check, kernel/capabilities/host/base.py; invalid -> §5

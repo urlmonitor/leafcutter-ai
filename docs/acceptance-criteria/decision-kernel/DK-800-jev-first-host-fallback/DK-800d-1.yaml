@@ -15,6 +15,7 @@ criteria: |
   When the template returns the answer,
   Then the provenance carries engine jev, engine setting jev_then_host, host_reason null and
     host_skipped null,
+  And its unsure_reasons list is empty,
   And it carries the batch input fingerprint, the Jev answer and the Jev usage,
   And it carries no host usage.
 depends_on:
@@ -24,18 +25,56 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- 'Provenance field names are exactly those of ADR-084 §6: engine, engine_setting, host_reason, host_skipped,
+  unsure_reasons, input_fingerprint, the Jev answer or error code, and per-engine usage.'
+- Provenance is written to the existing trace span and result diagnostics only; no new store or file is
+  created (ADR-084 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the provenance carries engine jev, engine setting jev_then_host, host_reason null and host_skipped
+    null
+  needs_test: true
+  reason: The four values for a Jev-answered call are computed and a wrong default would mislabel the
+    engine.
+- clause: its unsure_reasons list is empty
+  needs_test: true
+  reason: An empty unsure_reasons for a sure answer distinguishes it from a skipped fallback.
+- clause: it carries the batch input fingerprint, the Jev answer and the Jev usage
+  needs_test: true
+  reason: The fingerprint, answer and usage are what an eval later pairs on.
+- clause: it carries no host usage
+  needs_test: true
+  reason: No host usage on a Jev-only call guards against phantom cost.
 notes: |
   Source: ADR-084 §6 (engine, engine_setting, host_reason, host_skipped, input_fingerprint, Jev
   answer, usage of both engines).
+
+  IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons is empty
+  when Jev was sure).

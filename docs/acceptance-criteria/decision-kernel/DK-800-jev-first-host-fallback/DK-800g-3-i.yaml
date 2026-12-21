@@ -23,8 +23,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/capabilities/research/needs_assessment.py
+  state: to_be_created
+it_requirements:
+- The real-none versus technical-uncertain line is read from the node's _uncertain_choice and normaliser,
+  not re-implemented in the template.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +46,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: no host request is issued and the node uses "none" as its decided answer
+  needs_test: true
+  reason: A real none must stay decided.
+- clause: a Jev answer that the node's normaliser classifies as uncertain for a technical reason is sent
+    to the host with reason code technical_unresolved
+  needs_test: true
+  reason: A technical uncertain must go to the host with technical_unresolved.
 notes: |
   Source: ADR-084 §3 ("Retrieval-needs _uncertain_choice already draws this line"; technical_unresolved
   uncertain.*).

@@ -22,8 +22,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+  §4, §8).
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,5 +45,12 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the node returns its partial "unresolved" result with a limitation
+  needs_test: true
+  reason: Unresolved when the host is also unsure is the node's defined outcome.
+- clause: the host was asked exactly once and Jev was not asked again
+  needs_test: true
+  reason: Exactly one host request and no Jev re-ask is the no-loop rule.
 notes: |
   Source: ADR-084 §4 (host unsure -> §5 outcome; at most once), §5 research.interpret_needs row.

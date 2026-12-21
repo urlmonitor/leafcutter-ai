@@ -22,8 +22,21 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/shipped_defaults.py
+  state: to_be_created
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+it_requirements:
+- Loading a user configuration never consults eval results; only the shipped-defaults check does.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,6 +47,13 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the configuration loads and the node runs as jev
+  needs_test: true
+  reason: A user's jev setting must load and run, which an over-reaching gate would block.
+- clause: the shipped-defaults check does not judge the user's configuration
+  needs_test: true
+  reason: The shipped check must not judge user configuration, guarding the scope of the hold.
 notes: |
   Source: ADR-084 §7 ("The hold binds the shipped default only; a user's own configuration can
   still set engine: jev"); DK-800e L1 note (the gate blocks only a jev-only default, not

@@ -23,8 +23,24 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+it_requirements:
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
+- The Jev answer, unsure reason codes and Jev usage spent before the pause are restored from continuation_state,
+  never recomputed on resume.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +51,15 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the provenance on the resumed result carries the Jev answer, the unsure reason codes and the
+    Jev usage spent before the pause
+  needs_test: true
+  reason: Losing the pre-pause Jev answer on resume would break the record and is only visible across
+    a resume.
+- clause: the input fingerprint on the resumed result equals the fingerprint recorded before the pause
+  needs_test: true
+  reason: An unchanged fingerprint across the pause is what makes pairing possible.
 notes: |
   Source: ADR-084 §4 (continuation_state holds the batch, fingerprint, engine setting, unsure
   reason codes and Jev usage already spent) and §6.

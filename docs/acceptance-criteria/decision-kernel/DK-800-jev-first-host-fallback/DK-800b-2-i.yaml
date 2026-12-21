@@ -23,8 +23,24 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- Answer validation reuses the existing contract checks (JevResult.noul / .choice, JevInvalidResponse);
+  it adds no second validator with different rules.
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-084
+  §4).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +51,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the attempt is unsure with reason code invalid_response
+  needs_test: true
+  reason: Missing ids, unoffered choices and bad distributions are each validation branches that a test
+    must reach.
+- clause: the host answerer receives the original q1, q2 and q3 batch
+  needs_test: true
+  reason: The host must get the original batch, not one trimmed to the ids Jev returned.
 notes: |
   Source: ADR-084 §3 invalid_response (JevInvalidResponse -> invalid_provider_response; checks in
   JevResult.noul / .choice and normalize_needs). The L1 "unusable answer" maps here.

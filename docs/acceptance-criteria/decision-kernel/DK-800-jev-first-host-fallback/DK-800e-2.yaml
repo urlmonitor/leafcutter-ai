@@ -27,8 +27,26 @@ doc_links:
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/jev_eval/__init__.py
+  state: to_be_created
+- path: kernel/jev_eval/held_out.py
+  state: to_be_created
+it_requirements:
+- The eval runs offline against recorded or fake engines in CI; a live Jev or host run is an explicitly
+  labelled separate case and never stands in for the offline result.
+- 'Eval results are reproducible: the same inputs, expected answers and recorded engine answers yield
+  byte-identical result files.'
+- The held-out check compares by question id and by input fingerprint against a tuning record whose format
+  is defined with this record (no tuning record exists today).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -40,6 +58,13 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the run proceeds
+  needs_test: true
+  reason: A clean held-out set must be allowed to run.
+- clause: the eval result names the held-out set it ran on and the tuning record it was checked against
+  needs_test: true
+  reason: Naming the set and the tuning record makes the result auditable.
 notes: |
   Source: ADR-084 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
   0/16, host 16/16) had no held-out set (ADR-084 Context). The size 20 is an example value, not

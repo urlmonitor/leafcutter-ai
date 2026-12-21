@@ -26,8 +26,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+  §4, §8).
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -38,6 +52,17 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the host was asked exactly once for that Jev attempt
+  needs_test: true
+  reason: Asking the host twice is a loop the at-most-once rule forbids.
+- clause: Jev is not asked again with the unchanged inputs
+  needs_test: true
+  reason: Re-asking Jev with unchanged inputs would break ADR-053 §3.
+- clause: the node returns its existing uncertain or insufficient outcome without a further engine call
+  needs_test: true
+  reason: Ending in the node's own outcome without a further engine call is the terminal behaviour to
+    pin.
 notes: |
   Source: ADR-084 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
   engines") and §8 (no re-ask of Jev with unchanged inputs after the host answers; ADR-053 §3).

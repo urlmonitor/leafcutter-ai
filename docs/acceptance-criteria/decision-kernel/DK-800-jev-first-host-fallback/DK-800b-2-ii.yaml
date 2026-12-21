@@ -24,8 +24,23 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/jev_support.py
+  state: existing
+it_requirements:
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-084
+  §4).
+- Usage of Jev calls that finished before the budget ran out is kept and reported, as ask_jev does today.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +51,16 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the attempt is unsure with reason code jev_budget_exhausted
+  needs_test: true
+  reason: Both the up-front refusal and the mid-batch exhaustion must map to the same reason code.
+- clause: the host answerer receives the whole batch, not only the questions Jev left unanswered
+  needs_test: true
+  reason: Sending only the unanswered questions would mix engines, which the whole-batch rule forbids.
+- clause: no Jev answer from the part-completed batch appears in the node's result
+  needs_test: true
+  reason: A leaked partial Jev answer would be a silent mix that only inspecting the result catches.
 notes: |
   Source: ADR-084 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
   kernel/providers/jev_errors.py) and §4 (host answers the whole batch, never a mix; user

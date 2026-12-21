@@ -24,8 +24,20 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+it_requirements:
+- 'Which choices are real answers (for example missing: none) is read from the node''s question definition,
+  not from a hard-coded list of option names.'
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +48,15 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the answer is not unsure, no host request is issued, and the node uses "none" as its decided
+    answer
+  needs_test: true
+  reason: A confident none pick must stay decided, and a wrong rule would send it to the host.
+- clause: a "none" pick with probability 0.40 against a minimum selected probability of 0.60 is unsure
+    with reason code undecided_band
+  needs_test: true
+  reason: A low-probability none pick must still be unsure, guarding the opposite mistake.
 notes: |
   Source: ADR-084 §3 "not unsure" second bullet (missing: none in assess.py; retrieval-needs
   _uncertain_choice draws the same line).

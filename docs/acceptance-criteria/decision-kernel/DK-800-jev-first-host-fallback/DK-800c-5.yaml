@@ -14,7 +14,8 @@ criteria: |
   Given the per-node engine setting exists,
   When a user looks up or changes a node's engine,
   Then the reference lists the setting per node id, the three values, the default for a missing
-    setting, the refusal of an unknown value and the behaviour with the host disabled,
+    setting, the refusal of an unknown value and of an unknown node id, and the behaviour with the
+    host disabled,
   And a how-to walks through setting one node to jev or host and reading the setting back from
     that node's trace,
   And the how-to states that a shipped jev default needs a passing paired eval while a user's own
@@ -34,16 +35,38 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/reference/kernel-jev-fallback-template.md
+  state: to_be_created
+- path: docs/how-to/set-a-kernel-node-engine.md
+  state: to_be_created
+it_requirements:
+- States only built behaviour and links ADR-084; no planned behaviour is described as present.
+- The how-to uses the real configuration key path jev_fallback.nodes.<node id>.engine and the override
+  mechanism of kernel/config.py (LEAFCUTTER_KERNEL_CONFIG).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
+test_required: false
+test_rationale: Delivered are the engine-setting section of the template reference (per-node key, the
+  three values, the missing-setting default, refusal of an unknown value or node id, host-disabled behaviour)
+  and a how-to for switching one node to jev or host and reading the setting back from its trace. Whether
+  a user can follow the walk-through is a reading judgement no test makes; a reviewer checks it against
+  ADR-084 §2 and §7.
 notes: |
   Documentation AC for DK-800c documentation_triggers: reference-doc and how-to (one specialist,
   one record). Source: ADR-084 §2, §7.
+
+  IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (refusal of an unknown
+  node id, DK-800c-1-ii).

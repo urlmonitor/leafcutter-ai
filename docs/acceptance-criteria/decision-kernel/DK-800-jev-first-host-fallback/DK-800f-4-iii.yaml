@@ -23,8 +23,23 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+it_requirements:
+- The template checks the host request size against host.max_input_chars before issuing it and never truncates
+  the question state; the excerpt trimming that kernel/interaction/packets.py applies to other host packets
+  must not apply to the template's batch state, because a trimmed state is no longer the identical question.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,7 +50,22 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: no host request is issued
+  needs_test: true
+  reason: Not issuing an oversized request is the limit rule.
+- clause: the node returns its existing uncertain or insufficient outcome with a limitation naming the
+    host input limit
+  needs_test: true
+  reason: The node outcome with a limitation naming the limit is the defined result.
 notes: |
   Source: ADR-084 §4 ("the existing host.max_input_chars limit"). The ADR names the limit but not
   what exceeding it yields; assumption (flagged): the §5 outcome with a limitation, never a
   truncated question (truncation would break "the identical question", §4).
+
+  IT PO 2026-12-21, assumption checked against code: kernel/interaction/packets.py refuses a host
+  packet whose required input exceeds host.max_input_chars and only trims optional evidence
+  excerpts first (limitation "host evidence excerpts reduced to input allowance"). The template's
+  batch state is the question itself, so trimming it would break the identical-question rule; not
+  sending and returning the §5 outcome is the consistent choice. Settled for the template; ADR-084
+  does not state it explicitly.

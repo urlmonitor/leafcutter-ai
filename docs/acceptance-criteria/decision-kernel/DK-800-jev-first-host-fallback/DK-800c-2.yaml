@@ -29,8 +29,27 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/capabilities/research/collect.py
+  state: existing
+it_requirements:
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
+- Under jev a Jev provider failure keeps the node's existing failed or blocked result from ask_jev.
+- Each unsure classification, host hand-off and host skip is logged at INFO with node id, reason codes
+  and input fingerprint; the batch state is never written to logs.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -42,6 +61,22 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the node runs and no host request is issued
+  needs_test: true
+  reason: The node running without a host request is the jev-only behaviour.
+- clause: 'the node returns its existing outcome: the need stays partial with a limitation'
+  needs_test: true
+  reason: The partial need with a limitation is the node outcome under jev.
+- clause: the Jev answer is not passed on as decided
+  needs_test: true
+  reason: Not passing an unsure answer on is the ADR-053 §6 rule.
+- clause: the provenance records engine setting jev and host_skipped engine_setting_jev
+  needs_test: true
+  reason: The recorded setting and skip reason are computed provenance values.
+- clause: a Jev provider failure under jev keeps the node's existing failed or blocked outcome
+  needs_test: true
+  reason: Keeping failed or blocked on provider error is a separate branch under jev.
 notes: |
   Source: ADR-084 §2 (jev row), §5, §6 (host_skipped); ADR-053 §6. The exact host_skipped codes
   (engine_setting_jev, host_disabled, host_budget_refused) are this BA's naming of the three

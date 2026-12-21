@@ -17,6 +17,7 @@ criteria: |
   When the host answers the batch and the template returns the host's answer,
   Then the provenance carries engine host, engine setting jev_then_host, host_reason
     [low_confidence, undecided_band] and host_skipped null,
+  And its unsure_reasons list holds the same two codes, low_confidence and undecided_band,
   And it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage,
   And when Jev failed with an error instead of answering, the provenance carries the Jev error
     code, for example provider_unavailable, in place of the Jev answer.
@@ -27,19 +28,54 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+it_requirements:
+- host_reason and unsure_reasons list codes without duplicates in the fixed ADR-084 §3 order.
+- When Jev failed, its error code (as ask_jev names it today, for example provider_unavailable) replaces
+  the Jev answer.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by:
   - DK-800d-2-i
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the provenance carries engine host, engine setting jev_then_host, host_reason [low_confidence,
+    undecided_band] and host_skipped null
+  needs_test: true
+  reason: Collecting every reason code across the batch is computed behaviour.
+- clause: its unsure_reasons list holds the same two codes, low_confidence and undecided_band
+  needs_test: true
+  reason: unsure_reasons must agree with host_reason when the host was asked.
+- clause: it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage
+  needs_test: true
+  reason: Both engines' usage must be recorded for cost and eval.
+- clause: when Jev failed with an error instead of answering, the provenance carries the Jev error code,
+    for example provider_unavailable, in place of the Jev answer
+  needs_test: true
+  reason: The error-code branch is separate from the answer branch.
 notes: |
   Source: ADR-084 §6 ("host_reason: the §3 reason codes that sent the question to the host";
   "the Jev answer (or its error code) when Jev was asked").
+
+  IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons equals
+  host_reason when the host was asked).

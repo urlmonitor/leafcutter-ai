@@ -28,8 +28,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+it_requirements:
+- 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
+  and host.max_input_chars (ADR-083 §8, ADR-084 §4).'
+- Host budget is reserved through the existing budget port before a host request is issued.
+- The host request carries only the batch state and questions; the host packet path must not add evidence
+  the node did not send Jev.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -43,6 +60,21 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: privacy
+test_intent:
+- clause: the request contains only the state and questions the node sends Jev
+  needs_test: true
+  reason: Comparing the host request with the Jev batch proves nothing was added.
+- clause: the existing data policy for repository excerpts sent to Jev applies to the host request
+  needs_test: true
+  reason: The excerpt data policy applying to the host is a branch a test must cover.
+- clause: host budget is reserved through the existing budget port before the request is issued
+  needs_test: true
+  reason: Reserving host budget before the request is ordering a test can observe.
+- clause: the template grants no new permission to contact an external service, send repository context,
+    publish records or change access rights
+  needs_test: false
+  reason: The absence of new permissions is checked by reviewing the port's surface against ADR-083 §8,
+    not by a runnable outcome.
 notes: |
   Source: ADR-084 §4 "No new external reach" (ADR-083 §8; data_policy.send_repo_excerpts_to_jev
   applies to the host request; host.max_input_chars; budget reserved before issue).

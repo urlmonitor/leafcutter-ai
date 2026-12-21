@@ -24,8 +24,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+it_requirements:
+- Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
+  cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
+  and a node that already has a threshold key reuses it instead of a duplicate.
+- 'The unsure check is deterministic: the same answer and configuration always yield the same reason codes,
+  in the fixed order of ADR-084 §3.'
+- The three-way band reuses the cut decision.assess already uses in combine._outcome; it is not a second
+  copy of the threshold.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +53,15 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the answer is unsure with reason code undecided_band
+  needs_test: true
+  reason: The band boundaries are computed from the cut, so an off-by-one comparison would misclass answers.
+- clause: a choice answer whose chosen option has probability 0.45 against a node minimum selected probability
+    of 0.60 is also unsure with reason code undecided_band
+  needs_test: true
+  reason: The selected-probability gate for choice answers is a separate comparison that needs its own
+    check.
 notes: |
   Source: ADR-084 §3 undecided_band (combine._outcome three-way band,
   kernel/capabilities/decision/combine.py; retrieval-needs _noul / _choice; routing

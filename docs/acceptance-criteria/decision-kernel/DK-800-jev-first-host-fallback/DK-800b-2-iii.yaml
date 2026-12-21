@@ -24,8 +24,21 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- The size check happens before any Jev call or budget reservation, using jev.max_state_chars.
+- 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
+  and host.max_input_chars (ADR-083 §8, ADR-084 §4).'
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +49,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: no Jev call is made and the attempt is unsure with reason code payload_too_large
+  needs_test: true
+  reason: Skipping the Jev call and naming payload_too_large is computed from the state size.
+- clause: the host answerer receives the same state and question set, subject to the host input limit
+    of DK-800f-4-iii
+  needs_test: true
+  reason: The host receiving the identical state under its own limit is the fallback this record defines.
 notes: |
   Source: ADR-084 §3 payload_too_large (JevPayloadTooLarge; jev.max_state_chars) and §4 host
   input limit (host.max_input_chars).

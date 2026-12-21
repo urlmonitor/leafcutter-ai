@@ -24,9 +24,34 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/research/collect.py
+  state: existing
+it_requirements:
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
+- The template depends only on the host answerer port; the durable wait is one implementation of it (ADR-084
+  §4).
+- Host budget is reserved through the existing budget port before a host request is issued.
+delivers_to:
+  agent: python-coder
+  contract: 'WAITING CapabilityResult with exactly one RequestProposal and continuation_state holding:
+    batch (JevBatch, serialised), input_fingerprint (str), engine_setting (str), unsure_reasons (list[str]),
+    jev_usage (list[Usage]); read on resume by DK-800f-2.'
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
@@ -36,6 +61,15 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
+test_intent:
+- clause: the node returns a waiting result carrying exactly one host request proposal
+  needs_test: true
+  reason: Exactly one host request proposal in a waiting result is the durable wait contract.
+- clause: its continuation state holds the original batch, its input fingerprint, the engine setting,
+    the unsure reason codes and the Jev usage already spent
+  needs_test: true
+  reason: The continuation contents are what resume relies on, and a missing item breaks resume after
+    a restart.
 notes: |
   Source: ADR-084 §4 item 1 (waiting CapabilityResult, kernel/contracts/capability.py; one
   RequestProposal; continuation_state contents; pattern of _host / _wait in

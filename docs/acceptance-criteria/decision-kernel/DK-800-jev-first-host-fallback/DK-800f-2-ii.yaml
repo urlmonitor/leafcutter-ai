@@ -22,8 +22,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+it_requirements:
+- Only a child outcome of the current wait is consumed (current_wait), as in research/needs.py _child.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,5 +45,12 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: only the answer to the later, current request is consumed
+  needs_test: true
+  reason: Consuming only the current answer is the rule that a stale answer would break.
+- clause: the answer to the earlier request does not change the node's result
+  needs_test: true
+  reason: An earlier answer changing the result would be a silent wrong answer.
 notes: |
   Source: ADR-084 §4 item 1 ("consume exactly the one current host answer").

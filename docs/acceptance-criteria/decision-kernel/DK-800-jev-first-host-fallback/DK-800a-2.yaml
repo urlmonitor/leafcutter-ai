@@ -24,8 +24,26 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/jev_support.py
+  state: existing
+it_requirements:
+- The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
+  stay in one place; no second Jev client is added (ADR-084 §1).
+- Callers of ask_jev outside the template keep today's stop-on-error results unchanged (routing and intake
+  do not use ask_jev and are not touched).
+- Jev usage from the template is reported in the same usage records as any other Jev call, so run cost
+  totals stay correct.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +54,17 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: exactly one Jev call is reserved against the run budget and the remaining budget reads 2
+  needs_test: true
+  reason: The reservation count is computed budget behaviour that a second client would bypass.
+- clause: the Jev usage reported for the run equals the usage of the same batch asked without the template
+  needs_test: true
+  reason: Equal usage proves no hidden extra Jev call, which a wrapper calling Jev twice would break.
+- clause: a cancellation of the run reaches the template's Jev call through the same cancellation path
+    as every other Jev call in the run
+  needs_test: true
+  reason: Cancellation reaching the template's call is behaviour a separate client would silently lose.
 notes: |
   Source: ADR-084 §1 ("The template MUST reuse ask_jev ... so budget reservation, usage
   accounting and cancellation stay in one place; it MUST NOT add a second Jev client").

@@ -25,8 +25,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/executor.py
+  state: existing
+it_requirements:
+- The host answer goes through the same unsure check and thresholds as a Jev answer; a host answer is
+  a model answer, not verification (ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -37,6 +51,13 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the host answer is unsure with reason code low_confidence
+  needs_test: true
+  reason: Applying the unsure rules to host answers is behaviour a shortcut for host answers would skip.
+- clause: the precedent is not judged and the node's result carries a limitation saying so
+  needs_test: true
+  reason: The precedent-not-judged limitation is the node outcome for this case.
 notes: |
   Source: ADR-084 §4 ("A host answer ... that is itself unsure under §3, MUST become the node's
   existing uncertain or insufficient outcome"), §5 (decision.precedent row), §8 / ADR-053 §6 (a

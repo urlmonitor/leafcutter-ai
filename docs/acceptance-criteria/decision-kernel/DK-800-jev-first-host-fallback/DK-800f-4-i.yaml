@@ -22,8 +22,20 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- When data_policy.send_repo_excerpts_to_jev is false, the host request carries the same withheld-excerpt
+  state as the Jev batch.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,6 +46,13 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: privacy
+test_intent:
+- clause: the host request carries no repository excerpt
+  needs_test: true
+  reason: A host request with excerpts would leak repository text the policy withholds.
+- clause: the node's result carries the same data-policy limitation it carries today
+  needs_test: true
+  reason: The data-policy limitation must stay as today.
 notes: |
   Source: ADR-084 §4 ("data_policy.send_repo_excerpts_to_jev applies to the host request too until
   a separate decision says otherwise"); §5 retrieval.rerank (data-policy withholding today).

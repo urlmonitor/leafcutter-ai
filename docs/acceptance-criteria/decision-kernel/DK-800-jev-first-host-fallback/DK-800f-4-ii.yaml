@@ -23,8 +23,20 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- Host budget is reserved through the existing budget port before a host request is issued.
+- A refused host reservation is recorded as host_skipped host_budget_refused.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +47,16 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: cost
+test_intent:
+- clause: no host request is issued
+  needs_test: true
+  reason: No request after a refused reservation is the budget rule.
+- clause: 'the node returns its existing outcome: the need stays partial with a limitation'
+  needs_test: true
+  reason: The partial need with a limitation is the node's outcome.
+- clause: the provenance records host_skipped host_budget_refused
+  needs_test: true
+  reason: The skip reason is a computed provenance value.
 notes: |
   Source: ADR-084 §4 ("The host step MUST reserve budget through the existing budget port before it
   is issued") and §6 (host_skipped: host budget refused).

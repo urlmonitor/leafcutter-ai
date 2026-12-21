@@ -33,6 +33,15 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/how-to/run-the-jev-host-paired-eval.md
+  state: to_be_created
+- path: docs/reference/jev-host-paired-eval.md
+  state: to_be_created
+it_requirements:
+- States only built behaviour and links ADR-084; no planned behaviour is described as present.
+- States that no held-out set or expected-answer set exists yet and that the pass bar is set per node
+  in that node's eval requirement.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -43,6 +52,11 @@ covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
+test_required: false
+test_rationale: Delivered are a how-to for building a held-out set with outside-authored expected answers
+  and running the paired, repeated Jev-versus-host eval, and a reference of the eval result fields. Whether
+  a maintainer can follow the steps to a trustworthy result is a reading judgement; a reviewer checks
+  the pages against ADR-084 §7, since prose exposes nothing a test could run.
 notes: |
   Documentation AC for DK-800e documentation_triggers: how-to and reference-doc (one specialist,
   one record). Source: ADR-084 §7 and Operational consequences (held-out set and expected-answer

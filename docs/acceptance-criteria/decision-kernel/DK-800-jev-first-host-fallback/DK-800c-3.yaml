@@ -24,8 +24,24 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+- path: kernel/capabilities/research/planning.py
+  state: existing
+it_requirements:
+- Host budget is reserved through the existing budget port before a host request is issued.
+- Under host no Jev budget is reserved and no Jev call is made.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,6 +52,16 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: no Jev call is made and no Jev budget is reserved
+  needs_test: true
+  reason: Skipping Jev and its budget is the host-only behaviour.
+- clause: the host answerer receives the question batch Jev would have received, with its input fingerprint
+  needs_test: true
+  reason: The host must still get the same batch and fingerprint as Jev would have.
+- clause: the provenance records engine host, engine setting host and host_reason null
+  needs_test: true
+  reason: host_reason null distinguishes a configured host call from an unsure hand-off.
 notes: |
   Source: ADR-084 §2 (host row), §4 (same question), §6 (host_reason is null when no unsure
   reason sent the question).

@@ -26,8 +26,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+it_requirements:
+- With host.enabled false a jev_then_host node behaves as jev and adds a limitation saying the host fallback
+  was unavailable (ADR-084 §2).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -39,6 +53,16 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: no host request is issued and the node returns its term-hit ranking with a limitation
+  needs_test: true
+  reason: No host request with the host disabled is the switch-off behaviour.
+- clause: the result carries an additional limitation stating that the host fallback was unavailable
+  needs_test: true
+  reason: The extra limitation is how the user learns the fallback was missing.
+- clause: the provenance records host_skipped host_disabled
+  needs_test: true
+  reason: host_skipped host_disabled is a computed provenance value.
 notes: |
   Source: ADR-084 §2 last paragraph (host.enabled: false; jev_then_host behaves as jev plus a
   limitation).

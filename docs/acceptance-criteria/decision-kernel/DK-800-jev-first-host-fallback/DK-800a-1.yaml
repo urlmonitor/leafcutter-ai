@@ -31,9 +31,43 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: M
-delivers_to: null
+estimated_complexity: L
+declared_files:
+- path: kernel/capabilities/jev_fallback/__init__.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/assess.py
+  state: existing
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+it_requirements:
+- Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
+  request or engine switch (ADR-084 §1).
+- The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
+  stay in one place; no second Jev client is added (ADR-084 §1).
+- A node adopts the template by supplying only its node id, its question batch and its existing uncertain
+  outcome; the template needs no node-specific branch to serve a new node.
+- The template serves every Jev answer kind the kernel has (noul probability, choice, score) through one
+  code path.
+- New and changed modules stay within the commit-guardian file-size and complexity limits; the template
+  is split by concern rather than grown inside jev_support.py.
+- Build only after DK-700a-2-ii exists, so the host answerer port is built against both implementations
+  (ADR-084 §9).
+delivers_to:
+  agent: python-coder
+  contract: 'Template entry point in kernel/capabilities/jev_fallback/ taking (node_id: str, question
+    batch: JevBatch, existing uncertain outcome) and returning either the decided answers (JevResult-shaped,
+    from Jev or host) with a provenance record, a waiting CapabilityResult for the durable host wait,
+    or the node''s own uncertain outcome; consumed by every node adoption, first by research.interpret_needs
+    (DK-800g-1).'
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
@@ -44,6 +78,22 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: both obtain their answers through the same shared template, with no fallback, host request or
+    engine switch of their own
+  needs_test: true
+  reason: Routing both nodes through one template is the core behaviour, and a node-local path would bypass
+    the fallback unnoticed.
+- clause: both send their whole question batch to the host answerer with host reason low_confidence
+  needs_test: true
+  reason: Whole-batch hand-off with the low_confidence code is computed behaviour that a wrong comparison
+    would silently skip.
+- clause: a further test node that supplies only its node id, its question batch and its existing uncertain
+    outcome receives the same Jev-first, host-if-unsure behaviour, engine setting and provenance without
+    any other fallback code
+  needs_test: true
+  reason: A synthetic node proves the template is reusable without new wiring, which a regression in its
+    input contract would break.
 notes: |
   Source: ADR-084 §1 (one shared template, no per-node wiring; node id table). The L1 asks the
   L2s to prove one template serves at least two different steps unchanged: decision.assess

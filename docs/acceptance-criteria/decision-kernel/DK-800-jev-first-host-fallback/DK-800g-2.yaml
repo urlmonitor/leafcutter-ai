@@ -26,8 +26,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/contracts/retrieval_needs.py
+  state: existing
+it_requirements:
+- Built on top of the retrieval-needs Jev path from the docs/retrieval-interpretation-truth work; that
+  work must merge first (or be rebuilt here), and its hard-wired engine="jev" and "no fallback" behaviour
+  are replaced, not kept beside the template (ADR-084 §1).
+- The confidence gate is the retrieval-needs _choice gate (routing.min_confidence and routing.min_selected_probability),
+  reused rather than duplicated.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -39,7 +56,19 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the node returns the host's interpretation as its retrieval needs instead of a partial "unresolved"
+    result
+  needs_test: true
+  reason: Returning the host's interpretation instead of unresolved is the value this feature delivers.
+- clause: the output's engine field reads host and the provenance host_reason reads low_confidence
+  needs_test: true
+  reason: The engine field and host_reason are computed per call.
 notes: |
   Source: ADR-084 Context (Jev-only node returns "unresolved" where a host answer was available;
   tuning Jev 0/16, host 16/16) and Consequences/Positive; §3, §6 (engine compatibility,
   DK-800d-4). The confidence gate is the retrieval-needs _choice gate (routing.min_confidence).
+
+  IT PO 2026-12-21 (caveat): the clause "the output's engine field reads host" conflicts with the
+  output contract, which spells the host value host_llm (kernel/contracts/retrieval_needs.py). See
+  DK-800d-4.

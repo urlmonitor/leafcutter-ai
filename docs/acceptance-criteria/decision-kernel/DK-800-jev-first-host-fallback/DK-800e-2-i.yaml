@@ -22,8 +22,20 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/held_out.py
+  state: to_be_created
+it_requirements:
+- Overlap is detected by question id and by identical input fingerprint, so a renamed tuning question
+  cannot pass as held out.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,6 +46,13 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the run is refused, naming the 2 overlapping questions
+  needs_test: true
+  reason: Refusing an overlapping set and naming the overlaps is the held-out gate.
+- clause: no passing result is produced from that set
+  needs_test: true
+  reason: No passing result from a refused set guards against a silent pass.
 notes: |
   Source: ADR-084 §7 first bullet. Matching by input fingerprint as well as id prevents a renamed
   tuning question from passing as held out.

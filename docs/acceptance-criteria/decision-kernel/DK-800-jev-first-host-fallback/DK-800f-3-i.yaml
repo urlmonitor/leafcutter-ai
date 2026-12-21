@@ -26,8 +26,20 @@ doc_links:
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/live_host.py
+  state: to_be_created
+it_requirements:
+- A missing or unstartable CLI is reported with the provider name and reason from the DK-700 runner, never
+  retried on another engine.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -38,6 +50,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the node returns its existing uncertain or insufficient outcome with a limitation naming the
+    provider and the reason
+  needs_test: true
+  reason: The node outcome with a provider-named limitation is the defined failure result.
+- clause: Jev is not asked again and no second host request is issued
+  needs_test: true
+  reason: No re-ask and no second host request is the no-loop rule.
 notes: |
   Source: ADR-084 §4 (invalid or missing host answer -> §5 outcome; at most once) and DK-700a-2-ii
   (a missing or unstartable CLI is named with provider and reason).

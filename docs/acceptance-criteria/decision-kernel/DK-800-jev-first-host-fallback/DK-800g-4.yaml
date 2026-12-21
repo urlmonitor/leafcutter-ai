@@ -29,8 +29,27 @@ doc_links:
   - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+it_requirements:
+- One host request kind (interpret_retrieval_needs) and one continuation path serve both the host-only
+  setting and the fallback.
+- The scheduler's existing submission checks and repair run (host.max_repair_attempts, default 1, in kernel/scheduler/nodes_interaction.py)
+  complete before the resumed node sees the host answer; the template judges a host answer invalid only
+  after that, and a repair-exhausted host item ends in the node's unresolved outcome.
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -41,6 +60,20 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
+test_intent:
+- clause: the node uses one host request kind and one continuation path for both cases, not a second host
+    request mechanism
+  needs_test: true
+  reason: A second host request mechanism would split the durable wait, and only inspecting the requests
+    catches it.
+- clause: on resume the node checks the original question, the scope and the batch fingerprint before
+    it consumes the host answer
+  needs_test: true
+  reason: The resume checks protect against applying an answer to a changed question or scope.
+- clause: the node's existing host submission checks apply to the template's host answer
+  needs_test: true
+  reason: The existing submission checks applying to the template's host answer is a validation path a
+    test must reach.
 notes: |
   Source: ADR-084 §4 item 1 (the template's durable wait follows the _host / _wait pattern of
   needs.py; resume checks the original question and scope as interpret does there) and §1 (no
@@ -48,3 +81,11 @@ notes: |
   needs allows one correction of an invalid payload (flow branch repair-content); ADR-084 §4 says
   an invalid host answer becomes the node's §5 outcome. This AC assumes the existing submission
   checks, including that one correction, run before the template judges the answer invalid.
+
+  IT PO 2026-12-21, assumption settled from code: the repair run happens in the scheduler before
+  the capability resumes. kernel/scheduler/nodes_interaction.py checks each host submission
+  (kernel/interaction/submissions.py, which calls the operation's submission_violations) and sends
+  a repairable rejection back up to host.max_repair_attempts times (default 1); when that is used
+  up the host item fails (repair_exhausted_result) and research/needs.py _child then ends in
+  unresolved. On resume needs.py runs submission_violations again. So the existing checks,
+  including the one repair, run before the template can judge the host answer invalid.

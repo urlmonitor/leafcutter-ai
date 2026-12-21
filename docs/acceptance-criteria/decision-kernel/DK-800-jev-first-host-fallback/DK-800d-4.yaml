@@ -22,8 +22,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/contracts/retrieval_needs.py
+  state: existing
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- The retrieval-needs output engine field and the provenance engine value describe the same thing; their
+  spellings are mapped one to one and documented (the output contract today spells the host value host_llm).
+- Saved retrieval-needs outputs that carry engine host_llm still validate after the change.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,6 +51,20 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the output's engine field equals the provenance engine value, jev or host, for that call
+  needs_test: true
+  reason: Agreement between the output field and provenance is computed per call and a mismatch would
+    mislead the eval.
+- clause: no second field with a different meaning of "engine" appears on the output
+  needs_test: true
+  reason: A second engine field with a different meaning is a contract regression a schema test catches.
 notes: |
   Source: ADR-084 §6 last sentence (kernel/contracts/retrieval_needs.py engine field; "MUST be
   compatible with it, not a second field with a different meaning").
+
+  IT PO 2026-12-21 (caveat): kernel/contracts/retrieval_needs.py on main types engine as
+  Literal["host_llm"]; the docs/retrieval-interpretation-truth work widens it to ["host_llm",
+  "jev"]. ADR-084 §6 provenance uses jev | host. The clause "equals the provenance engine value,
+  jev or host" needs the BA to confirm either a mapping (host <-> host_llm) or a rename that keeps
+  saved host_llm outputs valid.

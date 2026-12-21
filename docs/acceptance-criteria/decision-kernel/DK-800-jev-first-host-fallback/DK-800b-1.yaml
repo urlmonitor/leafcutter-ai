@@ -28,8 +28,45 @@ doc_links:
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/research/planning.py
+  state: existing
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+- path: config/kernel_config.default.json
+  state: existing
+- path: config/kernel_config.schema.json
+  state: existing
+it_requirements:
+- Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
+  cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
+  and a node that already has a threshold key reuses it instead of a duplicate.
+- Reason codes are exactly the eight ADR-084 §3 codes, defined once in the template package and imported
+  by every consumer; no consumer spells a code as its own string literal.
+- 'The unsure check is deterministic: the same answer and configuration always yield the same reason codes,
+  in the fixed order of ADR-084 §3.'
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
+- Each unsure classification, host hand-off and host skip is logged at INFO with node id, reason codes
+  and input fingerprint; the batch state is never written to logs.
+- config/kernel_config.schema.json is regenerated from the Pydantic models (render_config_schema), never
+  hand-edited, so the committed schema and the models agree.
+- research.plan_needs gains a minimum-confidence key in configuration because no such key exists for it
+  today; its default keeps today's behaviour for confident answers.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -44,8 +81,24 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the answer is classed unsure with reason code low_confidence
+  needs_test: true
+  reason: The low-confidence comparison is new computed behaviour for research.plan_needs that a wrong
+    threshold read would skip.
+- clause: the host answerer receives the question batch
+  needs_test: true
+  reason: The hand-off to the host is the behaviour the reason code exists to trigger.
+- clause: the Jev answer is not passed to the node as a decided answer
+  needs_test: true
+  reason: Passing an unsure answer on as decided is the exact failure ADR-053 §6 forbids.
 notes: |
   Source: ADR-084 §3 reason code low_confidence (confidence on NoulAnswer / ChoiceAnswer /
   ScoreAnswer, kernel/providers/base.py); ADR-053 §6 (uncertain never passes silently). Today
   no caller except retrieval-needs reads confidence other than to record it, so this is new
   behaviour for research.plan_needs. The per-node minimum confidence key is IT PO territory.
+
+  IT PO 2026-12-21: per-node minimum confidence keys do not exist today except
+  routing.min_confidence and intent.min_confidence. The template's thresholds live under
+  jev_fallback.nodes.<node id> in the kernel configuration, and nodes with an existing threshold
+  (decision.assess three-way cut, research.interpret_needs on routing.*) reuse it.

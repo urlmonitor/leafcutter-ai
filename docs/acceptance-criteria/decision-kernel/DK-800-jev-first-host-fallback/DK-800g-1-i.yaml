@@ -23,8 +23,18 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: config/kernel_config.default.json
+  state: existing
+it_requirements:
+- The shipped default for research.interpret_needs is jev_then_host, written in config/kernel_config.default.json
+  or left to the missing-setting default.
+- The shipped-defaults check of DK-800e-1 covers this node.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +45,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: it is jev_then_host
+  needs_test: true
+  reason: The shipped default is a value a careless edit could change to jev.
+- clause: changing the shipped default to jev is refused by the shipped-defaults check until a passing
+    paired eval exists for that node
+  needs_test: true
+  reason: The check refusing a jev default without an eval protects this node specifically.
 notes: |
   Source: ADR-084 §2 (default jev_then_host) and §7; DK-800g L1 note (may not default to jev until
   it passes DK-800e).

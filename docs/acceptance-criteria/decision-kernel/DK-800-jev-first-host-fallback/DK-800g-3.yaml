@@ -24,8 +24,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- A confident Jev interpretation costs no host request or host budget.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -37,5 +48,12 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the node returns Jev's interpretation
+  needs_test: true
+  reason: Returning Jev's interpretation is the fast path.
+- clause: no host request is issued and the output's engine field reads jev
+  needs_test: true
+  reason: No host request and engine jev are what make the fast path visible.
 notes: |
   Source: ADR-084 §2 (jev_then_host asks the host only when unsure) and §6.

@@ -22,8 +22,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- The engine setting is looked up per node id for every call; no setting is cached across nodes.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,5 +45,15 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: decision.assess issues no host request
+  needs_test: true
+  reason: A setting leaking across nodes would silently drop the fallback for decision.assess's neighbours.
+- clause: retrieval.rerank sends its batch to the host answerer
+  needs_test: true
+  reason: The rerank fallback must still happen with a neighbour set to jev.
+- clause: each call's trace records its own node's engine setting
+  needs_test: true
+  reason: Per-call trace records prove each node read its own setting.
 notes: |
   Source: ADR-084 §2 (the host fallback is switched off "for this node"; setting is per node id).

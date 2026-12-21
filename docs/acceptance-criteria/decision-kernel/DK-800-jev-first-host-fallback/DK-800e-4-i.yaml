@@ -22,8 +22,19 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/scoring.py
+  state: to_be_created
+it_requirements:
+- The score of one engine never depends on the other engine's answer.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,5 +45,12 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: both answers are scored incorrect
+  needs_test: true
+  reason: Agreement on a wrong answer must score as two wrong answers.
+- clause: the agreement between the engines adds nothing to either engine's score
+  needs_test: true
+  reason: No credit for agreement is the rule a lazy consensus scorer would break.
 notes: |
   Source: ADR-084 §7 fourth bullet ("never by agreement between the engines").

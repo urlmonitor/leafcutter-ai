@@ -23,8 +23,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+it_requirements:
+- Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
+  cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
+  and a node that already has a threshold key reuses it instead of a duplicate.
+- Whether a node requires a confidence is a per-node configuration property, not a hard-coded node name
+  list.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +52,14 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the answer is unsure with reason code low_confidence
+  needs_test: true
+  reason: Treating a missing confidence as low only where required is a conditional rule a test must pin.
+- clause: for decision.assess, which does not require a confidence, an answer with probability 0.92 against
+    a cut of 0.80 and no confidence value is not unsure
+  needs_test: true
+  reason: The negative case guards against every missing confidence being sent to the host.
 notes: |
   Source: ADR-084 §3 low_confidence ("Where a node requires a confidence (as the retrieval-needs
   _choice gate does), a missing confidence also counts"). The negative half guards against

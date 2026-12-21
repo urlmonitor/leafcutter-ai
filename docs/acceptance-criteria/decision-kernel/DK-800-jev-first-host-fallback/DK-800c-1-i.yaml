@@ -23,8 +23,23 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+it_requirements:
+- Configuration errors are raised as the existing ConfigError at load time, naming the offending key path
+  and value; a run never starts on a refused configuration.
+- Engine values are matched exactly and case-sensitively against the three allowed values.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,6 +50,16 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: loading is refused with an error naming the node id decision.assess and the value "jev_only"
+  needs_test: true
+  reason: Refusing an unknown value at load is the gate that keeps a typo from running as jev-only.
+- clause: no run starts with that configuration, so the node never runs as jev
+  needs_test: true
+  reason: No run starting on a refused configuration is the safety property the refusal exists for.
+- clause: the value "JEV", which differs from jev only in case, is refused the same way
+  needs_test: true
+  reason: Case sensitivity is a separate comparison branch a lenient match would break.
 notes: |
   Source: ADR-084 §2 ("An unknown value MUST be rejected when the configuration is loaded";
   exactly three values). The PO assumption said a missing OR unknown value falls back to

@@ -24,9 +24,32 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- Provenance is written to the existing trace span and result diagnostics only; no new store or file is
+  created (ADR-084 §6).
+- CapabilityResult.diagnostics accepts only flat scalar values today; the provenance must fit that contract
+  (for example flattened keys) or the contract change must be decided and kept backward compatible for
+  every existing result reader.
+- Trace payloads respect data_policy.telemetry_excerpts and the redaction already applied to traces.
+delivers_to:
+  agent: python-coder
+  contract: Provenance record on the trace span and in CapabilityResult.diagnostics, carrying engine (jev|host),
+    engine_setting, host_reason (list[str] | null), host_skipped (str | null), unsure_reasons (list[str]),
+    input_fingerprint (str), Jev answer or error code, and per-engine usage; the eval pairs records by
+    input_fingerprint.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
@@ -37,8 +60,24 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the trace span and the result diagnostics carry the same provenance
+  needs_test: true
+  reason: The trace span and result diagnostics must agree, which a second construction path would break.
+- clause: the Jev answer and the host answer are matched by one input fingerprint
+  needs_test: true
+  reason: Pairing by one fingerprint is what DK-800e-3 relies on.
+- clause: the provenance is carried on the run's existing trace and result surfaces, with no new store
+  needs_test: false
+  reason: No new store is a property of the change's file set, checked in review rather than by an executable
+    outcome.
 notes: |
   Source: ADR-084 §6 ("The record MUST appear in the trace span and in the node's result
   diagnostics, so an eval can pair Jev and host answers to the same fingerprint"); DK-800d L1
   note (survive on existing evidence and trace surfaces rather than a new store). This record is
   the raw material DK-800e-3 pairs.
+
+  IT PO 2026-12-21 (caveat): CapabilityResult.diagnostics (kernel/contracts/capability.py) is
+  typed dict[str, str | int | float | bool]; list-valued provenance (host_reason, unsure_reasons)
+  and the Jev answer do not fit it as is. Flattening or a compatible contract widening is an
+  implementation decision for the coder.

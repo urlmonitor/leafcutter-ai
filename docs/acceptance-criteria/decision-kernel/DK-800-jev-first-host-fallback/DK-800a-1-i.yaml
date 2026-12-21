@@ -25,8 +25,34 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/decision/assess.py
+  state: existing
+- path: kernel/capabilities/decision/executor.py
+  state: existing
+- path: kernel/capabilities/research/planning.py
+  state: existing
+- path: kernel/capabilities/research/collect.py
+  state: existing
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
+  request or engine switch (ADR-084 §1).
+- The retrieval-needs hard-wired engine="jev" path is replaced by the template, never kept as a second
+  switch (ADR-084 §1).
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+  §4, §8).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -37,6 +63,21 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: exactly one host request is issued for that question batch, and it is the template's request
+    carrying the batch input fingerprint and the template's provenance
+  needs_test: true
+  reason: Counting host requests per node catches a node that still issues its own request beside the
+    template's.
+- clause: no node issues an additional host request of its own for the same question
+  needs_test: true
+  reason: A second host request for the same question would double host cost and is only visible by counting
+    requests.
+- clause: with the same node set to jev, zero host requests are issued, which shows that no node-local
+    engine switch overrides the template setting
+  needs_test: true
+  reason: Zero host requests under jev proves no node-local switch overrides the setting, which a leftover
+    switch would break.
 notes: |
   Source: ADR-084 §1 ("A node MUST NOT wire its own fallback, its own host request for the same
   question, or its own engine switch"; the retrieval-needs hard-wired engine="jev" MUST be

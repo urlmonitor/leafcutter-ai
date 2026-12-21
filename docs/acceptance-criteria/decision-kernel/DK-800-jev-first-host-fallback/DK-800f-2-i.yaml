@@ -23,8 +23,24 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-084 §5, ADR-053 §6).
+- A fingerprint mismatch ends in the node's ADR-084 §5 outcome with a limitation, the same pattern research/needs.py
+  uses when a continuation's question or scope differs.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -35,7 +51,24 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the host answer is not applied
+  needs_test: true
+  reason: Not applying a mismatched answer is the safety rule.
+- clause: the node returns its existing uncertain or insufficient outcome with a limitation naming the
+    fingerprint mismatch
+  needs_test: true
+  reason: The node outcome with a mismatch limitation is the defined result.
+- clause: no Jev call and no further host request is made in that resume
+  needs_test: true
+  reason: No further engine call on mismatch guards against a loop.
 notes: |
   Source: ADR-084 §4 item 1 requires the fingerprint check but does not say what a mismatch
   yields. Assumption (flagged to caller): the node's §5 outcome with a limitation, consistent
   with "never a guessed answer" and the no-loop rule.
+
+  IT PO 2026-12-21, assumption checked against code: research/needs.py interpret already ends in
+  its unresolved outcome with a limitation when a continuation's original question or scope
+  differs. A fingerprint mismatch following the same pattern (the node's §5 outcome with a
+  limitation, no further engine call) is consistent with the code; ADR-084 still does not state
+  it, so it remains a stated assumption until the ADR says so.

@@ -26,10 +26,25 @@ doc_links:
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/scoring.py
+  state: to_be_created
+it_requirements:
+- Expected answers are read from the held-out set's own files, authored outside both engines, with author
+  or source named; the scorer never derives an expected answer from either engine (ADR-083 §6).
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: DK-800e-3
+  contract: Paired eval answers per held-out question id and engine (jev|host) with repeat answers and
+    input_fingerprint, plus the unpaired question ids.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
@@ -39,6 +54,13 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: each engine's answer counts as correct only when it matches the expected answer
+  needs_test: true
+  reason: Correctness only on a match with the expected answer is the scoring rule.
+- clause: a question without an expected answer is excluded from scoring and listed
+  needs_test: true
+  reason: Excluding and listing unscored questions keeps the score honest.
 notes: |
   Source: ADR-084 §7 fourth bullet ("Scored against expected answers written outside both
   engines (as ADR-083 §6 requires for its evals), never by agreement between the engines").

@@ -22,8 +22,21 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/paired_run.py
+  state: to_be_created
+- path: kernel/jev_eval/scoring.py
+  state: to_be_created
+it_requirements:
+- Unpaired questions are listed by id in the result, never dropped silently.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -34,6 +47,13 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: that question is excluded from both engines' scores and listed as unpaired
+  needs_test: true
+  reason: Excluding an unpaired question from both scores keeps the comparison fair.
+- clause: the result states that it scored 19 paired questions
+  needs_test: true
+  reason: Reporting the paired count makes the exclusion visible.
 notes: |
   Source: ADR-084 §7 second bullet (paired runs). Whether an unpaired question blocks a pass is
   the node's pass bar (ADR-084 §7 last sentence).

@@ -24,10 +24,31 @@ doc_links:
   - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/jev_eval/__init__.py
+  state: to_be_created
+- path: kernel/jev_eval/shipped_defaults.py
+  state: to_be_created
+it_requirements:
+- The shipped-defaults check reads the shipped config/kernel_config.default.json and the stored eval results
+  only; it never reads a user override.
+- It runs in CI as a test, so a shipped jev default without a passing eval cannot merge.
+- 'Eval results are reproducible: the same inputs, expected answers and recorded engine answers yield
+  byte-identical result files.'
+- The pass bar is read from the node's own eval requirement; none is defined now (user decision 2026-12-21).
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: DK-800c-1
+  contract: Resolved per-node engine settings from KernelConfig.jev_fallback (six node ids, engine jev_then_host
+    | jev | host, missing = jev_then_host).
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
@@ -37,8 +58,21 @@ covered_by:
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_intent:
+- clause: the check refuses the configuration, naming the node id and the missing eval result
+  needs_test: true
+  reason: Refusing a jev default without an eval result is the gate itself.
+- clause: with a passing paired eval result for that node the same configuration is accepted
+  needs_test: true
+  reason: Accepting with a passing result proves the gate can open.
+- clause: a shipped default of jev_then_host or host needs no eval result
+  needs_test: true
+  reason: Not demanding an eval for jev_then_host or host guards against blocking safe defaults.
 notes: |
   Source: ADR-084 §7 first sentence ("No node's default MUST be switched to jev until Jev passes a
   side-by-side eval"). The pass bar per node is set in that node's eval AC (ADR-084 §7 last
   sentence); none of the six nodes is proposed for a jev default today, so no per-node pass-bar
   AC is authored here.
+
+  IT PO 2026-12-21: user decision 2026-12-21, no per-node pass-bar requirement now; it is written
+  when a node is proposed for a jev-only default.
