@@ -1,0 +1,55 @@
+id: ACS-1800b
+title: "A change that fails leaves the requirement exactly as it was"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  No half-written records: a failed change leaves the original untouched.
+
+  If anything goes wrong, whether a full disk, a read-only folder, an interrupted run
+  or a value that would not read back correctly, the requirement on disk is byte for
+  byte the one that was there before, and no stray partial copy is left behind.
+documentation_triggers: []
+documentation_rationale: "The guarantee is stated in the answer reference produced under ACS-1800c; a separate document would duplicate it."
+depends_on: [ACS-1800]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Load-bearing constraints for the BA / IT PO:
+    - ATOMIC REPLACE. New content goes to a temporary file in the same directory
+      and is swapped in with one rename; the starting copy is _atomic_write_text
+      (scripts/build_orchestration/_fl_lifecycle.py:65, BO-2400e-3). Truncating
+      writes are what this replaces: approve_acs.py:230 (write_bytes),
+      _xref_apply.py:80 (open w), _gtfa_implemented_by.py:259, epic_ac_store.py:148,
+      epic_assembly.py:346, fix_ac_orphans.py:148, backfill_readiness.py:136.
+    - VALIDATE BEFORE SWAP. The candidate content is parsed and must yield a valid
+      record with the intended value and every other field unchanged BEFORE it
+      replaces the original. A candidate that fails is a refusal and the original
+      stays (KI-ACS-017: success reported over a broken file).
+    - NO DEBRIS. On every failure path the temporary file is removed and no file
+      descriptor leaks (BO-2400e-3-i, unwritable store).
+    - Failure is still answered: one answer per ACS-1800c naming the failure; the
+      file is unchanged.
+  Open for the BA: two writers on the same record at once (fast-lane parallel
+  batches). Decide whether a compare-before-swap check is required (the record
+  changed since it was read -> refusal), or state that last-writer-wins is accepted
+  because each caller's answer reports what it read back.
+  Regression tests: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py,
+  unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py,
+  unit_tests/ac_store/test_acd_1200b_5_ii.py (KI-ACS-017).

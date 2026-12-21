@@ -1,0 +1,57 @@
+id: ACS-1800c
+title: "Every caller gets one honest answer about what is really recorded"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One answer per change, read back from disk, never the intended value.
+
+  After every attempt the caller gets a single answer saying whether the change
+  landed and what the requirement actually says now, read back from the saved record
+  rather than echoed from the request. Refusals and errors get the same kind of
+  answer, so no caller ever has to guess from silence or a crash.
+documentation_triggers: [reference-doc, how-to]
+depends_on: [ACS-1800]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Load-bearing constraints for the BA / IT PO:
+    - RE-PARSE AFTER WRITING. After the swap the writer reads the file from disk
+      and parses it again. The answer carries the field's value AS READ BACK (and
+      its value before the change), never the requested value.
+    - MISMATCH IS NOT SUCCESS. If the read-back value differs from the requested
+      one, or any other field changed, the answer says the change did not land.
+      This is the core goal test: no tool can report a field written when it was not.
+    - EXACTLY ONE JSON ANSWER on stdout for every outcome: landed, already set (no
+      change), refused (authority, done-proof, unknown id, duplicate key), failed
+      (unwritable, invalid candidate) and internal error. Nothing else on stdout;
+      diagnostics go to stderr. The exit code agrees with the answer.
+    - NO ESCAPING EXCEPTIONS. No error reaches a caller as a raw traceback or an
+      uncaught exception (KI-BO-023, test_ki_bo_023_valueerror_escapes_call_sites.py).
+    - MODULE AND COMMAND. In-process callers (LangGraph graph nodes, ADR-084 /
+      ADR-086 §4.1) get the same answer object the command prints. One
+      implementation, two entry points.
+    - The answer also carries the parent record (ACS-1800f) and, for a done
+      request, the done-proof verdict and its reason (ACS-1800e).
+  Answer field names are the IT PO's call; they are documented in the reference
+  doc this L1 triggers. mark_ac_done prints a text line today ("marked X
+  work_status=done"); any caller parsing that text is a migration item in ACS-1800g.

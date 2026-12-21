@@ -1,0 +1,62 @@
+id: ACS-1800e
+title: "Work is recorded as finished only when it is proven finished"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Finished means proven: no proof, no "done", whoever asks.
+
+  The trusted change path never records work as finished just because a caller says
+  so. It checks the proof itself, for that requirement at that moment, using the same
+  proof check the repository already trusts, and refuses if the proof is missing,
+  failing or cannot be obtained. There is no way to switch the check off.
+documentation_triggers: [state-diagram, reference-doc]
+depends_on: [ACS-1800]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE DONE DECISION (PO recommendation from the user's request; amend at the gate).
+    - The writer NEVER sets work_status: done on a caller's say-so.
+    - It writes done only when it has ITSELF obtained a PASSING verdict, for THAT
+      record AT WRITE TIME, from the same done-proof oracle check_done_proof uses:
+      scripts/ac_store/done_proof.py, composite rule via _done_proof_composite (a
+      composite with any unfinished child is refused).
+    - No option, flag, environment variable or caller-supplied verdict skips or
+      substitutes for that check.
+    - A failed verdict, or one that cannot be obtained (oracle error, test tree not
+      found), is a REFUSAL with the file unchanged and the reason in the answer.
+    - It must not become a new phantom-done path. Test: no argument combination
+      gets done written while the oracle says no.
+  Why this decision. Today done is written without proof on three paths:
+  mark_ac_done.py:189 runs verify_done_eligible only when the test-root option is
+  given, and five of its six callers omit it (analysis C1); _xref_apply.py:77 sets
+  done with no proof at all; _fl_lifecycle.py:520 (fast lane) writes done after its
+  own green gate but never asks the oracle.
+  Consequence the BA must specify: the writer locates the test tree itself (from the
+  repository), not from a caller option. Otherwise "omit the option = skip the
+  proof" recurs exactly as in mark_ac_done.
+  Boundaries:
+    - This L1 consumes the verdict; it never re-specifies the verdict rule (BO-2500
+      at mark time, TQ-400 over time).
+    - Other work_status values (todo, in_progress) need no proof. Moving done back
+      to todo (TQ-400b demotion) is not gated by this rule.
+    - Marking a child done never marks its parent done.
