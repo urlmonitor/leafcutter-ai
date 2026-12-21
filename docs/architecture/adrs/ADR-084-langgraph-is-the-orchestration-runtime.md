@@ -70,12 +70,12 @@ Claude Code's hard depth-1 Agent-tool limit (ADR-006:32-34; ADR-033 §2.7) shape
 
 | Piece | Where | State |
 |---|---|---|
-| One-specialist runner `run_assignment()` over `CapabilityInvocation` / `CapabilityResult` | `kernel/standalone_agent/runner.py:100-181` | exists; only `business-analyst` runs (`runner.py:37`) |
+| One-specialist runner `run_assignment()` over `CapabilityInvocation` / `CapabilityResult` | `kernel/standalone_agent/runner.py:107` | exists; only `business-analyst` runs (`runner.py:38`) |
 | Build-generated role catalog `role_catalog.json` | `kernel/standalone_agent/catalog.py:24,52-78` | exists |
-| Provider dispatch; refuses every non-scripted provider, never falls back | `kernel/standalone_agent/providers.py:27,53-58` | exists, scripted only |
+| Provider dispatch: scripted and Claude Code run; Codex and any other name are refused, never falling back | `kernel/standalone_agent/providers.py:35-55,109-110` | exists; no Codex adapter |
 | `leafcutter agent run <role> --provider claude\|codex\|scripted` | `kernel/standalone_agent/cli.py:44-63`; launcher `templates/bin/leafcutter:23` | exists; `agent run` is the only command |
 | Deploy phase for the runner, launcher and its requirements file | `scripts/build_phases_standalone_agent.py:41-43` | exists |
-| Claude Code CLI as a subprocess: no shell, `-p`, one turn, no tools, measured usage | `kernel/standalone_agent/ba/claude_host.py` (PR #1517, `origin/fastlane/dk-700a-2-ii`) | open PR |
+| Claude Code CLI as a subprocess: no shell, `-p`, one turn, no tools, measured usage | `kernel/standalone_agent/ba/claude_host.py` (merged in PR #1517) | exists, business analyst only |
 | One-node LangGraph wrapper around `run_assignment()` | `kernel/standalone_agent/graph_node.py` (PR #1513, `origin/fastlane/dk-700f-1`) | open PR |
 | Optional graph requirements: `-r requirements-standalone-agent.txt` + `langgraph==1.2.12` | `templates/bin/requirements-standalone-graph.txt` (PR #1513) | open PR; no checkpointer pin |
 | `interrupt()` pause in the kernel | `kernel/scheduler/nodes_interaction.py:22,133` | exists, kernel only |
@@ -129,9 +129,9 @@ same library entry as `run_assignment()`. A graph-only invocation or result type
 (ADR-083 §1).
 
 2.2 A live agent node MUST launch the Claude Code CLI or the Codex CLI as a subprocess. It MUST pass
-an argument list with no shell, as `claude_host.py` in PR #1517 does. An unavailable provider MUST
-fail with a named reason and MUST NOT fall back to another provider (`providers.py:53-58`). *(Claude
-adapter: open PR. Codex adapter: planned.)*
+an argument list with no shell, as `kernel/standalone_agent/ba/claude_host.py` does. An unavailable
+provider MUST fail with a named reason and MUST NOT fall back to another provider
+(`providers.py:51-55`). *(Claude adapter: exists for the business analyst. Codex adapter: planned.)*
 
 2.3 Provider and model tier MUST come from configuration. The tier vocabulary follows ADR-033 §2.1.
 The Codex resolution MUST come from `config/codex_agent_compatibility.v1.json`, as proposed in
@@ -236,7 +236,7 @@ fail or block a run, and `langfuse` MUST NOT appear in the required graph requir
 - The interaction core (§4.2) has to be extracted before the first human gate ships. Skipping that
   brings back the "keep them in sync" drift ADR-078 describes.
 - Each agent node starts a fresh CLI process: it pays start-up cost, has no session memory, and needs
-  its context passed explicitly. Today only the scripted provider and one role run.
+  its context passed explicitly. Today one role runs, on the scripted and Claude Code providers.
 
 ### Operational
 
