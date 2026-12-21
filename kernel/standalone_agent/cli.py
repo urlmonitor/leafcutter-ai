@@ -119,9 +119,23 @@ def main(argv: list[str], *, install_root: Path) -> int:
         return _EXIT_OUTPUT
 
     files = sorted(proposal_files(result))
+    diagnostic = (
+        "no credentials or model calls" if provider == "scripted"
+        else result.usage[0].model_dump_json()
+    )
     sys.stderr.write(
         f"invocation {invocation.id}: resolved and wrote {len(files)} proposal(s) to "
-        f"{output_dir}; provider '{provider}', no credentials or model calls\n"
+        f"{output_dir}; provider '{provider}', {diagnostic}\n"
     )
     _print_receipt("completed", provider, files, None)
     return _EXIT_SUCCESS
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder]: The stderr diagnostic line now reports the
+#   actual measured usage for a live provider instead of always claiming
+#   "no credentials or model calls" — that claim stays true only for the
+#   scripted provider. (#DK-700a-2-ii)
+# ====================================================================

@@ -42,25 +42,6 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@pytest.fixture(scope="module")
-def deployed(tmp_path_factory):
-    base = tmp_path_factory.mktemp("dk700")
-    target = base / "install with spaces"
-    target.mkdir()
-    built = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/build.py"), "--target-dir", str(target), "--no-log-root"],
-        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=600,
-    )
-    assert built.returncode == 0, (built.stdout + built.stderr)[-3000:]
-    target.rename(base / "moved consumer")
-    return base / "moved consumer" / ".leafcutter"
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    return shutil.copytree(FIXTURE / "consumer", tmp_path / "consumer with spaces")
-
-
 def run_cli(deployed, workspace, *, provider="scripted", output="./results", code=0,
             role="business-analyst", source="assignment.json"):
     existing = {p.name: p.read_bytes() for p in (workspace / "results").glob("*") if p.is_file()}
@@ -141,8 +122,13 @@ def test_typed_result_is_linked_and_costed(deployed, workspace):
     assert result.evidence or result.diagnostics
 
 
-def test_unavailable_host_does_not_fall_back_to_scripted(deployed, workspace):
+def test_unavailable_host_does_not_fall_back_to_scripted(deployed, workspace, monkeypatch):
     # covers: DK-700a-2
+    # Clear PATH so this assertion holds even once DK-700a-2-ii implements a real
+    # Claude Code adapter -- it must never depend on whether a live "claude" CLI
+    # happens to be installed on the machine running the suite (it always is, in
+    # this very environment). See docs/acceptance-criteria DK-700a-2-ii.
+    monkeypatch.setenv("PATH", "")
     receipt, _ = run_cli(deployed, workspace, provider="claude", code=3)
     assert "claude" in receipt["error"].lower()
 
