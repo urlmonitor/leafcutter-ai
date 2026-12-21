@@ -51,6 +51,18 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Role inventory and caller metadata validated against the template declarations."
+  - path: kernel/standalone_agent/effective_rights.py
+    relationship: modifies
+    status: planned
+    relevance: "New computation of a role's effective rights as the strict intersection of template grants, caller, scope, policy and provider, derived only from declarations."
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The runner that verifies every required grant before invocation and re-enforces the computed rights per operation during the run."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The build phase that emits each role's declaration-derived rule/permission metadata into the installed catalog from its template grants, so the runtime intersection has real data to read — rights cannot be generated from a runtime file alone."
 assigned_agent: python-coder
 estimated_complexity: L
 delivers_to:
@@ -69,6 +81,13 @@ delivers_to:
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The compiled role declarations the rights are derived from."
+declared_files:
+  - path: kernel/standalone_agent/effective_rights.py
+    state: to_be_created
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
 it_requirements:
   - "Effective rights must be a strict intersection of template grants, verified caller grant, invocation scope, repository policy and provider capabilities — derived only from the canonical template declarations, never from a separate per-role permission table or parsed free text."
   - "A rule may require a read/write/tool/skill/caller as a precondition but must never grant an access the template did not; no prompt-only enforcement."

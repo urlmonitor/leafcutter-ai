@@ -60,6 +60,10 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The active inventory the full-registry matrix enumerates."
+  - path: scripts/evals/coverage_matrix.py
+    relationship: modifies
+    status: planned
+    relevance: "New full-registry coverage matrix generated from the installed catalog that reports inventory, verified execution and semantic quality as distinct dimensions, gates the selected groups and keeps out-of-scope gaps informational."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
@@ -68,6 +72,9 @@ expects_from:
     contract: "The per-role coverage verdicts for the nine planning roles."
   - ac_id: DK-700a-5-xi
     contract: "The per-role coverage verdicts for the test-writer and python-coder build pair."
+declared_files:
+  - path: scripts/evals/coverage_matrix.py
+    state: to_be_created
 it_requirements:
   - "The three dimensions (inventory, verified execution, semantic quality) must never be conflated: a present catalog entry or a scripted-only run must not count as verified execution, and verified execution must not count as semantic quality."
   - "Gating must be scoped, not universal: verified execution gates only the selected migration-group roles (DK-700a-5-x, DK-700a-5-xi); missing coverage elsewhere is informational and must neither block first delivery nor hold DK-700a-5 open."

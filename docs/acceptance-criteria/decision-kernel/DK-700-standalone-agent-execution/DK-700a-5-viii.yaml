@@ -40,12 +40,25 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The role declarations whose references are validated for completeness."
+  - path: scripts/build_phases_agent_validation.py
+    relationship: modifies
+    status: exists
+    relevance: "The build-time agent-declaration validation phase extended to report missing, conflicting, unknown and unsupported-tool references against the declaring role over the install-relative references."
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The runner that fails closed on an unresolved required rule — denying the invocation and naming the unmet rule rather than proceeding with a narrower default."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-vii
     contract: "The declaration-derived required-rule set and references to validate."
+declared_files:
+  - path: scripts/build_phases_agent_validation.py
+    state: existing
+  - path: kernel/standalone_agent/runner.py
+    state: existing
 it_requirements:
   - "Reference checking must run over the install-relative references so a relocated consumer is validated, not just the source tree."
   - "A missing required rule must fail closed: the runner denies the invocation and names the unmet rule, never proceeding with a narrower default (ADR-083 deny-by-default, aligned with DK-700a-2-iii)."

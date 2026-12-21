@@ -56,12 +56,38 @@ doc_links:
       Decision 2 (one versioned contract validated at every edge, actual
       artifacts included), Decision 3 (role permissions enforced, denial is not
       absence) and Decision 5 (one library entry behind every surface).
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The one Python entry point (run_assignment) generalized from the single installed role to every catalog role under one contract."
+  - path: kernel/standalone_agent/cli.py
+    relationship: modifies
+    status: exists
+    relevance: "The installed 'leafcutter agent run <role-id>' surface that selects any catalog role and returns one validated receipt."
 assigned_agent: python-coder
 estimated_complexity: L
 delivers_to: null
 expects_from:
   - ac_id: DK-700f-2
     contract: "The shipped single-role CLI direct entry point and receipt shape this contract generalizes to every role."
+declared_files:
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+test_intent:
+  - clause: "the command runs exactly that role from its installed compiled instructions and returns one validated result in the role's own declared output format, carrying the execution evidence for the run"
+    needs_test: true
+    reason: "Selecting and running exactly the named role from its installed instructions and returning one contract-validated result with evidence is the shared-contract behaviour a wrong role resolution or an unvalidated result would break."
+  - clause: "one shared contract governs every role so that adding a role needs no new per-role acceptance file"
+    needs_test: true
+    reason: "That one contract serves every catalog role with no per-role code path is a checkable property a per-role special-case would violate."
+  - clause: "an invalid assignment, a missing required authority, an unavailable provider and an unknown role each yield a distinct, named failure that makes no unauthorized write and starts no provider it is not allowed to"
+    needs_test: true
+    reason: "Each of the four failure categories producing a distinct named refusal with no write and no unauthorized provider start is the load-bearing safety behaviour a swallowed or misrouted failure would break."
+  - clause: "the caller, tool and approval restrictions the role carries in the project still hold when it is invoked through the CLI"
+    needs_test: true
+    reason: "Preserving the role's caller, tool and approval restrictions across the CLI surface is authority behaviour a dropped restriction would silently relax."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

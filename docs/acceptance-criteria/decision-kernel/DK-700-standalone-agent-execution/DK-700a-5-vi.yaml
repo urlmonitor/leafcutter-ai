@@ -43,12 +43,19 @@ doc_links:
     relevance: >-
       Decision 5 (offline and live kept apart; an offline pass is not live proof)
       and Decision 8 (no new external reach, no unapproved provider call).
+  - path: kernel/standalone_agent/providers.py
+    relationship: modifies
+    status: exists
+    relevance: "The provider dispatch seam that refuses an unavailable provider without silent fallback and keeps requested, scripted and observed model facts distinct."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-iv
     contract: "The resolved provider model and reasoning setting to forward and record as requested."
+declared_files:
+  - path: kernel/standalone_agent/providers.py
+    state: existing
 it_requirements:
   - "No unapproved or unavailable provider may ever be called, and a provider marked unavailable must never silently fall back to another (ADR-083 Decision 8)."
   - "Requested tier, requested provider/model and observed model must be recorded as three separate facts; an unreported observed model stays unknown, never copied from the requested value."

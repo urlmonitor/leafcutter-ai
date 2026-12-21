@@ -75,13 +75,20 @@ doc_links:
     status: exists
     relevance: "The existing runner reused through adapters; the suite contract feeds it, it is not re-authored."
   - path: scripts/evals/eval_selector.py
-    relationship: related
+    relationship: modifies
     status: exists
     relevance: >-
-      The existing selector reused for affected-suite detection and stale-evidence
+      The existing selector extended for affected-suite detection and stale-evidence
       marking when a bound prompt or case changes — the mechanism that selects the
       BA suite from a change to cases.json or the BA template without selecting
       unrelated roles.
+  - path: scripts/evals/suite_contract.py
+    relationship: modifies
+    status: planned
+    relevance: >-
+      New versioned suite contract plus the build-time discovery/validation check
+      that resolves each role's suite from template frontmatter and generates the
+      role-to-suite index from templates alone.
   - path: docs/acceptance-criteria/testing-quality/TQ-200-per-agent-eval-coverage/TQ-200a-3.yaml
     relationship: related
     status: exists
@@ -114,6 +121,11 @@ delivers_to:
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The template-frontmatter-reading build phase the suite-reference validation and role-to-suite index extend."
+declared_files:
+  - path: scripts/evals/suite_contract.py
+    state: to_be_created
+  - path: scripts/evals/eval_selector.py
+    state: existing
 it_requirements:
   - "One versioned suite contract is the single source per fact; the role-to-suite index must be generated from template frontmatter alone, with no second hand-authored role-to-suite list."
   - "Existing eval sets, the run_agent_eval.py runner and the two row schemas must be reused via adapters with before/after variants preserved — no en-masse migration of legacy cases and no per-role eval AC explosion."

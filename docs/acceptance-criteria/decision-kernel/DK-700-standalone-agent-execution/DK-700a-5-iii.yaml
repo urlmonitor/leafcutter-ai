@@ -38,12 +38,19 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The non-legacy active IDs the installed catalog is compared against."
+  - path: unit_tests/standalone_agent/test_catalog_relocation.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof that the generated catalog resolves from a relocated consumer whose path contains spaces, with no build-machine reference."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The install-relative catalog whose references must resolve after relocation."
+declared_files:
+  - path: unit_tests/standalone_agent/test_catalog_relocation.py
+    state: to_be_created
 it_requirements:
   - "The relocation proof must run from outside the package source tree, offline, with no credentials — a pass sourced from the package's own workspace is a false pass (ADR-083 Decision 7)."
   - "The consumer path used in the proof must contain spaces and must be moved after the build, so install-relative resolution is genuinely exercised."

@@ -40,12 +40,19 @@ doc_links:
     relationship: related
     status: exists
     relevance: "An existing self-description check that must stay green over the regenerated catalog."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The catalog-generating build phase where per-role manifest-hash drift detection and the dry-run / overwrite behaviour are added."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+declared_files:
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
 it_requirements:
   - "Dry-run must be strictly read-only: it reports drift and makes zero writes to any installed file."
   - "Drift detection must compare per-role manifest hashes; an unchanged role must retain its prior hash byte-for-byte across rebuilds (idempotent regeneration)."

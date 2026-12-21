@@ -42,9 +42,17 @@ doc_links:
     status: exists
     relevance: "The build the catalog phase is added beside (not interleaved into)."
   - path: scripts/build_phases_agents_skills.py
-    relationship: related
+    relationship: modifies
     status: exists
-    relevance: "The agents/skills build phase that already compiles installed prompts."
+    relevance: "The agents/skills build phase that already compiles installed prompts; the role-catalog manifest emission is added here."
+  - path: kernel/standalone_agent/catalog.py
+    relationship: modifies
+    status: planned
+    relevance: "New single generic launcher-side catalog discovery that reads every manifest entry with no per-role code path."
+  - path: kernel/standalone_agent/cli.py
+    relationship: modifies
+    status: exists
+    relevance: "The installed launcher entry point the leafcutter shim invokes; it discovers and resolves a role from the generated catalog generically — catalog discovery only, not per-role execution."
   - path: scripts/template_compiler.py
     relationship: related
     status: exists
@@ -75,6 +83,13 @@ delivers_to:
     ac_id: DK-700a-5-xiii
     contract: "The template-frontmatter-reading build phase the eval-suite reference validation and role-to-suite index extend."
 expects_from: null
+declared_files:
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
+  - path: kernel/standalone_agent/catalog.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
 it_requirements:
   - "The role catalog must be produced only by the build from the canonical templates, with no second author-maintained role list committed beside it (single source of truth)."
   - "Catalog entries must use install-relative references that resolve after the consumer is relocated; no absolute build-machine path may be emitted."

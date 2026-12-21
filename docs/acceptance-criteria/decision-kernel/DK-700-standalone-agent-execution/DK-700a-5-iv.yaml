@@ -44,6 +44,14 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The existing versioned Codex compatibility policy contract this resolution reuses."
+  - path: scripts/model_tier_resolution.py
+    relationship: modifies
+    status: planned
+    relevance: "New single resolver mapping a neutral model_tier to a provider model and reasoning effort through the one versioned lookup."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The agents/skills build phase that invokes the resolver so native prompt frontmatter and CLI metadata agree."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to:
@@ -54,6 +62,11 @@ delivers_to:
     ac_id: DK-700a-5-vi
     contract: "The resolved provider model and reasoning setting forwarded to the host, recorded as the requested values."
 expects_from: null
+declared_files:
+  - path: scripts/model_tier_resolution.py
+    state: to_be_created
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
 it_requirements:
   - "Tier-to-provider resolution must come from the single versioned lookup (config/codex_agent_compatibility.v1.json), reusing the AGC-100b-2 contract — never a per-role compiled provider literal."
   - "The neutral model_tier must never be derived from the registry's agent-hierarchy 'tier' field; the two namespaces must stay disjoint."

@@ -83,12 +83,19 @@ doc_links:
       The independent-measurement parent of the pending DK-700d-2-i, which owns the
       behavioural/semantic grading this proof deliberately leaves out — referenced
       only, never depended on, so no hard dependency on pending work is introduced.
+  - path: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof that runs the installed scripted BA EVAL-A on a fresh relocated consumer, asserts a structural match against separate expected fixtures and a fixture-derived denial (exit 4, bytes unchanged), and marks semantic quality unassessed."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-xiii
     contract: "The discovered, validated BA suite binding and the central suite contract this offline proof runs against."
+declared_files:
+  - path: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    state: to_be_created
 it_requirements:
   - "The positive case must assert a STRUCTURAL match only (expected fields and links versus separate evaluator-only fixtures); there is no BA semantic grader in the runner or its config, so semantic quality must be recorded explicitly as unassessed."
   - "The denied case must be derived from a fixture (pre-create a protected output file), not an existing named case, and must prove refusal with exit code 4, a named reason, unchanged protected-file bytes and no partial write."

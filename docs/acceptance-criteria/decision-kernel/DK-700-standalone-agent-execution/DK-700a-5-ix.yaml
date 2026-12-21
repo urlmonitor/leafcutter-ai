@@ -50,12 +50,19 @@ doc_links:
     relevance: >-
       The named-denied-disposition semantics to align with — referenced, not
       depended on, so no hard dependency on interactive retrieval is introduced.
+  - path: unit_tests/standalone_agent/test_rights_relocation.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof from a relocated consumer that a template edit changes the grant with no runtime-code edit, a revocation denies with a named rule, and caller/model data cannot enlarge authority."
 assigned_agent: python-coder
 estimated_complexity: L
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-vii
     contract: "The dynamically computed effective rights a template edit or revocation must change."
+declared_files:
+  - path: unit_tests/standalone_agent/test_rights_relocation.py
+    state: to_be_created
 it_requirements:
   - "A grant change must take effect from a template edit plus rebuild alone, with no runtime (Python) code edit, proving the rights are data-driven from the declarations."
   - "Caller-supplied data and model output must never enlarge a role's authority beyond its resolved rights."

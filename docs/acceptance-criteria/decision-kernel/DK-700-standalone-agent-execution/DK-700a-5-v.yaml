@@ -46,12 +46,19 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The policy whose missing mapping or unsupported provider triggers a refusal."
+  - path: scripts/model_tier_resolution.py
+    relationship: modifies
+    status: planned
+    relevance: "The resolver extended to accept legacy aliases, reject conflicting / unknown / unmappable declarations, and report registry/template disagreements."
 assigned_agent: python-coder
 estimated_complexity: M
 delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-iv
     contract: "The tier-to-provider resolution the migration converts legacy aliases into."
+declared_files:
+  - path: scripts/model_tier_resolution.py
+    state: to_be_created
 it_requirements:
   - "Legacy-alias conversion must preserve the existing compiled model choice for each migrated role, so migration causes no behavioural change."
   - "Missing, conflicting, unknown or unmappable declarations must never be guessed — each must fail with an actionable diagnostic naming the role and the unmet mapping."

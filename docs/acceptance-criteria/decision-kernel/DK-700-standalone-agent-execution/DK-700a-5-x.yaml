@@ -51,6 +51,18 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The caller metadata enforcing the workflow-only restrictions on it-po and test-designer."
+  - path: unit_tests/standalone_agent/test_planning_roles_group.py
+    relationship: modifies
+    status: planned
+    relevance: "New group that exercises the nine planning roles from pinned fixtures through the one installed build contract, asserting the scoped positive-plus-denied check and each per-role restriction."
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The shared runtime admission/dispatch today limited to the business-analyst (SUPPORTED_ROLES); generalized to admit and run the nine planning roles through the one contract from the installed catalog and effective rights, so each is runnable via the actual CLI."
+  - path: kernel/standalone_agent/providers.py
+    relationship: modifies
+    status: exists
+    relevance: "The shared scripted execution path today wired only to the BA backend; generalized to produce and validate each planning role's result and denial offline, reused rather than reimplemented per group."
 assigned_agent: python-coder
 estimated_complexity: L
 delivers_to:
@@ -62,6 +74,13 @@ expects_from:
     contract: "The installed role catalog and compiled prompts — the smallest common installed build contract this group reuses."
   - ac_id: DK-700a-5-vii
     contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) each planning role is held to."
+declared_files:
+  - path: unit_tests/standalone_agent/test_planning_roles_group.py
+    state: to_be_created
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: kernel/standalone_agent/providers.py
+    state: existing
 it_requirements:
   - "The scoped contract/regression check (valid-fixture positive plus a denied action with no side effects) is the required first-delivery gate for these nine roles; it must not require a semantic grader or a live provider run."
   - "Each role must be exercisable alone from a pinned upstream fixture; the real reciprocal handoffs are measured in a separate step and must not be folded into this group's coverage."
