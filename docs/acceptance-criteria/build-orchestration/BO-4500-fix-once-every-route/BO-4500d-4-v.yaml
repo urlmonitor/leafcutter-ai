@@ -37,11 +37,15 @@ estimated_complexity: S
 declared_files:
   - path: docs/architecture/components/build-orchestration.md
     state: existing
+  - path: docs/architecture/components/build-orchestration-catch-up-step.md
+    state: to_be_created
 it_requirements:
   - >-
-    A sequence diagram under docs/architecture/diagrams/ in the write-c4-diagram conventions. Its id
-    comes from scripts/next_diagram_seq.py, run immediately before publishing. Link it from
-    docs/architecture/components/build-orchestration.md.
+    A sequence diagram in the write-c4-diagram conventions, inline on the child page
+    docs/architecture/components/build-orchestration-catch-up-step.md, linked from
+    docs/architecture/components/build-orchestration.md. Amended 2026-12-21: moved off the component
+    page to keep it under the doc-length limit (see BO-4500d-1-vi). Inline diagrams carry no number
+    from scripts/next_diagram_seq.py.
   - >-
     Label the conflict message with the answer's real key names (conflicted_files, base_branch,
     head_branch) and the two calls with the real command (sync_with_main.py --workspace). Draw the
@@ -72,6 +76,8 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- reason: doc-length-2026-12-21-diagrams-moved-to-child-page
+  by: user
 superseded_by: null
 covered_by: []
 implemented_by: []

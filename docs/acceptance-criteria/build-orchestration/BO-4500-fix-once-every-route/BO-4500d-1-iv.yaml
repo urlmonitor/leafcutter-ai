@@ -23,15 +23,13 @@ criteria: |
   And it lists the six statuses, and for each one what the step did to the branch and the
     working tree, and whether a merge is left in progress,
   And it lists every answer key with its type and its value when it does not apply,
-  And it lists every reason code with its family and what a caller does on it (stop, retry or
-    hand off),
+  And it lists every reason code with its family and what a caller does on it (stop or hand
+    off),
   And it states that the step never pushes, never rebases, never squashes, never resolves a
     conflict and never stashes,
   And it states the way out when a check fails on the shared line's own content: fixing that
     content inside the merge ends in deletions_found and a skip request is ignored, so the person
-    aborts the merge, the fix lands on the shared line first, and the catch-up is run again,
-  And every status, key and reason code on the page matches the step's configuration file
-    exactly, with none missing and none extra.
+    aborts the merge, the fix lands on the shared line first, and the catch-up is run again.
 depends_on: [BO-4500d-1]
 doc_links:
   - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-vi.yaml
@@ -57,9 +55,9 @@ it_requirements:
     row with its type and its value when it does not apply. The page holds no other copy of
     configuration values, and each option and default is taken from the built step's --help.
   - >-
-    Quote example answers from running the built step against fixtures, never typed by hand. The
-    agreement test (page versus config/sync_step.json) is written by test-writer; documentation-expert
-    writes only the page.
+    documentation-expert writes only the page. The agreement test (page versus
+    config/sync_step.json) and the example answers quoted from running the built step against
+    fixtures belong to BO-4500d-1, which creates that file and the step (moved there 2026-12-21).
   - >-
     State on the page, beside the merged status, that merged does not mean every merged file was
     checked: during a merge pre-commit hands an ordinary check only the conflicted files
@@ -75,44 +73,14 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "The one-answer contract and the configuration file it is read from (config/sync_step.json)."
-test_intent:
-  - clause: "it lists every input the step accepts (--workspace and each other option) with its meaning and default"
-    needs_test: false
-    reason: Prose content is checked at documentation review against the built step's --help and has no executable behaviour.
-  - clause: "it lists the six statuses, and for each one what the step did to the branch and the working tree, and whether a merge is left in progress"
-    needs_test: false
-    reason: The description of each status is prose checked at review, and the agreement test already covers the status names.
-  - clause: "it lists every answer key with its type and its value when it does not apply"
-    needs_test: false
-    reason: The key names are covered by the agreement test, and their prose descriptions are checked at review.
-  - clause: "it lists every reason code with its family and what a caller does on it (stop, retry or hand off)"
-    needs_test: false
-    reason: Code and family membership are covered by the agreement test, and the action wording is checked at review.
-  - clause: "it states that the step never pushes, never rebases, never squashes, never resolves a conflict and never stashes"
-    needs_test: false
-    reason: A statement of the step's limits is prose, and the limits themselves are proved by the step's own records.
-  - clause: "it states the way out when a check fails on the shared line's own content: fixing that content inside the merge ends in deletions_found and a skip request is ignored, so the person aborts the merge, the fix lands on the shared line first, and the catch-up is run again"
-    needs_test: false
-    reason: The way out is prose checked at documentation review, and the behaviour behind it (deletions_found, the ignored skip request) is proved by BO-4500d-2-iii and BO-4500d-3.
-  - clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
-    needs_test: true
-    reason: Without a test reading both files, the page drifts from the configuration the first time a code is added.
-test_spec:
-  - name: test_reference_page_vocabulary_matches_sync_step_config_exactly
-    target_dir: unit_tests/reference/
-    framework: pytest
-    angle: criterion
-    description: "Reads the real page and the real config/sync_step.json at test time; asserts the set of statuses, answer keys and reason codes (each under its family) on the page equals the configured set with none missing and none extra, and that a modified config copy with one extra code or one removed key makes the checker fail naming it."
-    proves_clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
-    code_file: docs/reference/sync-with-main-step.md
-    to_be_created: true
-    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-21"
-test_design_opened_files:
-  - docs/reference/sync-with-main-step.md
-  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_required: false
+test_rationale: >-
+  This record delivers only the reference page. Its content, the inputs, the six statuses, the
+  answer keys, the reason codes with their caller action, the step's limits and the way out when a
+  check fails on the shared line's own content, is lookup prose judged at documentation review. The
+  one mechanical check, that the page's statuses, keys and reason codes match config/sync_step.json
+  exactly, moved to BO-4500d-1 on 2026-12-21, because that record creates the configuration file
+  and the check cannot run before it exists.
 file_findings:
   - file: docs/reference/shared-commit-step.md
     verdict: describes, does not implement
@@ -133,13 +101,21 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-21'
+  - reason: user-decision-2026-12-21-page-config-agreement-moved-to-BO-4500d-1
+    by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   Satisfies BO-4500d's documentation trigger reference-doc ("the one-answer contract every
-  consumer reads"). The last clause is checkable mechanically (page vocabulary vs the config file);
-  the IT PO decides whether that check is a test or a reviewer's reading.
+  consumer reads").
+
+  AGREEMENT CLAUSE MOVED (user decision, 2026-12-21). The clause "every status, key and reason code
+  on the page matches the step's configuration file exactly, with none missing and none extra" and
+  its test now live on BO-4500d-1. The page was written before config/sync_step.json existed, so
+  the test could not pass here, and the fast lane, which creates that file, refuses a build set with
+  an unfinished documentation-expert record. The "retry" in the reason-code clause was also dropped:
+  no family's action is retry (review S9).
 
   WAY OUT WHEN A CHECK FAILS ON THE SHARED LINE'S OWN CONTENT (independent review S6, 2026-12-21).
   Changing a line of the shared line's content inside the merge is a removal made inside a merge,

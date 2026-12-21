@@ -38,12 +38,16 @@ estimated_complexity: S
 declared_files:
   - path: docs/architecture/components/build-orchestration.md
     state: existing
+  - path: docs/architecture/components/build-orchestration-catch-up-step.md
+    state: to_be_created
 it_requirements:
   - >-
-    A component diagram under docs/architecture/diagrams/ in the write-c4-diagram conventions. Its
-    id and file name come from running scripts/next_diagram_seq.py immediately before publishing,
-    never from a number computed earlier (repo CLAUDE.md "Ticket-Mandated Sequential Resource Paths
-    Go Stale"). Link it from docs/architecture/components/build-orchestration.md.
+    A component diagram in the write-c4-diagram conventions, inline on the child page
+    docs/architecture/components/build-orchestration-catch-up-step.md together with the sequence
+    (BO-4500d-4-v) and state (BO-4500d-4-vi) diagrams, and linked from
+    docs/architecture/components/build-orchestration.md. Amended 2026-12-21: the three diagrams were
+    first drawn inline on the component page, which took it over the doc-length limit, so they moved
+    to one child page. Inline diagrams carry no number from scripts/next_diagram_seq.py.
   - >-
     Name the components by their built paths: templates/scripts/sync_with_main.py,
     config/sync_step.json and templates/scripts/sync_with_main_answer.py. Mark the graph-node callers
@@ -75,6 +79,8 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- reason: doc-length-2026-12-21-diagrams-moved-to-child-page
+  by: user
 superseded_by: null
 covered_by: []
 implemented_by: []

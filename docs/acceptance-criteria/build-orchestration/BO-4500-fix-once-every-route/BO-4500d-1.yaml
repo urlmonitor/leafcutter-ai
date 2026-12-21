@@ -36,6 +36,8 @@ criteria: |
     in one configuration file beside the step,
   When a reason code is added to that file,
   Then the step accepts and emits that code with no change to the step's code,
+  And every status, key and reason code on the reference page (docs/reference/sync-with-main-step.md)
+    matches that file exactly, with none missing and none extra,
   And when that file is missing or does not match its schema, every call answers refused with
     a reason naming the file, and no fetch or merge happens.
 
@@ -110,6 +112,8 @@ declared_files:
   - path: scripts/build.py
     state: existing
   - path: scripts/build_closure_guard.py
+    state: existing
+  - path: docs/reference/sync-with-main-step.md
     state: existing
 it_requirements:
   - >-
@@ -191,6 +195,15 @@ it_requirements:
     git working tree. The answer's workspace key is that working tree's absolute root. No other
     input is required, and an unknown option is refused with policy_unknown_option before any git
     command runs. That covers --rebase, a --no-verify, and an allow-unrelated-histories request.
+  - >-
+    REFERENCE PAGE AGREEMENT (moved from BO-4500d-1-iv, user decision 2026-12-21). The page
+    docs/reference/sync-with-main-step.md was written before this file existed. The test reads the
+    real page and the real config/sync_step.json and compares only the page's Statuses headings, its
+    Answer Keys table and its Reason Codes tables (one table per family), so prose mentions of a
+    bare family prefix or of main, always_run or SKIP are not counted. Where the built config and
+    the page disagree, change the page's tables to the config, never the config to the page. Once
+    the step is built, add to the page one real answer per status, quoted from a fixture run of the
+    built step, never typed by hand.
 delivers_to:
   - agent: python-coder
     contract: >-
@@ -251,6 +264,9 @@ test_intent:
   - clause: "the step accepts and emits that code with no change to the step's code"
     needs_test: true
     reason: A copy of the vocabulary hard-coded in the step would pass every other test and fail only this one.
+  - clause: "every status, key and reason code on the reference page (docs/reference/sync-with-main-step.md) matches that file exactly, with none missing and none extra"
+    needs_test: true
+    reason: Without a test reading both files, the page drifts from the configuration the first time a code is added.
   - clause: "when that file is missing or does not match its schema, every call answers refused with a reason naming the file, and no fetch or merge happens"
     needs_test: true
     reason: A fallback to a built-in list would hide a broken install, and the deploy gap shows only in a consumer layout.
@@ -335,6 +351,18 @@ test_spec:
     must_catch:
       - hard-code the vocabulary in the step
       - drop the configuration file condition
+  - name: test_reference_page_vocabulary_matches_sync_step_config_exactly
+    target_dir: unit_tests/reference/
+    framework: pytest
+    angle: criterion
+    description: "Reads the real docs/reference/sync-with-main-step.md and the real config/sync_step.json at test time; asserts the set of statuses, answer keys and reason codes (each under its family) on the page equals the configured set with none missing and none extra, and that a modified config copy with one extra code or one removed key makes the checker fail naming it."
+    proves_clause: "every status, key and reason code on the reference page (docs/reference/sync-with-main-step.md) matches that file exactly, with none missing and none extra"
+    code_file: docs/reference/sync-with-main-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+    must_catch:
+      - remove one reason code row from the page
+      - add a reason code to the page that the config does not hold
   - name: test_missing_or_invalid_config_refuses_before_any_fetch
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -412,6 +440,8 @@ test_design_authorship:
 test_design_opened_files:
   - templates/scripts/sync_with_main.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - docs/reference/sync-with-main-step.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
 file_findings:
   - file: scripts/build.py
     verdict: consistent
@@ -441,6 +471,8 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- reason: user-decision-2026-12-21-page-config-agreement-moved-from-BO-4500d-1-iv
+  by: user
 superseded_by: null
 covered_by: [BO-4500d-1-i, BO-4500d-1-ii, BO-4500d-1-iii, BO-4500d-1-iv, BO-4500d-1-v, BO-4500d-1-vi]
 implemented_by: []
