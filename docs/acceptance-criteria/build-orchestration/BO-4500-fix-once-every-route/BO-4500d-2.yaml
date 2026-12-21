@@ -139,6 +139,140 @@ test_intent:
   - clause: "no ref in origin has changed"
     needs_test: true
     reason: The never-push rule has to hold on every outcome, not only on merged.
+test_spec:
+  - name: test_catch_up_makes_one_two_parent_merge_commit_f2_then_m2
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Scratch repo with a local bare origin, M1 and M2 pushed from a second clone, F1 and F2 on feature/x, a recording pre-commit hook installed; runs sync_with_main.py as a subprocess and asserts exactly one new commit whose parents are F2 then M2."
+    proves_clause: "feature/x gains exactly one new commit, whose first parent is F2 and whose second parent is M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - swap the parent order
+      - squash the catch-up into one commit
+      - rebase onto the shared line
+  - name: test_own_commits_keep_their_ids_and_stay_ancestors
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same fixture; asserts F1 and F2 ids are unchanged and both are ancestors of the new commit."
+    proves_clause: "F1 and F2 keep their commit ids and remain ancestors of the new commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rebase onto the shared line
+      - revert the fix
+  - name: test_merge_tree_holds_every_change_of_both_sides
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Each of M1, M2, F1, F2 touches a distinct file; asserts all four changes are present in the new commit's tree."
+    proves_clause: "the new commit's tree contains every change made by M1, M2, F1 and F2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - build the merge from named paths only
+      - drop the shared line side of the merge
+  - name: test_fixture_check_ran_once_for_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "The fixture pre-commit hook appends a line to a log; asserts exactly one line after the call."
+    proves_clause: "the fixture check recorded one run for the new commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - drop the installed checks condition
+      - the gate always allows
+  - name: test_merge_message_names_shared_line_and_m2_id
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts the new commit's message contains origin/main and the full 40-hex id of M2, and that a second run against a different M2 produces a different message."
+    proves_clause: "the new commit's message names the shared line origin/main and the id of M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_answer_ids_are_merge_sha_m2_and_f2
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts status merged, merge_sha equal to the new HEAD, judged_against equal to M2, head_before equal to F2, and merge_commits equal to the one id."
+    proves_clause: "the answer is merged, with merge_sha equal to the new commit's id, judged_against equal to M2 and head_before equal to F2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_origin_refs_identical_after_a_merged_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: real_artifact
+    description: "Records git for-each-ref in the bare origin before and after the real call and asserts equality; the workspace ref for the shared line is allowed to move."
+    proves_clause: "every ref in origin is identical before and after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - push the merge commit to origin
+  - name: test_branch_with_no_own_commits_gets_a_merge_commit_not_a_fast_forward
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "feature/y sits at M0 with no commits of its own; asserts a new commit with parents M0 then M2 and that HEAD is not simply M2."
+    proves_clause: "feature/y gains one new commit with parents M0 and M2, instead of being moved to M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fast-forward the branch
+      - drop the no-fast-forward condition
+  - name: test_fast_forward_case_still_runs_the_check_and_answers_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same feature/y run; asserts the recording hook log has one line and status is merged."
+    proves_clause: "the fixture check recorded one run for it, and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - fast-forward the branch
+  - name: test_every_outcome_keeps_every_prior_commit_with_the_same_id
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs merged, conflict, deletions_found, hook_failed and refused outcomes; after each asserts every pre-call branch commit id is still reachable from the branch and unchanged."
+    proves_clause: "every commit that was on the branch before the call is still on the branch with the same id"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rebase on any outcome path
+      - reset the branch on a refusal
+  - name: test_no_origin_ref_changes_on_any_outcome
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same five outcomes; compares origin's for-each-ref output before and after each call."
+    proves_clause: "no ref in origin has changed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - push the merge commit to origin
+      - push on the success path only
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

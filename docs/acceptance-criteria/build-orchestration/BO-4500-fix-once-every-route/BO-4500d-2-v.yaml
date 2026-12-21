@@ -53,6 +53,43 @@ test_intent:
   - clause: "judged_against names the fetched tip of origin's main"
     needs_test: true
     reason: This refusal comes after the fetch, and a null here would hide which tip was judged.
+test_spec:
+  - name: test_unrelated_history_is_refused_naming_both_lines
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Workspace on an orphan branch holding only readme.md and an origin main with unrelated history; runs the step as a subprocess; asserts refused with policy_unrelated_history and a reason stating orphan/x and origin/main share no commit."
+    proves_clause: "the answer is refused with a reason stating that orphan/x and origin/main share no commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - pass allow-unrelated-histories to the merge
+      - the gate always allows
+  - name: test_unrelated_refusal_leaves_everything_as_before
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Compares HEAD, the index and the working tree before and after, and asserts no MERGE_HEAD."
+    proves_clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_unrelated_refusal_carries_the_fetched_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts judged_against equals origin main's tip as fetched in this call, not null."
+    proves_clause: "judged_against names the fetched tip of origin's main"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

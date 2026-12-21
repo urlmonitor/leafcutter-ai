@@ -123,6 +123,116 @@ test_intent:
   - clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
     needs_test: true
     reason: Splitting one file's removals between the branch and the shared line is the hardest attribution case, and a per-file yes or no gets it wrong.
+test_spec:
+  - name: test_own_ordinary_deletion_does_not_stop_the_catch_up
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Merge base M0 with a 10-line src/a.py and a 1-line card; origin M1 appends 2 lines and grows the card to 43; F1 deletes line 5 of src/a.py and adds src/b.py; runs the step as a subprocess and asserts merged."
+    proves_clause: "the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+      - drop the own ordinary commit condition
+  - name: test_audit_compares_against_the_tip_fetched_in_this_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same fixture with the local origin/main ref left stale; asserts audit.compared_against and judged_against both equal M1."
+    proves_clause: "audit.compared_against and judged_against both equal M1 as fetched in this call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - compare against the pre-fetch ref
+      - compare against the merge base
+  - name: test_own_removal_is_not_reported_as_shared_content_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts deleted_shared_content is an empty list in the same run."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_own_deletion_is_listed_with_its_line_count
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts own_deletions equals one entry for src/a.py with deleted_lines 1 and whole_file false."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_clean_merge_carrying_an_earlier_loss_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "An earlier merge commit of M1 left the card at 1 line while M1 had 43; origin then moves to M2 changing only src/d.py; the step merges M2 without conflict; asserts deletions_found."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - compare three-dot against the merge base
+      - skip the audit after a clean merge
+      - the gate always allows
+  - name: test_lost_card_lines_are_counted_against_the_fresh_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts deleted_shared_content has docs/cards/c.md with deleted_lines 42."
+    proves_clause: "deleted_shared_content lists docs/cards/c.md with 42 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - compare three-dot against the merge base
+  - name: test_deletions_found_is_answered_before_any_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD is unchanged and no new commit exists after the call."
+    proves_clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - audit after the merge commit is recorded
+  - name: test_deletions_found_leaves_the_merge_in_progress
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts MERGE_HEAD equals M2 and merge_in_progress is true, and that a second call after the lines are restored finishes it."
+    proves_clause: "the merge of M2 is left in progress with merge_in_progress true, so a person can restore the lines and call again"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge on deletions found
+  - name: test_one_file_split_between_own_and_shared_loss_is_attributed_per_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "src/a.py lacks 3 shared-line lines not removed by an ordinary commit and 1 line F1 removed; asserts deletions_found, deleted_shared_content src/a.py with 3 and own_deletions src/a.py with 1."
+    proves_clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute removals per file as a yes or no
+      - drop the own ordinary commit condition
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

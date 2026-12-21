@@ -114,6 +114,124 @@ test_intent:
   - clause: "a zero count is reported as clean only when the two tree ids are equal"
     needs_test: true
     reason: Tying zero to equal tree ids is the one check that tells "found nothing" from "looked at nothing".
+test_spec:
+  - name: test_workspace_parent_directory_is_refused_as_not_a_working_tree
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Runs sync_with_main.py --workspace <parent dir holding feature-x/> as a subprocess; asserts refused with policy_outside_workspace and a reason naming the absolute parent path as not a working tree."
+    proves_clause: "the answer is refused with a reason naming /tmp/ws-parent as not a working tree"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - resolve the workspace from the current directory
+  - name: test_outside_workspace_answer_has_null_judged_against_and_audit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts judged_against and audit are null and status is neither up_to_date nor merged."
+    proves_clause: "judged_against and audit are null, and status is neither up_to_date nor merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_workspace_option_in_parent_cwd_gives_the_same_refusal
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step with no --workspace and cwd set to the parent directory that itself sits inside no repository; asserts the same refusal naming that directory, not a resolution to some enclosing repository."
+    proves_clause: "the answer is the same refusal naming /tmp/ws-parent"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - resolve the workspace from the current directory when it is the parent of the workspace
+  - name: test_empty_bare_origin_is_refused_for_missing_shared_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Workspace whose origin is an empty bare repository; asserts refused with step_shared_line_missing and a reason naming the missing shared line."
+    proves_clause: "the answer is refused with a reason naming the missing shared line"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - treat a missing shared-line ref as nothing to merge
+  - name: test_missing_shared_line_is_never_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same empty-origin run; asserts status is not up_to_date and not merged."
+    proves_clause: "status is not up_to_date"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_unreadable_comparison_is_refused_with_no_merge_commit_left
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper first on PATH fails only the tree comparison call on a branch behind main; asserts refused with step_audit_unreadable and a reason saying the comparison could not be read."
+    proves_clause: "the answer is refused with a reason stating the comparison could not be read"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - read a comparison failure as no differences
+      - the gate always allows
+  - name: test_unreadable_comparison_leaves_no_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same failing-comparison run; asserts the branch tip is unchanged and has no new merge commit, proving the audit result is known before the commit."
+    proves_clause: "no merge commit exists on the branch after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_clean_merge_reports_three_differing_files_against_judged_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Builds a clean merge whose result tree differs from the fetched main tree in exactly three files (the branch's own additions); asserts audit.files_differing is 3 and audit.compared_against equals judged_against, so a stub returning a fixed count fails."
+    proves_clause: "audit.files_differing is 3 and audit.compared_against equals judged_against"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_zero_count_with_different_trees_is_refused_as_inspected_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper makes the comparison report no differing files while the result and shared tree ids differ; asserts refused with step_audit_inspected_nothing and a reason saying the comparison inspected nothing."
+    proves_clause: "the answer is refused with a reason stating the comparison inspected nothing"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - report a zero count as clean without comparing tree ids
+      - drop the tree id equality condition
+  - name: test_zero_count_is_clean_only_when_tree_ids_are_equal
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "On a genuinely identical result (equal tree ids, zero files) asserts up_to_date or merged with audit.result_tree equal to audit.shared_tree; on the wrapper case asserts the equality check fires, on the up_to_date path and on a continuation too."
+    proves_clause: "a zero count is reported as clean only when the two tree ids are equal"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - drop the tree id equality condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

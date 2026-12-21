@@ -64,6 +64,58 @@ test_intent:
   - clause: "the answer is deletions_found, and deleted_shared_content lists src/export.py with 5 deleted lines"
     needs_test: true
     reason: '"Any deletion reachable from the branch tip counts as own", the second named wrong version, passes only here.'
+test_spec:
+  - name: test_deliberate_removal_in_an_ordinary_commit_does_not_halt
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 adds legacy_export() (5 lines); feature/x merges M1 cleanly then ordinary commit F3 removes it; origin moves to M2 changing src/d.py; runs the step as a subprocess; asserts merged."
+    proves_clause: "the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+  - name: test_deliberate_removal_stays_visible_in_own_deletions
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts own_deletions lists src/export.py with 5 deleted lines."
+    proves_clause: "own_deletions lists src/export.py with 5 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_ordinary_commit_removal_is_not_shared_content_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts deleted_shared_content is an empty list in the same run."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+      - drop the own ordinary commit condition
+  - name: test_same_removal_inside_a_merge_resolution_halts
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Identical final tree, but legacy_export() was removed while resolving the merge of M1 (a merge commit, not an ordinary commit); asserts deletions_found with src/export.py and 5 deleted lines in deleted_shared_content."
+    proves_clause: "the answer is deletions_found, and deleted_shared_content lists src/export.py with 5 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - count any deletion reachable from the branch tip as own
+      - drop the own ordinary commit condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -60,6 +60,48 @@ test_intent:
   - clause: "the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted lines"
     needs_test: true
     reason: A branch's own file deletion must be listed with its full size and must not halt.
+test_spec:
+  - name: test_whole_file_missing_from_an_earlier_merge_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 adds docs/adr/ADR-041.md (120 lines); feature/x carries an earlier merge of M1 whose tree lacks it; origin moves to M2; runs the step as a subprocess; asserts deletions_found."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - compare only files present in both trees
+  - name: test_missing_file_is_listed_whole_with_its_line_count
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the entry for docs/adr/ADR-041.md has whole_file true and deleted_lines 120."
+    proves_clause: "deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - compare only files present in both trees
+      - report the count as zero for a missing file
+  - name: test_branch_own_file_deletion_is_listed_whole_and_merges
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Ordinary commit F1 deleted tools/old.sh (30 lines) that origin did not change; asserts merged and own_deletions has tools/old.sh with whole_file true and deleted_lines 30."
+    proves_clause: "the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

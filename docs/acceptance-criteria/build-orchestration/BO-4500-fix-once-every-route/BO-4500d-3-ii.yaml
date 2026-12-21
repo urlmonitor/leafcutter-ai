@@ -70,6 +70,65 @@ test_intent:
   - clause: "status is not up_to_date"
     needs_test: true
     reason: With no remote there is nothing to judge against, so any success status would be a clean report from nothing.
+test_spec:
+  - name: test_failed_fetch_is_refused_quoting_the_error
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Local origin/main is already contained in feature/x and origin's URL is set to a nonexistent path; runs the step as a subprocess; asserts refused with step_fetch_failed and a reason stating the fetch failed and quoting git's error."
+    proves_clause: "the answer is refused with a reason stating the fetch from origin failed and quoting the error"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - ignore the fetch failure
+      - fall back to the existing remote-tracking ref
+  - name: test_failed_fetch_is_never_up_to_date_and_judged_against_is_null
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same run; asserts status is not up_to_date and judged_against is null."
+    proves_clause: "status is not up_to_date and judged_against is null"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - fall back to the existing remote-tracking ref
+  - name: test_failed_fetch_leaves_ref_head_and_tree_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Compares the local origin/main ref, HEAD and a tree hash before and after, and asserts no MERGE_HEAD."
+    proves_clause: "the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_origin_remote_is_refused_naming_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Removes the origin remote; asserts refused with policy_no_origin_remote and a reason stating there is no remote named origin, without a crash."
+    proves_clause: "the answer is refused with a reason stating there is no remote named origin"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_origin_remote_is_never_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts status is neither up_to_date nor merged."
+    proves_clause: "status is not up_to_date"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

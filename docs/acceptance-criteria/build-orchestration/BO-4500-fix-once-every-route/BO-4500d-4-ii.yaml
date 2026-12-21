@@ -80,6 +80,71 @@ test_intent:
   - clause: "the answer is refused with a reason stating a cherry-pick is in progress, and the cherry-pick state is unchanged"
     needs_test: true
     reason: A cherry-pick has its own state marker, which a merge-only or rebase-only check misses.
+test_spec:
+  - name: test_hand_made_merge_in_progress_is_refused_naming_its_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "A person merges topic/y into feature/x by hand and it stops on a conflict in src/a.py; runs the step as a subprocess; asserts refused with policy_foreign_operation_in_progress and a reason stating a merge the step did not start is in progress and naming topic/y's full commit id."
+    proves_clause: "the answer is refused with a reason stating that a merge the step did not start is in progress and naming the commit being merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - treat any merge in progress as the step's continuation
+      - drop the continuation record condition
+      - the gate always allows
+  - name: test_foreign_merge_state_is_left_exactly_as_it_was
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Compares MERGE_HEAD, src/a.py bytes, the index and HEAD before and after the refusal."
+    proves_clause: "the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the foreign merge
+  - name: test_stale_record_from_an_aborted_merge_is_not_a_continuation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "The step answers conflict on M1, the test aborts that merge and starts a merge of topic/y by hand; asserts the same refusal naming topic/y's commit and that the stale record is not deleted."
+    proves_clause: "the answer is the same refusal, naming topic/y's commit, not a continuation"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match the record without comparing the merged commit
+      - treat any merge in progress as the step's continuation
+  - name: test_rebase_in_progress_is_refused_and_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A real rebase stopped on a conflict; asserts refused naming a rebase and that the rebase-merge or rebase-apply directory is unchanged."
+    proves_clause: "the answer is refused with a reason stating a rebase is in progress, and the rebase state is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check for a merge only
+  - name: test_cherry_pick_in_progress_is_refused_and_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A real cherry-pick stopped on a conflict; asserts refused naming a cherry-pick and that CHERRY_PICK_HEAD is unchanged."
+    proves_clause: "the answer is refused with a reason stating a cherry-pick is in progress, and the cherry-pick state is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check for a merge and a rebase only
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

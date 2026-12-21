@@ -62,6 +62,46 @@ test_intent:
   - clause: "the answer is up_to_date, because no merge commit is needed"
     needs_test: true
     reason: Putting the check in the early refusal group would wrongly refuse a workspace that needs no commit.
+test_spec:
+  - name: test_no_installed_checks_is_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Workspace behind origin main with no pre-commit hook in the effective hook location (also once with core.hooksPath pointing at an empty directory); runs the step as a subprocess; asserts refused with policy_checks_not_installed and a reason saying the checks are not installed."
+    proves_clause: "the answer is refused with a reason stating that the workspace's commit checks are not installed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the installed checks condition
+      - ignore core.hooksPath
+      - the gate always allows
+  - name: test_unchecked_refusal_leaves_head_and_no_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Asserts HEAD unchanged and no MERGE_HEAD after the refusal."
+    proves_clause: "HEAD is unchanged and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_up_to_date_workspace_without_checks_is_not_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "No hook installed, branch already contains origin main with nothing lost; asserts up_to_date."
+    proves_clause: "the answer is up_to_date, because no merge commit is needed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check installed hooks in the early refusal group
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

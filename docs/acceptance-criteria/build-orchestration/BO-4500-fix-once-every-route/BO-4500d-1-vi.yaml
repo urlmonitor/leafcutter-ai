@@ -60,6 +60,15 @@ test_rationale: >-
   answer reader, its callers and the conflict resolver. A diagram has no executable behaviour. It is
   reviewed against the built files named in it_requirements, and a test that searched the diagram
   for component names would only prove that the words are present.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose Entry Points list and children front-matter list the diagrams that the new diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

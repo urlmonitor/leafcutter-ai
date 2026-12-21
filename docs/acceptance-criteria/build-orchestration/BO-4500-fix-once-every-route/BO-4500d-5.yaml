@@ -166,6 +166,79 @@ test_intent:
   - clause: "a test that only reads finalize-feature.js is not counted as a regression test of the step"
     needs_test: false
     reason: This is a counting rule for the review of the regression set, not behaviour of the step.
+test_spec:
+  - name: test_each_incident_regression_runs_the_step_as_a_command_in_a_real_repository
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Builds the R1 (2026-07-23 clean merge carrying an earlier loss), R2 (2026-09-07 restore mid-merge), R3 (stale ref and committed bad merge) and R6 (could not look) histories in real repositories with a local bare origin, runs sync_with_main.py as a subprocess with an argument list in each, and asserts on the parsed answer and on the repository afterwards; the module never opens a workflow, agent or step file and never spawns build.py."
+    proves_clause: "each such test runs the catch-up step itself as a command and asserts on its answer and on the resulting repository"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_each_regression_goes_red_when_its_protection_is_removed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "For R1 to R7 the harness runs the same regression against variant copies of the step with one protection removed (audit removed or run three-dot or skipped after a clean merge; continuation audit skipped; a restore or reset issued mid-merge; comparison reads a ref this call did not update; up_to_date answered on ancestry alone; fetch origin main then compare against origin/main; any of the four could-not-look cases reported clean; reader defaulting an unrecognised reply to continue) and asserts each regression fails for its variant."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - remove the audit
+      - run the audit three-dot
+      - skip the audit after a clean merge
+      - skip the audit on a continuation
+      - issue git restore mid-merge
+      - read a ref the call did not just update
+      - answer up_to_date on ancestry alone
+      - fetch origin main then compare against origin/main
+      - report a could-not-look case as clean
+      - default an unrecognised reply to continue
+  - name: test_four_ki_20260909_histories_each_answer_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Four synthetic repositories shaped like the four occurrences (a script, its test and its record of 233 lines; two whole AC trees and an ADR; two whole AC trees plus 264 appended register lines that feature/x also edited elsewhere; a minutes-old merge changing run_hook.py and tests) are each caught up by the step; asserts merged for each."
+    proves_clause: "each answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_every_gained_file_and_line_of_main_survives_on_the_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: real_artifact
+    description: "After each of the four runs reads the branch tree back from the repository: every file and line origin main gained since the cut is present, and git diff --numstat of the branch against the fetched main shows zero deleted lines for main's content."
+    proves_clause: "afterwards every file and every line origin's main gained since feature/x was cut is present on feature/x, and a comparison of feature/x with the fetched main shows no line of main's removed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_finalize_behaviours_that_still_hold_are_reproved_against_the_step_and_reader
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Clean merge answers merged (FIN-100b-1) by running the step; a refused answer and an unrecognised reply are piped into the answer reader CLI and never map to continue (FIN-100h); no test reads finalize-feature.js."
+    proves_clause: "each behaviour that still holds is re-proved against the step and its answer reader: a clean merge answers merged, and a refused or unrecognised answer never maps to continue"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - default an unrecognised reply to continue
+      - map a refused answer to continue
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -57,6 +57,15 @@ test_rationale: >-
   conflict resolver and is finished by a second call. The ordering it draws is proved by BO-4500d-4's
   real-repository tests. The diagram itself has no executable behaviour and is reviewed against the
   built step and its answer keys.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose children front-matter list links the diagrams that this sequence diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

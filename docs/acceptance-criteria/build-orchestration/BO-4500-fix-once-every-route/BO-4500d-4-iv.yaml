@@ -85,6 +85,75 @@ test_intent:
   - clause: "README.md's content is unchanged, and the merge is still in progress"
     needs_test: true
     reason: The refusal must leave both the person's change and the merge exactly as they were.
+test_spec:
+  - name: test_resolution_that_reverted_the_card_is_caught_on_the_continuation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 grows card.md from 1 to 43 lines and conflicts on src/a.py; after the conflict answer the test puts card.md back to 1 line and stages it, resolves and stages src/a.py; runs the step again as a subprocess; asserts deletions_found with docs/agents/cards/card.md listed with 42 deleted lines."
+    proves_clause: "the answer is deletions_found, with deleted_shared_content listing docs/agents/cards/card.md with 42 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - skip the audit on a continuation
+      - the gate always allows
+  - name: test_lossy_continuation_records_nothing_and_keeps_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD unchanged, no new commit and MERGE_HEAD still present after the deletions_found answer."
+    proves_clause: "no merge commit exists after the call, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge on deletions found
+      - commit the loss
+  - name: test_step_never_issues_restore_reset_stash_or_abort
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A recording git wrapper first on PATH logs every git argument vector across all conflict, continuation, deletions and refusal runs of this record and BO-4500d-4; asserts no logged command is restore, reset, stash, clean, checkout of paths or merge --abort, while the real commands still run."
+    proves_clause: "none of them restores a path, resets the index or HEAD, stashes, or aborts the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - issue git restore mid-merge
+      - issue git reset mid-merge
+      - issue git stash
+  - name: test_unrelated_unstaged_change_is_refused_naming_readme
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "After the conflict answer src/a.py is resolved and staged and README.md is changed unstaged; asserts refused with policy_dirty_tree naming README.md."
+    proves_clause: "the answer is refused with a reason naming README.md as changed outside the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fold the unrelated change into the merge commit
+      - drop the outside the merge condition
+  - name: test_outside_change_refusal_leaves_file_and_merge_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Asserts README.md bytes are unchanged, MERGE_HEAD still exists and merge_in_progress is true."
+    proves_clause: "README.md's content is unchanged, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - tidy the unrelated change with a restore
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

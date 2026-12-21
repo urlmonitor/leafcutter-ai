@@ -75,6 +75,56 @@ test_intent:
   - clause: "docs/guide.md is not reported as holding conflict markers, and the answer is merged"
     needs_test: true
     reason: '"A lone ======= line is a marker", the named wrong version, false-halts on every setext heading in markdown.'
+test_spec:
+  - name: test_staged_file_with_markers_is_reported_as_still_conflicted
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "After a conflict answer on [docs/x.md, src/a.py], src/a.py is staged but still has a line starting with seven less-than signs and one with seven greater-than signs while docs/x.md is cleanly resolved; runs the step as a subprocess; asserts conflict, conflicted_files exactly [src/a.py] and reason_code conflict_markers_remain."
+    proves_clause: "the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that conflict markers remain in it"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check only git's unmerged list
+      - drop the marker scan condition
+  - name: test_marker_refusal_records_nothing_and_keeps_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD is unchanged, no new commit exists and MERGE_HEAD is still present."
+    proves_clause: "no merge commit exists after the call, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit a file that still holds markers
+  - name: test_partly_resolved_merge_reports_the_unmerged_file_only
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Only docs/x.md resolved and staged, src/a.py left unmerged; asserts conflict with conflicted_files exactly [src/a.py] and reason_code conflict_unmerged_paths and no new commit."
+    proves_clause: "the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_setext_heading_underline_is_not_a_conflict_marker
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "docs/guide.md resolved with a heading underlined by a line of equals signs and no less-than or greater-than marker lines; asserts it is not reported as holding markers and the answer is merged."
+    proves_clause: "docs/guide.md is not reported as holding conflict markers, and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - treat a lone equals line as a marker
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

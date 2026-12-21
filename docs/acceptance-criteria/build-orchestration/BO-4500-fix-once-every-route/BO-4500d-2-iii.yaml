@@ -100,6 +100,96 @@ test_intent:
   - clause: "the answer is refused with a step_ reason code, not hook_failed"
     needs_test: true
     reason: Reading git's non-zero exit status as a check failure would send a lock problem to a check fixer.
+test_spec:
+  - name: test_refused_check_records_no_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Origin main adds bad.txt and a fixture pre-commit check fails on that file name; runs the step as a subprocess; asserts HEAD is unchanged and no merge commit exists."
+    proves_clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - record the commit after a refused check
+      - the gate always allows
+  - name: test_hook_failed_answer_names_check_file_and_output
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts status hook_failed with reason_code check_failed, hook_name equal to the fixture check's name, failing_files [bad.txt] and hook_output containing bad.txt is not allowed, parsed from pre-commit's real output."
+    proves_clause: "the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files, and carrying \"bad.txt is not allowed\" in hook_output"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_merge_stays_in_progress_with_main_changes_present
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts MERGE_HEAD exists, origin main's files are in the working tree, and merge_in_progress is true."
+    proves_clause: "the merge is still in progress with every change from origin's main present in the working tree, and merge_in_progress is true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge after a refused check
+  - name: test_step_does_not_edit_the_refused_file
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "bad.txt content is byte-identical to origin's version after the call."
+    proves_clause: "the step did not edit bad.txt"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_second_call_after_fix_continues_the_merge_and_answers_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Renames bad.txt to good.txt and stages it, calls the step again; asserts merged with a two-parent commit and that the continuation record is cleared."
+    proves_clause: "it continues the merge it left in progress and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_skip_environment_request_does_not_switch_the_check_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the first situation with SKIP naming the fixture check in the subprocess environment; asserts the check still ran (its log has a line) and the answer is still hook_failed."
+    proves_clause: "the fixture check still runs and the answer is still hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - pass the caller's SKIP variable through to git
+      - the gate always allows
+  - name: test_skip_request_ignored_names_the_check
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts skip_request_ignored lists the fixture check id."
+    proves_clause: "skip_request_ignored names the fixture check"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_locked_index_is_a_step_refusal_not_hook_failed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Creates .git/index.lock before the call; asserts refused with step_index_locked and status not hook_failed."
+    proves_clause: "the answer is refused with a step_ reason code, not hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - read a non-zero git exit as a check failure
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -80,6 +80,31 @@ test_intent:
   - clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
     needs_test: true
     reason: Without a test reading both files, the page drifts from the configuration the first time a code is added.
+test_spec:
+  - name: test_reference_page_vocabulary_matches_sync_step_config_exactly
+    target_dir: unit_tests/reference/
+    framework: pytest
+    angle: criterion
+    description: "Reads the real page and the real config/sync_step.json at test time; asserts the set of statuses, answer keys and reason codes (each under its family) on the page equals the configured set with none missing and none extra, and that a modified config copy with one extra code or one removed key makes the checker fail naming it."
+    proves_clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
+    code_file: docs/reference/sync-with-main-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/sync-with-main-step.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings:
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 1-20
+    found_in: null
+    reason: It is the commit step's own reference page that the new page must cross-link, and it holds none of the catch-up step's vocabulary the criteria cover.
+    decision: null
+file_findings_opened_files:
+  - docs/reference/shared-commit-step.md
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

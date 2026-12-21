@@ -74,6 +74,67 @@ test_intent:
   - clause: "the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2 in progress"
     needs_test: true
     reason: The second merge's conflict must hand the resolver the new merge, not report the old one.
+test_spec:
+  - name: test_moved_shared_line_gets_a_second_merge_after_the_first
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "After a conflict answer on M1 and a staged resolution, origin main moves to M2 (only src/d.py); runs the step as a subprocess; asserts a merge commit of M1 with parents F1 and M1 and then a merge commit of M2 whose first parent is the M1 merge commit."
+    proves_clause: "feature/x gains the merge commit of M1 (parents F1 and M1) and then a merge commit of M2 whose first parent is the M1 merge commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - stop after the first merge
+  - name: test_answer_names_m2_and_the_last_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts merged, judged_against equal to M2, merge_sha equal to the M2 merge commit and merge_commits listing both commits oldest first."
+    proves_clause: "the answer is merged, with judged_against equal to M2 and merge_sha equal to the M2 merge commit's id"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - report the first merge commit as merge_sha
+      - report the old tip as judged_against
+  - name: test_second_merge_is_audited_against_m2_not_m1
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the final audit has compared_against equal to M2 and that no false deletions_found is raised for the lines M2 added."
+    proves_clause: "the comparison that cleared the M2 merge was made against M2, not M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - audit the finished first merge against the new tip
+      - audit only against the old tip
+  - name: test_first_merge_survives_a_conflict_on_the_second
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "M2 changes line 3 of src/a.py against the resolved result; asserts the M1 merge commit is on feature/x after the call."
+    proves_clause: "the merge commit of M1 is on feature/x"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_second_merge_conflict_hands_off_the_new_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts conflict naming src/a.py, judged_against equal to M2, MERGE_HEAD equal to M2, merge_sha null and merge_commits listing the M1 merge commit."
+    proves_clause: "the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2 in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

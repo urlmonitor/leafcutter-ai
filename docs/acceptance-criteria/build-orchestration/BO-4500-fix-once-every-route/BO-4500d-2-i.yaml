@@ -102,6 +102,99 @@ test_intent:
   - clause: "no merge is in progress after the call"
     needs_test: true
     reason: The refusal must come before any merge, otherwise it leaves state the answer does not describe.
+test_spec:
+  - name: test_workspace_on_main_is_refused_naming_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Workspace on main behind origin main; runs the step as a subprocess; asserts refused with policy_protected_branch and a reason naming main."
+    proves_clause: "the answer is refused with a reason naming the branch main"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the protected branch condition
+      - the gate always allows
+  - name: test_protected_refusal_leaves_head_index_tree_and_no_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Snapshots HEAD, the index and the working tree before and after the main refusal; asserts equality and that no MERGE_HEAD exists."
+    proves_clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_default_branch_trunk_is_refused_without_a_local_setting
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin's HEAD names trunk, the workspace has no refs/remotes/origin/HEAD and no init.defaultBranch, and it is on trunk; asserts refused naming trunk."
+    proves_clause: "the answer is refused with a reason naming trunk"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code main as the only protected name
+      - read the default branch from a local setting
+  - name: test_shared_line_follows_the_remote_default_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin default is trunk, workspace on feature/x; asserts the answer's shared_line is origin/trunk and the merge brought in trunk's commit."
+    proves_clause: "the shared line it catches up with is origin/trunk, and the answer's shared_line names origin/trunk"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code origin/main as the shared line
+  - name: test_detached_head_is_refused_as_on_no_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Checks out a commit detached; asserts refused with policy_detached_head and a reason saying the workspace is on no branch."
+    proves_clause: "the answer is refused with a reason stating the workspace is on no branch"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the detached head condition
+  - name: test_branch_named_main_followup_is_not_protected
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Workspace on main-followup behind origin main; asserts merged."
+    proves_clause: "it catches up normally and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match the protected name by prefix
+  - name: test_unreadable_default_branch_is_refused_without_fallback_to_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper makes the remote default-branch query report nothing; asserts refused with step_default_branch_unreadable and a reason saying the default branch could not be read from origin."
+    proves_clause: "the answer is refused with a reason stating the default branch could not be read from origin"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fall back to main when origin reports no default
+  - name: test_unreadable_default_branch_leaves_no_merge_in_progress
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts no MERGE_HEAD and an unchanged HEAD."
+    proves_clause: "no merge is in progress after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -91,6 +91,92 @@ test_intent:
   - clause: "docs/new.md's content is unchanged and no merge is in progress"
     needs_test: true
     reason: The check must happen before the merge, or a half-started merge is left behind.
+test_spec:
+  - name: test_unstaged_change_is_refused_naming_the_path
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "src/a.py modified and unstaged on feature/x behind origin main; runs the step as a subprocess; asserts refused with policy_dirty_tree and a reason naming src/a.py."
+    proves_clause: "the answer is refused with a reason naming src/a.py"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the unstaged change condition
+      - the gate always allows
+  - name: test_dirty_refusal_does_not_stash_or_touch_anything
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Compares src/a.py content, git stash list, HEAD and MERGE_HEAD absence before and after the refusal."
+    proves_clause: "src/a.py's content is unchanged, the stash list is unchanged, HEAD is unchanged and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - stash the change to get past the check
+      - clean the working tree
+  - name: test_staged_change_is_refused_and_stays_staged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "src/b.py change staged only; asserts refused naming src/b.py and git diff --cached still lists it afterwards."
+    proves_clause: "the answer is refused with a reason naming src/b.py, and the staged change is still staged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the staged change condition
+      - reset the index
+  - name: test_unrelated_untracked_file_does_not_stop_the_catch_up
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Untracked notes.txt that origin main does not contain; asserts merged."
+    proves_clause: "the catch-up proceeds and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - refuse on every untracked file
+  - name: test_untracked_file_is_left_untracked_with_same_content
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "After the merged call notes.txt is still untracked and byte-identical."
+    proves_clause: "notes.txt is still untracked with its content unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - clean untracked files
+  - name: test_untracked_file_in_the_way_of_the_merge_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin main adds docs/new.md and the workspace holds an untracked docs/new.md with different content; asserts refused with policy_untracked_in_the_way naming docs/new.md, not a generic merge failure."
+    proves_clause: "the answer is refused with a reason naming docs/new.md"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the untracked in the way condition
+      - the gate always allows
+  - name: test_untracked_clash_refusal_precedes_any_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Asserts docs/new.md content is byte-identical and no MERGE_HEAD exists after the refusal."
+    proves_clause: "docs/new.md's content is unchanged and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

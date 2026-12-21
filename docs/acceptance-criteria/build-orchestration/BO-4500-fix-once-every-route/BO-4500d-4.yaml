@@ -141,6 +141,131 @@ test_intent:
   - clause: "the step itself has changed no conflicted file's content beyond what git's merge wrote, and has not aborted the merge"
     needs_test: true
     reason: Resolving is the resolver's job, so any edit or abort by the step would take that state away from it.
+test_spec:
+  - name: test_conflict_answer_lists_both_files_sorted
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 and F1 both change line 3 of src/a.py and line 1 of docs/x.md differently and M1 adds src/new.py; runs the step as a subprocess; asserts status conflict and conflicted_files exactly [docs/x.md, src/a.py]."
+    proves_clause: "the answer is conflict, with conflicted_files exactly [docs/x.md, src/a.py]"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_conflict_answer_uses_the_resolvers_key_names
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts base_branch equals origin/main and head_branch equals feature/x, with no branch or base keys standing in for them."
+    proves_clause: "base_branch is origin/main and head_branch is feature/x, the two names the conflict resolver's input takes, alongside conflicted_files"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_conflict_records_no_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts HEAD is still F1 and no new commit exists."
+    proves_clause: "no merge commit exists on feature/x after the call and HEAD is still F1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_merge_is_left_in_progress_with_gits_own_unmerged_list
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts git diff --name-only --diff-filter=U equals conflicted_files, MERGE_HEAD equals judged_against (M1), and src/new.py is present and staged."
+    proves_clause: "the merge of M1 is in progress: git's own list of unmerged paths equals conflicted_files, the commit being merged is M1 (judged_against), and src/new.py is present in the working tree and staged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - abort the merge before handing off
+  - name: test_merge_in_progress_flag_is_true_on_conflict_and_false_elsewhere
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts merge_in_progress is true on the conflict answer and false on a merged answer and on a refusal."
+    proves_clause: "merge_in_progress is true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_second_call_treats_its_own_merge_as_a_continuation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "The test edits both files to keep both sides, stages them as the resolver does, and calls again; asserts no policy_dirty_tree or policy_foreign_operation_in_progress refusal."
+    proves_clause: "it treats the merge in progress as its own continuation, and does not refuse it as a dirty tree or as someone else's merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - refuse staged resolutions as a dirty tree
+      - treat any merge in progress as foreign
+  - name: test_continuation_fetches_again_before_judging
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A recording git wrapper shows a second fetch during the continuation call."
+    proves_clause: "it fetches again before judging"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - reuse the first call's tip without fetching
+  - name: test_continuation_audits_exactly_like_a_first_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the merged answer carries audit figures with compared_against equal to M1 and that a resolution dropping shared content is stopped, as on a first call."
+    proves_clause: "it compares the result with the fetched main exactly as a first call does"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - skip the audit on a continuation
+  - name: test_continuation_commit_runs_checks_with_parents_f1_then_m1
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Recording hook log has one line for the continuation commit, and the new commit's parents are F1 then M1."
+    proves_clause: "it records the merge commit with the workspace's commit checks running, with first parent F1 and second parent M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - swap the parent order
+  - name: test_continuation_merge_sha_is_the_recorded_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts status merged and merge_sha equals the new HEAD, not the pre-merge HEAD F1."
+    proves_clause: "the answer is merged, with merge_sha equal to that commit's id"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - read merge_sha before the commit is recorded
+  - name: test_conflict_call_never_edits_a_conflicted_file_or_aborts
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts each conflicted file's bytes equal what a plain git merge of M1 writes in a reference clone, and MERGE_HEAD still exists."
+    proves_clause: "the step itself has changed no conflicted file's content beyond what git's merge wrote, and has not aborted the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge before handing off
+      - resolve the conflicted files itself
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

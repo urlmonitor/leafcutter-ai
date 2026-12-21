@@ -264,6 +264,169 @@ test_intent:
   - clause: "diagnostics appear on standard error only"
     needs_test: true
     reason: git's own progress output goes to the step's streams unless it is redirected, so the stream split must be observed.
+test_spec:
+  - name: test_whole_stdout_is_one_json_object_in_all_six_states
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Builds six real repositories with a local bare origin (already contained, clean merge, conflict, lost line, refusing check, on main) and runs sync_with_main.py --workspace as a subprocess in each. Parses the whole stdout as exactly one JSON object and asserts stderr is the only place git progress appears."
+    proves_clause: "its whole standard output is exactly one JSON object and nothing else"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_six_states_give_the_six_statuses
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same six repositories; asserts status is up_to_date, merged, conflict, deletions_found, hook_failed and refused in turn."
+    proves_clause: "status is respectively up_to_date, merged, conflict, deletions_found, hook_failed and refused"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_all_six_answers_carry_the_same_keys
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Compares the key sets of the six real answers for equality, and checks every non-applicable key is null or an empty list, never absent."
+    proves_clause: "all six answers carry the same set of keys, and a key that does not apply to an outcome holds null or an empty list, never absent"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_judged_against_is_the_fetched_tip_not_the_prefetch_ref
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin main is advanced after the workspace's last fetch so the local origin/main ref is old; asserts judged_against equals the new tip on every status and is null on a refusal made before the fetch (the on-main refusal)."
+    proves_clause: "judged_against holds the 40-character id of the commit of origin's main that the call fetched and judged against, on every status except a refusal made before the fetch, where it is null"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - read judged_against from the pre-fetch origin/main ref
+      - drop the fetched condition
+      - report a non-null judged_against on a refusal before the fetch
+  - name: test_reason_and_reason_code_follow_the_status_family
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "For each non-success answer asserts reason_code is in the configured list under the right family and reason is non-empty words; for up_to_date and merged asserts both are null."
+    proves_clause: "every answer whose status is not up_to_date or merged carries a reason_code from the published list and a reason in plain words, and up_to_date and merged carry null for both"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_a_code_added_to_the_config_is_accepted_and_emitted
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Copies the step beside a modified sync_step.json that adds a new refused reason code and a trigger for it, runs the step, and asserts the new code is accepted and emitted with the step source unchanged."
+    proves_clause: "the step accepts and emits that code with no change to the step's code"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code the vocabulary in the step
+      - drop the configuration file condition
+  - name: test_missing_or_invalid_config_refuses_before_any_fetch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step once with sync_step.json deleted and once with a schema-invalid copy, against a repository whose origin has a newer main; asserts refused with step_config_unreadable naming the file, origin's access log or the local origin/main ref shows no fetch, and no merge started. A second run lays the step out as a consumer layout using a fixture copy, never build.py."
+    proves_clause: "when that file is missing or does not match its schema, every call answers refused with a reason naming the file, and no fetch or merge happens"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fall back to a built-in vocabulary when the file is missing
+      - drop the schema check condition
+      - the gate always allows
+  - name: test_plain_command_and_argument_list_subprocess_give_the_same_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Runs the same command once through a shell-free subprocess argument list and once as a plain command line from a harness with a minimal environment; asserts the two answers have identical keys and values."
+    proves_clause: "its answer has the same keys and values as the answer a graph node receives when it runs the same command as a subprocess with an argument list and no shell"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_step_runs_with_only_workspace_and_a_scrubbed_environment
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Runs with --workspace alone and an environment holding no engine, agent or relay variables; asserts the answer is merged. Also runs with an engine-style variable set to garbage and asserts the answer is unchanged."
+    proves_clause: "no input of the step names or requires a workflow engine, an agent, the shell-runner relay, or an environment variable set by one of them"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_rebase_option_is_refused_naming_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step with --rebase on a branch behind origin main; asserts refused with policy_unknown_option and a reason containing --rebase, rather than a merge."
+    proves_clause: "the answer is refused with a reason naming --rebase"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - ignore unknown options
+      - drop the unknown option condition
+      - the gate always allows
+  - name: test_unknown_option_leaves_branch_tree_and_origin_refs_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Snapshots HEAD, the working tree, the index and origin's refs before the --rebase call and compares byte for byte after; asserts the local origin/main ref also did not move because no fetch happened."
+    proves_clause: "the branch, the working tree and origin's refs are exactly as they were before the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_crash_before_answer_leaves_stdout_empty_or_one_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Forces an internal failure before the answer is composed using a git wrapper first on PATH that raises on one call; asserts stdout is empty or one refused JSON object, with no traceback text and no partial JSON, and the exit status is non-zero."
+    proves_clause: "standard output is either empty or one refused answer, never partial JSON and never a traceback"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_diagnostics_go_to_stderr_only
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "In the crash run and in a normal fetch-and-merge run asserts git progress text and the failure diagnostic appear on stderr and never on stdout."
+    proves_clause: "diagnostics appear on standard error only"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+file_findings:
+  - file: scripts/build.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the core-config declaration tuples (the commit_step.json entry at lines 530 and 808) that the deploy registration extends.
+    decision: null
+  - file: scripts/build_closure_guard.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the file-to-phase map whose commit_step.json entry (line 86) the sync_step.json registration copies.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the build_ac_store config deploy list (commit_step.json at line 485) that the new configuration file joins.
+    decision: null
+file_findings_opened_files:
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_ac_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

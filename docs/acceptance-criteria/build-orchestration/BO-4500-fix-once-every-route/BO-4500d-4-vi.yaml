@@ -58,6 +58,15 @@ test_rationale: >-
   events that move between them. The transitions are proved by the real-repository tests of
   BO-4500d-2-iii, -3, -4 and -4-iii. A drawing has no executable behaviour of its own and is reviewed
   against the six statuses in config/sync_step.json.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose children front-matter list links the diagrams that this diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

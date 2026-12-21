@@ -109,6 +109,77 @@ test_intent:
   - clause: "none of them maps to continue or to a hand-off"
     needs_test: true
     reason: A hand-off on a malformed conflict answer would send an empty file list to the resolver, which is a quiet failure.
+test_spec:
+  - name: test_up_to_date_and_merged_answers_map_to_continue
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Pipes the real up_to_date and merged answers (produced by running sync_with_main.py in real repositories) into the reader CLI as a subprocess; asserts decision continue for both and one decision JSON object on stdout."
+    proves_clause: "up_to_date and merged map to continue"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_conflict_answer_hands_off_to_resolver_with_exact_keys
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real conflict answer; asserts decision hand_off_resolver and payload equal to exactly {conflicted_files, base_branch, head_branch} with values copied unchanged, no renamed keys such as branch or base."
+    proves_clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_hook_failed_answer_hands_off_the_check_failure
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real hook_failed answer; asserts decision hand_off_check and payload equal to exactly {hook_name, failing_files, hook_output} unchanged."
+    proves_clause: "hook_failed maps to hand off the check failure, carrying hook_name, failing_files and hook_output unchanged"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_deletions_found_and_refused_map_to_stop_with_the_reason
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real deletions_found and refused answers; asserts decision stop with the answer's reason and reason_code carried."
+    proves_clause: "deletions_found and refused map to stop, carrying the reason"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_each_malformed_reply_maps_to_stop_unrecognised_answer_naming_the_part
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Parametrised over the ten replies (empty output, non-JSON text, two JSON objects, status already_up_to_date, answer_version 2, refused with an unlisted code, refused with conflict_unmerged_paths, merged with null merge_sha, up_to_date with null judged_against, conflict with empty conflicted_files); asserts decision stop with reason starting unrecognised answer and naming the offending part for each."
+    proves_clause: "every one maps to stop with the reason \"unrecognised answer\" and the offending part named"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - default an unrecognised reply to continue
+      - read a malformed reply as already up to date
+      - drop the reason_code family condition
+      - drop the status invariant condition
+  - name: test_no_malformed_reply_maps_to_continue_or_a_hand_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same ten replies, also run through the CLI over stdin; asserts decision is never continue, hand_off_resolver or hand_off_check, and that a conflict answer with an empty file list never reaches the resolver. Also asserts the six real step answers map to their expected decisions so the reader and the step cannot drift."
+    proves_clause: "none of them maps to continue or to a hand-off"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - default an unrecognised reply to continue
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main_answer.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
