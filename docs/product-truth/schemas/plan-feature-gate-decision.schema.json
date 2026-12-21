@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED plan-feature gate answer (GateDecision) illustrative design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision.fields (v2). A person's answer at one gate of a plan_feature LangGraph run: approve, edit (with feedback), cancel (with a reason) or defer. No kernel interrupt payload or runtime validation exists yet; the last answer at a gate is the effective one per the dataset's invariants.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision.fields (v3). A person's accepted answer at one gate of a plan-feature graph run. The gate node pauses with LangGraph interrupt(); the answer arrives through Atlas or the terminal answer command, enters through the interaction ledger's one submission entry point and passes check_submission before the graph resumes (ADR-084 §4, ADR-085 §2-§3). channel is the verified person channel the graph records; answered_by is a display name only and is not evidence of a person. The covered-route gate answers cancel, amend or force; the other gates answer approve, edit, cancel or (final gate only) defer. No interrupt payload, ledger entry shape or runtime validation exists for it yet; the last answer at a gate is the effective one per the dataset's invariants.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,7 @@
     "stage_id",
     "gate_id",
     "action",
+    "channel",
     "answered_by",
     "feedback",
     "priority",
@@ -36,13 +37,23 @@
         "approve",
         "edit",
         "cancel",
-        "defer"
+        "defer",
+        "amend",
+        "force"
       ]
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "atlas",
+        "terminal"
+      ],
+      "description": "string — the verified person channel the answer arrived through (ADR-085 §3.2); an answer with no verified person channel is rejected and never recorded here"
     },
     "answered_by": {
       "type": "string",
       "pattern": "^human(:.+)?$",
-      "description": "string — human:<name>; never an agent"
+      "description": "string — human:<name>; a display name, never evidence of a person on its own"
     },
     "feedback": {
       "type": [

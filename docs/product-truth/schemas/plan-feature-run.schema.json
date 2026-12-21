@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED plan-feature run (PlanningRun) illustrative design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun.fields (v2). One /plan-feature run executed by the decision kernel as the plan_feature LangGraph graph on its own checkpoint thread, carrying Jev's planning-scope decision (planning_needed, concerns, evidence_sought). No kernel graph, state model or runtime validation exists for it yet; cross-field rules live in the dataset's invariants and are not expressed here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun.fields (v3). One /plan-feature run of the standalone plan-feature LangGraph graph (ADR-078 option C, ADR-084): a plain Python process started by `leafcutter run plan-feature`, checkpointed through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id, its run directory at <operational_log_root>/runs/<run-id>/. No graph, state model or runtime validation exists for it yet; cross-field rules live in the dataset's invariants and are not expressed here.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,9 +12,6 @@
     "thread_id",
     "route",
     "pt_outcome",
-    "planning_needed",
-    "concerns",
-    "evidence_sought",
     "covering_ac_ids",
     "status",
     "paused_at_gate",
@@ -47,8 +44,8 @@
     },
     "thread_id": {
       "type": "string",
-      "pattern": "^plan-feature:pf-[0-9]{8}-[0-9a-f]{4}$",
-      "description": "string — LangGraph checkpoint thread; a resume continues the same thread"
+      "pattern": "^pf-[0-9]{8}-[0-9a-f]{4}$",
+      "description": "string — the LangGraph checkpoint thread, equal to the run id (ADR-084 §5.1); a resume continues the same thread"
     },
     "route": {
       "type": "string",
@@ -57,7 +54,8 @@
         "behavioral",
         "technical",
         "covered"
-      ]
+      ],
+      "description": "string — the route the ac-triage agent returned; a covered-route answer of amend or force re-routes the run to technical or strategic"
     },
     "pt_outcome": {
       "type": [
@@ -72,24 +70,6 @@
         "none",
         null
       ]
-    },
-    "planning_needed": {
-      "type": "boolean",
-      "description": "boolean — Jev's decision whether the request needs planning"
-    },
-    "concerns": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "string[] — concerns Jev decided apply to this request"
-    },
-    "evidence_sought": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "string[] — evidence Jev decided the authoring stages must seek"
     },
     "covering_ac_ids": {
       "type": "array",
@@ -123,7 +103,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "description": "string | null — the authoring branch of the workspace the maker answered with"
     },
     "ac_ids": {
       "type": "array",

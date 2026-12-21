@@ -1266,12 +1266,12 @@
       "id": "leafcutter/plan-feature-runs",
       "type": "mock_data",
       "title": "Leafcutter /plan-feature LangGraph runs",
-      "summary": "The canonical ac-driven-dev dataset for /plan-feature run as a decision-kernel LangGraph flow: requests, runs with Jev's planning-scope decision, ordered stages tagged deterministic/jev/llm/human, human gate decisions, and the surgical commits made by the shared framework-neutral commit step.",
+      "summary": "The canonical ac-driven-dev dataset for /plan-feature run as its own LangGraph graph: requests, runs whose checkpoint thread is the run id, ordered stages tagged deterministic/llm/human starting with the workspace step, gate answers with their verified channel, and the surgical commits made by the shared commit step.",
       "component": "ac-driven-dev",
       "path": "mock-data/leafcutter/plan-feature-runs.mock.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 3,
       "entities": [
         "Request",
         "PlanningRun",
@@ -1283,10 +1283,9 @@
         "ac-driven-dev",
         "plan-feature",
         "langgraph",
-        "decision-kernel",
-        "jev",
         "gates",
-        "surgical-commit"
+        "surgical-commit",
+        "planning"
       ]
     },
     {
@@ -1345,11 +1344,39 @@
       "id": "leafcutter/plan-feature-gate-review",
       "type": "mockup",
       "title": "Plan-feature gate review",
-      "summary": "Review of /plan-feature runs as a decision-kernel LangGraph flow: a completed full-set run with Jev's planning-scope decision, tagged stages, a gate edit round and surgical commits; a run paused at gate-ba; a run cancelled at the product-truth gate; and a covered-route run.",
+      "summary": "Review of /plan-feature runs in their own LangGraph graph: a completed full-set run with tagged stages from the workspace step on, a gate edit round and surgical commits; a run paused at gate-ba; a run cancelled at the product-truth gate; and a covered-route run the person cancelled. Each gate answer shows its channel.",
       "screen": "plan-feature-gate-review",
       "source": "mock",
       "component": "ac-driven-dev",
       "path": "mockups/leafcutter/plan-feature-gate-review.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "Request",
+        "PlanningRun",
+        "PlanningStage",
+        "GateDecision",
+        "Commit"
+      ],
+      "mock_data_ref": "leafcutter/plan-feature-runs",
+      "tags": [
+        "ac-driven-dev",
+        "plan-feature",
+        "langgraph",
+        "gates",
+        "surgical-commit"
+      ]
+    },
+    {
+      "id": "leafcutter/plan-a-feature-langgraph",
+      "type": "flow",
+      "title": "Plan a feature in its own LangGraph graph",
+      "summary": "Plan a feature in its own reusable LangGraph graph: agents author, a person answers each gate, one shared step commits.",
+      "kind": "user",
+      "source": "real",
+      "component": "ac-driven-dev",
+      "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
       "status": "active",
       "readiness": "draft",
       "version": 2,
@@ -1365,38 +1392,6 @@
         "ac-driven-dev",
         "plan-feature",
         "langgraph",
-        "decision-kernel",
-        "jev",
-        "gates",
-        "surgical-commit"
-      ]
-    },
-    {
-      "id": "leafcutter/plan-a-feature-langgraph",
-      "type": "flow",
-      "title": "Plan a feature in its own LangGraph graph",
-      "summary": "Plan a feature in its own LangGraph graph: Jev scopes the planning, a person answers each gate, one shared step commits.",
-      "kind": "user",
-      "source": "real",
-      "component": "ac-driven-dev",
-      "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
-      "status": "active",
-      "readiness": "draft",
-      "version": 1,
-      "entities": [
-        "Request",
-        "PlanningRun",
-        "PlanningStage",
-        "GateDecision",
-        "Commit"
-      ],
-      "mock_data_ref": "leafcutter/plan-feature-runs",
-      "tags": [
-        "ac-driven-dev",
-        "plan-feature",
-        "langgraph",
-        "decision-kernel",
-        "jev",
         "gates",
         "surgical-commit",
         "planning"
@@ -1404,9 +1399,9 @@
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 24,
-        "total": 24,
-        "asof": "2026-10-25"
+        "not_started": 33,
+        "total": 33,
+        "asof": "2026-12-21"
       }
     },
     {
@@ -2633,9 +2628,9 @@
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 24,
-        "total": 24,
-        "asof": "2026-10-25"
+        "not_started": 33,
+        "total": 33,
+        "asof": "2026-12-21"
       },
       "expands": [],
       "parents": []

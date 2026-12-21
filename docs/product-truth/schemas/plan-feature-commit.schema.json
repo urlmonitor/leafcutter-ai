@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED plan-feature stage commit (Commit) illustrative design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Commit.fields (v2). One surgical commit made by the shared, framework-neutral commit step after an approved gate or a passed automatic check in a plan_feature LangGraph run. No shared commit-step request or result model exists yet; the JS workflow's commit helpers are not serialized contracts.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Commit.fields (v3). The run's own record of one surgical commit made by the shared commit step (templates/scripts/commit_changes.py, run by the graph node as a subprocess) after an approved gate or a passed automatic check in a plan-feature graph run. message is the commit subject, plan-feature(<STAGE>): <component> (ACD-300g-3). The step's own answer is documented separately in commit-step-answer.schema.json; this run record has no runtime model.",
   "type": "object",
   "additionalProperties": false,
   "required": [
