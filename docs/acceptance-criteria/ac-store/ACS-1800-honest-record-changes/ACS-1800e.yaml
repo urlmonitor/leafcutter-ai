@@ -7,8 +7,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Finished means proven: no proof, no "done", whoever asks.
@@ -27,7 +27,10 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: [ACS-1800e-1, ACS-1800e-2, ACS-1800e-3, ACS-1800e-4, ACS-1800e-5]
 implemented_by: []

@@ -8,8 +8,8 @@ level: L0
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Requirement changes land exactly as reported, or nothing changes.
@@ -33,7 +33,10 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: [ACS-1800a, ACS-1800b, ACS-1800c, ACS-1800d, ACS-1800e, ACS-1800f, ACS-1800g]
 implemented_by: []
