@@ -36,7 +36,12 @@ class FlowNode:
     from_node: str | None
     """The step id a branch condition hangs off; None for a step."""
     scenario: dict[str, str] | None
-    """The flow's acceptance_scenarios entry for this node (given/when/then), or None."""
+    """The flow's acceptance_scenarios entry (given/when/then). Scripted-only; a live
+    provider is never given this canned answer key."""
+    description: str = ""
+    """The flow's own prose description of this node. Safe to hand to a live provider."""
+    condition: str | None = None
+    """The branch condition (None for a step). Safe to hand to a live provider."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,7 @@ def _node_from_step(flow_doc: dict[str, Any], step: dict[str, Any]) -> FlowNode:
         entities=list(step.get("reads", [])),
         from_node=None,
         scenario=_scenario_for(flow_doc, step["id"]),
+        description=step.get("description", ""),
     )
 
 
@@ -80,6 +86,8 @@ def _node_from_branch(flow_doc: dict[str, Any], branch: dict[str, Any]) -> FlowN
         entities=list(branch.get("reads", [])),
         from_node=branch.get("from"),
         scenario=_scenario_for(flow_doc, branch["id"]),
+        description=branch.get("description", ""),
+        condition=branch.get("condition"),
     )
 
 
@@ -144,3 +152,13 @@ def resolve_nodes(flow_doc: dict[str, Any], flow: str, nodes: list[str]) -> Flow
         source=flow_doc.get("source", "mock"),
         nodes={node_id: by_id[node_id] for node_id in nodes},
     )
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder]: FlowNode now also carries the flow's own
+#   description/condition prose (never the scripted acceptance scenario)
+#   so a live provider can be grounded in the real flow without ever
+#   seeing the scripted answer key. (#DK-700a-2-ii)
+# ====================================================================

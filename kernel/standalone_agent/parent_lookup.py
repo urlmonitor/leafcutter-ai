@@ -36,6 +36,10 @@ class ParentMeta:
     component: str
     components: list[str]
     example_product: str | None
+    title: str = ""
+    """The parent L1's own title. A live provider is grounded in this, never guesses it."""
+    criteria: str = ""
+    """The parent L1's own criteria prose. Supplied to a live provider as context."""
 
 
 def _store_root(workspace: Path, read_roots: list[str]) -> Path:
@@ -121,4 +125,15 @@ def load_parent_meta(
         component=data["component"],
         components=list(data["components"]),
         example_product=data.get("example_product"),
+        title=data.get("title", ""),
+        criteria=data.get("criteria", ""),
     )
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder]: ParentMeta now also carries the parent L1's
+#   own title and criteria, so a live provider can be grounded in the real
+#   parent instead of guessing it. (#DK-700a-2-ii)
+# ====================================================================
