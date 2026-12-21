@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 change_target: code
 risk_surface: safety
@@ -236,6 +236,9 @@ created: 2026-12-21
 amended_by:
   - reason: independent-review-2026-12-21-git-version-independent-fixture
     by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
 superseded_by: null
 covered_by: []
 implemented_by: []
