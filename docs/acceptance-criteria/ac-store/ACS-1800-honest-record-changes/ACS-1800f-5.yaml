@@ -1,0 +1,49 @@
+id: ACS-1800f-5
+title: "A sequence diagram shows one change from request to answer, and the commit step staging both records"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given the writer's behaviour specified in ACS-1800a to ACS-1800f,
+  When the sequence diagram for one field change is drawn,
+  Then it shows, in order: the caller's request; finding the record by id; the
+    authority check; the done-proof verdict request for a done change; building the
+    new content; checking that it reads back as the intended record; the swap;
+    reading the record back; deriving the parent; the answer to the caller; and the
+    commit step staging the changed record and the named parent together,
+  And it shows where each refusal and failure leaves the sequence and that each one
+    still ends in an answer,
+  And it marks which participants write to disk (the writer only) and which stage
+    (the commit step only).
+
+  Given the finished diagram,
+  When its steps are compared with ACS-1800f-4's scenarios,
+  Then no step shows the writer staging, committing or editing the parent.
+depends_on: [ACS-1800f, ACS-1800f-4]
+doc_links:
+  - path: templates/scripts/commit_step_parents.py
+    relationship: related
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the sequence-diagram trigger on ACS-1800f. FIREWALL: this
+  AC delivers the diagram only. No behavioural AC may be closed by pointing at it.

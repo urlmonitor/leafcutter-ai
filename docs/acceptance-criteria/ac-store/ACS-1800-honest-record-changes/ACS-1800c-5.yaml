@@ -1,0 +1,52 @@
+id: ACS-1800c-5
+title: "A how-to shows each kind of caller how to change a requirement field and act on the answer"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given the writer and its reference document (ACS-1800c-4),
+  When the how-to guide for changing a field on an existing requirement is written,
+  Then it shows, as runnable steps, a script caller, an agent step and an in-process
+    graph node each setting work_status and adding one item to covered_by,
+  And for each outcome it states what the caller does next, including when a retry is
+    and is not appropriate,
+  And it shows how to read the parent named in the answer and pass it to the commit
+    step for staging,
+  And it shows a caller that used to parse the done-marking tool's
+    "marked <id> work_status=done" text line reading the JSON answer instead,
+  And it states that creating a new requirement file is out of the writer's scope and
+    names the path that does it.
+
+  Given the finished guide,
+  When each runnable step in it is run against frozen byte copies of the real records
+    ACS-200e and ACS-1100a-4-i in a temporary store,
+  Then each step produces the outcome the guide says it produces.
+depends_on: [ACS-1800c, ACS-1800c-4]
+doc_links:
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the how-to trigger on ACS-1800c. The migration step for
+  text-parsing callers serves ACS-1800g. FIREWALL: this AC delivers the guide only. No
+  behavioural AC in this tree may be closed by pointing at it.

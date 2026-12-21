@@ -1,0 +1,64 @@
+id: ACS-1800a-1
+title: "The record to change is found from its id alone, never from a path the caller supplies"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a temporary store holding frozen byte copies of the real records ACS-200e
+    and BO-202 at their store-relative locations, once in the committed LF form and
+    once converted to CRLF,
+  When a caller asks the writer to set work_status to in_progress on the id ACS-200e,
+  Then the file whose own top-level id is ACS-200e now reads work_status in_progress,
+  And the BO-202 file is byte-identical to before.
+
+  Given the same store and a request naming the id ACS-9999z, which no record carries,
+  When the writer runs,
+  Then the answer is a refusal that names ACS-9999z as an unknown id,
+  And every file in the store is byte-identical to before.
+
+  Given the same store plus a second copy of the ACS-200e content saved under the
+    file name ZZ-copy.yaml,
+  When a caller asks the writer to change ACS-200e,
+  Then the answer is a refusal that names both files carrying the id ACS-200e,
+  And neither file changes.
+
+  Given a request naming ACS-200e that also carries the location of the BO-202 file
+    as an input,
+  When the writer runs,
+  Then the request is refused as carrying an input the writer does not accept,
+  And no file in the store changes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The id is read from each record's own top-level id, not from its file name (the
+  ZZ-copy.yaml case proves this). How the writer locates the store root is the IT PO's
+  call; inside the store, the record is chosen by id only. The two refusals reach the
+  caller as one answer (ACS-1800c-2) with the file unchanged (ACS-1800b).
+  Fixtures: frozen byte copies of real records, LF as committed plus a CRLF
+  conversion (ACS-1800 GOAL TEST); never hand-indented literals.

@@ -1,0 +1,50 @@
+id: ACS-1800e-2
+title: "A failing or unobtainable done verdict is a refusal with the reason, and the record is untouched"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e (work_status todo), once LF and once CRLF, and each of these test-tree
+    states in turn:
+    a test tagged "# covers: ACS-200e" that fails,
+    no test tagged for ACS-200e,
+    a test tree that cannot be found,
+    a fault injected so that the done-proof check raises an error,
+  When the writer is asked to set work_status to done on ACS-200e in each state,
+  Then each answer is a refusal whose reason names the state (failing test, no linked
+    test, test tree not found, proof check error),
+  And the file is byte-identical to before in every state.
+
+  Given the same repository with a passing tagged test, in the same test run,
+  When the writer is asked to set work_status to done,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800e, ACS-1800e-1]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  An unavailable verdict is a refusal, never a pass (ACS-1800e: "a failed verdict, or
+  one that cannot be obtained ... is a REFUSAL"). The last scenario is the pairing
+  control: a writer that refuses every done request would pass the four refusals.

@@ -1,0 +1,52 @@
+id: ACS-1800g-5-i
+title: "A component diagram shows the one writer, every caller that uses it, and the old write paths it replaced"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-5.yaml"
+criteria: |
+  Given the migration specified in ACS-1800g-1 to ACS-1800g-5,
+  When the component diagram for changing requirement records is drawn,
+  Then it shows the writer as the only component that writes existing record files,
+  And it shows each caller as a component that depends on the writer: the done-marking
+    tool, the finalize close step, the fast lane, the approval step, the cross-reference
+    audit, the ticket generator, the epic store and assembly steps, the orphan fixer,
+    the readiness backfill, the plan-feature stages, the build-ac and
+    ac-fulfillment-gate agents, and graph nodes,
+  And it shows the done-proof check, the protected-field list and the commit step as
+    the writer's collaborators,
+  And it shows the record-writer check (ACS-1800g-5) guarding the boundary.
+
+  Given the finished diagram,
+  When its caller list is compared with the remaining-writer list the record-writer
+    check prints,
+  Then every caller still present in the repository appears in the diagram.
+depends_on: [ACS-1800g-5]
+doc_links:
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: related
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the component-diagram trigger on ACS-1800g. It sits under
+  ACS-1800g-5 because ACS-1800g holds five L2s, the cap. FIREWALL: this AC delivers
+  the diagram only. No behavioural AC may be closed by pointing at it.

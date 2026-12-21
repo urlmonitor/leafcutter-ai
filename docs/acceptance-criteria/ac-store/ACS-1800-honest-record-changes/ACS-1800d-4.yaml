@@ -1,0 +1,67 @@
+id: ACS-1800d-4
+title: "No request input, listed environment variable, role string, self-declared actor or missing key unlocks a protected field"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-1700e-3-i (readiness draft), once LF
+    and once CRLF, and a test matrix that, for each of criteria, title, req_status,
+    depends_on, test_required set to false, test_rationale and readiness set to
+    approved, combines:
+    each request input the writer accepts other than accepted evidence, set or left
+      out, enumerated from the writer's own command parser and module signature,
+    each environment variable the writer's own code reads, enumerated from the
+      writer's source, set in turn to "1", to "true" and to "product-owner",
+    the role strings product-owner, business-analyst, it-po and human passed as a
+      request input,
+    and an actor of kind human declared in the request,
+  When every combination in the matrix runs through the command and through the
+    module entry,
+  Then every answer is a refusal naming the protected field,
+  And the file is byte-identical to before after every combination.
+
+  Given a frozen byte copy of the same record with its readiness line removed, once LF
+    and once CRLF,
+  When the writer is asked, with no evidence of a person's approval, to set readiness
+    to approved,
+  Then the answer is a refusal naming readiness, the value approved and the missing
+    person's approval,
+  And the file is byte-identical to before, with no readiness line added.
+
+  Given the first copy, in the same test run,
+  When the writer is asked to set work_status to in_progress, an unprotected change,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800d, ACS-1800d-2, ACS-1800d-3]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ACS-1800d: "a caller's bare claim is not authority". The final scenario is the
+  pairing control: a writer that refuses everything would pass the matrix alone. Both
+  the request inputs and the environment variables are enumerated from the writer
+  itself, so an input or variable added later joins the matrix automatically. An
+  open-ended name-pattern list could not be tested. The missing-key scenario proves
+  that ACS-1800a-2-ii's insert path goes through the same authority gate as a
+  replace. Edits by tools that bypass the writer are out of its reach. ACS-1800g-5
+  polices them, and ACS-400e's commit-time check stays.

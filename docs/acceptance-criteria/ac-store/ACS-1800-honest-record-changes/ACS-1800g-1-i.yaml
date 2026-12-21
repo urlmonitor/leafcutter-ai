@@ -1,0 +1,66 @@
+id: ACS-1800g-1-i
+title: "The fast lane claims, releases and finishes records through the writer, and one refusal never strands the rest"
+component: ac-store
+components:
+  - build_orchestration
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-1.yaml"
+criteria: |
+  Given a temporary repository holding frozen byte copies of the real records
+    ACS-200e, ACS-1100a-4-i and BO-202, once LF and once CRLF, where the BO-202 copy
+    has a second column-0 work_status line,
+  When the fast lane claims all three as one build set, and later releases the claim,
+  Then ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after
+    the release,
+  And BO-202 is reported as refused with its reason at both steps and its file is
+    byte-identical to before,
+  And neither step stops part-way through the set.
+
+  Given ACS-200e claimed, the lane's own green gate passed, and in the repository's
+    test tree a test tagged "# covers: ACS-200e" that fails,
+  When the fast lane marks its built records done,
+  Then ACS-200e stays in_progress and the lane reports the writer's done refusal.
+
+  Given the migration is complete,
+  When the regression test files test_ki_bo_003_ac_yaml_preservation.py (KI-BO-003),
+    test_bo2400e_3_durable_write.py, test_bo2400e_3_i_unwritable_store.py,
+    test_bo2400e_4_crlf_preservation.py (KI-BO-022) and
+    test_ki_bo_023_valueerror_escapes_call_sites.py (KI-BO-023) are run,
+  Then they exercise the writer itself, and every test in them passes.
+depends_on: [ACS-1800g-1, ACS-1800e-1-i, ACS-1800c-2-i]
+doc_links:
+  - path: scripts/build_orchestration/_fl_lifecycle.py
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  _fl_lifecycle.py:170 _update_ac_work_status (the writer's starting copy) and its
+  callers claim_build_set, release_claim and mark_done_built_acs (:520) become thin
+  callers of the writer or are replaced. KI-BO-023's worse consequence was the release
+  loop aborting and stranding every later record in in_progress forever; the
+  per-record tolerance here closes that for good. BEHAVIOUR CHANGE TO FLAG: the lane's
+  done write is now gated by the done-proof oracle as well as the lane's green gate
+  (ACS-1800e). A record the lane builds without a "# covers:"-tagged passing test now
+  stays in_progress. That is intended (no new phantom-done path), but it changes what
+  fast-lane-ship.js reports.

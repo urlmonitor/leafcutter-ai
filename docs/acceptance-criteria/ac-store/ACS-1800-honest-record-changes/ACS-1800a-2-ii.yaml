@@ -1,0 +1,67 @@
+id: ACS-1800a-2-ii
+title: "A missing key is added at the end of the record; a field the schema does not define is refused"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-2.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACD-1401, which has no top-level
+    work_status key, once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then exactly one line "work_status: in_progress" is added after the last line of
+    the file,
+  And the added line ends with the line ending of the file's first line,
+  And when the original last line had no line ending, that line gains the same ending
+    and no other original byte changes,
+  And every original byte before the added line is unchanged.
+
+  Given a frozen byte copy of the real record ACD-1401 whose last top-level key is
+    changed to a literal block scalar notes with clip chomping ("notes: |") and whose
+    final line break is removed, so that the notes value ends without a newline,
+  When the writer sets work_status to in_progress,
+  Then the answer is a refusal stating that adding the key would change the value of
+    notes,
+  And the file is byte-identical to before.
+
+  Given the same unmodified copy and a request to set the field work_stauts, which the store's
+    record schema does not define,
+  When the writer runs,
+  Then the answer is a refusal that names work_stauts as an unknown field,
+  And the file is byte-identical to before.
+depends_on: [ACS-1800a-2]
+doc_links:
+  - path: config/ac_store_schema.json
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Scope decision asked of the BA by ACS-1800a (absent key): INSERT, at the end of the
+  record. That is the starting copy's existing rule (_fl_lifecycle._update_ac_work_status
+  appends; 143 of 3012 records had no work_status when it was written), and it is the
+  one position that touches no existing byte. backfill_readiness and old /quick-fix
+  records need it. The unknown-field refusal follows from the schema's top-level
+  additionalProperties: false: a typo would otherwise create a key that makes the
+  record invalid.
+  CLIP-CHOMPED LAST VALUE: adding the line ending that the inserted key needs would
+  give a clip-chomped block scalar with no final newline a trailing newline it did
+  not have. The outcome is a refusal, which is what ACS-1800b-2's check before the
+  swap (every other field loads equal) produces anyway. The case is rare, because
+  yaml.safe_dump always ends a file with a newline.

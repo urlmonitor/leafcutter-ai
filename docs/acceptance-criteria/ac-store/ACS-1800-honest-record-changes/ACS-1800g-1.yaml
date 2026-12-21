@@ -1,0 +1,70 @@
+id: ACS-1800g-1
+title: "The done-marking tool and every caller of it change records only through the writer"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e (work_status todo), once LF and once CRLF, whose own test tree holds a test
+    tagged "# covers: ACS-200e" that fails,
+  When the finalize close step marks ACS-200e done the way it does today, without
+    passing a test location,
+  Then work_status stays todo and the step reports the writer's refusal,
+  And the file is byte-identical to before.
+
+  Given the same repository after the tagged test is changed to pass,
+  When the finalize close step marks ACS-200e done,
+  Then work_status reads done,
+  And the step's outcome is taken from the writer's JSON answer, not from a
+    "marked <id> work_status=done" text line.
+
+  Given the done-marking tool's other callers (the build-ac agent step and the
+    ac-fulfillment-gate agent step),
+  When each marks a record done after migration,
+  Then the change goes through the writer and each caller reads the writer's answer,
+    in the same change that migrates it.
+
+  Given the migration is complete,
+  When the regression test file test_acs200f_3_mark_ac_done_anchored_write.py for
+    KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key is run,
+  Then it exercises the writer itself, not only the old tool's own code, and every
+    test in it passes.
+depends_on: [ACS-1800g, ACS-1800e-3, ACS-1800c-2]
+doc_links:
+  - path: scripts/ac_store/mark_ac_done.py
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/ac-store/open-high-ki-acs-20260925-mark-ac-done-reports-success-without-writing-the-key.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800g-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Writer 1 of ACS-1800g: mark_ac_done.py:305 _set_work_status, done gate at :189 run
+  only with the test-root option, which five of six callers omit. Callers include
+  _fcs_close.py:101, build-ac.md:548/:602 and ac-fulfillment-gate.md:236. The first
+  scenario is the discriminating one: it fails on today's code. mark_ac_done may stay
+  as a thin caller of the writer or be retired; either way it keeps no write path of
+  its own. BO-202 (reviewed, todo) names mark_ac_done.py --test-root as the gate's one
+  writer. That stays true if mark_ac_done becomes a thin caller; if mark_ac_done is
+  retired instead, BO-202's it_requirements need an amendment (flagged to the IT PO).
+  The agent-template halves of these callers are ACS-1800g-4.

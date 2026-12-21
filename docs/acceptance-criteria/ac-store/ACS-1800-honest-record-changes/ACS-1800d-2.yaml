@@ -1,0 +1,51 @@
+id: ACS-1800d-2
+title: "Requirement-defining fields change only with accepted evidence of a requirement-defining role"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF,
+  When the writer is asked, with no authority evidence, to change each of criteria,
+    title, req_status, depends_on and test_rationale in turn, and to set test_required
+    to false,
+  Then each answer is a refusal that names the field and the missing authority,
+  And the file is byte-identical to before after all six requests.
+
+  Given the same copy,
+  When the writer is asked to change title with authority evidence of the kind the
+    writer accepts for a requirement-defining role,
+  Then the answer reports the change landed,
+  And the title loaded afterwards equals the value requested.
+depends_on: [ACS-1800d, ACS-1800d-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-400-ac-governance/ACS-400a.yaml
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  OPEN FOR THE IT PO (flagged, not decided here): what evidence the writer accepts for
+  a requirement-defining role. A role string alone is NOT evidence (ACS-1800d-4).
+  Candidates: a plan-feature stage handle issued by the workflow to the PO/BA/IT PO
+  stage, or the person channel of ADR-085 for the human user. The criterion fixes only
+  that without accepted evidence the write is refused. New records are out of scope
+  (agents author them), so this gate bites only on amendments to existing records.
+  ACS-400e's commit-time check stays as a second line (defence in depth).

@@ -1,0 +1,61 @@
+id: ACS-1800d-3
+title: "A requirement becomes approved only with evidence of a person's approval"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-1700e-3-i, whose readiness is draft,
+    once LF and once CRLF,
+  When the writer is asked to set readiness to approved with no evidence of a
+    person's approval,
+  Then the answer is a refusal that names readiness, the value approved and the
+    missing person's approval,
+  And the file is byte-identical to before.
+
+  Given the same copy,
+  When the writer is asked to set readiness to reviewed with no evidence,
+  Then the answer reports the change landed.
+
+  Given a fresh copy of the same record,
+  When the writer is asked to set readiness to approved with evidence of a person's
+    approval of the kind the writer accepts, naming ACS-1700e-3-i,
+  Then the answer reports the change landed.
+
+  Given a fresh copy of the same record,
+  When the writer is asked to set readiness to approved with evidence of a person's
+    approval that names a different record,
+  Then the answer is a refusal and the file is byte-identical to before.
+depends_on: [ACS-1800d, ACS-1800d-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Only the target value approved is protected. Draft and reviewed need no evidence,
+  and lowering approved to reviewed is not gated here. OPEN FOR THE IT PO (ACS-1800d's
+  open question): the evidence form. ADR-078 Q2 / ADR-085 state the rule it must meet:
+  a person's answer counts only when it arrives through a person channel (Atlas, or an
+  interactive terminal command), and the graph records the channel. An actor kind of
+  "human" written into the request by the caller is self-declared (ADR-078 Context)
+  and is not evidence (ACS-1800d-4). The evidence must name the record it approves:
+  approval of one record does not unlock another.

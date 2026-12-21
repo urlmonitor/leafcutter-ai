@@ -1,0 +1,54 @@
+id: ACS-1800c-1
+title: "The answer reports the value read back from disk after the swap, never the value requested"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose work_status is todo,
+    once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change landed,
+  And the answer's value before the change is todo and its value after the change is
+    in_progress, as loaded from the file after the swap.
+
+  Given the same copy and a fault injected so that the swap puts the original bytes
+    back in place instead of the new content,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change did not land,
+  And the answer's value after the change is todo.
+
+  Given the same copy and a fault injected so that, after the swap and before the read
+    back, a tool that bypasses the writer sets work_status in the file to done,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change did not land,
+  And the answer's value after the change is done.
+depends_on: [ACS-1800c]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800c-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The core goal test of ACS-1800: no tool can report a field written when it was not.
+  The two fault scenarios are the discriminating ones. A writer that echoes the
+  requested value passes the first scenario and fails both of the others. What the
+  writer does with the file after a mismatch is ACS-1800c-1-i.

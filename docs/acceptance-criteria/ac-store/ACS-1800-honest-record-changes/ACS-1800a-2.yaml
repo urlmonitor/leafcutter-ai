@@ -1,0 +1,72 @@
+id: ACS-1800a-2
+title: "Only the real top-level key changes, never a look-alike inside prose; a duplicated key is refused"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a frozen byte copy of the real record BO-202, whose criteria prose contains the
+    literal text "work_status: todo" on lines above the real top-level work_status key,
+    and whose notes prose, below that key, contains "work_status: done", once LF and
+    once CRLF,
+  When the writer sets work_status to in_progress on BO-202,
+  Then the top-level work_status line reads "work_status: in_progress",
+  And every prose line containing the text "work_status", above and below the key, is
+    byte-identical to before,
+  And loading the file afterwards gives work_status "in_progress" and criteria and
+    notes values equal to the values loaded before.
+
+  Given the same copy with a second column-0 line "work_status: done" added after
+    the real key,
+  When the writer sets work_status to in_progress,
+  Then the answer is a refusal that names the duplicated key work_status,
+  And the file is byte-identical to before.
+
+  Given both cases above,
+  When the regression test file test_acs200f_3_mark_ac_done_anchored_write.py for
+    KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key is pointed at
+    the writer, as "pointed at the writer" is defined in this record's notes,
+  Then every test in it passes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/known-issues/ac-store/open-high-ki-acs-20260925-mark-ac-done-reports-success-without-writing-the-key.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800a-2-i, ACS-1800a-2-ii]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DEFINITION, used here and in ACS-1800a-4, ACS-1800a-5, ACS-1800b-1, ACS-1800b-2 and
+  ACS-1800c-2-i. A regression test is "pointed at the writer" when the call that is its
+  subject (the old writing code) is replaced by a call to the writer's entry point, and
+  no assertion is deleted, loosened or skipped. Only these adaptations are allowed:
+  (1) a fault seam where the test injects a fault (for example a failing write);
+  (2) accepted authority or approval evidence where the writer requires it
+  (ACS-1800d); (3) reading the writer's answer where the test read the old tool's
+  printed line or exit status; (4) a permission-fault case that, run as root, uses an
+  injected fault instead. Anything else counts as weakening the test.
+  KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key: 22 store records
+  carry a "work_status: todo" or "readiness: reviewed" literal in prose before the real
+  key; BO-202 is one. The duplicated-key refusal keeps the starting copy's ValueError
+  rule (_fl_lifecycle._update_ac_work_status) but delivers it as an answer, not an
+  exception (ACS-1800c-2-i). Valid records that a line-based count misreads as
+  duplicated are ACS-1800a-2-i; an absent key is ACS-1800a-2-ii.

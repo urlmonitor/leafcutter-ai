@@ -1,0 +1,79 @@
+id: ACS-1800c-2
+title: "Every outcome produces exactly one JSON answer on standard output, with an exit status that agrees"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given a temporary repository whose own test tree holds no test tagged for ACS-200e,
+    with frozen byte copies of the real records ACS-200e and BO-202 in its store, once
+    LF and once CRLF, and one command-line request for each of these outcomes:
+    landed (work_status todo to in_progress on ACS-200e),
+    already set (work_status todo to todo on ACS-200e),
+    refused for an unknown id (ACS-9999z),
+    refused for an unknown field (work_stauts on ACS-200e),
+    refused for a duplicated key (a BO-202 copy with two column-0 work_status lines),
+    refused for a value the schema does not allow (work_status finished on ACS-200e),
+    refused because the record cannot be read (an ACS-200e copy cut off mid-criteria),
+    refused because the record changed after it was read (the writer paused at
+      ACS-1800b-3's pause point (i) while a tool that bypasses the writer sets
+      readiness to reviewed, as in ACS-1800b-3's third scenario),
+    busy (a second writer invocation on ACS-200e started while a first invocation,
+      paused at ACS-1800b-3's pause point (i), holds the record for longer than the
+      writer's stated wait limit; the limit may be set short for the test),
+    refused for a protected field without authority (criteria on ACS-200e),
+    refused for a done request without a passing proof (work_status done on ACS-200e),
+    failed because the new content did not read back (ACS-1800b-2's injected cut-off
+      fault),
+    failed because the directory is not writable (ACS-200e in a directory the writer
+      may not create files in; when the tests run as root, where permission faults do
+      not fire, an injected fault that makes file creation fail with a permission
+      error stands in),
+    internal error (a fault injected that raises an unexpected error inside the writer),
+  When each request runs as a command,
+  Then standard output holds exactly one JSON document and nothing else, which a strict
+    JSON parser accepts,
+  And the document names its outcome from one closed set of outcome names,
+  And the exit status is zero for landed and already set, and non-zero for every
+    other outcome,
+  And any diagnostic text appears only on standard error,
+  And after the busy request the ACS-200e file is byte-identical to the file as the
+    first invocation left it.
+depends_on: [ACS-1800c]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800c-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The fourteen requests cover every outcome ACS-1800c lists plus the refusals and
+  failures specified in ACS-1800a-2-ii, ACS-1800b-2, ACS-1800b-2-i and ACS-1800b-3.
+  "Changed after it was read" is produced by a tool that bypasses the writer, not by a
+  second writer invocation: under the exclusion ACS-1800b-3 (ii) and ACS-1800c-1-i
+  force, a second invocation waits and then lands, or answers busy. "Busy" is the
+  answer of an invocation that cannot obtain the record within the writer's wait
+  limit. The limit's value is the IT PO's call and is stated in the reference
+  (ACS-1800c-4).
+  The temporary repository matters: the real test tree holds
+  unit_tests/ac_store/test_acs_200e_validator_schema_parity.py, tagged for ACS-200e. Outcome names, answer field
+  names and the exact non-zero exit statuses are the IT PO's call and are documented
+  in the reference (ACS-1800c-4). The answer also carries the parent (ACS-1800f) and,
+  for a done request, the verdict and its reason (ACS-1800e-1).

@@ -1,0 +1,97 @@
+id: ACS-1800b-3
+title: "Two writer invocations on one record never yield an answer that reports a change the other one erased"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, restored
+    before each case, and two writer invocations: A setting work_status to in_progress,
+    and B setting readiness to reviewed,
+  And A paused, in three separate cases, at one of these points:
+    (i) right after A has read the record,
+    (ii) after A's check before the swap, immediately before A's rename,
+    (iii) after A's rename, before A's read-back,
+  When B is started at the pause and allowed to run until it either finishes or
+    blocks, and A is then resumed and both finish,
+  Then in cases (i) and (ii), one of these holds: B waited for A; B was refused
+    because the record changed after B read it, or B answered busy because it could not
+    obtain the record within the writer's stated wait limit; A was refused because the
+    record changed after A read it,
+  And in case (iii), either B waited for A, or B was refused or answered busy, and A's
+    answer reports its change landed,
+  And in every case, each answer that reports its change landed has its value in the
+    final file,
+  And in every case, each change missing from the final file has an answer reporting
+    that it did not land,
+  And in every case the final file loads as a valid record.
+
+  Given the same copy and writer A, setting work_status to in_progress, paused at
+    pause point (i),
+  When a tool that bypasses the writer sets readiness in the file to reviewed, and A
+    is then resumed and finishes,
+  Then A's answer is a refusal because the record changed after A read it,
+  And the file is byte-identical to the file as the bypassing tool left it.
+
+  Given the same copy, as a supplementary stress test, and two writer invocations
+    started together 50 times, one setting work_status to in_progress and one adding
+    "scripts/c.py" to implemented_by, with the copy restored before each round,
+  When both finish in each round,
+  Then in every round, each answer that reports its change landed has its value in
+    the final file,
+  And in every round the final file loads as a valid record.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Decision on the question ACS-1800b leaves open (fast-lane parallel batches): a
+  change made by another writer invocation after this one read the record is never
+  silently overwritten. One of the two waits or is refused. Last-writer-wins was
+  rejected. The deterministic pauses are what make the test reliable: the lying
+  interleaving (A and B both read and check; A renames and answers "landed"; B renames
+  over A from the original content) is case (ii). Random rounds hit it only by luck,
+  so the 50 rounds are a supplementary stress test, not the proof. Pausing A needs a
+  test seam; the seam's form, and whether the guarantee comes from a per-record lock
+  or a compare-before-swap check, are the IT PO's call. A pure compare-before-swap
+  without a lock cannot pass case (ii), which pushes towards a lock held from the read
+  until after the read-back (ACS-1800c-1-i).
+  Case (iii) is narrower than (i) and (ii) because A's read-back runs before A
+  releases the record (ACS-1800c-1-i), so A has already landed when B can act.
+  The third scenario needs a check, made while A still holds the record and before
+  the swap, that the file on disk still matches what A read. It is the only way to
+  produce "changed after it was read" under the exclusion, because a second writer
+  invocation waits or answers busy instead (ACS-1800c-2).
+  "Busy" is the answer of an invocation that cannot obtain the record within the
+  writer's wait limit: one JSON refusal, a non-zero exit status, the file unchanged.
+  The limit's value is the IT PO's call and is stated in the reference (ACS-1800c-4).
+  OPEN FOR THE IT PO, done verdict versus the exclusion: a done request needs the
+  oracle's verdict (ACS-1800e-1), which means a test run. The IT PO must choose
+  between (a) obtaining the verdict while holding the record, which accepts that
+  fast-lane batches touching one record serialise for the length of a test run and
+  that the wait limit must exceed one, and (b) obtaining it before taking the record,
+  then rechecking under the exclusion that the record still reads as it did when the
+  verdict was obtained, and refusing if it does not.
+  OUT OF REACH: edits by tools that bypass the writer and land between A's check
+  before the swap and A's rename cannot be detected by the writer. ACS-1800g-5
+  polices those tools. Retrying a refused or busy change is the caller's choice.

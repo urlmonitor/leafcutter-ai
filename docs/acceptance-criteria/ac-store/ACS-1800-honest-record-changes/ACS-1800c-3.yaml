@@ -1,0 +1,49 @@
+id: ACS-1800c-3
+title: "In-process callers and command-line callers get the same answer from one implementation"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given two temporary repositories, each with a store holding an identical frozen byte
+    copy of the real record ACS-200e, once LF and once CRLF, and each with its own test
+    tree holding no test tagged for ACS-200e,
+  When the same request (work_status to in_progress) is made through the module entry
+    against the first store and through the command against the second,
+  Then the module's returned answer, written out as JSON, equals the command's JSON
+    answer once store locations are made relative to each store's root,
+  And the two record files are byte-identical to each other afterwards.
+
+  Given the same two repositories,
+  When a request to change criteria without authority, and a request to set
+    work_status to done with no linked test, are each made through both entries,
+  Then each pair of answers is equal by the same comparison,
+  And all four record files are byte-identical to before.
+depends_on: [ACS-1800c]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ADR-084 / ADR-086 §4.1: LangGraph graph nodes call shared steps in process, and
+  scripts and agents call them as commands. The refusal pair matters: a module entry
+  that skipped the authority or done gates would be a second, weaker write path.

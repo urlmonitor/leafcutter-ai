@@ -1,0 +1,61 @@
+id: ACS-1800c-4
+title: "A reference document states the writer's request, every outcome, the answer fields and the rules behind them"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given the writer's behaviour specified in ACS-1800a, ACS-1800b, ACS-1800c, ACS-1800d,
+    ACS-1800e and ACS-1800f,
+  When the reference document for the writer is written,
+  Then it lists every request input, with its meaning and the values it accepts,
+  And it lists every outcome name the writer can emit, each with its exit status and
+    the answer fields present for it,
+  And it states the addressing rules: by id only, top-level key only, list replace and
+    add-one-item, insertion of a missing key, refusal of an unknown field,
+  And it states the write guarantees: original unchanged on failure, no write when the
+    value is already set, refusal when the record changed after it was read, a busy
+    refusal with the file unchanged when the record cannot be obtained within the
+    wait limit,
+  And it states the value of that wait limit,
+  And it states where the one protected-field list lives and what evidence unlocks
+    each protected field,
+  And it lists the reasons a done request is refused,
+  And it states the three parent outcomes: parent found, no parent, parent not
+    determinable.
+
+  Given the finished reference document and the writer,
+  When the outcome names listed in the document are compared with the closed set of
+    outcome names the writer emits,
+  Then the two sets are equal.
+depends_on: [ACS-1800c, ACS-1800c-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the reference-doc trigger on ACS-1800a, ACS-1800c,
+  ACS-1800d and ACS-1800e, consolidated into one reference so four copies cannot drift
+  apart (TQ-500 precedent). ACS-1800b's trigger list is empty with a rationale that
+  points here. FIREWALL: this AC delivers the document only. No behavioural AC in this
+  tree may be closed by pointing at it. The set-equality check keeps the document from
+  drifting away from the writer's real outcome names.

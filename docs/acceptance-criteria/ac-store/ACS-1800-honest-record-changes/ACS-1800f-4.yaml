@@ -1,0 +1,49 @@
+id: ACS-1800f-4
+title: "The writer names files for staging but never stages, commits or edits the parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary git repository whose store holds frozen byte copies of the real
+    records ACS-1100a-4 and ACS-1100a-4-i, once LF and once CRLF, all committed and
+    with an empty index,
+  When the writer sets work_status to in_progress on ACS-1100a-4-i,
+  Then the answer names both the changed record's location and the parent's location
+    as the files to stage,
+  And the git index is unchanged and no commit was made,
+  And the ACS-1100a-4 file is byte-identical to before.
+
+  Given the same repository,
+  When the writer handles an already-set request, a refused request and a failed
+    request on ACS-1100a-4-i,
+  Then none of the three answers names any file to stage,
+  And the git index is unchanged.
+depends_on: [ACS-1800f, ACS-1800f-1]
+doc_links:
+  - path: templates/scripts/commit_step_parents.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The writer NAMES and the commit step STAGES (CLAUDE.md "AC-store commits — stage the
+  parent alongside the child"; ADR-078 §1.2's stage-set script consumes the answer
+  and is out of scope here). Only a landed change produces something to stage.

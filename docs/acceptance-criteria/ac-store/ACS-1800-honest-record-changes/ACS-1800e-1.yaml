@@ -1,0 +1,60 @@
+id: ACS-1800e-1
+title: "Done is written only after the writer itself obtains a passing done-proof verdict for that record"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding a store with a frozen byte copy of the real
+    leaf record ACS-200e (work_status todo, covered_by empty), once LF and once CRLF,
+    and in that repository's own test tree one test tagged "# covers: ACS-200e" that
+    passes,
+  When the writer is asked to set work_status to done on ACS-200e, with no test
+    location given by the caller,
+  Then the writer asks the done-proof check the repository's commit-time done-proof
+    gate uses for a verdict on ACS-200e at that moment,
+  And the verdict passes and work_status reads done afterwards,
+  And the answer reports the change landed and carries the verdict and its reason.
+
+  Given the same repository after the tagged test is changed to fail,
+  When the writer is asked to set work_status to done with the value spelled in each
+    of these ways in turn: done, "done" with double quotes, 'done' with single quotes,
+    and done followed by a space,
+  Then no request results in a file whose loaded work_status is done,
+  And every spelling that would load as done is refused citing the failing test,
+  And the file is byte-identical to before after every request.
+depends_on: [ACS-1800e]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800e-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE DONE DECISION (ACS-1800e, settled at gate-po). This AC CONSUMES the verdict and
+  never re-specifies the rule (BO-2500 at mark time, TQ-400 over time). The oracle is
+  the one check_done_proof uses (done_proof.py today; if ADR-086's ac_proof module
+  replaces it, the writer follows the gate, never keeps a copy). The gate applies
+  whenever the new content's LOADED work_status equals done, whatever spelling the
+  request used. It is never keyed on the request text. Refusals are
+  ACS-1800e-2, the no-bypass matrix is ACS-1800e-3, composites are ACS-1800e-4.

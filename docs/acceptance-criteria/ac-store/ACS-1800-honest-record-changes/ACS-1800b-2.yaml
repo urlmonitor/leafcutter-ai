@@ -1,0 +1,67 @@
+id: ACS-1800b-2
+title: "The new content must read back as the intended record before it replaces the original"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record GE-123a-4, once LF and once CRLF, and a
+    fault injected so that the writer's new content for a notes change is cut off
+    after the amended_by key,
+  When the writer runs,
+  Then the answer reports the change failed because the new content did not read back
+    as a valid record,
+  And the record is byte-identical to before,
+  And no answer reporting success is produced.
+
+  Given the same copy and a fault injected so that the new content for a notes change
+    also alters the title value,
+  When the writer runs,
+  Then the answer reports the change failed because a field other than notes would
+    have changed,
+  And the record is byte-identical to before.
+
+  Given the same copy and a request to set work_status to finished, a value the store's
+    record schema does not allow for that field,
+  When the writer runs,
+  Then the answer is a refusal naming work_status and the values it allows,
+  And the record is byte-identical to before.
+
+  Given the cases above,
+  When the regression test file test_acd_1200b_5_ii.py for KI-ACS-017 is pointed at
+    the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: describes
+    status: exists
+  - path: config/ac_store_schema.json
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800b-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-ACS-017's dangerous half was the return code: success reported over five files it
+  had just made unparseable. Here the check happens BEFORE the swap, so a bad candidate
+  never reaches disk. "Valid" means: it loads as a mapping, the changed field holds the
+  intended value and passes the schema rule for that field, and every other field
+  loads equal to before. Records that already break the schema elsewhere are
+  ACS-1800b-2-i.

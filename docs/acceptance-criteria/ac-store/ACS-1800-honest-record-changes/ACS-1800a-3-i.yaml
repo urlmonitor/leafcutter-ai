@@ -1,0 +1,81 @@
+id: ACS-1800a-3-i
+title: "Adding one item to a list is idempotent and keeps the list's own layout"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-3.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose implemented_by list has
+    its dashes at column 0, once LF and once CRLF,
+  When the writer adds the single item "scripts/c.py" to implemented_by,
+  Then loading the file afterwards gives the two old items followed by "scripts/c.py",
+  And the new item's dash sits at column 0 like its siblings,
+  And every byte outside the implemented_by lines is unchanged.
+
+  Given the file as it stands after that first add,
+  When the writer is asked again to add "scripts/c.py" to implemented_by,
+  Then the answer reports the value already set,
+  And the file is byte-identical to how it stood after the first add.
+
+  Given a frozen byte copy of the real record ACS-1800, whose covered_by is a one-line
+    flow list of seven ids,
+  When the writer adds "ACS-1800h" to covered_by,
+  Then loading the file afterwards gives the seven ids followed by ACS-1800h,
+  And covered_by is still written on one line as a flow list,
+  And every other line is byte-identical.
+
+  Given a frozen byte copy of the real record ACS-200e, whose covered_by is the empty
+    flow list [],
+  When the writer adds "ACS-200e-1" to covered_by,
+  Then loading the file afterwards gives covered_by equal to ["ACS-200e-1"],
+  And every other line is byte-identical.
+
+  Given a request to add an item to work_status, whose value is not a list,
+  When the writer runs,
+  Then the answer is a refusal naming work_status as not a list,
+  And the file is byte-identical to before.
+
+  Given a store parent whose covered_by list has column-0 dashes, the shape recorded
+    in KI-ACS-20260925-fix-ac-orphans-flush-left-lists,
+  When the regression test for that known issue adds one child id through the writer,
+  Then the file still loads, and the child id follows the existing items at column 0.
+depends_on: [ACS-1800a-3]
+doc_links:
+  - path: docs/known-issues/ac-store/open-low-ki-acs-20260925-fix-ac-orphans-flush-left-lists.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Scope decision asked of the BA by ACS-1800a (list fields): BOTH whole-value replace
+  (ACS-1800a-3) and an idempotent add-one-item, through the same write, validation and
+  answer path. Not a second code path. The parent covered_by update every authoring
+  agent performs and _gtfa_implemented_by's append are add-one-item calls; amended_by
+  entries are mappings, so an added item may be a mapping as well as a string.
+  Idempotence compares the item exactly as given. Canonicalising first (for example
+  test_acd_1200a_13's absolute-versus-relative implemented_by paths) is the caller's
+  job, not the writer's.
+  REGRESSION TEST FOR KI-ACS-20260925-fix-ac-orphans-flush-left-lists: no test file
+  exists today (the KI records "no AC"). One is created against the writer, proposed
+  name unit_tests/ac_store/test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py
+  (the IT PO may rename it). It uses a frozen copy of a real column-0 parent.

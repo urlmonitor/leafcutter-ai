@@ -1,0 +1,52 @@
+id: ACS-1800e-5
+title: "A state diagram shows every work_status transition the writer allows and which one is guarded by proof"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given the writer's work_status behaviour specified in ACS-1800e-1 to ACS-1800e-4,
+  When the state diagram for a requirement's work_status under the writer is drawn,
+  Then it shows the states todo, in_progress and done,
+  And it shows every transition between them that the writer allows,
+  And it marks the transitions into done as guarded by a passing done-proof verdict
+    obtained by the writer, and every other transition as unguarded,
+  And it shows that a refused transition into done leaves the state unchanged,
+  And it shows the composite rule (no done while any child is unfinished) on the
+    guard,
+  And it names, on each transition, the callers that trigger it after migration
+    (fast lane claim, release and mark-done; finalize; the build-ac and
+    ac-fulfillment-gate agents).
+
+  Given the finished diagram,
+  When its transitions are compared with ACS-1800e-1-i's and ACS-1800e-2's scenarios,
+  Then every transition those scenarios exercise appears in the diagram with the same
+    guard.
+depends_on: [ACS-1800e, ACS-1800e-1, ACS-1800e-4]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the state-diagram trigger on ACS-1800e. (ACS-1800e's
+  reference-doc trigger is answered by ACS-1800c-4.) FIREWALL: this AC delivers the
+  diagram only. No behavioural AC may be closed by pointing at it.

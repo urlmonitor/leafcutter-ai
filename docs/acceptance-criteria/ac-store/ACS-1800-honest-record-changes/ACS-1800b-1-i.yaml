@@ -1,0 +1,58 @@
+id: ACS-1800b-1-i
+title: "A run killed mid-write leaves the original intact, and its leftover temporary copy is never read as a record"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b-1.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, and a
+    writer process that is killed outright after its new content is fully written to
+    a temporary copy and before that copy replaces the record,
+  When the kill happens,
+  Then the record is byte-identical to before.
+
+  Given the temporary copy that the killed run left behind,
+  When the writer's own lookup by id (ACS-1800a-1) is asked for ACS-200e,
+  Then it finds exactly one record, the original file, and reports no duplicate id.
+
+  Given the temporary copy that the killed run left behind,
+  When the done-proof check's walk of the store builds its map of records,
+  Then the temporary copy does not appear in that map as a record.
+
+  Given the temporary copy that the killed run left behind,
+  When the writer next changes ACS-200e,
+  Then the change lands,
+  And after that run the directory holds no temporary copy belonging to ACS-200e.
+depends_on: [ACS-1800b-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  A kill cannot run cleanup code, so "no stray partial copy is left behind" (ACS-1800b)
+  can only hold as: the leftover is never mistaken for a record, and the next writer
+  run on that record removes it. The starting copy names temp files
+  ".<name>.<random>.tmp", which no *.yaml scan matches; the criterion keeps that
+  property without fixing the name. The two consumers named are the writer's id lookup
+  and the oracle's store walk (_build_ac_status_map, and _done_proof_composite's
+  ac_root.rglob("*.yaml"), which keys records by file stem). Without this, ACS-1800a-1's duplicate-id refusal
+  could be tripped by a crash leftover.

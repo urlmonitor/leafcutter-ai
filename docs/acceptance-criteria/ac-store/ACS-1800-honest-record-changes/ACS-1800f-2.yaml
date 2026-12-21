@@ -1,0 +1,43 @@
+id: ACS-1800f-2
+title: "A change to a top-level record says plainly that it has no parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary store holding a frozen byte copy of the real L0 record ACS-1800,
+    once LF and once CRLF,
+  When the writer sets readiness to reviewed on ACS-1800,
+  Then the answer reports the change landed,
+  And the answer names the parent outcome as no parent because the record is
+    top-level,
+  And that outcome value is different from the value used for a parent that is not
+    determinable.
+depends_on: [ACS-1800f]
+doc_links:
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The three parent outcomes are never collapsed (ACS-1800f). A caller that treats
+  "no parent" as "nothing else to stage" is right here, and would be wrong for
+  ACS-1800f-3's case, so the two values must be distinguishable by the answer alone.

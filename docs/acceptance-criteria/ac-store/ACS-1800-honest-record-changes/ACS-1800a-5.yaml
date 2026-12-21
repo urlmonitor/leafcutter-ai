@@ -1,0 +1,57 @@
+id: ACS-1800a-5
+title: "A multi-line value is stored so it reads back exactly as given, or it is refused"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a frozen byte copy of the real record GE-123a-4, whose amended_by holds
+    multi-line entries with blank lines inside a scalar, once LF and once CRLF,
+  When the writer sets notes to a value of three paragraphs separated by blank lines,
+    whose second paragraph starts with two spaces and contains the text
+    "key: value # not a comment", and which does not end with a newline,
+  Then loading the file afterwards gives notes equal to the value given, character
+    for character,
+  And amended_by loaded afterwards equals amended_by loaded before.
+
+  Given the same copy and a request to set notes to a string holding an unpaired
+    surrogate code point, which cannot be saved as UTF-8,
+  When the writer runs,
+  Then the answer is a refusal stating that the value cannot be stored so that it
+    reads back equal,
+  And the file is byte-identical to before.
+
+  Given both cases above,
+  When the regression test file test_acd_1200b_5_ii.py for KI-ACS-017 is pointed at
+    the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-ACS-017's trigger was a blank line inside a multi-line scalar; GE-123a-4 is the
+  record its regression tests already use. The block form the writer chooses (literal
+  block, quoted string) is the IT PO's call; the criterion fixes only that the value
+  reads back equal or the request is refused. The check that a candidate reads back
+  before it replaces the original is ACS-1800b-2.

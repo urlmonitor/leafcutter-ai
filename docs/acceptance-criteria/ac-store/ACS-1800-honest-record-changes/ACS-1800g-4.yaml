@@ -1,0 +1,65 @@
+id: ACS-1800g-4
+title: "Agent steps change existing records by calling the writer, not by editing the file"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given the agent instructions that today tell an agent to change a field of an
+    existing record with a file edit: the plan-feature product-owner, business-analyst
+    and IT PO stages (parent covered_by updates, readiness), the ac-fulfillment-gate
+    agent (implemented_by, work_status), the build-ac agent (work_status), and the
+    store schema reference's "parent covered_by update" instruction,
+  When those instructions are migrated,
+  Then each instruction to change a field of an existing record tells the agent to
+    call the writer and to act on its answer,
+  And none of them tells the agent to change a field of an existing record with a file
+    edit or a whole-file write,
+  And instructions to author a NEW record file are left as they are.
+
+  Given the migrated business-analyst stage instructions and a plan-feature BA stage
+    run that adds one child record under an existing L1, run either live or through a
+    recorded or replayed stage harness that runs the real migrated instructions end to
+    end against a temporary store,
+  When the stage finishes,
+  Then the parent's covered_by change is present on disk,
+  And the stage's report of that change is the writer's answer, naming the parent.
+depends_on: [ACS-1800g, ACS-1800a-3-i, ACS-1800f-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+  - path: templates/agents/ac-fulfillment-gate.md
+    relationship: describes
+    status: exists
+  - path: templates/agents/build-ac.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  Writers 9 and 10 of ACS-1800g: ADR-078 §1.3 (one hardened writer replaces the
+  per-stage agent writes) and ac-fulfillment-gate.md:243-249, build-ac.md:548/:602.
+  Prompt and reference surface, so llm-expert, not python-coder (the ACS-800f /
+  ACS-1500e assignment trap recorded in the ac-store PROJECT_CONTEXT). The second
+  scenario is the behavioural check: a grep of the templates alone does not count
+  (CLAUDE.md "Verify Behaviorally, Not by Grep"). The code-level guard against a
+  regression is ACS-1800g-5.

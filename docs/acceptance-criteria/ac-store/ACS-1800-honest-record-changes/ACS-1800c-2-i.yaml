@@ -1,0 +1,55 @@
+id: ACS-1800c-2-i
+title: "No error escapes the writer as an exception or a traceback, from any entry point"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c-2.yaml"
+criteria: |
+  Given three frozen byte copies of real records, once LF and once CRLF: BO-202 with a
+    second column-0 work_status line, ACS-200e with its file permissions set so it
+    cannot be read (when the tests run as root, where permission faults do not fire,
+    an injected fault that makes the read fail with a permission error stands in), and
+    ACS-200e cut off mid-criteria so that it does not load,
+  When an in-process caller asks the writer, through its module entry, to set
+    work_status to in_progress on each,
+  Then each call returns an answer naming a non-landed outcome and its cause,
+  And no call raises an exception into the caller.
+
+  Given the same three copies,
+  When each request runs as a command,
+  Then neither standard output nor standard error contains a Python traceback,
+  And each run prints exactly one JSON answer.
+
+  Given the cases above,
+  When the regression test file test_ki_bo_023_valueerror_escapes_call_sites.py for
+    KI-BO-023 is pointed at the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800c-2]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-BO-023: the starting copy raises ValueError on a duplicated key, and all three
+  fast-lane call sites catch only OSError, which strands claimed records in in_progress.
+  Answering instead of raising removes the cause for every caller at once. The
+  fast-lane loop's own per-record tolerance is ACS-1800g-1-i.

@@ -1,0 +1,62 @@
+id: ACS-1800g-5
+title: "A check reports any new code that writes requirement records outside the writer, and blocks once the old writers are gone"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given a temporary copy of the repository with one added script that opens an
+    existing requirement record for writing without calling the writer,
+  When the record-writer check runs,
+  Then it reports that script by file and line as a write path outside the writer.
+
+  Given the repository while any of the writers that ACS-1800g lists is still present,
+  When the record-writer check runs,
+  Then it lists each remaining old writer by file and line,
+  And it does not fail the run because of them,
+  And it states how many files it examined.
+
+  Given the repository after every listed old writer is migrated or removed, with one
+    added script that changes an existing record without calling the writer,
+  When the record-writer check runs,
+  Then it fails the run, naming that script.
+
+  Given the same repository with one added script that only creates a new record file,
+    declared with its reason in the check's one list of allowed creators,
+  When the record-writer check runs,
+  Then that script is not reported.
+
+  Given a run of the check that examined zero files,
+  When it finishes,
+  Then it fails rather than reporting a clean result.
+depends_on: [ACS-1800g, ACS-1800g-3]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800g-5-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ACS-1800g "STAYS ONE": report first, block once the replaced writers are gone, the
+  ACS-1400 posture. The zero-files clause carries KI-ACS-001's scar: the bare-directory
+  validator exited 0 having checked nothing for eight days. Creating new record files
+  is out of scope for the writer, so creators are allowed, but only by declaration in
+  one list, never by a silent heuristic. Agent edits cannot be found by a code scan;
+  they are ACS-1800g-4's.

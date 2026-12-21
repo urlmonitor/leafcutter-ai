@@ -1,0 +1,51 @@
+id: ACS-1800a-4-i
+title: "A replaced multi-line value takes the line endings of the lines it replaces"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-4.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e converted to CRLF, whose notes
+    value is the last key of the file and a double-quoted string spanning 12 lines
+    with blank lines inside it,
+  When the writer sets notes to a value of 20 lines,
+  Then every line the writer produced for the notes field ends with CRLF,
+  And the file afterwards contains no bare LF byte.
+
+  Given the mixed-ending variant of the same record (CRLF on odd-numbered lines, LF on
+    even-numbered lines),
+  When the writer sets notes to a value of three lines with a blank line between the
+    second and the third,
+  Then the n-th line the writer produced for the notes field ends with the line ending
+    of the n-th line it replaced,
+  And every line outside the notes field keeps its own ending.
+depends_on: [ACS-1800a-4]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-022.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Rule fixed here: the n-th produced line takes the ending of the n-th replaced line;
+  when the new value has more lines than the old one, the extra lines take the ending
+  of the last replaced line. The starting copy only ever rewrites one line, so this
+  case has never been exercised. ACS-200e's notes value already contains the prose
+  "work_status: done" on an indented line, so this test also re-checks ACS-1800a-2.

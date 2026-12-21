@@ -1,0 +1,58 @@
+id: ACS-1800b-1
+title: "A write that fails part-way leaves the original record byte for byte and no debris"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, in a
+    directory in which the writer may not create files (when the tests run as root,
+    where permission faults do not fire, an injected fault that makes file creation
+    fail with a permission error stands in; the case is never silently skipped),
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change failed and names the cause,
+  And the record is byte-identical to before,
+  And the directory holds exactly the files it held before.
+
+  Given the same copy in a writable directory, and a file-size limit on the writer's
+    process that makes writing the new content fail part-way,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change failed and names the cause,
+  And the record is byte-identical to before,
+  And the directory holds exactly the files it held before,
+  And the writer's process holds no open file handle on the directory afterwards.
+
+  Given both cases above,
+  When the regression test files test_bo2400e_3_durable_write.py and
+    test_bo2400e_3_i_unwritable_store.py are pointed at the writer, as ACS-1800a-2
+    defines it,
+  Then every test in them passes.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1800b-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Starting copy: _fl_lifecycle._atomic_write_text (temp file in the same directory,
+  one rename; BO-2400e-3 / -3-i). This replaces the truncating writes listed in
+  ACS-1800b's notes. The "file handle" clause is the BO-2400e-3-i leak check. A run
+  killed between the temporary write and the swap is ACS-1800b-1-i.
