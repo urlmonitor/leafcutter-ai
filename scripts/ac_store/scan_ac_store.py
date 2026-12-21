@@ -752,14 +752,23 @@ def resolve_behavior_stack(
 # Parent ID derivation (ACS-100i-1)
 # ---------------------------------------------------------------------------
 
+# The prefix may carry an optional all-caps FAMILY qualifier before the number
+# (ACS-800d-5); the schema accepts compound ids such as KM-DBF-001, so the
+# qualifier belongs to the prefix and such an id is a ROOT. Kept in lockstep with
+# ac_parent_id.py and check_ac_limits.py: if this copy disagrees, a record is a
+# root to one caller and an orphan to another.
+_AC_PREFIX = r"[A-Z]{2,6}(?:-[A-Z]{2,6})?"
+
 # Root AC ID pattern: PREFIX-NNN (2-6 uppercase letters, hyphen, 3+ digits).
-# Examples: ACS-100, ACD-050, FIN-001.
-_ROOT_AC_RE = re.compile(r"^[A-Z]{2,6}-\d+$")
+# Examples: ACS-100, ACD-050, FIN-001, KM-KQS-001.
+_ROOT_AC_RE = re.compile(rf"^{_AC_PREFIX}-\d+$")
 
 # Level-1 AC ID pattern: PREFIX-NNNx where x is one or more lowercase letters
 # appended directly to the digit block (no hyphen separator).
-# Examples: ACS-100a, ACD-050b, ACS-300h.
-_LEVEL1_AC_RE = re.compile(r"^([A-Z]{2,6}-\d+)([a-z]+)$")
+# Examples: ACS-100a, ACD-050b, ACS-300h, KM-KGS-100e.
+# Trailing "\d*" because the schema allows "[a-z]\d*" at this position, so
+# BP-800a2 is a valid L1 sibling of BP-800a (ACS-800d-5).
+_LEVEL1_AC_RE = re.compile(rf"^({_AC_PREFIX}-\d+)([a-z]+\d*)$")
 
 
 def derive_parent_id(ac_id: str) -> str | None:
@@ -1085,5 +1094,11 @@ DECISION HISTORY
 - 2026-09-17 [python-coder]: `product` renamed to `example_product`
   (ADR-044/UXP-700d-3-i) in lockstep with the 18 AC files, the schema, and
   check_done_proof.py's copy of this predicate. (#UXP-700d-3-i)
+- 2026-12-14 [python-coder]: derive_parent_id()'s two patterns accept an
+  optional all-caps family qualifier in the prefix (KM-KQS-001 is a root,
+  KM-ADM-100a derives KM-ADM-100) and a trailing digit run on the alpha
+  sub-level (BP-800a2 derives BP-800). Changed in lockstep with
+  ac_parent_id.py and check_ac_limits.py (KI-KM-007). The \d+ digit run is
+  unchanged (KI-ACS-20260925 is out of scope). (#ACS-800d-5)
 ====================================================================
 """

@@ -20,7 +20,7 @@ related_docs:
   - docs/analysis/2026-09-25-worktree-creation-consolidation.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260927-status-checker-runs-workflow-shell-commands.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260901-1620.md
-  - docs/known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
+  - docs/known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
   - docs/acceptance-criteria/build-orchestration/BO-4300-one-way-workspaces/BO-4300a-1-ia.yaml
   - docs/acceptance-criteria/build-orchestration/BO-4300-one-way-workspaces/BO-4300c-3.yaml
   - docs/acceptance-criteria/build-orchestration/BO-4300-one-way-workspaces/BO-4300c-3-i.yaml
@@ -135,7 +135,7 @@ run in the main copy, such as finalize's sync and its `gh` probes.
 Every new workflow step would pick its recipient by hand, and every caller would parse
 replies its own way. The incident path would stay open in every workflow that has not
 failed yet, the pattern
-[KI-BO-20260925-finalize-gate-accepts-agent-answers](../../known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md)
+[KI-BO-20260925-finalize-gate-accepts-agent-answers](../../known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md)
 records for hand-copied helpers.
 
 ## Decision

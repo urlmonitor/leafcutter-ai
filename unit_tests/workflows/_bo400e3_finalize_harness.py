@@ -63,9 +63,16 @@ def base_responses(branch: str, worktree_root: str) -> dict:
         # Sub-step A fails closed: only aborted | no_merge continue. A clean tree answers no_merge;
         # a test modelling an in-progress Step 2 merge overrides with {"status": "aborted"}.
         RESET_MERGE: {"status": "no_merge"},
-        # BO-4300c-3-ii: an unscripted dispatch is an error reply, no longer a generic "ok" stub, so the
-        # merge-confirmation gate the closure tests run on to is scripted as the person saying yes.
+        # BO-3200c-2-i: the merge gate makes no live agent dispatch, so this "ok" can never settle it. It
+        # stays scripted on purpose: if a live dispatch came back, this reply would merge, and the step-4
+        # pause assertions (merge_gate_pauses) would catch that.
         MERGE_GATE: {"status": "ok"},
+        # BO-3200c-2-i: pause-store write/read-back go to shell-runner and a write is confirmed by reading
+        # it back for the merge gate. Default replies: the write succeeds and the read-back finds the
+        # step-4 record (the closure gate's write is not read back).
+        "pause-persist": runner_reply({"ok": True}, "pause_store.py write"),
+        "pause-persist-verify": runner_reply(
+            {"exists": True, "stale": False, "record": {"gate_id": MERGE_GATE}}, "pause_store.py read"),
     }
 
 
@@ -173,6 +180,32 @@ def closure_pause(result: HarnessResult) -> tuple[dict, str]:
         if record.get("gate_id") != MERGE_GATE:
             return record, prompt
     raise AssertionError(f"no closure-gate pause was persisted; labels: {labels(result)}")  # noqa: TRY003
+
+
+def merge_gate_pauses(result: HarnessResult) -> list:
+    """The pause-persist dispatches whose record is for the step-4 merge gate (the gate was reached)."""
+    return [c for c in calls(result, "pause-persist") if _walk_record(prompt_of(c)).get("gate_id") == MERGE_GATE]
+
+
+def paused_at_merge_gate(result: HarnessResult) -> bool:
+    """True when the run stopped at the step-4 merge gate, paused for the person, without merging.
+
+    BO-3200c-2-i: a resume answer settles only the gate it names, so a run resumed at the closure gate
+    goes on to the merge gate, treats the closure answer as no answer there, and pauses.
+    """
+    payload = result.result if isinstance(result.result, dict) else {}
+    return (calls(result, MERGE) == [] and len(merge_gate_pauses(result)) == 1
+            and payload.get("status") == "paused_awaiting_input" and payload.get("gate_id") == MERGE_GATE)
+
+
+def person_merge_args(run_id: str = "finalize-epic-x-20261012") -> dict:
+    """Run args carrying the person's own "ok" for the merge gate (BO-3200c-2-i: channel "person")."""
+    answer = {"gate_id": MERGE_GATE, "type": "single_choice", "action": "ok", "channel": "person"}
+    return {"run_id": run_id, "resume_answer": answer}
+
+
+# The durable record the person's merge-gate answer is validated against (read-pause-record).
+PERSON_MERGE_READ = {"read-pause-record": {"exists": True, "stale": False, "record": {"gate_id": MERGE_GATE}}}
 
 
 def first_run(branch, worktree_root, *, derive, close=None, commit=None, extra=None, args=None):

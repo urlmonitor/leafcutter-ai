@@ -1,0 +1,59 @@
+id: ACS-1400b-1-ii
+components:
+  - ac_store
+title: "The store-wide run reads each record once, and its reads grow no faster than the store"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a generated store of 3,000 records,
+  When the recurring store-wide check runs over it,
+  Then each record file is read exactly once,
+  And the number of record reads equals the number of records in the store,
+  And no record is read again while another record is being judged,
+  And given a generated store of 6,000 records,
+  When the same check runs over it,
+  Then the number of record reads is exactly double the number for the 3,000-record
+    store,
+  And every one of these outcomes is established by counting reads, never by
+    measuring elapsed time.
+depends_on:
+  - ACS-1400b-1
+doc_links:
+  - path: scripts/ac_store/scan_ac_orphans.py
+    relationship: related
+    status: exists
+    relevance: "THE DETECTOR WHOSE READ BEHAVIOUR THIS BOUNDS (ACS-1400b-1-i makes it the single detector). Bound the run as a whole, the scan included, not a wrapper around it."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-1-i
+  contract: "The single store-wide detector whose reads this counts"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "COUNT OPERATIONS, DO NOT ASSERT WALL-CLOCK. On WSL2 over NTFS, or on a loaded CI runner, a time bound fails for reasons unrelated to the code, and a flaky gate gets deleted along with the guarantee it carried."
+  - "Coverage must execute the run against generated stores of both sizes and count reads at the read path, for example by instrumenting it. A test that sleeps or reads a stopwatch does not satisfy this AC."
+change_target:
+  - code
+risk_surface: internal
+notes: |
+  FOLDED FROM ACS-1700a-1-i (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. The two store sizes are fixture sizes, not a claim about the real
+  store's population.
+
+  DROPPED IN THE FOLD: ACS-1700a-1-i also asked for the run's elapsed time to be
+  recorded as an advisory benchmark on its telemetry entry. The user's hand-off
+  asks only for counted reads, and ACS-1400b-1's run record names no timing field,
+  so that clause is not carried. If a timing benchmark is wanted, it belongs on
+  ACS-1400b-1's delivery record.

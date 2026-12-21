@@ -1,0 +1,42 @@
+id: RM-100c
+title: "Keep one shared north star while each lane states its own goal"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One authoritative organisation outcome, plus an outcome per track.
+
+  The roadmap keeps a single authoritative current outcome that everyone aligns
+  to, and each parallel stream may additionally describe its own outcome — so a
+  reader sees both the shared destination and what each individual lane is
+  driving toward.
+documentation_triggers:
+  - reference-doc
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100c-1
+  - RM-100c-2
+  - RM-100c-3
+implemented_by: []
+notes: >-
+  The reference-doc documentation_trigger on this L1 is satisfied by RM-100a-7, the
+  single consolidated reference AC for docs/reference/roadmap-tracks.md. RM-100c-3,
+  which previously covered it, was superseded into RM-100a-7 on 2026-08-13 because four
+  separate documentation L2s across this tree were all authoring sections of one file
+  under one agent. No behaviour documented by RM-100c-3 was dropped — the two-levels-of-
+  outcome section, including its worked example, is carried verbatim into RM-100a-7.

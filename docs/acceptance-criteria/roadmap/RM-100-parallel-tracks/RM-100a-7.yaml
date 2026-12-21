@@ -1,0 +1,118 @@
+id: RM-100a-7
+title: "One reference document covers the lane format, its derived answers and its queries"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap gains lanes, a per-phase lane binding, cross-lane prerequisites,
+    a derived current set, a primary-lane marker, a second level of outcome, named
+    work, and a family of lane and dependency queries
+  When the roadmap reference documentation is read
+  Then one document covers all of it, and a reader never has to find a second
+    reference to answer a question about lanes
+
+  And on the FORMAT, it documents each track field — id, title, status, outcome —
+    with its type, whether it is required, and its permitted values
+  And it documents the per-phase track field as optional, naming the track that owns
+    the phase
+  And it documents the per-phase prerequisite list as optional, defaulting to empty,
+    and states the cross-track-only rule
+  And it states that order within a lane comes from position in the phases array and
+    that prerequisites are the only mechanism for order between lanes
+  And it documents the closed status vocabularies — the four a phase may hold and the
+    three a track may hold — as the single definition every surface reads
+
+  And on the DERIVED ANSWERS, it states that each active lane has exactly one current
+    phase and that these are co-equal, so there is no single current phase for the
+    roadmap as a whole
+  And it documents the current-phase set as derived on read and absent from the file
+  And it documents the single current-phase value as retained for readers written
+    before lanes existed, equal to the first entry of the set
+  And it documents the primary track as controlling emphasis and ordering only, with
+    an explicit statement that it does not select which work is current
+
+  And on the OUTCOMES, it documents the roadmap-level outcome as the single
+    authoritative statement everyone aligns to, and the per-lane outcome as optional,
+    descriptive and scoped to that lane only
+  And it states explicitly that a lane outcome never overrides or substitutes for the
+    roadmap-level outcome, including for the primary lane
+  And it shows a worked example of a roadmap carrying both levels at once
+
+  And on the QUERIES, every query is listed with its arguments, what it returns, and
+    which lane statuses it includes or excludes
+  And the readiness query's definition states that it returns at most one phase per
+    active lane, being that lane's earliest not-complete phase whose prerequisites are
+    all complete, whether or not that phase has already started, and that each entry
+    says which of the two it is
+  And the reference states that no query returns a single flattened order over all
+    phases, and explains that parallel lanes have no such order
+  And the delivery-progress figure is defined as counting the smallest-unit items
+    beneath the requirement roots the phase itself names, with the four states it
+    reports, and the reference reserves the word coverage for test coverage
+  And it states how a phase names its work, that both its product areas and its
+    delivery progress are derived from that naming, that a phase naming nothing
+    reports no delivery signal, and that a phase's exit criteria are written by hand
+    and are never derived from the work it names
+depends_on:
+  - RM-100a
+  - RM-100a-1
+  - RM-100a-3
+  - RM-100a-4
+  - RM-100b-1
+  - RM-100b-2
+  - RM-100b-3
+  - RM-100c-1
+  - RM-100c-2
+  - RM-200a-1
+  - RM-100e-5
+  - RM-100e-6
+  - RM-100e-8
+  - RM-100e-9
+  - RM-100g-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/roadmap-tracks.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-9
+  contract: "The final field set, derived semantics, outcome precedence rule and query catalogue that the single reference must describe"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: widened from the track-and-phase-field reference into the single consolidated reference AC for docs/reference/roadmap-tracks.md, absorbing RM-100b-4 (current and primary semantics), RM-100c-3 (the two outcome levels) and RM-100e-11 (the query catalogue), all three of which authored sections of this same file under the same agent and are now superseded into this AC. Every clause from all three is carried across verbatim or sharpened; nothing documented by them was dropped. The readiness-query clause was updated in the same pass to match RM-100e-5's sharpened definition, and a clause covering the status vocabulary (RM-100g-8) was added. Title changed to describe the widened scope."
+  - action: dependency-repointed
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "depends_on RM-100d-3 replaced by its successor RM-200a-1 (the selection was ported there and RM-100d-3 superseded), so the reference's restatement of how a phase names its work stays tied to the live owning AC. Criteria unchanged."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Merge rationale, in response to a review finding that five documentation L2s all wrote
+  into the same reference file. Four of the five — this AC, RM-100b-4, RM-100c-3 and
+  RM-100e-11 — targeted docs/reference/roadmap-tracks.md with the same assigned agent,
+  so they were one deliverable split four ways: four sign-offs, four chances for the
+  sections to contradict each other, and no single AC that says the document is
+  complete. They are now one AC. RM-100a-6 was deliberately NOT merged in: it is a state
+  diagram written by a different agent into the architecture document, a different
+  artifact with a different reviewer. RM-100e-10 was also not merged: it is a how-to
+  with a different reader and a different file. The merge also relieved RM-100e's child
+  cap, which dropped from eleven active L2 children to ten.
+  RM-100e-11 additionally restated four things specified behaviourally elsewhere (the
+  readiness definition, the delivery-progress definition, the no-flat-order rule and the
+  phase-names-its-work rule); those clauses are retained here because in a reference
+  document restating a behaviour IS the deliverable, but each now depends on the AC that
+  owns the behaviour so the two cannot drift apart unnoticed.

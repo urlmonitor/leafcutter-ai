@@ -1,0 +1,52 @@
+id: RM-100d-3-i
+title: "Naming work that does not exist is refused, at the granularity the plan allows"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_3 names a requirement root that no requirement in the store carries
+  When the roadmap is validated
+  Then validation fails and the message names phase_3 and the unknown id
+  And every unknown id in the file is reported in that one run, not only the first
+  And given phase_4 names a root that does exist but is a smallest unit of work rather
+    than a whole requirement or a feature, validation fails naming that id and stating
+    the two granularities a phase may name
+  And given phase_5 names the same root twice, validation fails naming the repeated id,
+    so a phase cannot count the same work twice
+  And a root naming something that does not exist is a validation failure, whereas the
+    same root being named by two different phases is not — that is reported by the
+    audit and leaves the roadmap valid
+depends_on:
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100d-3
+  contract: "The resolved per-phase selection whose named roots this validation checks against the requirement store"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - action: superseded
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Ported to RM-200b-1 under RM-200b (the plan's mistakes are visible). All five criteria clauses carried across verbatim; the audit is now named RM-200b-2. Nothing dropped."
+superseded_by: RM-200b-1
+covered_by: []
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the port; its criteria are live in RM-200b-1.

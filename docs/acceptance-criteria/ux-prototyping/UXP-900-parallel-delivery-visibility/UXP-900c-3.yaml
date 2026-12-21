@@ -1,0 +1,49 @@
+id: UXP-900c-3
+title: "A not-yet-started step held up by an unmet prerequisite is labelled as waiting, not merely unstarted"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Ecosystem Hardening", which is planned and waits on
+    "Read-Side: Store as SSOT", a step that is not complete,
+  When the board renders,
+  Then that step is labelled as waiting on something, in place of its plain planned label,
+  And the stand-in step "Graph Analytics", which is planned and declares no cross-lane
+    prerequisite, keeps its plain planned label,
+  And the waiting label appears on every not-yet-started step with at least one unmet
+    prerequisite and on no other step,
+  So a reader never mistakes "waiting on another lane" for "nobody has picked it up".
+depends_on:
+  - UXP-900c
+  - UXP-900c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900c-1
+  contract: "Per-step resolved prerequisites with their satisfied state"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900c-3-i
+  - UXP-900c-3-ii
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: read the state label of "Ecosystem
+  Hardening" (expect the waiting label) and of "Graph Analytics" (expect the planned
+  label) in the same render, then assert the set of steps carrying the waiting label is
+  exactly the set with an unmet prerequisite.

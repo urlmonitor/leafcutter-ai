@@ -13,12 +13,18 @@ roadmap_phase: phase_1
 criteria: |
   Given a store containing a deliberately parked tree carrying the author-set
     parked signal, a parent whose coverage list resolves to no record at all, a
-    parent that is itself retired, and a parent that simply omits a child it has,
+    parent that is itself retired, a parent that simply omits a child it has, and
+    a record whose expected parent does not exist anywhere in the store,
   When the store-wide check reports on that store,
   Then every reported record carries a stated classification distinguishing a
     deliberate exclusion from unrecorded drift,
   And the parked tree's records are classified as deliberate exclusions naming the
     reason their author gave, not as findings to act on,
+  And the record whose expected parent does not exist is classified as needing
+    action, naming the parent it is expected to have,
+  And whether a record is top-level, and so needs no parent, is decided from its
+    declared level and not from the shape of its identifier, so a record declared
+    below top level is never passed over as a root,
   And the report states the total number of records it measured against and which
     records it excluded from that total,
   And the report does not present a single aggregate count of records to act on
@@ -45,9 +51,22 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-09-08
-amended_by: []
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Criteria widened per the ACS-1700 / ACS-1400 split (user ruling 2026-12-16;
+      hand-off in ACS-1700-store-connectedness/README.md). Added a fifth case to
+      the Given, a record whose expected parent does not exist, with a Then that
+      classifies it as needing action and names the expected parent. This is the
+      "parent missing" violation kind of ACS-1700a-1, now retired in favour of
+      ACS-1400b-1-i and this record. Added the clause that top-level status comes
+      from the declared level, not the id shape (from ACS-1700a-1-ii; the
+      commit-time counterpart is ACS-1400a-2-i). covered_by gains ACS-1400b-2-i,
+      the retired-parent advisory the user decided on 2026-12-17.
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACS-1400b-2-i
 implemented_by: []
 change_target:
   - code

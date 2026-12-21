@@ -4,7 +4,7 @@ description: "Lookup for the consumer-test sweep: the list the test writer recor
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-10-23
+last_updated: 2026-12-10
 components:
   - testing_quality
   - build_orchestration
@@ -131,6 +131,10 @@ A contradictory run (exit 1, no identifiable failed test) reads as a run that di
 ### Which lists are honoured
 
 The check reads every list under `<git-dir>/leafcutter/work/*/`. A list that cannot be read excuses nothing. A list is honoured at its own base commit. A list recorded at an earlier base is still honoured after the base moves on, for the entries whose file no commit in between touched, when the recorded base is an ancestor of the current one. Any git failure, or an unrelated base, leaves the entries unhonoured.
+
+## Unlisted
+
+`consumer_sweep.py unlisted --test-root <path> --base-ref <ref>` prints `{readable, unlisted, files, error}` and exits 0 only when `readable` is true (TQ-500g-3-vi). `unlisted` holds the `{file, test}` edits the check would report as `unlisted` (same comparison, same honoured lists); `files` is the sorted set of their files plus any file that could not be compared. No test is run. `/build-feature` asks it after a ticket halted in a shared epic worktree: a named file would stop every later ticket's check, so those tickets are withheld (see [Wrong-Version Runs](wrong-version-runs.md)).
 
 ---
 

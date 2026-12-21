@@ -1,0 +1,72 @@
+id: DK-700f
+title: "Get the same result whether you start the run yourself or an automated flow starts it"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  The same task run by hand and the same task run inside an automated flow produce
+  the same validated result under the same agreement.
+
+  You can start a specialist yourself, or let an automated flow start it for you,
+  and either way the work goes through the very same agreement about what goes in
+  and what comes out. Given the same recorded task, the run started inside an
+  automated flow produces the same validated result as the run you start directly,
+  and the automated path keeps no private side agreement of its own. A task with
+  context handed over up front starts straight away with no preparation and no
+  reading during the run, and offline checks stay separate from any run against a
+  live service here too.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The graphParity and directSuppliedInput branches of the invoke/assign steps
+      — a thin automated-flow path matching the direct run, and curated context
+      starting execution with no preparation and no in-session reads.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 5 — the installed command path, the evaluation harness and a thin
+      automated-flow node all call the same library entry under one versioned
+      contract, and the automated-flow surface holds no private contract.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - sequence-diagram
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700f-1
+  - DK-700f-2
+  - DK-700f-3
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-agent-execution branches graphParity (thin node matches
+  the direct run; the graph surface holds no private contract) and
+  directSuppliedInput (curated context runs directly, no preparation, no in-session
+  reads). Planned eval case A as the shared pinned input for the parity check.
+
+  STANDING PROMISES TO CARRY INTO L2: the three entry surfaces (direct/command,
+  evaluation harness, thin automated-flow node) call one shared library entry
+  under one versioned contract; on identical recorded input the automated-flow run
+  and the direct run agree on the validated output; the simple direct path has no
+  dependency on a running scheduler or graph service; a resume after an artifact
+  write cannot reapply that write (shared with DK-700a's safe-retry promise, stated
+  there, not re-specified here); offline and live stay separate.
+
+  Docs: a sequence diagram comparing the direct run and the one-node automated-flow
+  run against the same recorded input, showing the shared contract edges.

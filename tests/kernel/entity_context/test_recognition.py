@@ -204,8 +204,9 @@ def test_expired_deadline_stops_new_lookups_and_marks_incomplete_scan(repo):
     build(repo)
     goal = long_goal()
     run = api("kernel.entity_context", "recognize_entities")
-    with patch("time.monotonic", side_effect=itertools.chain([0.0], itertools.repeat(3.0))):
-        result = run(task_for(repo, goal), config_for())
+    config = config_for()
+    with patch("time.monotonic", side_effect=itertools.chain([0.0], itertools.repeat(config.entity_context.max_seconds + 1.0))):
+        result = run(task_for(repo, goal), config)
     assert result.status == "partial" and not result.coverage.scan_complete
     assert result.budgets.lookups == 0 and result.original_goal == goal
     assert any("deadline" in note.lower() or "time" in note.lower() for note in result.limitations)

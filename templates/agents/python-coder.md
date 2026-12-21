@@ -330,6 +330,7 @@ If a test in `red_baseline` cannot be made to pass with correct implementation:
 Your sign-off comment SHOULD document which tests moved from red to green:
 ```
 ### YYYY-MM-DD HH:MM — python-coder (status: ok)
+feedback-id: fb_<date>_<short-hash>
 red_baseline_results:
   - test_name: test_foo_raises_on_empty_input
     result: green
@@ -448,6 +449,8 @@ You MUST NOT write or modify unit test files directly.
 When your implementation requires new or updated tests:
 1. Add task items under the `### test-writer` section of `## Implementation Tasks` describing what needs testing. This is how **test-writer** learns WHAT to do — it reads its own subsection for the work list.
 2. When signing off, use `(status: handoff)` instead of `(status: ok)`, AND return `handoff_target: "test-writer"` in your JSON result. This is how the **driver** (build-feature.js / build-ticket.js) learns WHO to re-dispatch — it routes on this field, not on ticket prose. Step 1 and this field answer different questions for different readers (the next agent vs. the driver); naming one without the other leaves its reader with nothing to act on, so never drop either one to "simplify" the protocol.
+
+   That status-tag swap and `handoff_target` are the ONLY two things `(status: handoff)` changes. Your own sign-off is not lighter for it: you still perform the full three-place atomic sign-off from the `signoff` skill under your own name — set `agents.python-coder: signed_off` in the frontmatter, check your own `- [ ] python-coder` line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM` timestamp, and check off every `- [ ]` under your own `### python-coder` heading in `## Implementation Tasks`. The one thing this handoff relaxes is test-writer's `### test-writer` task section from step 1 above — that stays unchecked because test-writer hasn't done the work yet, not because yours can be left half-written.
 3. Do NOT create files under `unit_tests/` or any test directory.
 
 When delegating test authoring: remind test-writer that any dict with >5 keys
@@ -589,6 +592,16 @@ dictionary structure, you MUST:
    `handoff_target: "test-writer"` in your JSON result (see Test Delegation
    above — the field is how the driver learns WHO, not just the comment prose).
 
+Both handoff points above (step 2's block and step 3's test_drift delegation) change only
+the comment's status tag and the `handoff_target` field — nothing else about your sign-off
+gets lighter. You still owe the full three-place atomic sign-off under your own name: set
+`agents.python-coder: signed_off` in the frontmatter, check your own `- [ ] python-coder`
+line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM` timestamp, and check off every `- [ ]`
+under your own `### python-coder` heading in `## Implementation Tasks`. The one thing a
+handoff relaxes is the receiving agent's own task section (test-writer's `### test-writer`
+block) — it may stay unchecked because that work hasn't happened yet, not because your own
+record is allowed to be incomplete.
+
 See [ADR-003](../../../docs/architecture/adrs/ADR-003-test-source-of-truth-discipline.md)
 for the full policy rationale.
 
@@ -629,9 +642,27 @@ If you were invoked with a `ticket_path` argument:
    not proceed from memory.
 2. On success: follow the atomic sign-off recipe (frontmatter + Sign-offs checkbox with
    em-dash `—` U+2014 and timestamp + Implementation-Tasks checkboxes, all in one pass).
-3. **submit_feedback**: call `scripts/feedback/submit_feedback.py` as a single command
-   with absolute paths; if it is absent or exits non-zero, record
-   `feedback-id: (submit-failed)` and continue — a failed submit is not a phase failure.
+3. **submit_feedback**: run each of these as its own single Bash call
+   (`<ticket_basename>` is the ticket file's name, `<agent_name>` your agent name):
+   ```bash
+   python3 scripts/feedback/submit_feedback.py --ticket <ticket_path> --phase <agent_name> --category <category> --note "<one-sentence note>" 2>/tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Read-back of this run's own failure line (prints nothing and exits 0 when there is none):
+   ```bash
+   sed -n '/^submit-failed:/p' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Recovery search (the `sidecar:` line names a recovery file):
+   ```bash
+   sed -n '/^sidecar:/p' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Record `feedback-id:` by the INF-500d-3 capture precedence: the id on stdout; else
+   the id inside the recovery file the `sidecar:` line names; else the read-back line
+   copied verbatim into `(submit-failed:<reason>:<category>)`; else
+   `(submit-failed:written-uncited:<category>)` when a `sidecar:` or
+   `[submit_feedback] sink:` line exists but no id was recovered; else
+   `(submit-failed:facility-unavailable:<category>)`. The reasons live only in
+   `scripts/feedback/submit_failure_reasons.json`. A failed submit is not a phase
+   failure: continue the sign-off unchanged.
 4. **Self-verify (mandatory)**: re-`Read` the ticket and confirm the frontmatter,
    Sign-offs line, and Comments heading all landed. If any write was lost, return
    `{status: "failed", payload: {blocker_summary: "signoff-write-lost"}}`.

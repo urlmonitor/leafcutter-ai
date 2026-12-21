@@ -88,8 +88,31 @@ amended_by:
     KM-400e-4 is retained deliberately: the outage-versus-empty-result distinction is
     still inherited from KM-400e even though this AC no longer sits under it. readiness
     moved to approved and priority to high at the user's approval gate."
+  - "2026-10-12: business-analyst added one L3 child, KM-400f-3-i, recorded in covered_by.
+    This AC's criteria, test_spec, test_rationale, must_catch, readiness and priority are
+    UNCHANGED. The child exists because BOTH measured latches occurred while UNDER the
+    published limits this AC's thresholds are percentages of: 169,568 nodes with 251,326
+    relationships on the instance destroyed 2026-10-08, and 189,950 with 304,498 on the
+    instance destroyed 2026-10-12, both against published limits of 200,000 and 400,000.
+    The second is inside this AC's 90 percent refusal threshold and would have been
+    refused. The FIRST is under the 90 percent refusal threshold on both axes, even with
+    this AC's 9,850-node snapshot added (89.7 percent of nodes), so this AC as specified
+    would have let that publication proceed with only a warning, on nodes. The real refusal
+    point is therefore not derivable from the published limits. KM-400f-3-i does NOT
+    introduce a different threshold, because two observations are not a bound. It requires
+    the headroom report to name the published limits as published limits, to state that the
+    usage at which the backend begins refusing is undetermined, and to give the recorded
+    refusals as the reason."
+  - "2026-12-14: carried onto main from the parked ac-authoring/ac-20261012 worktree.
+    This AC was marked done on main (1c8278905) after KM-400f-3-i was authored. It stays
+    done because KM-400f-3-i is built and marked done in the same change, so the
+    composite has no unfinished child. Only covered_by and this list changed. The
+    2026-10-12 note above was corrected on carry-over: it said the first latch would have
+    published 'with no warning at all', but this AC's warning threshold applies to either
+    axis, and the first latch's node usage was over it."
 superseded_by: null
 covered_by:
+- KM-400f-3-i
 - tests/knowledge/test_km_400f_3.py
 - tests/knowledge/test_km_400f_3_retry.py
 - tests/knowledge_live/publication/test_km_400f_3.py

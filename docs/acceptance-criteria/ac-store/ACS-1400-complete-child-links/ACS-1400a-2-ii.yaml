@@ -1,0 +1,70 @@
+id: ACS-1400a-2-ii
+components:
+  - ac_store
+  - commit_guardian
+title: "Parent derivation for four-digit root numbers is pinned by a regression test in both copies of the rule"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given real top-level records from the store whose root numbers have four digits,
+    and a feature record beneath each whose identifier is that four-digit
+    identifier plus a letter suffix,
+  When parent derivation is exercised against those real identifiers, once through
+    the store's shared derivation routine and once through the copy of the rule the
+    commit-time check carries,
+  Then in both copies each feature record derives its four-digit top-level record
+    as its parent,
+  And in both copies each four-digit top-level record derives no parent,
+  And in neither copy does any identifier derive the bare component prefix with the
+    number removed,
+  And given either copy were narrowed to accept only three-digit root numbers,
+  When the same exercise runs, Then it fails, so the narrowing cannot land
+    unnoticed.
+depends_on:
+  - ACS-1400a-2
+doc_links:
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: related
+    status: exists
+    relevance: "THE SHARED DERIVATION ROUTINE. Behaviourally verified 2026-08-13 (ACS-1700a-1-iii notes) to anchor on three-or-more digits: ACS-1700a derives ACS-1700, ACS-1700 and ACS-1000 derive no parent. This L3 pins that behaviour; it does not change it."
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    relationship: related
+    status: exists
+    relevance: "THE COMMIT-TIME COPY. The hook carries the derivation patterns inline rather than importing them, so the two copies can drift into a three-digit and a four-digit reading."
+assigned_agent: python-coder
+estimated_complexity: XS
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400a-2
+  contract: "The parent-derivation step whose four-digit behaviour this pins"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "NO PRODUCTION CODE CHANGE IS EXPECTED. If a coder finds themselves editing a derivation pattern, they have misread this AC."
+  - "Coverage must execute derivation against real four-digit ids taken from the store, not against hand-written three-digit examples."
+  - "If a parity test across the copies already exists, extend it with the four-digit cases instead of adding a second test that asserts the same agreement."
+change_target:
+  - code
+risk_surface: internal
+notes: |
+  FOLDED FROM ACS-1700a-1-iv (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. Placed under ACS-1400a-2 because that record's second Given is the
+  case where derivation yields no parent. A wrong four-digit reading turns a real
+  parent into "cannot be derived", which is exactly the did-not-run outcome
+  ACS-1400a-2 reports.
+
+  FLAG FOR THE IT-PO: the hook docstring of the commit-time copy records (ACS-800d-5,
+  2026-12-14) that a third copy of the rule now exists in the store scanner and that
+  a parity test asserts all three agree. The user's hand-off says "both copies". The
+  criteria name the two the hand-off names; whether the pin also covers the third
+  copy is an IT-PO call.

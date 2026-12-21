@@ -1,0 +1,47 @@
+id: UXP-900
+title: "See everything the project has in flight at once, not one step at a time"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L0
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  The whole plan in motion — every lane visible, none privileged as "the current".
+
+  Work happens on several fronts at the same time, but a plan that shows a single
+  "current step" hides most of it. Anyone looking at the plan should see every lane
+  that is genuinely moving, read any one lane from start to finish, understand what
+  is waiting on what, and get an honest read on how much of each part is actually
+  delivered — without asking anyone or opening the underlying files.
+
+  The picture must be trustworthy: every state the plan can legitimately be in is
+  shown and told apart, progress reflects only the work a part of the plan has
+  actually claimed, and the surface can be demonstrated to anyone even where live
+  data is not available.
+depends_on: []
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900a
+  - UXP-900b
+  - UXP-900c
+  - UXP-900d
+  - UXP-900e
+  - UXP-900f
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Authored after the fact for a surface that was built without acceptance criteria.
+  Scope is the VIEWING experience of the plan only. The underlying planning model
+  (parallel lanes, co-equal current steps, cross-lane gates, a part of the plan
+  claiming criteria subtrees) is owned elsewhere and is not re-specified here.

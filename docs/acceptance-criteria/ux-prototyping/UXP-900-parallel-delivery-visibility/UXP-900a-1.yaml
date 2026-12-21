@@ -1,0 +1,47 @@
+id: UXP-900a-1
+title: "Every declared lane gets a row; each under-way lane marks exactly one current step"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the plan surface is opened on the bundled stand-in plan, which declares five
+    lanes — "Product / Business", "Platform / AC-Driven Build" and "Data / Insights"
+    under way, "Growth / Community" paused, "Foundation (shipped)" complete — and
+    sixteen steps distributed across them,
+  When the board has finished rendering,
+  Then exactly five lane rows are present, one per declared lane, each labelled with
+    its lane title,
+  And each of the three under-way lanes marks exactly one of its own steps as that
+    lane's current step,
+  And the paused lane and the complete lane mark no step as current,
+  And no lane row marks two or more steps as current.
+depends_on:
+  - UXP-900a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900a-1-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as written: open /roadmap?mock=1 with the Playwright browser (webapp-testing
+  skill), count rendered lane rows and count the elements carrying the current-step
+  marker per row. The stand-in plan is deterministic, so the expected values (5 rows,
+  3 current steps, 0 in the paused and complete lanes) are fixed.

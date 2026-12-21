@@ -176,6 +176,8 @@ _EXCLUDED_NAMES = frozenset(
 _declared_mutator_count = 0
 _undeclared_count = 0
 _undeclared_nodeids: list[str] = []
+# TQ-600a-2: declared mutators that were nevertheless handed the shared root.
+_misrouted_mutator_nodeids: list[str] = []
 
 
 def _select_route(node: pytest.Item) -> str:
@@ -386,6 +388,11 @@ def shared_reference_layout(
     if route == "reader":
         root = get_or_produce_shared_layout()
         _append_jsonl({"event": "routed_shared_reader", "nodeid": nodeid})
+        # TQ-600a-2 mis-routing detector: re-read the declaration directly,
+        # never trusting _select_route's answer, so a selector that lies is
+        # caught by a check that does not share its blind spot.
+        if request.node.get_closest_marker(MUTATOR_MARKER) is not None:
+            _misrouted_mutator_nodeids.append(nodeid)
         yield root  # shared layout: never removed by this fixture
         return
 
@@ -432,6 +439,34 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
             "undeclared_count": _undeclared_count,
         }
     )
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Fail the run, naming each offender by node id, on any mis-routed mutator.
+
+    TQ-600a-2's anti-regression clause: a test declared ``shared_layout_mutator``
+    that was handed the shared reference layout is a failure of the RUN, not a
+    warning. pytest returns ``session.exitstatus`` after every
+    ``pytest_sessionfinish`` implementation has run, so the value set here is
+    the process exit code. Same xdist scope limit as the counts above: each
+    worker detects only its own requests.
+
+    Args:
+        session: The finishing pytest session.
+    """
+    if not _misrouted_mutator_nodeids:
+        return
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    for nodeid in _misrouted_mutator_nodeids:
+        message = (
+            f"shared-layout-routing: MISROUTED MUTATOR {nodeid} -- declared "
+            f"{MUTATOR_MARKER} but was handed the shared reference layout"
+        )
+        _log.error(message)
+        if reporter is not None:
+            reporter.write_line(message, red=True)
+    _append_jsonl({"event": "misrouted_mutators", "nodeids": list(_misrouted_mutator_nodeids)})
+    session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 # DECISION HISTORY
@@ -482,3 +517,13 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
 #   only as historical precedent for its own no-op shape while the module
 #   never actually called it -- it now also documents the two logs as
 #   separate and both populated by `_produce_private_copy`. (#TQ-600a-5)
+# - 2026-12-14 [python-coder]: TQ-600a-2 mis-routing detector. The reader
+#   route re-reads the mutator marker itself (never trusting
+#   `_select_route`) and records any declared mutator handed the shared
+#   root; `pytest_sessionfinish` names each by node id and sets the run's
+#   exit status to TESTS_FAILED. Deliberately NOT carried over from the
+#   October draft: an `unshared_routed` total (TQ-600a-6's amended bound
+#   forbids a merged declared+undeclared figure; `declared_mutator_count` is
+#   the second term) and a `tmp_path_factory` staging dir (`mkdtemp` is
+#   already unique per test instance, and TQ-600a-2-i's leak tests observe
+#   staging dirs under TMPDIR). (#TQ-600a-2)

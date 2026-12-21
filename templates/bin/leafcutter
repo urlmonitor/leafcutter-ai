@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+INSTALL_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+PY="${LEAFCUTTER_PYTHON:-}"
+if [ -z "$PY" ]; then
+    if command -v python3 >/dev/null 2>&1; then
+        PY=python3
+    else
+        PY=python
+    fi
+fi
+
+exec "$PY" -I -B -X utf8 -c '
+import sys
+from pathlib import Path
+
+install_root = Path(sys.argv[1])
+sys.path.insert(0, str(install_root))
+
+from kernel.standalone_agent.cli import main
+
+sys.exit(main(sys.argv[2:], install_root=install_root))
+' "$INSTALL_ROOT" "$@"

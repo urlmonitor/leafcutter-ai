@@ -177,16 +177,27 @@ capture the returned `feedback_id`.
 
    **Call 1** — run the submit script:
    ```bash
-   python3 scripts/feedback/submit_feedback.py --ticket <ticket_path> --phase <agent_name> --category <category> --tags <tags_or_omit_flag> --note "<one-sentence note>" 2>/tmp/feedback_err.txt
+   python3 scripts/feedback/submit_feedback.py --ticket <ticket_path> --phase <agent_name> --category <category> --tags <tags_or_omit_flag> --note "<one-sentence note>" 2>/tmp/feedback_err_<ticket_basename>_<agent_name>.txt
    ```
    Read the feedback ID directly from the Bash tool result (stdout).
+   `<ticket_basename>` is the ticket file's name (e.g. `03-add-parser.md`).
 
    **Call 2** (only if Call 1 stdout was empty) — check the sidecar fallback:
    ```bash
-   grep -o 'sidecar:[^ ]*feedback_id_[0-9]*.txt' /tmp/feedback_err.txt
+   grep -o 'sidecar:[^ ]*feedback_id_[0-9]*.txt' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
    ```
    If this returns a path like `sidecar:/tmp/feedback_id_12345.txt`, read that
-   file in a third call to retrieve the ID.
+   file in a further call to retrieve the ID. This search reads only your own error
+   file, so it returns nothing when your own file holds no `sidecar:` line. A recovery
+   file that is missing or empty gives the `written-uncited` marker (step 4), never
+   another agent's id. Never fall back to any recovery file your own error file does
+   not name, and never list, glob or sort the temp directory.
+
+   **Call 3** (only if Call 1 stdout was empty) — read back this run's own failure line
+   (prints nothing and exits 0 when there is none):
+   ```bash
+   sed -n '/^submit-failed:/p' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
 
    **Why separate calls**: The shell convention (CLAUDE.md) requires each Bash
    tool call to be a single simple command. Compound commands with `$()`, `if`,
@@ -194,11 +205,16 @@ capture the returned `feedback_id`.
    prompts. The Bash tool result already provides stdout, making shell variable
    capture redundant.
 
-4. **Capture stdout → `feedback_id`** using the recipe above. If the script
-   exits non-zero, `FB_ID` will be empty after both the stdout and sidecar
-   checks; use `feedback-id: (submit-failed)` as the fallback value in the
-   comment body. **Do NOT abort signoff** — a failed feedback submission is not a
-   phase failure.
+4. **Capture `feedback_id`** using the recipe above, by INF-500d-3's capture
+   precedence: the id on stdout; else the id inside the recovery file named by your
+   own `sidecar:` line; else your own `submit-failed:<reason>:<category>` line copied
+   verbatim into `feedback-id: (submit-failed:<reason>:<category>)`; else
+   `(submit-failed:written-uncited:<category>)` when a `sidecar:` or
+   `[submit_feedback] sink:` line exists but no id was recovered; else
+   `(submit-failed:facility-unavailable:<category>)` when none of those lines exist.
+   The reasons live only in `scripts/feedback/submit_failure_reasons.json`.
+   **Do NOT abort signoff** — a failed feedback submission is not a phase failure;
+   the sign-off continues unchanged.
 
 5. **Use the `feedback_id`** as the first line of the comment body in §3.
 
@@ -717,7 +733,7 @@ Every phase agent appends one `## Comments` entry per invocation. The heading is
 ### Heading schema (exact)
 
 ```
-### YYYY-MM-DD HH:MM — <agent-name> (status: ok|blocker|question|handoff)
+### YYYY-MM-DD HH:MM — <agent-name> (status: ok|blocker|question|handoff) <!-- heading-schema-illustration -->
 ```
 
 - Three hashes (`###`).
@@ -740,7 +756,9 @@ Every phase agent appends one `## Comments` entry per invocation. The heading is
 
 The comment body is structured in this order:
 
-1. `feedback-id:` line (from §2a) — always first.
+1. `feedback-id:` line (from §2a) — always first. A copyable example shows a spelling
+   from §3a Real-id placeholder spellings here, never a concrete id. An entry that signs
+   nothing off uses the value in §3c Note entries (not-a-signoff).
 2. `completion_manifest:` YAML block (from §2b) — immediately after `feedback-id:`, before prose.
 3. Prose summary — 1–5 sentences after the manifest block.
 
@@ -779,6 +797,48 @@ The `## Comments` section is append-only. To append, use `Edit` with:
 - `new_string`: the same text PLUS your new entry separated by one blank line.
 
 If no `## Comments` section exists yet (legacy ticket), append both the section heading and your entry by anchoring `old_string` on the file's last line.
+
+---
+
+## §3a Real-id placeholder spellings
+
+A Comments-entry example that an agent template or skill gives an agent to copy never shows
+a concrete feedback id for the agent to retype. Its `feedback-id:` line carries one of the
+spellings below. When you copy such an example, replace the spelling with the id the
+submission step printed (§2a step 3), or, when that step failed, with the failure fallback
+exactly as §2a step 4 builds it. This is the one list of spellings; the template lint and the
+commit-time proof read it from here. Add a spelling to this list before any example uses it.
+
+- `fb_<date>_<short-hash>`
+- `<fb_id>`
+- `fb_YYYY-MM-DD_XXXXXXXX`
+
+## §3b Heading-schema-illustration mark
+
+The mark is `<!-- heading-schema-illustration -->`. It annotates exactly one line: the Comments
+heading line it ends. That heading only shows the shape of a Comments heading; it is not an
+entry to copy, and the template lint exempts it. The mark exempts
+that one heading and nothing else in its fenced block or its file. Never put the mark on, or
+directly above, an entry an agent is told to copy.
+
+## §3c Note entries (not-a-signoff)
+
+A Comments entry that does not sign off the writing agent's own phase records a note: an audit
+entry written before the agent's own sign-off, a warning, or a supervisor entry that marks a
+skipped phase signed off on that phase's behalf. Its body opens with this exact line, directly
+under the heading:
+
+```
+feedback-id: (not-a-signoff)
+```
+
+This value is written without calling `submit_feedback.py`: the feedback submission step (§2a)
+is not run for a note, and no feedback record is filed for it. It never stands in for an id on
+an entry that signs off the writing agent's own phase; that entry carries the id the submission
+step printed. It never replaces the failure fallback on a phase sign-off whose submission failed;
+that entry carries the fallback exactly as §2a step 4 builds it. The value is comment text only:
+it is not a feedback category, writer or submission value. Templates and skills that show a note
+example carry the literal line and point here; they do not restate this rule.
 
 ---
 
@@ -842,6 +902,7 @@ agents:
 ```markdown
 ## Comments
 ### 2026-05-08 14:30 — research-agent (status: ok)
+feedback-id: fb_<date>_<short-hash>
 Provided context bundle on candle_horizon dependencies. No blockers found.
 ```
 
@@ -855,7 +916,7 @@ agents:
 ```markdown
 ## Comments
 ### 2026-05-08 14:30 — research-agent (status: ok)
-feedback-id: fb_2026-05-08_aa112233
+feedback-id: fb_<date>_<short-hash>
 Provided context bundle on candle_horizon dependencies. No blockers found.
 
 ### 2026-05-08 15:12 — python-coder (status: ok)
@@ -874,9 +935,11 @@ agents:
 ```markdown
 ## Comments
 ### 2026-05-08 15:12 — python-coder (status: ok)
+feedback-id: fb_<date>_<short-hash>
 Implemented procedure_populate_features per spec §4. Tests green.
 
 ### 2026-05-08 15:25 — pr-reviewer (status: blocker)
+feedback-id: fb_<date>_<short-hash>
 procedure_populate_features.sql:142 uses `WHERE last_evaluated > NOW()` but the fix in commit e41ff33 requires `>= NOW() - INTERVAL '1 year'`. This is a regression. Recommend respawning sql-coder with this finding as input.
 ```
 
@@ -891,6 +954,7 @@ agents:
 ```markdown
 ## Comments
 ### 2026-05-08 14:45 — architect-review (status: handoff)
+feedback-id: fb_<date>_<short-hash>
 Approach approved at the architecture level (extract a writer interface; thin adapter for live vs historic). Handing to python-coder for implementation; no further architectural review needed unless the writer interface needs more than 2 implementations.
 ```
 
@@ -1083,4 +1147,4 @@ Amendment 2 A2.8). Include `--ticket` only when you have a ticket path in hand.
 - **Don't** invent new status values or comment status tags. Adding new ones is an edit to this skill, never an ad-hoc choice in an agent prompt.
 - **Don't** edit other agents' lines in `agents:` or `## Sign-offs`. You only ever modify your own row.
 - **Don't** combine your sign-off Edit with substantive content edits in a way that obscures the audit trail. Sign off in its own dedicated Edit pair after your work is complete.
-- **Don't** skip the `submit_feedback.py` call (§2a). If the script fails, use `feedback-id: (submit-failed)` and proceed — do not abort signoff. An empty feedback entry is not a valid substitute for calling the script.
+- **Don't** skip the `submit_feedback.py` call (§2a). If the script fails, record the id or the reasoned `(submit-failed:<reason>:<category>)` marker by §2a step 4's precedence and proceed — do not abort signoff. An empty feedback entry is not a valid substitute for calling the script.

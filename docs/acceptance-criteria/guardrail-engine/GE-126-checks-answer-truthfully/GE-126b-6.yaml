@@ -1,0 +1,283 @@
+id: GE-126b-6
+components:
+  - commit_guardian
+  - precommit_hooks
+title: "The check that answers whether the guardrails are on names the working copy it judged, and can be told which one to judge"
+component: guardrail-engine
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b.yaml
+criteria: |
+  Given a working copy whose commit-time guardrails are genuinely installed and active,
+  And a second working copy, in the same run's reach, whose guardrails are genuinely not
+    installed,
+  When the activation check is invoked out of process from the first working copy's own
+    root, and again from a directory that lies inside neither working copy while being told
+    that the first working copy is the subject of the question,
+  Then both of those runs report the guardrails as active, and each names the working copy
+    it judged,
+  And the run made from outside reaches that verdict because it was told which working copy
+    to judge, rather than from whatever directory it was started in,
+  And a run made from that same outside directory, told that the second working copy is the
+    subject, reports the guardrails as not installed and names that working copy — so the
+    check is not answering "active" to everything it is handed,
+  And a run given no subject it can resolve reports that it could not determine which
+    working copy to judge, and does not report the guardrails as inactive,
+  And the working copy is resolved by the same shared means the rest of the check family
+    already uses, rather than by a walk this check carries privately.
+depends_on:
+  - GE-126b
+  - GE-126b-1
+doc_links:
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b.yaml
+    relationship: parent
+    status: exists
+  - path: templates/scripts/commit_guardian/verify_precommit_active.py
+    relationship: modifies
+    status: exists
+    relevance: "THE SUBJECT, VERIFIED ON THIS BRANCH 2026-09-01. Every check it performs is anchored on the process working directory (three separate Path.cwd() call sites) with no parameter by which a caller can name a target repository. Invoked from a directory that is not a working copy it reports the git hook as absent — a correctly installed repository judged as unprotected. Re-verified on origin/main 511e1f8b4 on 2026-12-14: still three Path.cwd() call sites and no target parameter."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-113-artifacts-cant-land-in-the-wrong-place/GE-113c-1-iv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "GE-113c-1-iv requires every guard to obtain the root through the one shared resolver, but its notes list verify_precommit_active under 'NOT IN THIS RECORD (flagged for a decision)': guards that take the root as the bare process cwd. This record is that decision for this one script, and adds the caller-named subject that GE-113c-1-iv does not ask for."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-5.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "SIBLING WITH A DIFFERENT SUBJECT. GE-126b-5 is about whether each check's refusal path has ever been exercised, and names verify_precommit_active only as a neighbour whose canary proves nothing per check. This record is about which working copy that script judges. This record was first drafted under the id GE-126b-5 on an unmerged branch; it was renumbered to b-6 when main had already used b-5."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-126-checks-answer-truthfully/GE-126b-3.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "THE SAME FIX, A DIFFERENT SCRIPT, AND NEITHER CLOSES THE OTHER. GE-126b-3 joins the AC-governance check to the shared root resolution and deletes its private walk. Its notes say that check is one of several files still carrying a private walk while the majority of the family imports the shared means — this record names another of them. Read b-3 first and reuse its shape; do not re-derive it, and do not close either as a duplicate of the other."
+  - path: templates/scripts/commit_guardian/_resolve_root.py
+    relationship: related
+    status: exists
+    relevance: "The shared resolution the rest of the family already imports. The last criterion clause is about joining it rather than adding another private walk."
+  - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400e.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The never-cry-wolf property, stated for the done-proof sweep. This record applies the same property to the tool whose entire job is answering whether the guardrails are on. Adjacent, not a parent: TQ-400e governs demotions of finished work, this governs a false negative about guardrail installation."
+  - path: docs/known-issues/commit-guardian.md
+    relationship: context
+    status: exists
+    relevance: "KI-CG-018 is the same working-directory-dependence shape in a sibling check, with verbatim commands. Read before building; do not restate its measurements at higher confidence than it records."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "An activation verdict that names the working copy it was reached for, obtained through the family's shared root resolution, with a caller-supplied subject and a distinct could-not-resolve outcome."
+expects_from:
+  ac_id: GE-126b-1
+  contract: "The unconditional pre-exit statement of what was inspected, which this record supplies the working-copy identity for."
+declared_files:
+  - path: templates/scripts/commit_guardian/verify_precommit_active.py
+    state: existing
+it_requirements:
+  - "THE CALLER-NAMED SUBJECT IS A COMMAND-LINE ARGUMENT SPELLED --repo-root <path>, the spelling the commit-guardian family already uses (three existing scripts under templates/scripts/commit_guardian/ declare it). This spelling is the interface contract the tests are written against before the code exists; renaming it requires amending this record. With no --repo-root, the subject is the process working directory, resolved through the same shared means as a named subject."
+  - "THE SUBJECT IS RESOLVED THROUGH _resolve_root.find_git_toplevel_strict(<subject>), the family's strict resolver: no __file__ ancestor walk, no module cache, NO_REPO when git says the directory is not in a work tree. NOT find_project_root(): when git fails it walks the ancestors of the script's own file, so a run from outside any working copy would silently judge the install or package tree — the wrong answer this record exists to remove. All three Path.cwd() anchors verified on this branch (check_b_config, the hook_path-is-None fallback in check_c_git_hook, and run_checks) must take the resolved root; none may stay anchored on the process working directory. _resolve_git_commondir stays only as the follow-up from a resolved toplevel to the shared hooks directory (the already-fixed linked-worktree case), never as the way the working copy is found."
+  - "OUTPUT COMPATIBILITY: for every resolvable subject the JSON on stdout keeps the five existing keys (binary, config, git_hook, canary, failing_checks) and the existing exit meaning (0 active, 1 a check failed). templates/agents/commit.md and templates/skills/building-epics/SKILL.md parse this output and must keep working unchanged. One key is added on every path, repo_root, holding the absolute path of the working copy judged; it is a superset change, never a rename."
+  - "COULD-NOT-RESOLVE IS A THIRD OUTCOME, NOT A FAILED CHECK. When no subject resolves (no --repo-root and a working directory outside every working copy, a --repo-root that does not exist, or one git does not recognise as a work tree) the output states that the working copy could not be determined, names the subject or directory it started from, sets repo_root to null, reports none of the four checks as false and lists none of them in failing_checks, and exits with a status distinct from both 0 and 1, so a script that reads only the exit status cannot mistake it for 'guardrails not installed'."
+  - "THE CHECK STAYS FAIL-CLOSED FOR EVERY RESOLVABLE SUBJECT. No new path may turn an inactive verdict into an active one; adding --repo-root changes only where the evidence is read from, never how it is judged."
+  - "ENVIRONMENT-LEVEL CHECKS ARE NOT RE-SCOPED. The pre-commit binary on PATH, the canary run and the PRE_COMMIT_ALLOW_NO_CONFIG invariant do not depend on the working copy and stay as they are; this record moves only the per-working-copy evidence (config, guardian scripts, hooks path, hook content, hook freshness) onto the resolved root."
+  - "GE-126b-1 IS SEQUENCING, NOT A BLOCKER. If its unconditional pre-exit statement has landed, this record supplies the working-copy identity to it; if not, repo_root is still required on its own and this record does not wait."
+  - "Error handling follows the four CLAUDE.md rules. find_git_toplevel_strict raises OSError when git itself cannot be launched; that is reported as could-not-resolve with the reason, never as an inactive verdict and never as a traceback."
+  - "NO NEW DEPLOY-MANIFEST ENTRY IS EXPECTED: _resolve_root.py sits in the same directory, which build_commit_guardian copies whole. The deployed copy is still exercised, because a resolver import that works only from the source tree raises at hook runtime."
+test_intent:
+  - clause: both of those runs report the guardrails as active, and each names the working copy it judged
+    needs_test: true
+    reason: The verdict and the named working copy are produced by the resolution being added, and a run from outside that names no subject cannot be told apart from today's behaviour without executing it.
+  - clause: the run made from outside reaches that verdict because it was told which working copy to judge, rather than from whatever directory it was started in
+    needs_test: true
+    reason: A partial fix that wires the argument into one check while another still reads the process directory passes a root-only test, so the flip from the same directory must be observed.
+  - clause: a run made from that same outside directory, told that the second working copy is the subject, reports the guardrails as not installed and names that working copy — so the check is not answering "active" to everything it is handed
+    needs_test: true
+    reason: This is the anti-vacuity control; without it a check that reports active for any named subject satisfies the first clause.
+  - clause: a run given no subject it can resolve reports that it could not determine which working copy to judge, and does not report the guardrails as inactive
+    needs_test: true
+    reason: Collapsing could-not-resolve into inactive is the present defect, and only the observed output and exit status can show the two are kept apart.
+  - clause: the working copy is resolved by the same shared means the rest of the check family already uses, rather than by a walk this check carries privately
+    needs_test: true
+    reason: The shared strict resolver and a private walk disagree on observable inputs (a subdirectory, a decoy empty .git, a run outside any repository), so the choice is testable by behaviour rather than by reading the source.
+test_spec:
+  - name: test_ge_126b_6_healthy_copy_judged_active_from_its_root_and_from_outside_via_repo_root
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: criterion
+    surface_invoked: "templates/scripts/commit_guardian/verify_precommit_active.py, run by absolute path as a subprocess"
+    proves_clause: both of those runs report the guardrails as active, and each names the working copy it judged
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      Build two working copies in one temporary directory: a healthy one (git init, a non-empty
+      .pre-commit-config.yaml, the three guardian scripts under scripts/commit_guardian/, and a
+      .git/hooks/pre-commit that is a pre-commit-generated shim whose --config= names that config
+      and whose INSTALL_PYTHON is the running interpreter — the content rules check_hook_freshness
+      and is_guardian_complete apply) and an unhealthy one (git init, nothing installed). Put a stub
+      pre-commit executable first on PATH in the child environment so the binary check does not
+      depend on the host. Run the probe once with cwd at the healthy root and once with cwd at a
+      third directory that is inside neither copy and with --repo-root <healthy>. Both runs exit 0
+      with an empty failing_checks, and both carry repo_root equal to the realpath of the healthy
+      copy. Compare paths after realpath, never as typed strings.
+  - name: test_ge_126b_6_outside_run_verdict_follows_repo_root_not_cwd
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the run made from outside reaches that verdict because it was told which working copy to judge, rather than from whatever directory it was started in
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      From the same outside directory and the same environment, run the probe with no --repo-root
+      and then with --repo-root <healthy>. The first does not report active (it reports
+      could-not-resolve); the second reports active and names the healthy copy. The only
+      difference between the two invocations is the argument, so the verdict is attributable to it.
+      The outside directory holds no .pre-commit-config.yaml and no scripts/commit_guardian/, so a
+      fix that wired the argument into the hook lookup while check_b_config or is_guardian_complete
+      still read the process directory reports config false or incomplete_build and fails here.
+    must_catch:
+      - "--repo-root is parsed but run_checks still anchors on Path.cwd()"
+      - "the subject reaches check_c_git_hook while check_b_config still reads Path.cwd()"
+      - "the subject reaches the hook checks while is_guardian_complete still reads Path.cwd()"
+    in_scope_files:
+      - templates/scripts/commit_guardian/verify_precommit_active.py
+  - name: test_ge_126b_6_unhealthy_copy_judged_from_same_outside_dir_reports_not_installed
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: a run made from that same outside directory, told that the second working copy is the subject, reports the guardrails as not installed and names that working copy — so the check is not answering "active" to everything it is handed
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      In the same scenario as the healthy runs (same temporary tree, same outside directory, same
+      environment, built once in setUpClass), run with --repo-root <unhealthy>. It exits 1, reports
+      git_hook false with git_hook in failing_checks, and carries repo_root equal to the realpath of
+      the unhealthy copy. Assert in the same test method that the healthy run from the same
+      directory exited 0, so the pair is judged side by side and a check answering active to any
+      named subject cannot pass.
+    must_catch:
+      - "report active unconditionally whenever --repo-root is supplied"
+      - "name the subject in repo_root but read the evidence from the healthy copy or the process directory"
+    in_scope_files:
+      - templates/scripts/commit_guardian/verify_precommit_active.py
+  - name: test_ge_126b_6_unresolvable_subject_reports_could_not_determine_not_inactive
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: failure
+    proves_clause: a run given no subject it can resolve reports that it could not determine which working copy to judge, and does not report the guardrails as inactive
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      Three unresolvable cases, each from the outside directory: no --repo-root at all; --repo-root
+      naming a path that does not exist; --repo-root naming a plain directory. In each case the
+      output states that the working copy could not be determined and names the subject or
+      starting directory, repo_root is null, none of binary/config/git_hook/canary is false, none
+      of them appears in failing_checks, and the exit status is neither 0 nor 1 and differs from the
+      unhealthy run's status. The no-argument case also proves the probe did not fall back to
+      judging the package or install tree it was loaded from.
+    must_catch:
+      - "treat an unresolvable subject as a working copy and report git_hook false"
+      - "fall back to find_project_root(), which walks the script's own ancestors and judges the package tree"
+      - "exit 1 on could-not-resolve, the same status an inactive working copy produces"
+    in_scope_files:
+      - templates/scripts/commit_guardian/verify_precommit_active.py
+  - name: test_ge_126b_6_subject_resolved_through_shared_strict_resolver
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: seam
+    proves_clause: the working copy is resolved by the same shared means the rest of the check family already uses, rather than by a walk this check carries privately
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      Behavioural, not a grep of the source. (1) --repo-root <healthy>/a/b, a subdirectory, reports
+      active with repo_root equal to the healthy toplevel, the value find_git_toplevel_strict
+      returns for that directory. (2) --repo-root naming a directory that contains an empty .git
+      directory and is not a git work tree reports could-not-resolve; find_git_toplevel_strict
+      answers NO_REPO there, while a private walk that looks for a .git entry accepts it. (3) A
+      linked worktree added from the healthy copy (git worktree add) and named by --repo-root
+      reports active with repo_root equal to the worktree's own toplevel, its hooks reached through
+      the commondir follow-up. Compare each repo_root with the resolver's own answer for the same
+      directory, called in the test process.
+    must_catch:
+      - "a private ancestor walk that accepts any directory holding a .git entry"
+      - "use the --repo-root value verbatim as the root without resolving it to the git toplevel"
+    in_scope_files:
+      - templates/scripts/commit_guardian/verify_precommit_active.py
+  - name: test_ge_126b_6_deployed_copy_honours_repo_root_from_outside
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: integration
+    angle: deployed
+    surface_invoked: ".leafcutter/scripts/commit_guardian/verify_precommit_active.py in the shared reference layout"
+    proves_clause: the run made from outside reaches that verdict because it was told which working copy to judge, rather than from whatever directory it was started in
+    code_file: templates/scripts/commit_guardian/verify_precommit_active.py
+    description: >-
+      Mark the test shared_layout_reader and take the shared_reference_layout fixture (never spawn
+      build.py). Run the deployed copy of the probe by absolute path from the outside directory with
+      --repo-root <healthy fixture copy>. It reports active and names the healthy copy, which proves
+      the shared resolver import resolves in the deployed layout and not only from templates/.
+test_rationale: >-
+  Every clause is about where the probe looks, and the probe is a command-line program whose
+  answer depends on the directory it starts in, so each entry runs it as a subprocess with an
+  explicit cwd; an imported run_checks() with patched collaborators, the shape most existing
+  tests of this file use, cannot observe the defect. The healthy and unhealthy copies are built
+  once and judged from the same outside directory in the same test class, because the notes name
+  that pairing as the only proof that the check discriminates rather than agrees. The seam entry
+  uses inputs on which the shared strict resolver and a private walk give different answers, so
+  the last clause is proved by behaviour and not by searching the source for an import.
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: it-po-technical-layer-added-so-the-approval-can-be-committed
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title, readiness, priority and the approval
+    entry unchanged. Added declared_files (verify_precommit_active.py, the template copy),
+    nine it_requirements (--repo-root as the subject argument, resolution through
+    _resolve_root.find_git_toplevel_strict and not find_project_root, the three Path.cwd()
+    anchors moved, the five JSON keys and the 0/1 exit meaning kept and repo_root added,
+    could-not-resolve as a third outcome with its own exit status, fail-closed kept,
+    environment-level checks not re-scoped, GE-126b-1 as sequencing, error handling,
+    deployed copy exercised), test_intent for all five outcome clauses, six test_spec
+    entries (out of process, healthy and unhealthy copies judged from one outside
+    directory, the unresolvable cases, a behavioural seam test against the strict resolver,
+    one deployed-layout run) and test_rationale. Grounded in a reading of the template
+    script and _resolve_root.py on this branch, 2026-12-15.'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE HARM IS THE FALSE ALARM, NOT A FALSE PASS — AND THAT IS WHY IT BELONGS HERE. This
+  check fails closed: run from the wrong place it says the guardrails are off. Nothing
+  merges that should not have. What it costs instead is trust, and it costs it at the worst
+  possible point. Observed on 2026-09-01: two consecutive agents in one session read this
+  check's output as evidence of a real guardrail failure and spent effort diagnosing their
+  own work. Both were right in the end, by luck rather than by the tool. A check whose whole
+  purpose is answering "are the protections on?" is the one place where an answer that
+  depends on where you were standing is least affordable.
+
+  ALREADY FIXED AND DELIBERATELY NOT RE-SPECIFIED: the worktree case in which the git
+  directory is a file rather than a directory is handled, via the commondir resolution.
+  Nothing here reopens it. The residue is that there is no way to name a target at all.
+
+  A NAMED SUBJECT IS THE POINT, NOT A BETTER GUESS. Improving the directory walk leaves the
+  answer a function of where the caller happened to be. The criterion asks for a subject the
+  caller states, because that is what makes the answer attributable — and it is what lets
+  the unhealthy control be judged from the same directory as the healthy one, which is the
+  only way to prove the check is discriminating rather than agreeing.
+
+  ANTI-VACUITY IS THE UNHEALTHY WORKING COPY, JUDGED FROM THE SAME OUTSIDE DIRECTORY IN THE
+  SAME SCENARIO. Without it, "a correctly installed repository is reported active" is
+  satisfied by a check that reports active unconditionally — which is strictly worse than
+  today's over-cautious answer, and is the cheapest way to close this record wrongly.
+
+  THE COULD-NOT-RESOLVE OUTCOME IS SEPARATE FROM "INACTIVE" ON PURPOSE. Collapsing them is
+  the present defect stated exactly: the check currently answers a question about guardrail
+  installation using evidence that only tells it where it was started.

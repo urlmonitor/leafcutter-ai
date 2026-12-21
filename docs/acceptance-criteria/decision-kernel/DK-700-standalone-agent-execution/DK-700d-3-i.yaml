@@ -1,0 +1,49 @@
+id: DK-700d-3-i
+title: "Keep a planned case distinct from a runnable test and from a recorded result"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the harness's own case manifest,
+  When a case is planned, run and recorded,
+  Then the planned case, the runnable test and the recorded result each carry a
+  distinct identity,
+  And the count of cases actually run is checked against the count planned so a
+  case left only "planned" is visible rather than silently green.
+depends_on:
+  - DK-700d-3
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/analysis/agent-execution-context-consumers.md
+    relationship: related
+    status: exists
+    relevance: "EVAL-J / TEST-5 — three distinct ids; run-count checked against planned-count."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — planned cases distinguishable from runnable tests and recorded results."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: consumers TEST-5 / EVAL-J; ADR-083 Decision 6. Negative case: a case silently left planned shows no red.

@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-10-14'
+last_updated: '2026-12-14'
 components:
   - ac_store
 related_docs:
@@ -88,7 +88,9 @@ Fixed issues move to [`ac-store/resolved/`](ac-store/resolved/) and are no longe
 | `low` | KI-ACS-20260923-doc-links-status-not-reconciled — an AC's `doc_links[].status` field is never reconciled against whether its target document actually exists or shipped | [open-low-ki-acs-20260923-doc-links-status-not-reconciled.md](ac-store/open-low-ki-acs-20260923-doc-links-status-not-reconciled.md) |
 | `low` | KI-ACS-20260928 — the done-proof pytest rootdir walk has no upper bound, so a config file above the project can become the test run's cwd | [open-low-ki-acs-20260928-done-proof-rootdir-walk-unbounded.md](ac-store/open-low-ki-acs-20260928-done-proof-rootdir-walk-unbounded.md) |
 | `low` | KI-ACS-20261014-untagged-done-ratchet-counts-composites-as-untested — the KM-ADM-005 ratchet wants a `# covers:` tag on a composite AC itself, although the required done-proof gate proves a composite through its children, so marking a fully tested parent done fails the required pytest check | [open-low-ki-acs-20261014-untagged-done-ratchet-counts-composites-as-untested.md](ac-store/open-low-ki-acs-20261014-untagged-done-ratchet-counts-composites-as-untested.md) |
-| `low` | KI-ACS-20261021-hold-report-releases-code-records-without-tests — the approval-hold report releases a code record with `test_required: false`, which check-ac-schema then refuses once it is approved; graded medium | [open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md](ac-store/open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md) |
+| `low` | KI-ACS-20261021-hold-report-releases-code-records-without-tests — the approval-hold report (and `approve_acs.py --dry-run`) releases a code record with no test contract (`test_required: false`, or no `test_spec`), which check-ac-schema then refuses once it is approved; graded medium, seen twice | [open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md](ac-store/open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md) |
+| `low` | KI-ACS-20261025-km-adm-005-derived-parent-does-not-exist — the requirement rule check derives parent `KM-ADM` for KM-ADM-005, a record that does not exist, so any stage that changes it fails | [open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md](ac-store/open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md) |
+| `low` | KI-ACS-20261025-test-design-rule-check-demotes-approved-records — a later stage's rule check rewrites readiness approved back to reviewed on records that stage did not change, when the approvals are staged but not committed | [open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md](ac-store/open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md) |
 
 ## Resolved
 

@@ -1,0 +1,87 @@
+id: ACS-1400b-2-i
+components:
+  - ac_store
+title: "A live child under a retired parent is reported as an advisory, and an advisory never blocks"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a store containing a live child record whose parent exists and has been
+    retired in favour of a successor, where the retired parent names the child,
+  And a second live child record whose retired parent does not name it,
+  And a live child record whose live parent does not name it,
+  When the store-wide check reports on that store,
+  Then each of the two children under the retired parent is classified as an
+    advisory, a classification distinct from both unrecorded drift and deliberate
+    exclusion,
+  And each advisory names the child, the retired parent, and the successor the
+    parent was retired in favour of,
+  And the child under the live parent is classified as unrecorded drift in that same
+    run, so retirement of a parent is the only thing that makes a finding an
+    advisory,
+  And no advisory prevents work from merging, in the reporting posture or in the
+    blocking posture,
+  And the advisories are counted separately from the findings to act on in the
+    report's per-classification breakdown.
+depends_on:
+  - ACS-1400b-2
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400c-4.yaml
+    relationship: related
+    status: exists
+    relevance: "THE CONVENTION THIS DOES NOT SETTLE. ACS-1400c-4 reserves for a person whether a retired parent should list its children and what the adjudicated pass repairs. This L3 settles only how the store-wide report classifies a live child under a retired parent, and that it never blocks."
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Promotion to blocking is refused while records classified as unrecorded drift remain. An advisory is not unrecorded drift, so by ACS-1400b-4's own condition it neither blocks work nor holds up the promotion."
+  - path: docs/acceptance-criteria/ac-store/ACS-900-deprecation-hygiene
+    relationship: related
+    status: exists
+    relevance: "The seam. ACS-900 owns the code-side lifecycle of a retired requirement. A live requirement hanging under a retired one is signal for that remit, which is why it is surfaced rather than swallowed."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-2
+  contract: "The per-record classification this adds the advisory class to"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "Derive the advisory from signals on the records (the parent's retired status and its successor), never from a checked-in list of ids, as ACS-1400b-2 requires of every classification."
+  - "The advisory must ride in the same report as the other classifications so it cannot be dropped, and must be counted separately so the blocking decision is unaffected."
+  - "Coverage must execute the check against a real on-disk fixture holding all three shapes and assert each classification, the named successor, and the non-blocking outcome in the blocking posture."
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  AUTHORED 2026-12-17 (business-analyst) ON THE USER'S DECISION OF 2026-12-17: a
+  live child under a retired parent is reported as an advisory and never blocks.
+  This settles ACS-1700a-1-v, which is retired in favour of this record.
+
+  WHY UNDER ACS-1400b-2 AND NOT ACS-1400c-4. The decision is about how a record is
+  classified in the store-wide report and whether that classification can block.
+  ACS-1400b-2 owns the classification and ACS-1400b-4 blocks on it, so the rule
+  lands where both read it. ACS-1400c-4 governs a different question: whether a
+  retired parent SHOULD list its children, and so what the adjudicated pass repairs.
+  The user's decision does not answer that, and placing this record under ACS-1400c-4
+  would read as if it did.
+
+  WHAT CHANGED FROM ACS-1700a-1-v. That record still blocked a retired parent that
+  omits its live child ("back-link missing ... still blocks"). The user's decision
+  covers every live child under a retired parent, so both shapes are advisories
+  here. ACS-1700a-1-v's third outcome (child and parent both retired: nothing
+  reported) is not part of the user's decision and is not carried. It stays open
+  under ACS-1400c-4.
+
+  NOT COVERED: the commit-time check (ACS-1400a) has no matching clause. If "never
+  blocks" must hold at commit time as well, that needs its own record under
+  ACS-1400a.

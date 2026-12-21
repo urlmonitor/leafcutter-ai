@@ -1,0 +1,53 @@
+id: DK-700e-4
+title: "Keep unrelated legacy workflows working exactly as before"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an install that also carries unrelated legacy Leafcutter workflows,
+  When the runner is shipped and its build phase runs,
+  Then the legacy workflows keep working exactly as before,
+  And the deployed files of pre-existing templates are unchanged except where
+  this feature intentionally edits one,
+  And a legacy smoke case behaves identically with and without the runner's
+  build phase.
+depends_on:
+  - DK-700e
+  - DK-700e-1
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "legacy branch — unrelated legacy workflows keep working exactly as before."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 8 — legacy workflows remain usable; the deploy phase is added, not interleaved."
+assigned_agent: workflow-architect
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-700e-1
+  contract: "The build layout with the added runner phase."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/legacy; EVAL-N (two layouts, built with and without the kernel phase; non-kernel files byte-identical).

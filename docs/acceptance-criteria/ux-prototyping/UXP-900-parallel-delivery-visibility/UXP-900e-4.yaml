@@ -1,0 +1,48 @@
+id: UXP-900e-4
+title: "State diagram for lane and step states plus the derived waiting case"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the agreed lane and step vocabularies and the derived waiting case,
+  When a reader opens the architecture documentation for the plan surface,
+  Then a state diagram exists showing the three lane states and the transitions between
+    them, and the four step states and the transitions between them,
+  And it shows the derived waiting case as a condition layered on a step state rather than
+    as a fifth stored state,
+  And it marks the unrecognised-state path as an outcome that is reported, not a state the
+    plan may hold,
+  And every state and transition it draws is one the criteria under UXP-900e require.
+depends_on:
+  - UXP-900e
+  - UXP-900e-1
+  - UXP-900e-2
+  - UXP-900e-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900e-2
+  contract: "The agreed step-state vocabulary the diagram renders"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Required by UXP-900e's documentation_triggers: [state-diagram]. Executable: the set of
+  states the diagram names must equal the set the rendered surface produces on the
+  stand-in plan, so a reviewer can diff diagram against board rather than against code.

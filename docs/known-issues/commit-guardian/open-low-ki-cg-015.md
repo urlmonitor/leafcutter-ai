@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - commit_guardian
 related_docs:
@@ -242,5 +242,16 @@ individually, because the change's own acceptance criterion only required that n
 value be contradicted. So this entry's population is very likely larger than seven today, and the
 sweep that would size it has not been re-run. Anyone taking this on should re-run the 2026-08-25
 sweep before trusting any count in this entry.
+
+---
+
+**AMENDED 2026-12-14 — the negation half this entry says "is needed regardless" has landed;
+this entry stays open.** KI-CG-014 is resolved by BO-2900g-2-iii: a match inside a negated
+statement no longer counts (138 → 110 records marked). That fix can only lower the derived
+value, so it widens this entry's population rather than shrinking it. One record moved here as
+a result: `ACD-1300e-3-i`, whose authored `true` was removed because its only match was a
+negated, quoted status string, while its "a record present on disk for each run id" is a real
+durable effect the matcher does not recognise. It belongs with the `BO-3200` outcome-state
+family above and should flip back to `true` when the deriver learns that phrasing.
 
 ---

@@ -33,18 +33,50 @@ doc_links:
   - path: docs/architecture/agent_knowledge_plane.md
     relationship: related
     status: exists
-    relevance: "Existing architecture surface for store-adjacent components; the coverage chain diagram belongs in the same architecture documentation set."
+    relevance: "Existing architecture surface for store-adjacent components; establishes the house style the coverage-chain diagram should match."
   - path: docs/acceptance-criteria/ac-store/ACS-100-structured-requirements/ACS-100h-7a.yaml
     relationship: related
     status: exists
     relevance: "The exempt surface the diagram must mark as single-callable self-reporting."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
+  - path: docs/architecture/components/ac-store.md
+    relationship: creates
+    status: planned
+    relevance: "THE TARGET DOCUMENT. The ac_store component has NO architecture doc today — its detail_ref in docs/components.json is null, verified 2026-08-25 — so there is no existing ac-store architecture page for this diagram to land in and one must be created. Confirmed absent from docs/architecture/components/ on the same date."
+  - path: docs/architecture/components/ac-driven-dev.md
+    relationship: describes
+    status: exists
+    relevance: "The nearest existing architecture page and the reason the diagram does NOT go there: it is scoped to the ac_driven_dev component (its own frontmatter declares components: [ac_driven_dev]), and this chain is an ac_store concern. Read it for the C4 conventions and the frontmatter shape to copy."
+  - path: scripts/ac_store/ac_prioritizer.py
+    relationship: describes
+    status: exists
+    relevance: "Ground truth for the chain the diagram depicts, so the elements are the real ones: _run_json_script invokes scan_ac_store.py as a subprocess with --json, merge_and_prioritize folds that with prioritize.py's output, and the AC build selector consumes the merge. Two hops, not three."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+it_requirements:
+  - "TARGET DOCUMENT: a new docs/architecture/components/ac-store.md. The ac_store component has no architecture page — its detail_ref in docs/components.json is null and no such file exists under docs/architecture/components/, both verified 2026-08-25. Do not put an ac_store diagram into ac-driven-dev.md; that page declares components: [ac_driven_dev] in its own frontmatter and the mismatch would be picked up by the component-vocabulary checks."
+  - "DO NOT EDIT docs/components.json IN THIS TICKET. Setting ac_store's detail_ref to the new page is the obvious next step and is deliberately out of scope: editing an existing registry entry brings it into check-components-integrity's diff scope, which then demands agent_affinity and exposed_interfaces in a shape the sanctioned writer cannot produce (KI-CG-007). That is a separate change with its own failure modes."
+  - "The diagram must depict the TWO REAL HOPS and no invented third. Ground truth is in ac_prioritizer.py: scan_ac_store.py --json consumed as a subprocess by _run_json_script, then merge_and_prioritize folding that with prioritize.py's output for the AC build selector. ACS-1100d-1's notes record that a third hop was struck from the criteria precisely to stop a synthetic verifier being invented to match a picture."
+  - "The coverage figure must be shown as the thing travelling on the CONNECTIONS, not as a property of the nodes. The defect being documented is a chain property — every participant is correct in isolation and the figure is lost between them — so a diagram that annotates boxes rather than edges fails to show the thing it exists to show."
+  - "The exempt surface must be marked as self-reporting from ONE shared callable. A diagram that draws a second enumeration for the tree counter contradicts ACS-100h-7a and would be read as a licence to build one."
+  - "Follow the write-c4-diagram skill and the frontmatter conventions of the existing architecture pages (title, description, type, status, created, last_updated, components), since check-doc-frontmatter validates the new file and check-description-field requires the description."
+  - "The new page's components frontmatter must be [ac_store], using the underscore id from docs/components.json — not the kebab component key from the AC store index."
+test_spec: null
+test_required: false
+test_rationale: "Deliberately test-free, and the reason matters for this tree in particular. The assertable property of a diagram is that named elements and connections appear in a file — which is a presence-only assertion over document text, exactly the shape BP-1100b-5 exists to outlaw and the shape that produced three of the eighteen phantom-done records found on 2026-08-25. A test asserting that the string 'reconciliation gate' appears in ac-store.md would pass on a diagram that draws the gate in the wrong place, omits the edge annotations, or contradicts ACS-100h-7a. There is no executable behaviour here, so the honest record is test_required: false rather than a green assertion that certifies nothing. Verification is the documentation-verifier review path plus check-doc-frontmatter on the new file."
+delivers_to:
+  - agent: documentation-expert
+    contract: "A new architecture page at docs/architecture/components/ac-store.md carrying a component diagram of the coverage chain — independent enumeration, query pass, reconciliation gate, downstream verifiers — with the coverage figure annotated on the connections, the reconciliation gate marked as the withholding point, and the AC-tree child-limit counter marked as self-reporting from one shared callable. ACS-1100e-1's reference section may cite this page rather than re-describing the chain in prose."
 expects_from: null
+declared_files:
+  - path: docs/architecture/components/ac-store.md
+    state: to_be_created
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent architecture-diagram-author, estimated_complexity S, seven it_requirements, test_required false with test_rationale (docs change_target, non-coder agent, so the waiver is allowed), delivers_to and three doc_links (ac-store.md creates/planned, ac-driven-dev.md, ac_prioritizer.py). Re-checked against main: docs/architecture/components/ac-store.md still does not exist and ac_store's detail_ref in docs/components.json is still null. declared_files added from the creates link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -61,3 +93,29 @@ notes: |
   null in this authoring pass per the run's constraints, for the IT PO to set at
   enrichment. The exact target document is for the diagram author to place within the
   existing architecture set.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — PLACEMENT RESOLVED, AND A TRAP AVOIDED.
+  ==========================================================================
+  agent set to architecture-diagram-author, as the note above intended.
+
+  WHERE IT GOES. The BA left placement to the diagram author "within the existing
+  architecture set". Checked today: there is no ac_store page in that set.
+  docs/architecture/components/ holds 31 files and ac-store.md is not among them, and
+  the ac_store entry in docs/components.json carries detail_ref: null. So the diagram
+  cannot be placed in an existing ac_store page; the page is part of the work. The
+  nearest neighbour, ac-driven-dev.md, is scoped to a different component in its own
+  frontmatter and is the wrong home.
+
+  WHY THE REGISTRY IS NOT UPDATED IN THE SAME TICKET. Filling in ac_store's detail_ref
+  looks like a one-line courtesy and is a trap. check-components-integrity examines
+  only components appearing in the diff, so touching that entry brings it into scope and
+  demands agent_affinity and exposed_interfaces — fields the sanctioned writer
+  (scripts/add_component.py) cannot emit and whose required element shape is not stated
+  in the gate's own error message. KI-CG-007 records three commit attempts spent
+  discovering that. A diagram ticket should not inherit it. If the detail_ref link is
+  wanted, it is its own change under ACS-300.
+
+  THE FIGURE GOES ON THE EDGES. Stated as a constraint because it is the one thing that
+  makes this diagram worth drawing. A picture of four correct boxes is what the reader
+  already believes; the information is in what travels between them and where it stops.

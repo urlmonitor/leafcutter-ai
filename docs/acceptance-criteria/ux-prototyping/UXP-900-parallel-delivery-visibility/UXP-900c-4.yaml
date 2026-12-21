@@ -1,0 +1,45 @@
+id: UXP-900c-4
+title: "The wait appears on the waiting step only, never on the step being waited for"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in plan, in which "Ecosystem Hardening" and "Knowledge Mining" both
+    wait on "Read-Side: Store as SSOT",
+  When the board renders,
+  Then the "Read-Side: Store as SSOT" step shows no wait indicator arising from those two
+    relationships,
+  And each of "Ecosystem Hardening" and "Knowledge Mining" shows its own indicator naming
+    "Read-Side: Store as SSOT",
+  And the total number of wait indicators on the board equals the total number of
+    prerequisite declarations in the plan, counted once each on the waiting side.
+depends_on:
+  - UXP-900c
+  - UXP-900c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 by counting wait indicators board-wide and
+  comparing to the number of prerequisite declarations in the stand-in plan (four), plus
+  asserting zero indicators inside the "Read-Side: Store as SSOT" step element. The count
+  equality catches both a missing indicator and a mirrored duplicate on the provider side.

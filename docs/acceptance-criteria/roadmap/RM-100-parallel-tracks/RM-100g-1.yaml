@@ -1,0 +1,43 @@
+id: RM-100g-1
+title: "A roadmap with no lanes declared is read as one lane holding everything"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap file that declares no lanes at all, and six phases none of which
+    names an owning lane
+  When the roadmap is loaded
+  Then exactly one lane is present, and it owns all six phases in their array order
+  And that lane's status is active, so the roadmap's work is treated as running
+  And every lane-aware view returns one lane's worth of content
+  And the file on disk still declares no lanes — the single lane exists only in what
+    is read, never written back
+depends_on:
+  - RM-100g
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The normalised lane view that every downstream query consumes, whether lanes were declared or synthesised"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100g-1-i
+implemented_by: []

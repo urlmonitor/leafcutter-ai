@@ -1,0 +1,62 @@
+id: ACS-1400b-3-i
+components:
+  - ac_store
+title: "A record the store-wide run cannot read is named, never counted as healthy, and does not hide other findings"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a store containing one record file whose contents cannot be parsed,
+  And one child record its parent does not name,
+  And other records whose parents exist and name them,
+  When the store-wide check runs over that store,
+  Then the unreadable record is named in the delivered output as a record the run
+    could not examine, together with the reason it could not be read,
+  And the unreadable record is not counted among the records reported as healthy,
+  And the record its parent does not name is still reported as a finding in that
+    same run,
+  And the run does not report the store as healthy while any record could not be
+    read,
+  And the delivered output states how many records were examined and how many could
+    not be read, as two separate figures.
+depends_on:
+  - ACS-1400b-3
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-3.yaml
+    relationship: related
+    status: exists
+    relevance: "The parent's rule, one record down: a run that examined nothing cannot report clean. This is the case where it examined everything except one record."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100.yaml
+    relationship: related
+    status: exists
+    relevance: "Inherited denominator obligation. An unreadable record is an exclusion from the measured total and must be stated as one."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-3
+  contract: "The examined-count reporting this extends to records that could not be read"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "This is 'a check that could not look says so', which is separate from the standing fail-open-on-internal-error convention. The run must not crash or stop on the unreadable file, and it must not treat it as clean either."
+  - "Coverage must execute the run against a fixture holding a deliberately corrupt record file plus a record its parent omits, and assert all outcomes in the same run."
+change_target:
+  - code
+risk_surface: internal
+notes: |
+  FOLDED FROM ACS-1700a-2-i (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. That record let the commit through on an internal failure under a
+  block-now posture. Under ACS-1400 the store-wide run reports first, so the
+  carried behaviour is the reporting half: named, never counted healthy, and other
+  findings still reported. Whether the blocking posture (ACS-1400b-4) blocks on an
+  unreadable record is not decided here.

@@ -124,7 +124,6 @@ it_requirements:
     - "VERIFY IN A GENUINELY FRESH SUBPROCESS. The claim is about module load. importlib.reload() re-executes inside an already-populated namespace and masks cold-import failures — that is exactly how the GenReviewFixes H-2 forward-reference NameError survived its tests. The verification must spawn a new `python` process with the package source tree absent from sys.path, so the deployed copy is the only copy."
     - "THE INPUT MUST BE A REAL ON-DISK AC FILE. Feed the deployed script an actual AC YAML from docs/acceptance-criteria/, not a hand-typed fixture. Hand-built inputs reproduce the author's model of the format, which is the bias that hid the files_touched parser no-op for a whole epic and survived its first remediation spot-check."
     - "The error must follow the project error handling policy: raise a typed failure naming both the dependency that could not be loaded and the output that therefore cannot be produced. A bare exception tells the consumer neither."
-declares_side_effect: true
 delivers_to: null
 expects_from:
   ac_id: BP-900g-8
@@ -205,6 +204,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-08-17'
+- reason: "declares_side_effect: true removed, criteria unchanged (BO-2900g-2-iii, KI-CG-014). Its only Then-clause match was the negated 'no artifact is written on the failing path'. The derivation now reads negation and derives false, so the authored true would be rejected as a disagreement the next time this file is staged. The notes below argue for true on the strength of that very clause; the value is derived from what the Then clause states, and a clause stating that no file exists does not state a durable effect."
+  by: BrainCandy
+  at: 2026-12-14
 superseded_by: null
 covered_by: [BP-900g-10-i, BP-900g-10-ii, BP-900g-10-iii]
 implemented_by: []

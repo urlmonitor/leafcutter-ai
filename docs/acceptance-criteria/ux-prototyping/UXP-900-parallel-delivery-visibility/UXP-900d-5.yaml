@@ -1,0 +1,50 @@
+id: UXP-900d-5
+title: "Reference documentation for how a step's delivery figures are derived"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a reader who wants to know what a step's delivery figures mean,
+  When they open the reference documentation for the plan surface,
+  Then a reference document exists that states: the figures derive only from the criteria
+    subtrees the step has claimed; only leaf criteria are counted; the four delivery
+    states are disjoint and sum to the total; a step that has claimed nothing shows no
+    signal rather than zero,
+  And it states that the word "coverage" means guarded-by-tests and is not used for
+    delivery on this surface,
+  And it names the older per-step product-area declaration explicitly as not a source,
+  And every rule it states is traceable to one of the criteria under UXP-900d.
+depends_on:
+  - UXP-900d
+  - UXP-900d-1
+  - UXP-900d-2
+  - UXP-900d-3
+  - UXP-900d-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900d-2
+  contract: "The counting rule the reference document describes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Required by UXP-900d's documentation_triggers: [reference-doc]. Executable: each rule in
+  the document is stated as a checkable claim about the rendered surface, so a reviewer can
+  verify it against the stand-in plan rather than against the implementation.

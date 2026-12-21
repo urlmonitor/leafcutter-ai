@@ -33,11 +33,12 @@ class EntityContextConfig(BaseModel):
     """Most unresolved terms reported."""
     max_unknown_chars: int = Field(ge=1, le=128)
     """Longest text kept per unresolved term."""
-    max_seconds: float = Field(gt=0, le=2)
-    """Longest recognition may run, so it cannot delay the run."""
+    max_seconds: float = Field(gt=0, le=30)
+    """Total recognition deadline in seconds, including index permission and freshness checks; expiry remains unavailable or partial."""
 
 # DECISION HISTORY
 # ================================================================================
+# - 2026-10-12 00:03 [python-coder]: Support a measured bounded recognition deadline while retaining explicit lower budgets and every validation check. (#DK-300/DK-300b-3-i)
 # - 2026-10-09 [python-coder]: Field purposes added; use_attribute_docstrings on.
 #   (#TICKET-20261009-KernelContractFieldDescriptions)
 # - 2026-10-03 15:05 [python-coder]: Keep pre-intent meanings deterministic, scoped and separate from task evidence. (#TICKETLESS reason=user-approved-ac-first-DK300)

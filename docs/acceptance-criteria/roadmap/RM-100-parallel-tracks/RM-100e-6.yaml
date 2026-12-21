@@ -1,0 +1,42 @@
+id: RM-100e-6
+title: "Blocked work is listed with the exact prerequisite holding it up"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_5 is not complete and declares depends_on: ["phase_2", "phase_3"]
+  And phase_2 is active while phase_3 is complete
+  When a reader asks what is blocked
+  Then phase_5 is listed, naming phase_2 as the prerequisite that blocks it, together
+    with the lane phase_2 belongs to and the status phase_2 currently holds
+  And phase_3 is not named as a blocker, because it is complete
+  And when phase_5 declares two prerequisites that are both incomplete, both are named
+  And when phase_2 is completed, phase_5 disappears from the blocked list on the next
+    read with no edit to phase_5 itself
+depends_on:
+  - RM-100e
+  - RM-100a-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-8
+  contract: "The per-phase startable determination and the unmet prerequisites behind it"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100e-6-i
+implemented_by: []

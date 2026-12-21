@@ -1,0 +1,60 @@
+id: RM-100g-8-i
+title: "Derived judgements never leak into the stored vocabularies"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the phase vocabulary is "active", "planned", "complete", "deferred" and the
+    track vocabulary is "active", "paused", "complete"
+  When the words the roadmap uses for derived judgements are checked against the two
+    stored vocabularies — blocked, startable, ready, at a standstill, long-blocked,
+    unclaimed
+  Then none of them appears in either vocabulary, so no derived judgement can ever be
+    written into the file as a status
+  And a phase reported as blocked still carries a stored status drawn from the phase
+    vocabulary, and the report names the judgement separately from that stored status
+  And a track is never reported with a status outside the track vocabulary — in
+    particular a lane whose every phase is gated is still reported as active, not as
+    blocked or stalled
+  And "deferred" is a phase status only: a track carrying "deferred" is refused, and a
+    deferred phase is treated as not complete, so it neither satisfies a prerequisite
+    nor is offered as the thing its lane could start next
+  And "paused" is a track status only: a phase carrying "paused" is refused with the
+    phase vocabulary named in the message
+  And the two lists are asserted against the single declaration in the roadmap format
+    description, so a test that adds a seventh word anywhere fails against that
+    declaration rather than against a copy of it
+depends_on:
+  - RM-100g-8
+doc_links:
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100g-8
+  contract: "The single declaration of the two closed status vocabularies that this AC asserts against"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The "deferred" phase status exists in the roadmap format description but no AC in this
+  tree had said what it means for gating or readiness; treating it as not-complete-and-
+  not-offered is specified here so the fourth value is not left undefined. The
+  complementary rule — that a phase carrying the literal value "blocked" is refused, and
+  that the blocked judgement is reported apart from the stored status — is RM-100e-6-i.

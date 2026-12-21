@@ -838,8 +838,8 @@
         "BO-530-1",
         "ACD-2500c-2-i"
       ],
-      "impl_status": "done",
-      "impl_asof": "2026-07-20",
+      "impl_status": "in_progress",
+      "impl_asof": "2026-12-14",
       "io_contracts": {
         "consumes": [
           {
@@ -2456,11 +2456,11 @@
     }
   ],
   "impl_summary": {
-    "done": 2,
-    "in_progress": 2,
+    "done": 1,
+    "in_progress": 3,
     "not_started": 15,
     "total": 19,
-    "asof": "2026-08-25"
+    "asof": "2026-12-14"
   },
   "contract_definitions": {
     "planner": {

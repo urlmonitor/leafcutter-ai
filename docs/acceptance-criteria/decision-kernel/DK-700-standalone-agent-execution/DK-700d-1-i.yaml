@@ -1,0 +1,51 @@
+id: DK-700d-1-i
+title: "Score each arm against independent expected evidence, never inter-arm agreement"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given four arm outputs for one pinned case and an expected answer computed
+  outside every capability under test,
+  When each arm is scored,
+  Then each arm is scored against that independent expected evidence and never
+  by whether the arms agree with each other,
+  And an empty or forbidden result cannot be scored as complete.
+  And the report separates required and irrelevant evidence, unsupported claims,
+  branch coverage, schema validity and correct parent and flow links.
+depends_on:
+  - DK-700d-1
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/analysis/agent-execution-context-consumers.md
+    relationship: related
+    status: exists
+    relevance: "EVAL-D control — scored vs the golden, not inter-arm; execution success is not answerability."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — scored against independent evidence, never by inter-arm consensus."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/evaluate (scoring clause); consumers TEST-4. Negative case.

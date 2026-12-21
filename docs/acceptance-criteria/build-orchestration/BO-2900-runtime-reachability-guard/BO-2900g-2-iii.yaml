@@ -1,0 +1,97 @@
+id: BO-2900g-2-iii
+components:
+  - build_orchestration
+  - ac_store
+  - testing_quality
+title: "A requirement that says nothing is saved is not told it saves something"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a leaf piece of work whose stated outcome is that nothing reaches the disk —
+      "no ticket file is written", "nothing is written into the store", "the change
+      is not persisted",
+  When it is asked whether it changes something real,
+  Then it is not said to,
+    And an author who leaves the declaration off, or records that the work changes
+      nothing real, is accepted.
+
+  Given a second leaf piece of work whose stated outcome is that a file exists and
+      can be read back after the run, stated in the same words without the "no",
+  When it is asked the same question,
+  Then it still is, and leaving the declaration off is still refused.
+
+  Given a third whose outcome first says one thing does not happen and then, in a
+      separate statement, that a file exists and can be read back after the run,
+  When it is asked the same question,
+  Then it still is, because the "no" belongs to the first statement only.
+depends_on:
+  - BO-2900g-2
+doc_links:
+  - path: templates/scripts/commit_guardian/_ac_side_effect_validators.py
+    relationship: modifies
+    status: exists
+    relevance: "Canonical source of derive_declares_side_effect. Per ADR-001 the templates/ copy is authoritative; scripts/ and .leafcutter/scripts/ are build outputs."
+  - path: docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-014.md
+    relationship: describes
+    status: exists
+    relevance: "The known issue this closes: the derivation was negation-blind, so a record asserting that nothing is written was forced to declare that something is."
+  - path: docs/acceptance-criteria/build-orchestration/BO-2900-runtime-reachability-guard/BO-2900g-2-ii.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling constraint on the same derivation (stream writes, reported clauses, location clauses). Its rule that a narrowing corrects every contradiction it creates in the same change applies here too."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-2900g-2
+    contract: "derive_declares_side_effect and validate_declares_side_effect as shipped; this AC only removes matches that sit inside a negated statement."
+origin_agent: BrainCandy
+created: 2026-12-14
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/commit_guardian/test_bo_2900g_2_iii.py
+implemented_by:
+  - templates/scripts/commit_guardian/_ac_side_effect_validators.py
+change_target: pipeline
+risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_2900g_2_iii_negated_write_clause_needs_no_declaration
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Then clauses taken verbatim from real records that assert a write does NOT happen derive False, and validate_declares_side_effect accepts them with the declaration absent and with it authored false."
+  - name: test_bo_2900g_2_iii_affirmative_write_clause_is_still_demanded
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The same phrasing without the negator derives True, and validate_declares_side_effect still demands the declaration when it is absent."
+  - name: test_bo_2900g_2_iii_negation_does_not_leak_across_clauses
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "A negator in an earlier, separate statement (comma, line-initial And, or a joining 'and') does not cancel a later affirmative durable write."
+  - name: test_bo_2900g_2_iii_deployed_gate_accepts_negated_and_demands_affirmative
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the check-ac-schema hook script as a subprocess against real AC files: the negated record raises no declares_side_effect complaint, the affirmative one does."
+notes: |
+  Authored by /quick-fix (KI-CG-014). Root cause: derive_declares_side_effect searched the
+  Then clause with _DURABLE_EFFECT_RE and had no notion of negation, so "no ticket file is
+  written" derived the same True as "a ticket file is written", and validate_declares_side_effect
+  then rejected both an absent declaration and an authored false — leaving the author no
+  truthful value. Measured 2026-12-14 over the real store: 138 records derived True before,
+  110 after; all 28 flips are True -> False and each flipped record's only matches sit in a
+  negated statement. Five of the 28 carried an authored true (ACD-1300e-3-i, BO-2000g-2-i,
+  BP-900g-10, INF-400c-4-v, TKT-600b-5) and are corrected in the same change.

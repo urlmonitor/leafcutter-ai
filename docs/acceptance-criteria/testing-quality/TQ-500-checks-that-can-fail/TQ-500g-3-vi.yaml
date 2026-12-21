@@ -1,0 +1,116 @@
+id: TQ-500g-3-vi
+components:
+  - testing_quality
+  - build_orchestration
+title: "A halted ticket's unlisted edits to existing tests withhold the later tickets of its epic run, read right after its own chunk"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an epic drive of /build-feature whose tickets share one worktree, and
+    a ticket that halts (or ends unconfirmed) leaving uncommitted edits,
+  When that ticket's chunk settles -- in a batch of tickets that owe
+    wrong-version runs every ticket is its own chunk --
+  Then, when a later ticket of the batch owes wrong-version runs (non-empty
+    source_ac), consumer_sweep.py unlisted is asked before the next chunk
+    starts, not only after the whole batch, and reports the edits to existing
+    tests that no recorded sweep list names, without running any test (the
+    dirty-state read itself stays once per halting batch, BO-100e-4, and asks
+    the same question when modified files remain),
+    And when that answer names any file, or cannot be read, every later
+      ticket of the run is withheld before any phase agent is dispatched for
+      it, its unbuilt entry carrying withheld_by_leftover_test_edits (the
+      files, or "unreadable"), and the run's return names the files under
+      leftover_test_edits and in its message,
+    And when the answer names none, later tickets keep the BO-100e-4 rule:
+      withheld only on a files_touched overlap with the leftovers, staged
+      leftovers or an unreadable dirty state still stop the run at the end of
+      the batch, as before (the ask between chunks only looks for test edits,
+      and same-batch siblings are never overlap-withheld).
+depends_on:
+  - TQ-500g-3
+  - BO-100e-4
+doc_links:
+  - path: templates/workflows-js/build-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "takeLeftovers runs after a chunk whose ticket halted and after every halting batch; the eligibility gate withholds on leftoverTestBlock."
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    relationship: modifies
+    status: exists
+    relevance: "wvReadLeftovers: the dirty read plus consumer_sweep.py unlisted, filled into build-feature.js at build."
+  - path: scripts/build_orchestration/consumer_sweep.py
+    relationship: modifies
+    status: exists
+    relevance: "New step unlisted: the existing-test edits no list names, without the runs; check shares _gather."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-10
+superseded_by: null
+amended_by:
+  - reason: "CI on #1464 (BO-100e-4): the between-chunk step asks consumer_sweep.py unlisted only, and only when a later ticket of the batch owes wrong-version runs; the dirty read and overlap set stay once per halting batch. First and last criteria clauses reworded to say so; meaning of the withholding unchanged."
+    date: '2026-12-10'
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_unlisted_test_edits_left_by_a_halted_ticket_withhold_the_later_serial_tickets
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    must_catch:
+      - "the dirty state read only after the whole batch, so later serial tickets run on the halted ticket's leftovers"
+    description: "One serial batch [A halts, E, F owing runs]: unlisted asked after A, E and F withheld naming the leftover test file."
+  - name: test_listed_or_no_test_edits_keep_the_overlap_rule
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The same run with no unlisted test edits builds E and F."
+  - name: test_unreadable_leftover_answer_withholds_the_later_tickets
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "An unreadable unlisted answer withholds the later tickets as unreadable."
+  - name: test_unlisted_step_names_the_edits_a_later_check_would_stop_on
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Real repo: listed edits are excused, unlisted test and conftest edits are named, a new test file is not; agrees with check."
+  - name: test_unlisted_step_outside_a_repository_is_unreadable
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Outside a repository the step answers readable false, exit 1."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-10), run wf_c290db75-e62. Seven
+  tickets owing wrong-version runs ran in chunks of one in one worktree. Ticket
+  04 halted at finish (sweep list missing) and left four edited existing tests
+  uncommitted; tickets 07, 08, 10, 11 and 16 still ran, and each one's sweep
+  check (which reads the whole working tree) reported 04's edits as its own and
+  halted. The leftover guard was read once per batch and withheld only on a
+  files_touched overlap.
+
+  DESIGN: withhold, do not scope. Scoping each later ticket's sweep check to
+  exclude a sibling's leftovers would let those tickets commit, but their tests
+  and wrong-version runs would still have run against the sibling's
+  half-finished edits, so their verdicts would describe a tree that is never
+  committed; and an excluded file could also mask the later ticket's own edit
+  to the same test. Withholding throws no work away: the later tickets are
+  reported unbuilt, untouched, and run on the next drive once the leftovers are
+  finished, recorded or reverted. The withholding is narrow: only unlisted
+  edits to existing tests, the leftovers that provably fail every later
+  ticket's check; other leftovers keep the BO-100e-4 overlap rule.

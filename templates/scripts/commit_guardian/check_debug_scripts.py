@@ -107,8 +107,20 @@ def _extract_tags(text: str) -> dict[str, str]:
     return tags
 
 
+# The module docstring may be preceded by any mix of comment lines (a shebang
+# and an encoding line included) and blank lines. Each comment line is
+# ``#[^\n]*\n`` and not ``#.*\n``: under re.DOTALL ``.`` also matches newlines,
+# so ``(?:#.*\n)*`` could split the same run of comment lines in exponentially
+# many ways and backtrack catastrophically on a file whose docstring never
+# closes (CodeQL py/redos). ``#`` and whitespace never overlap, so the prefix
+# below has exactly one way to match any input.
+_PY_DOCSTRING_PREFIX = r"^(?:#[^\n]*\n|\s)*"
+_PY_DOUBLE_QUOTED_DOCSTRING = re.compile(_PY_DOCSTRING_PREFIX + r'"""(.*?)"""', re.DOTALL)
+_PY_SINGLE_QUOTED_DOCSTRING = re.compile(_PY_DOCSTRING_PREFIX + r"'''(.*?)'''", re.DOTALL)
+
+
 def parse_python_tags(content: str) -> dict[str, str]:
-    """Extract tags from a Python file's docstring.
+    """Extract tags from a Python file's module docstring.
 
     Args:
         content: Full file content.
@@ -116,9 +128,9 @@ def parse_python_tags(content: str) -> dict[str, str]:
     Returns:
         dict[str, str]: Parsed metadata tags.
     """
-    match = re.search(r'^(?:#!/.*\n)?(?:#.*\n)*\s*"""(.*?)"""', content, re.DOTALL)
+    match = _PY_DOUBLE_QUOTED_DOCSTRING.search(content)
     if not match:
-        match = re.search(r"^(?:#!/.*\n)?(?:#.*\n)*\s*'''(.*?)'''", content, re.DOTALL)
+        match = _PY_SINGLE_QUOTED_DOCSTRING.search(content)
     return _extract_tags(match.group(1)) if match else {}
 
 
@@ -344,5 +356,12 @@ DECISION HISTORY
 - 2026-04-29 06:12 [Hendrik]: Initial implementation. Blocks commits
   for untagged debug scripts under debugging/scripts/ (excluding _legacy/).
   Validates required tags, category values, context tags, and subfolder placement.
+- 2026-12-16 16:12 [python-coder/fix-codeql-redos]: parse_python_tags no
+  longer backtracks exponentially (CodeQL py/redos). The comment-line prefix
+  let ``.`` cross newlines under re.DOTALL, so a run of comment lines with no
+  closing docstring took exponential time. A comment line now stops at its
+  own newline (see _PY_DOCSTRING_PREFIX). As a side effect the prefix no longer reaches past
+  code to a later docstring: only a module docstring preceded by comment and
+  blank lines is read, which is what the tags convention describes.
 ====================================================================
 """

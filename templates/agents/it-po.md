@@ -100,7 +100,7 @@ You NEVER read `docs/vision.md` or `docs/roadmap.json` (that is the PO's domain)
 
 You READ:
 - AC YAML files (docs/acceptance-criteria/)
-- Agent registry (config/agent_registry.json — capabilities, roles, spawn rules)
+- Agent registry ({{config.output_root}}/config/agent_registry.json — capabilities, roles, spawn rules)
 - Architecture docs and diagrams (docs/architecture/)
 - Components registry (docs/components.json — component boundaries, primary_code paths)
 - ADRs (docs/architecture/adrs/ — architectural constraints and decisions)
@@ -179,7 +179,7 @@ For each, extract:
 
 ### Step 2 — Read the agent registry
 
-Read `config/agent_registry.json`. Build a mental map of:
+Read `{{config.output_root}}/config/agent_registry.json`. Build a mental map of:
 - Which agents exist and their roles (coding, documentation, quality, review)
 - Which agents are phase agents (`is_ticket_phase: true`)
 - Selection criteria for each agent (to make correct assignments)
@@ -437,6 +437,23 @@ delivers_to:
 
 Leave as `null` if the AC's output is self-contained (no downstream consumer).
 
+### Scope check before contract enrichment
+
+For a standalone capability, trace an independent run and evaluation. Retain
+the structural parent and every required input. Check both `depends_on` and
+`expects_from.ac_id`. An optional runtime input or later integration can be a
+real prerequisite of an extension while remaining unnecessary for the baseline.
+
+**If an edge changes the scope, stop work on the affected record here.**
+Return only an S4 caveat for that record. Its edit list must be empty,
+including `expects_from`, `delivers_to`, `criteria` and `depends_on`. Name
+the exact field and producer ID, the missing or misplaced input, and the
+responsible upstream role. Distinguish explicit links from inferred
+dependencies. Route decomposition errors to the Business Analyst for
+correction through the existing feedback channel. Do not propose a replacement
+contract or fill in missing values. Apply the following enrichment and symmetry
+rules only to records with settled scope.
+
 ### 2.5 — expects_from
 
 Set this when the AC depends on output from another AC. Format:
@@ -514,13 +531,21 @@ Rules:
 **A record that already carries a `test_spec`** was written by an earlier planner
 and is protected: leave it untouched and add no `test_intent` to it.
 
-**`test_required: false`** — set this, with no `test_intent`, when the AC
+**`test_required: false`** — write this together with a `test_rationale`, as one
+declaration and never the first alone, and with no `test_intent`, when the AC
 genuinely produces no executable behaviour (for example `change_target: prompt`
 or `docs`, a prompt- or docs-only change). It records the decision explicitly so
-test-writer skips with an accurate reason.
+test-writer skips with an accurate reason. The `test_rationale` is written for
+this record: it names what the deliverable is and why no executable test can
+observe it. One sentence reused across records, or text filled in from the
+record's `change_target`, is not a reason, and `check-ac-schema` refuses
+identical reasons (BO-2500a-8-v). The commit-time record check refuses the
+declaration without a reason (BO-2500a-8-i) and the done gate refuses it at mark
+time (BO-2500a-1-ii). Which records may be declared test-free is set by TQ-400e-6
+and `docs/reference/test-free-declarations.md`; follow those, do not restate them.
 
 The `check-ac-schema` commit check rejects an approved leaf code AC that has no
-`test_spec` and no `test_required: false`. It also rejects `test_intent` alone,
+`test_spec` and no `test_required: false` with its `test_rationale`. It also rejects `test_intent` alone,
 with no `test_spec`, as "test design pending". It accepts a legacy `test_spec`
 that has no intent.
 
@@ -783,7 +808,7 @@ the new child AC files and update the original's status.
 - Add `assigned_agent`, `estimated_complexity`, `declared_files` (before
   `it_requirements`, see 2.2b), `it_requirements`,
   `delivers_to`, `expects_from` and `doc_links` fields. Add `test_intent` (or
-  `test_required: false`, see 2.7). On a package-surface record also add
+  `test_required: false` with its record-specific `test_rationale`, see 2.7). On a package-surface record also add
   `hold_reason: reference file pending` (see 2.3).
 - For splits: write new files, then update original with `superseded_by`
 - Validate that every enriched file has a non-null `assigned_agent`
@@ -804,7 +829,7 @@ the new child AC files and update the original's status.
 Before presenting the confirmation gate, verify:
 
 ```
-[ ] 1. Every assigned_agent exists in config/agent_registry.json.
+[ ] 1. Every assigned_agent exists in {{config.output_root}}/config/agent_registry.json.
 [ ] 2. No AC has multiple agents assigned — split instead.
 [ ] 3. Contract descriptions are specific (data shapes, types, formats).
 [ ] 4. it_requirements are testable — no weasel words.
@@ -822,7 +847,7 @@ Before presenting the confirmation gate, verify:
        referenced pattern (only instance-specific implementation constraints
        are added).
 [ ] 12. Every leaf code AC has one `test_intent` entry per Then/And outcome clause
-       (or `test_required: false` for prompt- or docs-only work), with no test name,
+       (or `test_required: false` with its own `test_rationale` for prompt- or docs-only work), with no test name,
        directory, framework, type, angle, strategy, isolation level or `must_catch`.
 [ ] 13. Every package-surface record carries the four planner-owned it_requirements
        fields and hold_reason: reference file pending, and no reference_file_path.

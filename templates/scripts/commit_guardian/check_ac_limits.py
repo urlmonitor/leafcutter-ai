@@ -86,6 +86,13 @@ DECISION HISTORY:
     it self-contained. The digit run is {3,} (not {3}) so four-digit-hundred
     L0s like BO-1700 and their children (BO-1700a) derive correctly.
     (#TICKETLESS reason=acs-900d-4-ac-driven-no-ticket-file)
+  - 2026-12-14 [python-coder/ACS-800d-5]: The id patterns accept an optional
+    all-caps family qualifier in the prefix, so KM-KQS-001 is a root and
+    KM-ADM-100a derives KM-ADM-100 instead of the invented KM-ADM, and an alpha
+    sub-level may end in digits (BP-800a2 derives BP-800, not BP). Both shapes
+    are allowed by config/ac_store_schema.json. Changed in lockstep with
+    ac_parent_id.py and scan_ac_store.py; a parity test asserts all three agree
+    (KI-KM-007). (#TICKETLESS reason=acs-800d-5-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -473,8 +480,10 @@ def _get_staged_ac_paths() -> list[str]:
 # ---------------------------------------------------------------------------
 
 # Inline id-derivation helpers (mirrors ac_parent_id.py); see DECISION HISTORY.
-_ID_ROOT_PATTERN = re.compile(r"^([A-Z]{2,6})-([0-9]{3,})$")
-_ID_ALPHA_SUBLEVEL_PATTERN = re.compile(r"^([A-Z]{2,6}-[0-9]{3,})([a-z]+)$")
+# Compound prefixes and digit-suffixed sub-levels: see the ACS-800d-5 entry above.
+_ID_PREFIX = r"[A-Z]{2,6}(?:-[A-Z]{2,6})?"
+_ID_ROOT_PATTERN = re.compile(rf"^({_ID_PREFIX})-([0-9]{{3,}})$")
+_ID_ALPHA_SUBLEVEL_PATTERN = re.compile(rf"^({_ID_PREFIX}-[0-9]{{3,}})([a-z]+[0-9]*)$")
 
 
 def _derive_parent_id(ac_id: str) -> str | None:

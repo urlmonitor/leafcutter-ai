@@ -13,9 +13,9 @@ roadmap_phase: phase_1
 criteria: |
   Someone finds out the store has drifted without having to go looking.
 
-  The health of every recorded link is answered across the whole store on a regular
-  basis, and that answer reaches a person — so a gap that no single commit could
-  ever reveal stops depending on somebody thinking to check.
+  Whether every part has a parent that exists and lists it is answered across the
+  whole store on a regular basis, and that answer reaches a person — so a gap that
+  no single commit could ever reveal stops depending on somebody thinking to check.
 depends_on:
   - ACS-1400
 doc_links:
@@ -41,7 +41,23 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-09-08
-amended_by: []
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      Widened on the user's ruling of 2026-12-16 (ACS-1400 is the one
+      specification for parent and child links; ACS-1700a is superseded into it).
+      The benefit statement said "the health of every recorded link". That misses
+      the population ACS-1700a specified as its own violation kind: a part whose
+      parent does not exist at all, so there is no recorded link to be unhealthy.
+      The statement now covers both: the parent exists, and it lists the part. The
+      user confirmed this L1's report-first, block-once-earned posture
+      (ACS-1400b-4) as the store's posture. Folded from ACS-1700a, for the business
+      analyst: the parent-missing classification (ACS-1700a-1, amend ACS-1400b-2),
+      the read-cost bound (ACS-1700a-1-i), the installed-layout run (ACS-1700a-4-i),
+      the unreadable-record outcome (ACS-1700a-2-i, under ACS-1400b-3), and the
+      missing-posture-setting fallback (ACS-1700d-7-i, under ACS-1400b-4). The full
+      list is in the README.md of ACS-1700-store-connectedness.
 superseded_by: null
 covered_by:
   - ACS-1400b-1

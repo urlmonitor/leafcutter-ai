@@ -1,0 +1,54 @@
+id: RM-100b-3
+title: "The primary track sets emphasis and order, not what counts as current"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given tracks "product" (active, phase_2 under way) and "technical" (active,
+    phase_5 under way)
+  And the roadmap names "product" as its primary track
+  When the roadmap is loaded
+  Then the derived current set is [phase_2, phase_5], with phase_2 first because its
+    lane is primary
+  And "product" is marked as the primary lane wherever lanes are listed
+  When the primary track is changed to "technical" and nothing else is edited
+  Then the derived current set contains the same two phases, reordered to
+    [phase_5, phase_2]
+  And phase_5 is not thereby made more current than phase_2 — both remain in flight
+    and both remain in the set
+  And the only observable effects of the change are the ordering and which lane is
+    marked primary
+depends_on:
+  - RM-100b
+  - RM-100b-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-1
+  contract: "The derived co-equal current-phase set that the primary track orders but does not filter"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: notes corrected. The previous note called this AC the sharpest drift from the PO's L1 and quoted 'One track is the primary track — it defines what now means'; RM-100b was reworded on the same day and no longer contains that sentence. Criteria unchanged."
+superseded_by: null
+covered_by:
+  - RM-100b-3-i
+implemented_by: []
+notes: >-
+  This AC is the behavioural expression of the L1 sentence "Naming a primary stream only
+  decides what is shown first — it never changes what is actually in flight". The
+  criteria pin the two observable effects of the primary marker (display order and the
+  primary label) and pin, negatively, that it filters nothing out of the current set.
+  There is no outstanding drift between this AC and its L1.

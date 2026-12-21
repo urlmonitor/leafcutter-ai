@@ -1,0 +1,60 @@
+id: RM-100g-5-i
+title: "The roadmap this project ships passes its own format description"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap file this project ships today, and the format description that
+    refuses any field it does not know about
+  When the shipped file is checked against that description
+  Then it is accepted with no error at all — in particular the per-phase product-area
+    list it already carries on every phase, and the top-level last-updated stamp it
+    already carries, are each accepted rather than refused as unrecognised
+  And each of those two fields is described as optional, so a file omitting them is
+    accepted just the same
+  And the per-phase product-area list is described as retained for compatibility only:
+    no query reads it, removing it from a phase changes no answer, and the areas a
+    reader sees come from the requirements the phase names
+  And the list of requirement roots a phase may name is described and is optional
+  And a field that is still not described — for example one named "labels" — is refused
+    naming the offending field, so describing these fields does not weaken the refusal
+    of unknown ones
+depends_on:
+  - RM-100g-5
+  - RM-200a-1
+doc_links:
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - action: dependency-repointed
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "depends_on RM-100d-3 replaced by its successor RM-200a-1 (the selection was ported there and RM-100d-3 superseded). Criteria unchanged."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The shipped roadmap currently fails its own format description with seven errors — one
+  per phase for the undeclared product-area list, plus the undeclared top-level
+  last-updated stamp. Declaring both, and the new list of named requirement roots, closes
+  that gap without editing the shipped file.

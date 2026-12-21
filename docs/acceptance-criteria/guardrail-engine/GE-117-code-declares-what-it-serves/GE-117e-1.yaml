@@ -150,10 +150,13 @@ amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Replaced the 'component inference is a prerequisite, always prompt' requirement: docs/components.json already carries primary_code paths, so a single-match inference in the components.json namespace is implementable and is what the first criteria scenario requires (the index.yaml prohibition is kept). Defined the commit-context AC source, minimal-edit and reachability requirements, pinned the expects_from item shape, re-pointed AC resolution to the shared GE-124c-2-i resolver, and added change_target, declared_files, test_spec and test_rationale. criteria untouched."
   - "2026-10-22 [business-analyst, user-directed (BrainCandy)]: criteria only. Named the 'surrounding commit context' explicitly: the ticket the workspace maker records for the branch (branch.<branch>.leafcutterTicket, written for ticket workspaces per docs/reference/workspace-maker-answer.md) and that ticket's source_ac frontmatter (scalar or list, per real tickets). Split the AC scenario into (a) exactly one existing AC id -> insert; (b) none, several, or one unresolvable id -> no insertion, defer to GE-117e-1-i; (c) no recorded ticket, or recorded ticket file absent -> no insertion, never from commit message or branch name, report the missing record. Component scenario, title, depends_on, req_status and readiness unchanged."
   - "2026-10-22 [it-po, user-approved (BrainCandy)]: aligned technical fields with the amended criteria. it_requirements[2] now names the AC source precisely (branch.<branch>.leafcutterTicket, then that ticket's source_ac, single value or list), treats a missing recorded ticket file as no record, and keeps the never-commit-message/branch-name rule and GE-124c-2-i resolution. test_spec: the single-AC test's fixture now records a ticket whose source_ac is one id in the temp store; added test_ge_117e_1_single_declared_ac_not_in_store_inserts_nothing for case (b)'s unresolvable single id; the commit-message boundary test now asserts the 'no declared record' report and covers a recorded ticket path whose file is missing. readiness draft -> approved on the user's approval. criteria, title, depends_on and req_status untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by:
   - GE-117e-1-i
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/18_TICKET-20261117-GE-117e-1.md
 notes: |
   Owns the FIX/AUTOFIX route (route 1 of GE-117e). Component inference reuses the
   components.json directory_patterns precedent the PO tied it to (same field
@@ -178,3 +181,4 @@ notes: |
   path-based inference source option (a) asked for. it_requirements now direct
   single-match inference over primary_code. Surfaced to the user as a caveat because
   it revises a 2026-07-02 user-confirmed note.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

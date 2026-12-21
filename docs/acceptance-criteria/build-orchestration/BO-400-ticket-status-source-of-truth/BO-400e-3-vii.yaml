@@ -47,7 +47,7 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Remediation item 2: 'Until that lands, have Step 3.5 print the records it is about to close and require confirmation.'"
-  - path: docs/known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
     relationship: related
     status: exists
     relevance: "finalize-feature's existing human gate can be passed by an agent reply. The last scenario exists so this new gate does not inherit that defect."

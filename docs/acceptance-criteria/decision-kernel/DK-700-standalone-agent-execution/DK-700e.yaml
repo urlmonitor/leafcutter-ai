@@ -1,0 +1,93 @@
+id: DK-700e
+title: "Install it into any repository, run it offline, and keep it working after updates"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Installing Leafcutter into an unrelated project is enough to run a specialist
+  offline, and updates keep it working without disturbing your own work.
+
+  When you install Leafcutter into a project of your own, everything needed to run
+  a specialist comes with it — the runner, the specialist definitions, the rules
+  it follows and anything an enabled way of gathering context needs — all pointing
+  at where they were installed rather than at any machine they were built on. You
+  can run a first check entirely offline, from a plain project with no copy of
+  Leafcutter's own source and no account, and it works. If a needed piece is ever
+  missing you get a clear message naming it instead of a silent wrong result.
+  Applying a supported update refreshes the specialist and its materials in place
+  while leaving your own requirements, project truth and settings untouched, and
+  any other Leafcutter workflows you already use keep working exactly as before.
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The install step with its upgrade and legacy branches — the clean-consumer
+      offline case that runs outside the checkout without credentials, after
+      relocation and after update.
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The consumer installation test (build into a fresh unrelated project, run
+      from outside the source tree, offline, detect a removed asset, preserve
+      user-owned work, re-run a legacy smoke) and the build-order rows for the
+      installed baseline and installed context modes.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 7 (ship the runner install-relative, classified in the package
+      boundary, carried by an added build phase and covered by the closure guard;
+      prove from a clean consumer, offline, no dev paths, no credentials) and
+      Decision 8 (no new external reach; legacy workflows stay usable).
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700e-1
+  - DK-700e-2
+  - DK-700e-3
+  - DK-700e-4
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-agent-execution/install with its upgrade and legacy
+  branches, plus the consumer installation test in the prerequisites doc.
+  Planned eval case M (installed specialist) with EVAL-K/L/N as supporting
+  packaging controls. Primary graph component build_pipeline (this is a
+  build/install/update outcome); the AC-store namespace stays decision-kernel.
+
+  STANDING PROMISES TO CARRY INTO L2: the shipped set is classified in the package
+  boundary and carried by a build phase added beside the existing phases (not
+  interleaved); every data file the runner reads at runtime is covered by the
+  closure guard, not only its imports; the offline smoke is proven from a
+  build-into-a-fresh-target layout exercised from OUTSIDE the source tree — a pass
+  sourced from the package's own workspace is a false pass; a removed packaged
+  asset fails loud with a named path, never a silent narrower-default degrade; an
+  update preserves user-owned requirements, project truth, settings and unrelated
+  files; legacy workflows are byte-for-byte unaffected except where this feature
+  intentionally edits one; the explicit-input baseline works with no optional
+  ranking, no graph service and no external network.
+
+  MISSING-INPUT NOTE FOR THE BA: at source faf3050ca the runner is in NO deploy
+  manifest and the package boundary has zero kernel entries; the runtime deps are
+  marked "NOT shipped to adopter projects". The portable subset and the shipped
+  dependency set are themselves decisions to be made explicitly downstream, not
+  assumed.
+
+  DK-700g owns the related guide and diagram. They are independent documentation work.

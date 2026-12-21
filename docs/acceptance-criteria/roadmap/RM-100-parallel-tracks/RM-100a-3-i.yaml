@@ -1,0 +1,41 @@
+id: RM-100a-3-i
+title: "Naming a track that does not exist is rejected with the known track ids"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap declaring exactly the tracks "product" and "technical"
+  When a phase carries track: "platform"
+  Then validation fails and the message names the offending phase id, the unknown
+    value "platform", and the declared track ids ["product", "technical"]
+  And when instead the roadmap-level primary track names "platform"
+  Then validation fails with the same class of message, naming the field that holds
+    the unknown value and the declared track ids
+  And in both cases no lane, current phase or query result is produced from the
+    invalid roadmap
+depends_on:
+  - RM-100a-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Covers both unknown-track cases from the design (phase-level track and roadmap-level
+  primary track) in one place to avoid duplicate coverage with the RM-100b subtree.

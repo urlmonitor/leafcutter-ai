@@ -1,0 +1,42 @@
+id: RM-100a-6
+title: "Track status lifecycle is documented as a state diagram"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the track lifecycle has the states active, paused and complete
+  When the roadmap architecture documentation is read
+  Then it contains a state diagram showing the states active, paused and complete and
+    the transitions between them
+  And every transition is labelled as a deliberate human edit, with no transition
+    triggered by phase progress
+  And the diagram is accompanied by a note stating that a paused lane cannot be
+    distinguished from a blocked or slow lane by inspecting its phases, which is why
+    the status is stored rather than computed
+depends_on:
+  - RM-100a
+  - RM-100a-1
+  - RM-100a-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-2
+  contract: "The stored-not-derived track status rule that the diagram must depict"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

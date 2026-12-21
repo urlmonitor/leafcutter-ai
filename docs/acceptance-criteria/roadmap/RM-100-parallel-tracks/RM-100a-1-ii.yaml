@@ -1,0 +1,66 @@
+id: RM-100a-1-ii
+title: "Removing or renaming a lane that is still referenced is refused, never re-homed"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap declaring tracks "product" and "technical", where phase_4 and
+    phase_5 name "technical" as their owning lane
+  When the "technical" track declaration is removed while those two phases still name
+    it
+  Then validation fails, and the message names both phase_4 and phase_5 and the lane
+    id they still name
+  And the phases are NOT re-homed onto another lane, onto the primary lane or onto an
+    implied default lane, and no orphan lane is synthesised to hold them — a lane with
+    work in it can only be removed by an edit that also says where that work goes
+  And when the "technical" declaration is instead changed to the id "platform",
+    validation fails with the same message about phase_4 and phase_5, because a lane
+    is identified by its id: changing the id is removing one lane and declaring
+    another, and there is no rename that carries phases with it
+  And when the same edit is made and phase_4 and phase_5 are edited in the same pass
+    to name "platform", validation succeeds and the two phases belong to "platform"
+    in their original array order
+  And when "technical" is removed and no phase names it, validation succeeds and the
+    remaining lanes are unchanged
+  And when the lane being removed is the one the roadmap names as its primary lane,
+    and no phase names it, validation still fails — because the primary marker now
+    names a lane that does not exist, which is the refusal RM-100a-3-i specifies — so
+    dropping the lead lane requires the primary marker to be repointed or removed in
+    the same edit
+depends_on:
+  - RM-100a-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Authored 2026-08-13 to close a review finding: the tree specified how lanes come into
+  existence but never what happens when one is taken away or renamed while phases still
+  point at it. Decision recorded here — validation error, not forced re-home and not a
+  silent orphan lane — chosen because every alternative moves someone's work without
+  them saying so, and because RM-100g-4 forbids writing anything back into the file, so
+  a re-home could not be persisted anyway. Removing the LEAD lane is legal only when the
+  primary marker is repointed or dropped in the same edit; the refusal itself is already
+  specified by RM-100a-3-i and is cross-referenced rather than restated. A lane with no
+  phases and no primary marker can always be removed — RM-100e-2-i already specifies
+  that an empty lane is a normal, queryable state.

@@ -1,0 +1,46 @@
+id: UXP-900f
+title: "Show the plan to anyone, even where there is no live data to read"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  A faithful stand-in plan, so the surface can be demonstrated and inspected anywhere.
+
+  When the site is run without live project data, the plan still renders from a
+  bundled stand-in that has the same shape as the real thing — several lanes, lanes
+  in every lane state, steps in every step state, cross-lane waits, and at least one
+  step that has claimed no work — so a demo or a review exercises the real experience
+  rather than an empty screen. The stand-in stays faithful: if the real shape changes,
+  a stale stand-in is caught rather than quietly showing something that can no longer
+  happen.
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900f-1
+  - UXP-900f-2
+  - UXP-900f-3
+  - UXP-900f-4
+  - UXP-900f-5
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers: []
+documentation_rationale: "Turning demo mode on and off is already documented by the existing mock-mode capability; this criterion only requires the plan's stand-in content to be complete and faithful."
+notes: |
+  Deliberately does NOT re-specify how demo/mock mode is switched on or how the whole
+  site swaps data sources — that is owned by the existing UXP-550 mock-mode tree. This
+  L1 covers only the plan surface's own stand-in content and its fidelity to the real
+  shape.
