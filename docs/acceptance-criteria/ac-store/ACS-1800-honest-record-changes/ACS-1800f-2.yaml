@@ -26,9 +26,28 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    top_level is reported only when the record declares itself top-level (level L0) and
+    has no explicit parent; a derivation that returns no parent for a record that is not
+    L0 is never top_level (ACS-1800f-3). The parent outcome values are the three fixed
+    strings found, top_level and not_determinable.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The L0 record's change must land so the parent outcome is read from a real landed answer.
+  - clause: the answer names the parent outcome as no parent because the record is top-level
+    needs_test: true
+    reason: The top-level outcome is computed from the record's level, and a writer that guesses from the id alone would misreport it.
+  - clause: that outcome value is different from the value used for a parent that is not determinable
+    needs_test: true
+    reason: Callers decide what to stage from this value alone, so a collapsed value would make a missing parent look like none.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

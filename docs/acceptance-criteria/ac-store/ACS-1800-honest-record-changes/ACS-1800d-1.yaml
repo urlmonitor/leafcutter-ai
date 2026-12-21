@@ -41,9 +41,77 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      config/ac_record_protected_fields.json, schema ac_record.protected_fields.v1:
+      {"schema": "ac_record.protected_fields.v1", "protected": [{"field": string,
+      "values": "any" | [JSON value, ...], "requires": "requirement_defining_role" |
+      "person_approval" | "done_proof", "reason": string}]}. Shipped entries: criteria,
+      title, req_status, depends_on, test_required, test_rationale (values any,
+      requirement_defining_role); readiness (values ["approved"], person_approval);
+      work_status (values ["done"], done_proof). Read by _ac_record_authority.py from the
+      writer's own install location; consumed by the authority checks (ACS-1800d-2, d-3,
+      d-4) and the waiver channel (ACS-1800e-3).
+  - agent: documentation-expert
+    contract: >-
+      The list's file path and its entry format above, cited (not copied) by the reference
+      (ACS-1800c-4).
 expects_from: null
+declared_files:
+  - path: config/ac_record_protected_fields.json
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    ONE READABLE PLACE. The list is the JSON file above, the only place the writer learns
+    which fields are protected; no field name from it is hard-coded in the writer. It is
+    read relative to the writer's own install location (source tree config/, deployed
+    <install>/config/), never from a request input, an environment variable or the
+    repository under edit. It is added to the core config tuple in
+    scripts/build_phases_ac_store.py so it deploys (CLAUDE.md deploy-manifest rule).
+  - >-
+    FAIL CLOSED. A missing, unreadable or malformed list, or an entry with an unknown
+    requires kind, makes every request answer internal_error naming the list; it is never
+    read as an empty list.
+  - >-
+    IT PO DECISION (left open by the notes): test_required is protected for every value,
+    true included. Reason: test_required decides what the requirement demands, one rule
+    without a value carve-out is simpler to audit, and only the planning stages set it.
+  - >-
+    A value-scoped entry (readiness approved, work_status done) gates only a change whose
+    candidate LOADS to one of the listed values; lowering approved or done is not gated.
+  - >-
+    The list does not replace the two existing hard-coded lists with other jobs
+    (check_ac_governance._PROTECTED_FIELDS, the commit-time write-lock, and
+    _rc_protected_fields.PROTECTED_FIELDS, the planning-stage ownership check); both stay
+    (defence in depth, ACS-1800d notes). Consolidating them is out of this tree.
+test_intent:
+  - clause: the list holds criteria, title, req_status and depends_on, each needing the authority of a requirement-defining role
+    needs_test: true
+    reason: The shipped list is data that a later edit could thin out, and a test over the shipped file pins the ACS-400b fields.
+  - clause: it holds test_required (at least the value false) and test_rationale, each needing the authority of a requirement-defining role
+    needs_test: true
+    reason: These two entries close the done-waiver channel, so losing either silently reopens self-certification.
+  - clause: it holds readiness with the value approved, needing a person's approval
+    needs_test: true
+    reason: The approval entry is what makes approval a person's act, and a test over the shipped file keeps it present.
+  - clause: it holds work_status with the value done, needing a passing done proof
+    needs_test: true
+    reason: The done entry routes done requests to the proof gate, and dropping it would skip the gate.
+  - clause: the answer is a refusal naming notes and the missing authority
+    needs_test: true
+    reason: Adding a field to a temporary list and seeing it enforced proves the writer obeys the list and has no hard-coded copy.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: The refusal must happen before any write.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows notes is open under the shipped list, so the refusal above came from the temporary list alone.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

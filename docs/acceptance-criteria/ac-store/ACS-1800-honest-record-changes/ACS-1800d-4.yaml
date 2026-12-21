@@ -45,9 +45,52 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The ac_record.protected_fields.v1 list; every entry with requires
+      "requirement_defining_role" or "person_approval".
+declared_files:
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ENUMERABLE BY CONSTRUCTION. The accepted request inputs are exactly those of
+    ACS-1800a-1 (id, field, value or item, evidence, wait limit), declared once so the
+    command parser and the module signature are generated from or checked against the same
+    declaration. Every environment variable the writer's own modules read is listed in one
+    module-level constant, so the test matrix can enumerate both from the writer itself.
+    None of them can unlock a protected field, skip or substitute the done verdict, or move
+    the store or the test tree.
+  - >-
+    EVERY REFUSAL NAMES THE FIELD. A request carrying a role string, an actor declaration
+    or any other unaccepted input is refused_input_not_accepted, and that answer still
+    carries the requested field and states that the field is protected when it is, so the
+    matrix clause "a refusal naming the protected field" holds for those combinations too.
+  - >-
+    The authority check runs on the candidate after the field is located or inserted,
+    so a missing key (ACS-1800a-2-ii's insert path) passes through the same gate as a
+    replace and is refused without writing the inserted line.
+test_intent:
+  - clause: every answer is a refusal naming the protected field
+    needs_test: true
+    reason: The matrix is built from the writer's own inputs and environment reads, so any input or variable that unlocks a field, now or added later, fails it.
+  - clause: the file is byte-identical to before after every combination
+    needs_test: true
+    reason: A combination that wrote and then refused would be hidden by the answer alone.
+  - clause: the answer is a refusal naming readiness, the value approved and the missing person's approval
+    needs_test: true
+    reason: The missing-key case proves the insert path goes through the authority gate, which a replace-only gate would miss.
+  - clause: the file is byte-identical to before, with no readiness line added
+    needs_test: true
+    reason: An insert that wrote the line before the gate refused would leave an approved record behind a refusal.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The unprotected change is the pairing control that rules out a writer refusing everything.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

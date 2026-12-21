@@ -49,9 +49,68 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: L
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per change; each migrated script
+      builds its own report from outcome, field, value_before, value_after and reason.
+  - ac_id: ACS-1800a-3-i
+    contract: >-
+      add_item(id, field, item) appends one item to a block list in the list's own layout
+      (column-0 dashes stay column-0), used by the orphan fixer for covered_by and by the
+      ticket generator for implemented_by.
+declared_files:
+  - path: scripts/ac_store/_xref_apply.py
+    state: existing
+  - path: scripts/ac_store/_gtfa_implemented_by.py
+    state: existing
+  - path: scripts/ac_store/epic_ac_store.py
+    state: existing
+  - path: scripts/ac_store/epic_assembly.py
+    state: existing
+  - path: scripts/ac_store/fix_ac_orphans.py
+    state: existing
+  - path: scripts/ac_store/backfill_readiness.py
+    state: existing
+it_requirements:
+  - >-
+    DECISION (cross-reference audit): _xref_apply LOSES its done write outright (the
+    ACS-1600b position); it reports a done candidate instead of writing it. Its other
+    field changes go through the writer. Reason: a done mark is the gate's job, and an
+    audit that writes done would only ever reach the writer's refusal.
+  - >-
+    All six scripts are kept and migrated; none is retired. Each changes existing records
+    only through set_field or add_item, one field per call, and keeps no truncating write,
+    yaml round-trip dump or per-file line-ending guess for an existing record. Code that
+    CREATES a new record file is out of scope and stays.
+  - >-
+    A script that changes many records continues past a refused or failed answer for one
+    record and reports it with the record id and reason (same tolerance as ACS-1800g-1-i).
+  - >-
+    Call-site audit: generate_ticket_from_ac.py's call into _gtfa_implemented_by and every
+    other caller of a changed function are checked in the same change; a changed
+    signature leaves no caller on the old path.
+test_intent:
+  - clause: it either changes existing records only through the writer, or it is removed together with every caller and deploy entry that names it
+    needs_test: true
+    reason: A write left in any of the six scripts keeps an unguarded path alive, which a scan of the six for own writes exposes.
+  - clause: every byte outside the changed field is unchanged
+    needs_test: true
+    reason: Several of these scripts round-trip the whole file today, which a byte comparison of real LF and CRLF copies catches.
+  - clause: the script's own report of the change is taken from the writer's answer
+    needs_test: true
+    reason: A report built from the script's intent would claim changes that the writer refused.
+  - clause: work_status does not read done afterwards
+    needs_test: true
+    reason: The audit wrote done with no proof today, which ACS-200e with no passing linked test exposes.
+  - clause: the file still loads and the child follows the existing items at column 0, as asserted by the regression test for KI-ACS-20260925-fix-ac-orphans-flush-left-lists
+    needs_test: true
+    reason: The orphan fixer indented the new child under column-0 dashes, which broke the real parent's YAML.
+  - clause: it exercises the writer itself, and every test in it passes
+    needs_test: true
+    reason: The ticket generator regression file must drive the real writer, or it stays green on deleted code.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

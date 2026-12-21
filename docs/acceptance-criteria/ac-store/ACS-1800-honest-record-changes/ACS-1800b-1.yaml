@@ -40,9 +40,49 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ATOMIC REPLACE STARTS FROM THE HARDENED COPY. The temporary-file-in-the-same-directory
+    plus one os.replace swap comes from _fl_lifecycle._atomic_write_text (:65,
+    BO-2400e-3 / -3-i) and lives in scripts/ac_store/_ac_record_guard.py (deployed flat,
+    entry owned by ACS-1800c-3). The new content is flushed and fsynced before the swap. No
+    truncating write of a record file exists anywhere in the writer.
+  - >-
+    NO DEBRIS ON ANY HANDLED FAILURE. Every failure path after the temporary file is
+    created removes it and closes every descriptor it opened, including the directory
+    descriptor if one is used for fsync. The answer is failed_write naming the operating
+    system's cause (permission, file size limit, disk full, read-only file system).
+  - >-
+    FAULT SEAMS ARE IN-PROCESS ONLY. The permission and partial-write faults the tests
+    inject reach the writer through module-level injection points a test harness installs
+    in process; no command-line option, request input or environment variable enables a
+    fault or a pause.
+  - >-
+    REGRESSION PARITY. test_bo2400e_3_durable_write.py and
+    test_bo2400e_3_i_unwritable_store.py are pointed at the writer as ACS-1800a-2's notes
+    define; the root-user substitution is the permitted adaptation (4).
+test_intent:
+  - clause: the answer reports the change failed and names the cause
+    needs_test: true
+    reason: The failure answer is produced on an error path that a happy-path test never enters, and naming the cause is computed from the OS error.
+  - clause: the record is byte-identical to before
+    needs_test: true
+    reason: A truncating write leaves a damaged record on exactly these faults, which only a byte comparison after the fault shows.
+  - clause: the directory holds exactly the files it held before
+    needs_test: true
+    reason: A leftover temporary file is the debris BO-2400e-3-i records, and a directory listing catches it.
+  - clause: the writer's process holds no open file handle on the directory afterwards
+    needs_test: true
+    reason: A leaked descriptor is invisible to the answer and the bytes, so only inspecting the process's open handles shows it.
+  - clause: every test in them passes
+    needs_test: true
+    reason: The two BO-2400e-3 regression files pointed at the writer are the BO-4500 parity proof and must run.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

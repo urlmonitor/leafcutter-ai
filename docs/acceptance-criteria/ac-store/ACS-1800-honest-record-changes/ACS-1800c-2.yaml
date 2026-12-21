@@ -52,9 +52,86 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      THE ANSWER (schema ac_record.answer.v1). One JSON object; every key below is always
+      present, null or [] when it does not apply. schema: "ac_record.answer.v1".
+      outcome: one name from the closed set fixed in this record's it_requirements.
+      operation: "set_field" | "add_item". id: string | null. field: string | null.
+      store_root: repository-relative POSIX path of the store (e.g. "docs/acceptance-criteria") | null.
+      record_path: store-relative POSIX path of the record | null.
+      value_before: JSON value loaded before the change | null. value_after: JSON value
+      read back from disk after the swap (or loaded from disk when nothing was written) | null.
+      reason: string (null only for landed and already_set). differing_fields: [string].
+      allowed_values: [JSON value] | null. verdict: {eligible: bool, reason: string,
+      unfinished_children: [string]} | null (done requests only, ACS-1800e-1).
+      parent: {outcome: "found" | "top_level" | "not_determinable", id: string | null,
+      path: store-relative POSIX | null, reason: string | null} | null (ACS-1800f-1).
+      stage: [repository-relative POSIX path] (non-empty only for landed, ACS-1800f-4).
+      Exit status: 0 landed, already_set; 1 internal_error; 2 every refused_* except
+      refused_busy; 3 refused_busy; 4 failed_write; 5 not_landed_read_back_mismatch.
+      The module entry returns the same mapping the command prints.
+  - agent: documentation-expert
+    contract: >-
+      The closed outcome set, each outcome's exit status and the answer keys listed above,
+      as the single source the reference document (ACS-1800c-4) lists. The writer exposes
+      the closed set as one importable constant so the document's set-equality check reads
+      it from code, not from a copy.
+  - agent: llm-expert
+    contract: >-
+      The same JSON answer on stdout of the ac_record.py command, read by agent steps
+      (ACS-1800g-4): act on outcome; exit 0 means landed or already_set; report value_after
+      and parent from the answer, never the requested value.
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE CLOSED OUTCOME SET (IT PO decision on names). landed, already_set,
+    refused_input_not_accepted, refused_unknown_id, refused_duplicate_id,
+    refused_unknown_field, refused_duplicate_key, refused_unreadable_record,
+    refused_value_not_allowed, refused_not_a_list, refused_value_not_storable,
+    refused_candidate_check, refused_changed_after_read, refused_busy,
+    refused_no_authority, refused_done_proof, failed_write, not_landed_read_back_mismatch,
+    internal_error. Every refused_* and failed_write outcome means nothing was written;
+    not_landed_read_back_mismatch means a write happened and the read-back disagreed.
+    The set is one constant in scripts/ac_store/_ac_record_answer.py; adding an outcome
+    means changing that constant and the reference together.
+  - >-
+    EXACTLY ONE ANSWER PER INVOCATION. The command prints exactly one JSON document to
+    stdout, produced in one place after every path (including parser errors, argument
+    errors and internal errors), and nothing else; every diagnostic goes to stderr through
+    the project logger. Printing must not be split, so a crash after a partial print is
+    impossible by construction (the document is built first, then written in one call).
+  - >-
+    An unexpected exception anywhere in the writer becomes internal_error with the
+    exception type and message in reason (no traceback on stdout or stderr), logged at
+    ERROR; the file is unchanged unless the swap already happened, in which case the
+    read-back still decides the outcome.
+  - >-
+    The answer carries no absolute path and no timestamp, so two runs of the same request
+    on two copies of a store produce equal answers (ACS-1800c-3).
+test_intent:
+  - clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
+    needs_test: true
+    reason: Every one of the fourteen outcomes is produced on a different path, and any path that prints twice or prints text breaks every caller that parses stdout.
+  - clause: the document names its outcome from one closed set of outcome names
+    needs_test: true
+    reason: A path that invents an ad hoc outcome string would escape caller branching, which only checking every outcome against the closed set catches.
+  - clause: the exit status is zero for landed and already set, and non-zero for every other outcome
+    needs_test: true
+    reason: Callers that read only the exit status would treat a refusal as success if any path exits zero, so each outcome's status must be checked.
+  - clause: any diagnostic text appears only on standard error
+    needs_test: true
+    reason: A stray warning on stdout makes the JSON unparseable, which only capturing both streams for every outcome reveals.
+  - clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
+    needs_test: true
+    reason: A busy invocation that wrote after giving up waiting would corrupt the first invocation's change, which only a byte comparison shows.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

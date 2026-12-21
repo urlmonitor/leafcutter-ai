@@ -41,9 +41,52 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE SET OF KNOWN FIELDS IS READ FROM THE STORE SCHEMA, config/ac_store_schema.json
+    (its top-level properties; additionalProperties is false), at the writer's own install
+    location, the same file the deploy already carries for done_proof. No field list is
+    hard-coded in the writer. An unreadable schema is a refusal for every request (fail
+    closed), never an allow-all.
+  - >-
+    An inserted key goes through every gate a replaced key goes through (authority,
+    done proof, candidate check). Insertion is not a second path (ACS-1800d-4 and
+    ACS-1800e-3 prove it for protected fields and done).
+  - >-
+    The clip-chomp refusal is produced by the candidate check of ACS-1800b-2 (every other
+    field must load equal), not by a special case for block scalars; its reason names the
+    field whose value would change.
+test_intent:
+  - clause: >-
+      exactly one line "work_status: in_progress" is added after the last line of the file
+    needs_test: true
+    reason: Where an absent key goes is a computed decision, and a writer inserting mid-file or twice would still load equal.
+  - clause: the added line ends with the line ending of the file's first line
+    needs_test: true
+    reason: The CRLF variant catches a writer that always appends LF, which a loaded-value check cannot see.
+  - clause: when the original last line had no line ending, that line gains the same ending and no other original byte changes
+    needs_test: true
+    reason: Appending without first ending the last line would glue the key onto the previous value, a corruption only a byte check of that line shows.
+  - clause: every original byte before the added line is unchanged
+    needs_test: true
+    reason: Insertion is meant to touch no existing byte, and a byte comparison is the only proof of that.
+  - clause: the answer is a refusal stating that adding the key would change the value of notes
+    needs_test: true
+    reason: Without this check the inserted line ending silently adds a newline to a clip-chomped value, and only the constructed record shows the refusal.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Both refusals here must happen before the swap, which a byte comparison after the run proves.
+  - clause: the answer is a refusal that names work_stauts as an unknown field
+    needs_test: true
+    reason: A typo that created a key would make the record schema-invalid, and only an executed request shows the schema-driven refusal.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

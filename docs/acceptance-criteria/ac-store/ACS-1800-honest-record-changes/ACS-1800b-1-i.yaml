@@ -36,9 +36,44 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    TEMPORARY COPIES CAN NEVER BE READ AS RECORDS. Their names start with a dot, carry the
+    record's file name and a random part, and never end in .yaml, so neither the writer's
+    own *.yaml lookup nor the oracle's store walk (_build_ac_status_map and
+    _done_proof_composite's ac_root.rglob("*.yaml"), keyed by file stem) can match them.
+    No change to done_proof is needed or made.
+  - >-
+    STALE-COPY CLEANUP IS SCOPED AND SAFE. On its next landed or refused run on a record,
+    while holding that record's lock (ACS-1800b-3), the writer removes temporary copies
+    whose name marks them as belonging to that record file; it never removes another
+    record's copies or a file it cannot attribute. Because the lock is held, a copy being
+    written by a live invocation on the same record cannot exist at that moment.
+  - >-
+    The writer's lock is an operating-system lock that is released when the process dies
+    (ACS-1800b-3), so a killed run never leaves the record locked for the next run.
+test_intent:
+  - clause: the record is byte-identical to before
+    needs_test: true
+    reason: A kill between the temporary write and the swap is the case that atomic replace exists for, and only a real killed process proves the original survives.
+  - clause: it finds exactly one record, the original file, and reports no duplicate id
+    needs_test: true
+    reason: A leftover copy matching the lookup would trip the duplicate-id refusal and block the record, which only a run with a real leftover shows.
+  - clause: the temporary copy does not appear in that map as a record
+    needs_test: true
+    reason: The oracle keys records by file stem, so a leftover with a matching suffix would be read as a record, and only running the real walk shows it is not.
+  - clause: the change lands
+    needs_test: true
+    reason: A leftover copy or a lock left by the killed run must not block the next change, which only a follow-up run proves.
+  - clause: after that run the directory holds no temporary copy belonging to ACS-200e
+    needs_test: true
+    reason: Cleanup on the next run is the only way the no-debris goal can hold after a kill, and a directory listing proves it happened.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

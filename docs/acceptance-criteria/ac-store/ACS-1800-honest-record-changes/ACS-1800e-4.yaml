@@ -35,9 +35,45 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The verdict's unfinished_children list, taken unchanged from the oracle's composite
+      verdict, and refused_done_proof naming those children.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The composite rule is the oracle's (_done_proof_composite via verify_done_eligible);
+    the writer forwards the unfinished children the verdict names and re-derives nothing,
+    so the direct-tag exemption recorded in the notes stays the oracle's behaviour.
+  - >-
+    The writer changes only the record it was asked to change: a landed child never causes
+    any read-for-write, lock or write on its parent; the parent is only NAMED in the
+    answer (ACS-1800f-1).
+  - >-
+    The recheck under the lock (ACS-1800e-1, decision 1 option b) covers every descendant
+    the verdict judged, so a child that turns from done back to todo between the verdict
+    and the write makes the composite's done request refused_changed_after_read.
+test_intent:
+  - clause: the answer is a refusal that names ACS-1100a-4-ii as the unfinished child
+    needs_test: true
+    reason: The composite refusal must come from the oracle's verdict on the live family, and naming the child proves the verdict reached the answer.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Neither refusing the parent nor landing a child may touch the parent file, which only a byte comparison proves.
+  - clause: the answer reports the change landed for ACS-1100a-4-ii
+    needs_test: true
+    reason: The child's own done must land when it is proven, otherwise the family could never finish.
+  - clause: the ACS-1100a-4 file is byte-identical to before, still reading work_status todo
+    needs_test: true
+    reason: Marking a child done must not mark its parent, the ACS-1800e boundary, which a writer that rolls up would break.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: With both children proven, the composite must land, the pairing control for the first refusal.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

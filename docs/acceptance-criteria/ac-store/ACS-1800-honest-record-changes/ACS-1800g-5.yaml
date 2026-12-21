@@ -42,9 +42,66 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: M
+delivers_to:
+  - agent: architecture-diagram-author
+    contract: >-
+      The check's printed report: files examined (integer), remaining old writers as
+      "<repo-relative path>:<line>" entries, new write paths outside the writer by file and
+      line, and the declared allowed-creator list from scripts/ci/ac_record_writer_check.json
+      ({"allowed_creators": [{"path": str, "reason": str}], "remaining_old_writers":
+      [{"path": str, "reason": str}]}). ACS-1800g-5-i compares its caller list with the
+      remaining-writer list.
 expects_from: null
+declared_files:
+  - path: scripts/ci/check_ac_record_writers.py
+    state: to_be_created
+  - path: scripts/ci/ac_record_writer_check.json
+    state: to_be_created
+  - path: .github/workflows/ci.yml
+    state: existing
+it_requirements:
+  - >-
+    ONE LIST: allowed creators and the remaining old writers are read from
+    scripts/ci/ac_record_writer_check.json, each entry with a reason; no path, name or
+    heuristic exemption is hard-coded in the check. The writer's own modules are the only
+    built-in exemption and are identified by the module names of decision 5.
+  - >-
+    MODE IS DATA-DRIVEN: while remaining_old_writers is non-empty the check reports them
+    and exits 0 for them; a write path outside the writer that is NOT on the list fails
+    the run (exit non-zero) in both phases. When the list is empty, any finding fails.
+    The list may only shrink; an entry whose file no longer writes is reported as stale.
+  - >-
+    Zero files examined is a failure (KI-ACS-001), and the report always prints the count.
+    The scan covers the package's Python sources under scripts/ and templates/ and runs in
+    under 10 s on the repository.
+  - >-
+    ENFORCE ON THE GATE THAT RUNS: the check is wired as a step in .github/workflows/ci.yml
+    so it runs on every pull request; a check that exists only as a script is a no-op.
+    Whether it becomes a required status check is a repository-settings decision outside
+    this record.
+test_intent:
+  - clause: it reports that script by file and line as a write path outside the writer
+    needs_test: true
+    reason: Detecting an open-for-write on a record path is the check's core behaviour, and a narrow pattern would miss it.
+  - clause: it lists each remaining old writer by file and line
+    needs_test: true
+    reason: The report-mode listing is computed from the scan, and a wrong line or a missing writer misleads the migration.
+  - clause: it does not fail the run because of them
+    needs_test: true
+    reason: Failing on listed writers in report mode would block every pull request before the migration finishes.
+  - clause: it states how many files it examined
+    needs_test: true
+    reason: The count is what distinguishes a real clean run from one that examined nothing.
+  - clause: it fails the run, naming that script
+    needs_test: true
+    reason: Blocking mode after the migration is the guard against a new unguarded writer, and an exit 0 would make it decorative.
+  - clause: that script is not reported
+    needs_test: true
+    reason: A declared creator must be exempt through the one list, or the check would block legitimate new-record authoring.
+  - clause: it fails rather than reporting a clean result
+    needs_test: true
+    reason: The KI-ACS-001 bare-directory no-op reported clean for eight days, which a zero-file run reproduces.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

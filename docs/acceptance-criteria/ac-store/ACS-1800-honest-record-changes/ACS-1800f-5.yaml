@@ -33,9 +33,34 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800f-1
+    contract: >-
+      The parent step and the stage list in the answer, and the rule that the writer never
+      stages, commits or edits the parent.
+declared_files:
+  - path: docs/architecture/diagrams/c3-ac-record-writer-change-sequence.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The sequence reflects the decided order: lookup, lock (ACS-1800b-3), authority check,
+    for a done change the verdict obtained BEFORE the lock with the recheck under it
+    (decision 1 option b, ACS-1800e-1), candidate build and check, pre-swap check, swap,
+    read-back, lock release, parent derivation, answer. The diagram shows the verdict
+    request where it really happens, not inside the locked section.
+  - >-
+    The diagram follows the repository's diagram conventions; a sequence number, if one is
+    allocated, is allocated with scripts/next_diagram_seq.py immediately before publishing
+    and the declared path is updated in the same change.
+test_required: false
+test_rationale: >-
+  This record delivers one sequence diagram of a single field change from request to
+  staging. The drawing is document content that no test can run, and its check against
+  ACS-1800f-4 (no step where the writer stages, commits or edits the parent) is a reading
+  of the diagram by the author and the reviewer; the writer's behaviour is proven by the
+  ACS-1800a to ACS-1800f tests.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

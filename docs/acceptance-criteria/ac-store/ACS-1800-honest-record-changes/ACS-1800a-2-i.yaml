@@ -33,9 +33,40 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION ON THE OPEN POINT IN THE NOTES: the writer finds keys with the YAML
+    parser's composed document (ACS-1800a-2), not with a column-0 line count. The
+    duplicate-key refusal is decided on the composed mapping, so a continuation line of a
+    quoted scalar that happens to sit at column 0 is never counted as a key.
+  - >-
+    POSITIONS AGREE FOR EVERY LINE BREAK THE PARSER KNOWS. PyYAML treats U+0085, U+2028 and
+    U+2029 as line breaks when it counts lines, while the file's own lines end only at LF
+    or CRLF. The mapping from parser positions to file bytes must give the same result for
+    a record holding any of these characters inside a scalar, so such a record is edited at
+    the right lines and the line holding the character is copied byte for byte.
+test_intent:
+  - clause: the answer reports the change landed and does not refuse the record as having a duplicated key
+    needs_test: true
+    reason: The starting copy's column-0 count raises on this exact construction, so only a run on it shows the YAML-aware rule is in place.
+  - clause: the real top-level key reads in_progress afterwards
+    needs_test: true
+    reason: A writer that stops refusing but edits the column-0 continuation line instead would pass the first clause and fail this one.
+  - clause: the notes value loaded afterwards equals the notes value loaded before
+    needs_test: true
+    reason: Editing the continuation line would change the notes value, which only a load comparison detects.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The U+2028 record is the second KI-BO-023 counterexample, and only a run on it shows it is not refused.
+  - clause: the bytes of the criteria line holding U+2028 are unchanged
+    needs_test: true
+    reason: A position mapping that splits on U+2028 shifts every later line and corrupts the record, which a byte comparison of that line exposes.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

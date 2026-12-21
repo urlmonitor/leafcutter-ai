@@ -30,9 +30,31 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The done gate's trigger: the verdict is requested only when the candidate's loaded
+      work_status is "done" and the current value is not.
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A work_status change to any value other than done, and any change to another field,
+    never starts the oracle child process and never imports or calls done_proof; the fast
+    lane's claim and release (ACS-1800g-1-i) stay at the cost of one ordinary write.
+test_intent:
+  - clause: both answers report the change landed
+    needs_test: true
+    reason: The claim and release transitions must land even when the oracle would fail, which the injected oracle fault makes observable.
+  - clause: the done-proof check was not called
+    needs_test: true
+    reason: A writer that consulted the oracle on every work_status change would slow the fast lane and make its claims depend on test runs, which only a call observation shows.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: Demotion from done is not gated by proof, and a writer gating every transition touching done would refuse it.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

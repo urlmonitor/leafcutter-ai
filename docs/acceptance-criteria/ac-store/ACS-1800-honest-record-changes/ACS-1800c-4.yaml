@@ -41,9 +41,77 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: documentation-expert
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+delivers_to:
+  - agent: documentation-expert
+    contract: >-
+      docs/reference/ac-record-writer.md: the request inputs, the closed outcome table
+      (name, exit status, answer keys present), the wait limit value, the protected-field
+      list location and the evidence each entry needs, the done refusal reasons and the
+      three parent outcomes, under stable headings the how-to (ACS-1800c-5) links to
+      rather than restates.
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The closed outcome set as one importable constant, each outcome's exit status, and
+      the ac_record.answer.v1 keys.
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The location and format of config/ac_record_protected_fields.json and the evidence
+      kind (requirement_defining_role, person_approval, done_proof) each entry needs.
+declared_files:
+  - path: docs/reference/ac-record-writer.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The reference is written from the shipped writer and the decisions recorded in this
+    tree's it_requirements (outcome names on ACS-1800c-2, wait limit on ACS-1800b-3,
+    evidence on ACS-1800d-2 and ACS-1800d-3, done verdict and scrubbed oracle environment
+    on ACS-1800e-1 and ACS-1800e-3, parent outcomes on ACS-1800f-1), never from intent.
+    It cites the protected-field list's one file rather than copying its entries as a
+    second list.
+  - >-
+    It states the two accepted residual risks plainly: an edit by a tool that bypasses the
+    writer between the pre-swap check and the rename is undetectable (ACS-1800b-3), and a
+    same-user agent that reads the per-install key can forge evidence (ADR-085 section 3.7).
+  - >-
+    Frontmatter follows the reference genre the doc-frontmatter guardrail enforces
+    (docs/how-to/documentation/ guides, config/doc_types.json), and the document stays
+    within the document-length standard.
+  - >-
+    FIREWALL (from the notes): no behavioural record in this tree is closed by pointing at
+    this document.
+test_intent:
+  - clause: it lists every request input, with its meaning and the values it accepts
+    needs_test: false
+    reason: Completeness of the input table is judged by review against the command parser and the module signature, and a text test would only restate the table.
+  - clause: it lists every outcome name the writer can emit, each with its exit status and the answer fields present for it
+    needs_test: false
+    reason: The name half of this clause is proven by the set-equality clause below, and the exit status and field columns are checked by review.
+  - clause: >-
+      it states the addressing rules: by id only, top-level key only, list replace and add-one-item, insertion of a missing key, refusal of an unknown field
+    needs_test: false
+    reason: The addressing rules are prose whose accuracy is checked by review against the behavioural records, not by executing anything.
+  - clause: >-
+      it states the write guarantees: original unchanged on failure, no write when the value is already set, refusal when the record changed after it was read, a busy refusal with the file unchanged when the record cannot be obtained within the wait limit
+    needs_test: false
+    reason: The guarantees are prose descriptions of behaviour proven by ACS-1800b, and restating them in a test would prove nothing new.
+  - clause: it states the value of that wait limit
+    needs_test: false
+    reason: A single stated number is checked by review against the writer's default.
+  - clause: it states where the one protected-field list lives and what evidence unlocks each protected field
+    needs_test: false
+    reason: The location and evidence description are checked by review against ACS-1800d-1 to d-3.
+  - clause: it lists the reasons a done request is refused
+    needs_test: false
+    reason: The refusal reasons are prose checked by review against ACS-1800e-2, whose tests prove the behaviour.
+  - clause: >-
+      it states the three parent outcomes: parent found, no parent, parent not determinable
+    needs_test: false
+    reason: Three named outcomes are checked by review against ACS-1800f, whose tests prove the behaviour.
+  - clause: the two sets are equal
+    needs_test: true
+    reason: The outcome names in the document must equal the writer's closed set read from code, and an executed comparison is the only guard against the document drifting from the writer.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -30,9 +30,71 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The ac_record.protected_fields.v1 list; entries with requires
+      "requirement_defining_role".
+declared_files:
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 3a, EVIDENCE FOR A REQUIREMENT-DEFINING ROLE. The only accepted
+    evidence is a signed grant passed as the evidence input (module: a mapping;
+    command: --evidence-json): {"kind": "requirement_defining", "record_id", "field",
+    "role": "product-owner" | "business-analyst" | "it-po" | "person", "channel":
+    "atlas" | "terminal" | "graph_stage", "run_id", "content_sha256", "issued_at",
+    "expires_at", "proof"}. proof is HMAC-SHA256, keyed by the per-install answer key of
+    ADR-085 section 3.3, over the canonical serialisation of every other member.
+    content_sha256 is the SHA-256 of the canonical JSON of the record's protected
+    requirement-defining field values when the grant was issued, so a grant cannot be
+    replayed after the requirement changed.
+  - >-
+    WHO CAN ISSUE ONE. A person channel of ADR-085 (Atlas's answer handler, channel atlas;
+    the interactive terminal command, channel terminal; role person), or the plan-feature
+    graph runner of ADR-084 for a PO / BA / IT PO stage (channel graph_stage), from its
+    deterministic step and never inside the host-CLI node process, which ADR-085 section
+    3.6 denies the key. The writer itself only verifies: it never creates the key and no
+    signing happens on its request path.
+  - >-
+    VERIFICATION, ALL MUST HOLD: the proof matches under a constant-time comparison;
+    kind, record_id and field equal the request; role is one of the ACS-400a authorities;
+    channel is one of the three above; issued_at <= now <= expires_at and the lifetime is
+    at most 24 hours; content_sha256 equals the target record's current protected-content
+    hash, computed from the bytes read under the lock. Any failure is refused_no_authority
+    naming the field and which condition failed; the grant is never echoed into the answer.
+  - >-
+    THE KEY'S LOCATION IS NOT CALLER-CONTROLLED. It is <user config dir>/leafcutter/answer.key
+    (ADR-085 section 3.3), with the user's home taken from the operating system's account
+    database (POSIX) or the platform's known-folder API (Windows), never from HOME,
+    XDG_CONFIG_HOME, APPDATA or any request input, so a caller cannot point the writer at a
+    key it made. A missing or unreadable key refuses every protected change
+    (refused_no_authority, reason "no person-channel key on this install").
+  - >-
+    ONE DEFINITION OF THE GRANT. The canonical serialisation, the protected-content hash
+    and the HMAC verification are one function set in _ac_record_authority.py that every
+    issuer imports; no issuer or verifier carries a copy (the "keep them in sync" failure of
+    ADR-078's Context).
+  - >-
+    STATED RESIDUAL (ADR-085 section 3.7): a same-user agent that reads the key file can
+    forge a grant; the mechanism turns that into a deliberate breach of a deny rule. Not
+    closed here.
+test_intent:
+  - clause: each answer is a refusal that names the field and the missing authority
+    needs_test: true
+    reason: Six protected fields each go through the authority check, and a field missing from the gate would land silently.
+  - clause: the file is byte-identical to before after all six requests
+    needs_test: true
+    reason: A refusal that still wrote, or one request that slipped through, shows only in a byte comparison after all six.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control proves a valid grant unlocks the write, so the refusals are not a writer that refuses everything.
+  - clause: the title loaded afterwards equals the value requested
+    needs_test: true
+    reason: The granted change must actually reach the file, which the loaded value proves.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

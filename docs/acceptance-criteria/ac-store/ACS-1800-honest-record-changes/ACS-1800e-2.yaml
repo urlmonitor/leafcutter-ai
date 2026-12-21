@@ -33,9 +33,36 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The verdict dict from done_proof.verify_done_eligible and the refused_done_proof
+      outcome carrying its reason.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The answer's reason states which of the four states applies, in words a caller can
+    match: failing test (naming the test), no linked test, test tree not found (no git
+    work tree holds the store), proof check error (the oracle could not give a verdict,
+    with its cause). The classification comes from the oracle's own verdict reason and the
+    writer's own pre-checks; the writer never decides eligibility itself.
+  - >-
+    The oracle child has a bounded run time: done_proof's own pytest budget plus a fixed
+    margin; exceeding it is a proof check error refusal and the child is terminated.
+test_intent:
+  - clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
+    needs_test: true
+    reason: Each of the four states takes a different path to refusal, and a writer that treated an unavailable verdict as a pass would land in two of them.
+  - clause: the file is byte-identical to before in every state
+    needs_test: true
+    reason: A refusal path that wrote before the verdict returned would leave done or a half change behind.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows the refusals come from the states, not from a writer that refuses every done request.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -33,9 +33,36 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    NO ROLLBACK AFTER THE SWAP (this record's decision). On a read-back mismatch the writer
+    writes nothing more: no restore of the original, no second attempt. The answer names
+    every differing field in differing_fields and states that the file was left as found.
+  - >-
+    The lock is released only after the read-back and the answer's values are computed,
+    so a second writer invocation can never be the cause of a mismatch (ACS-1800b-3).
+test_intent:
+  - clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
+    needs_test: true
+    reason: A mismatch in a field other than the target is the case a target-only read-back would miss.
+  - clause: the answer names readiness as the differing field
+    needs_test: true
+    reason: Naming the differing field is computed from the comparison and tells the caller what changed under it.
+  - clause: the file afterwards is byte-identical to the file as the bypassing tool left it
+    needs_test: true
+    reason: A rollback after the swap would erase the other tool's change, which only a byte comparison with that tool's output shows.
+  - clause: the first writer's read back happened before the second writer could change the record, so the first answer reports its change landed
+    needs_test: true
+    reason: Releasing the lock before the read-back would let a second writer cause a false mismatch, and only a pause after the swap shows the order.
+  - clause: the second writer either waited for the first or was refused
+    needs_test: true
+    reason: The second invocation's outcome shows the exclusion still held during the first one's read-back.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

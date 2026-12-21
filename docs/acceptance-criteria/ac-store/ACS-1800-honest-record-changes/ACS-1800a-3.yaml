@@ -34,9 +34,48 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A FIELD'S EXTENT ENDS WHERE THE PARSER SAYS THE NEXT TOP-LEVEL KEY STARTS, never at
+    the first column-0 dash or the first blank line (KI-ACS-20260925-fix-ac-orphans-flush-left-lists).
+  - >-
+    A REPLACED VALUE KEEPS THE LAYOUT OF THE VALUE IT REPLACES: a block list keeps its own
+    dash indentation (column 0 stays column 0, two spaces stays two spaces), a one-line
+    flow list stays a one-line flow list. Only a key with no previous layout (an inserted
+    key, or an empty value) takes the layout yaml.safe_dump would write. The layout is read
+    from the file, never assumed from a constant.
+  - >-
+    Item scalars are rendered so that each item loads back equal (strings that look like
+    numbers, booleans, dates or null are quoted); the candidate check of ACS-1800b-2 is the
+    proof, so a rendering mistake is a refusal, never a written file.
+test_intent:
+  - clause: loading the file afterwards gives implemented_by equal to exactly those two items, in that order
+    needs_test: true
+    reason: The new list value is computed from the request and the real record, and a wrong extent can leave extra or missing items.
+  - clause: neither of the two old items appears anywhere in the file
+    needs_test: true
+    reason: This is the clause that catches an extent stopping at the first column-0 dash, which leaves old items behind.
+  - clause: the new items' dashes sit at column 0
+    needs_test: true
+    reason: Writing indented dashes into a column-0 file changes the layout every other store tool expects, and only a byte look at the new lines shows it.
+  - clause: every byte from the next top-level key to the end of the file is unchanged
+    needs_test: true
+    reason: An extent that runs past the list into the next key would rewrite later fields, which a byte comparison catches.
+  - clause: loading the file afterwards gives components equal to exactly those two items
+    needs_test: true
+    reason: The indented-list record exercises the second layout, and the loaded value proves the replacement landed.
+  - clause: the new items are indented two spaces like the item they replace
+    needs_test: true
+    reason: A writer that always emits column-0 dashes would pass the first scenario and fail here.
+  - clause: every byte outside the components lines is unchanged
+    needs_test: true
+    reason: Only a byte comparison proves the replacement stayed inside the components lines.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -30,9 +30,28 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A parent that cannot be determined never blocks the child's own change: the change
+    lands and the answer's parent outcome is not_determinable with a reason that says which
+    case applies (the id yields no parent and the record is not declared top-level; or the
+    derived or explicit parent has no record; or it has two).
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: A missing parent must not make the child's own change unsafe or refused, which only the ACD-1401 run shows.
+  - clause: the answer names the parent outcome as not determinable, with a reason stating that the id yields no parent and the record does not declare itself top-level
+    needs_test: true
+    reason: derive_parent_id returns None for bare ids, and a writer reading None as top-level would hide the parent problem.
+  - clause: the answer names the parent outcome as not determinable, with a reason stating that the derived parent ACS-1100a-4 has no record
+    needs_test: true
+    reason: The store-drift case needs a lookup of the derived parent, which a writer that only derives ids would skip.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

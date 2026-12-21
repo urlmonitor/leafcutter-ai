@@ -32,9 +32,38 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE WRITER NEVER RUNS GIT. It starts no git process for staging or committing and
+    writes nothing under the git directory; its only filesystem writes are its own
+    temporary copy and the swap of the one record it was asked to change (the lock file
+    lives outside the working tree, ACS-1800b-3).
+  - >-
+    stage is non-empty only for landed: the changed record's repository-relative path,
+    then the parent's when the parent outcome is found. already_set, every refused_*,
+    failed_write and not_landed_read_back_mismatch return stage [].
+test_intent:
+  - clause: the answer names both the changed record's location and the parent's location as the files to stage
+    needs_test: true
+    reason: The stage list is computed from the record and its found parent, and the commit step relies on both being named.
+  - clause: the git index is unchanged and no commit was made
+    needs_test: true
+    reason: A writer that staged or committed would take the commit step's job, which only inspecting the index and history in a real repository shows.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Naming the parent for staging must not edit it.
+  - clause: none of the three answers names any file to stage
+    needs_test: true
+    reason: A stage list on a non-landed answer would make callers commit an unchanged or broken record.
+  - clause: the git index is unchanged
+    needs_test: true
+    reason: The non-landed paths must also leave the index alone.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

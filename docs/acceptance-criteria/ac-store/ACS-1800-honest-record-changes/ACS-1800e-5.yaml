@@ -35,9 +35,33 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The work_status transitions the writer allows and the single guard (the writer's
+      own passing verdict, composite rule inside it) on transitions into done.
+declared_files:
+  - path: docs/architecture/diagrams/c3-ac-record-writer-work-status-states.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The diagram follows the repository's diagram conventions (write-c4-diagram skill,
+    docs/architecture/diagrams/README.md). If the author allocates a sequence number with
+    scripts/next_diagram_seq.py, it is allocated immediately before publishing and the
+    declared path above is updated in the same change (CLAUDE.md "sequential resource paths
+    go stale").
+  - >-
+    The guard on transitions into done names the verdict as the writer's own, obtained at
+    write time from the oracle check_done_proof uses; no transition into done is drawn as
+    triggered by a caller's say-so.
+test_required: false
+test_rationale: >-
+  This record delivers one work_status state diagram for the writer. A diagram is a
+  drawing in a document that no test executes, and its agreement with ACS-1800e-1-i and
+  ACS-1800e-2 is checked by the author and the reviewer comparing transitions by hand.
+  The behaviour it pictures is proven by those records' own tests.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

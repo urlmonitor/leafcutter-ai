@@ -30,9 +30,39 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ALREADY SET IS DECIDED UNDER THE LOCK BY LOADED-VALUE EQUALITY of the field's current
+    value with the requested value (for add_item, presence of an equal item). It answers
+    already_set with value_before and value_after both read from the file, creates no
+    temporary copy, performs no rename and does not touch the file's metadata.
+  - >-
+    The authority check (ACS-1800d) runs BEFORE the already-set comparison, so a protected
+    request without evidence is refused even when its value is already present. A done
+    request whose record already reads done is already_set without consulting the oracle,
+    because nothing is written.
+test_intent:
+  - clause: the answer reports the value already set, with the value todo read from the file
+    needs_test: true
+    reason: The already-set branch must report the value read from disk, which a writer echoing the request would fake.
+  - clause: the file's bytes, modification time and inode number are unchanged
+    needs_test: true
+    reason: Writing identical bytes still changes the inode and modification time, which is the written-the-same behaviour TQ-400e-1 rules out.
+  - clause: no temporary copy was created in the directory during the run
+    needs_test: true
+    reason: A writer that prepared a temporary copy before noticing the value was set would leave traces or race other writers.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: This is the pairing control without which a writer that never writes passes the first scenario.
+  - clause: the file's inode number has changed, showing the record was replaced
+    needs_test: true
+    reason: The changed inode proves the landed path really swaps a new file in, which pairs with the unchanged inode above.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

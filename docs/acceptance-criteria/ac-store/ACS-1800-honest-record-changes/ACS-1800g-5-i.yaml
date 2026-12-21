@@ -35,9 +35,34 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800g-5
+    contract: >-
+      The record-writer check's printed report (files examined, remaining old writers by
+      file and line) and its one list scripts/ci/ac_record_writer_check.json, used to
+      verify that every caller still present appears in the diagram.
+declared_files:
+  - path: docs/architecture/diagrams/c3-ac-record-writer-components.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The diagram names the writer module scripts/ac_store/ac_record.py and its helper
+    modules (decision 5) as one component, the done-proof oracle child process, the
+    protected-field list config/ac_record_protected_fields.json and the commit step as
+    collaborators, and the record-writer check as the boundary guard.
+  - >-
+    The diagram follows the repository's diagram conventions; any sequence number is
+    allocated with scripts/next_diagram_seq.py immediately before publishing, and the
+    declared path is updated in the same change.
+test_required: false
+test_rationale: >-
+  This record delivers one component diagram of the writer and its callers. It is a
+  drawing with no executable behaviour, and its comparison against the record-writer
+  check's remaining-writer list is a review step: that list shrinks to empty as
+  ACS-1800g-1 to g-3 land, so a standing automated test of the comparison would pass
+  vacuously once the migration is done.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

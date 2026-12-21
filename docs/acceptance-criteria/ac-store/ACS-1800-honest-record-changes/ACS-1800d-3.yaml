@@ -39,9 +39,60 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      The person-approval grant the writer accepts for readiness approved: {"kind":
+      "person_approval", "record_id", "field": "readiness", "value": "approved",
+      "role": "person", "channel": "atlas" | "terminal", "run_id", "content_sha256",
+      "issued_at", "expires_at", "proof"}, verified by the one function set in
+      _ac_record_authority.py. The approval step (ACS-1800g-2) passes it through
+      unchanged as the evidence input of its readiness call; it never builds or edits one.
+expects_from:
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The ac_record.protected_fields.v1 list; the readiness entry with values
+      ["approved"] and requires "person_approval".
+declared_files:
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 3b, EVIDENCE FOR A PERSON'S APPROVAL. Only a person_approval grant (the
+    shape in delivers_to) whose channel is atlas or terminal is accepted, verified with the
+    same function set, key and rules as ACS-1800d-2 (constant-time proof, record_id and
+    field and value equal the request, lifetime at most 24 hours, content_sha256 equal to
+    the record's current protected-content hash). graph_stage, session and host_node
+    channels never approve (ADR-078 Q2, ADR-085 section 3.1). A self-declared actor kind,
+    relayed_by, a channel field the caller writes or a role string is never evidence.
+  - >-
+    BINDS TO ONE RECORD AND ITS CONTENT. A grant naming another record is refused; a grant
+    issued before the record's requirement-defining content changed is refused, so an
+    approval cannot carry over to edited wording. Changes to amended_by and priority do not
+    change the protected-content hash, so the approval step's earlier calls
+    (ACS-1800g-2) do not invalidate the grant.
+  - >-
+    Only the target value approved is gated; draft and reviewed need no evidence, and
+    lowering approved is not gated here (this record's notes).
+  - >-
+    NO ISSUER EXISTS TODAY. ADR-085's Atlas endpoint and terminal command are planned, so
+    until one ships every readiness approved request through the writer is refused. This
+    is intended (no new self-declared path) and is surfaced as a sequencing caveat for
+    ACS-1800g-2.
+test_intent:
+  - clause: the answer is a refusal that names readiness, the value approved and the missing person's approval
+    needs_test: true
+    reason: Approval without evidence is the self-declared path this record closes, and only an executed request shows it is refused.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Both approval refusals must happen before any write.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: Reviewed needs no evidence and a valid grant unlocks approved, so these pairing controls show the gate is value-scoped and evidence-driven, not refuse-everything.
+  - clause: the answer is a refusal and the file is byte-identical to before
+    needs_test: true
+    reason: A grant for another record must not unlock this one, which only a cross-record grant in a test can show.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -43,9 +43,41 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The file is read and written as bytes (or with newline translation switched off), so
+    no line ending is ever normalised by the I/O layer. Each original line keeps its own
+    ending; a rewritten line takes the ending of the line it replaces; the presence or
+    absence of a final line ending is preserved (KI-BO-022, KI-BO-003).
+  - >-
+    Comments, key order, quoting and blank lines outside the changed field's lines are
+    copied as bytes; the writer never re-serialises the whole document.
+  - >-
+    REGRESSION PARITY. test_ki_bo_003_ac_yaml_preservation.py and
+    test_bo2400e_4_crlf_preservation.py are pointed at the writer as ACS-1800a-2's notes
+    define, with no assertion weakened.
+test_intent:
+  - clause: for each variant every byte before the work_status line and every byte after it is identical to the original, compared as bytes and not as loaded values
+    needs_test: true
+    reason: KI-BO-022 showed a fully rewritten CRLF record still loads equal, so only a byte comparison over the three ending variants proves preservation.
+  - clause: the rewritten work_status line ends with the same line-ending bytes as the line it replaced
+    needs_test: true
+    reason: The mixed variant separates keep-this-line's-ending from keep-the-file's-ending, a distinction a test must exercise.
+  - clause: the file ends with a line ending exactly when it did before
+    needs_test: true
+    reason: Adding or dropping the final newline is a silent byte change that a loaded comparison never sees.
+  - clause: the comment lines, the key order and every quoted value are byte-identical to before
+    needs_test: true
+    reason: Comments and quoting are lost by any re-serialisation, which is the KI-BO-003 failure, and only the real ACS-100a-6 bytes show it.
+  - clause: every test in them passes
+    needs_test: true
+    reason: The two KI regression files pointed at the writer are the BO-4500 parity proof and must run.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

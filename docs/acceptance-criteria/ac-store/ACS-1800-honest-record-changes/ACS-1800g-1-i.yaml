@@ -43,9 +43,53 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per change (outcome from the closed
+      set, reason, record_path); refused_* and failed_write are per-record outcomes the
+      lane records and continues past.
+  - ac_id: ACS-1800e-1
+    contract: >-
+      set_field(id, "work_status", "done") obtains its own done-proof verdict and answers
+      refused_done_proof when a "# covers:"-tagged test fails; the lane passes no test
+      location and no verdict.
+declared_files:
+  - path: scripts/build_orchestration/_fl_lifecycle.py
+    state: existing
+it_requirements:
+  - >-
+    _fl_lifecycle's own read-modify-write (_update_ac_work_status) is deleted; claim,
+    release and mark-done each call the writer once per record and record its answer.
+  - >-
+    PER-RECORD TOLERANCE: a refused, busy, failed_write or internal_error answer for one
+    record is reported with the record id and the writer's reason and never aborts the
+    loop; every other record in the set is still attempted at the same step. No exception
+    from one record's change escapes the loop (KI-BO-023).
+  - >-
+    The lane's green gate stays and is not a substitute for the writer's verdict: a record
+    is reported done only when the writer answers landed or already_set. BEHAVIOUR CHANGE
+    TO FLAG: records built without a passing "# covers:"-tagged test now stay in_progress,
+    which changes what fast-lane-ship.js reports; the lane's report names each such record
+    with the writer's refusal reason.
+test_intent:
+  - clause: ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release
+    needs_test: true
+    reason: Claim and release must still land through the writer on the real LF and CRLF copies.
+  - clause: BO-202 is reported as refused with its reason at both steps and its file is byte-identical to before
+    needs_test: true
+    reason: A duplicate work_status key must be refused untouched, where today's copy writes one of the two lines.
+  - clause: neither step stops part-way through the set
+    needs_test: true
+    reason: The KI-BO-023 abort stranded later records in in_progress, which only a set with a refused middle member shows.
+  - clause: ACS-200e stays in_progress and the lane reports the writer's done refusal
+    needs_test: true
+    reason: The lane's green gate alone must no longer mark done, which a failing tagged test exposes.
+  - clause: they exercise the writer itself, and every test in them passes
+    needs_test: true
+    reason: The five KI regression files must drive the real writer, or they stay green on deleted code paths.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

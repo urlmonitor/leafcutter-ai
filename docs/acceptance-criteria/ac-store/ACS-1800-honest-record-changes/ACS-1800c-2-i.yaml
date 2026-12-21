@@ -37,9 +37,44 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    BOTH ENTRIES SHARE ONE OUTER GUARD. set_field, add_item and main each end in the same
+    single catch-all boundary that turns any exception into an answer (internal_error, or
+    the specific outcome when the exception is a known I/O or parse error). This boundary is
+    the one place the project error handling policy allows a broad catch, and it logs at
+    ERROR with the noqa justification the guard requires (ADR-015); every inner I/O call
+    still catches its specific exception.
+  - >-
+    A permission error on READING the record is refused_unreadable_record (reason names the
+    permission error), distinct from failed_write, which is reserved for faults during the
+    write.
+  - >-
+    REGRESSION PARITY. test_ki_bo_023_valueerror_escapes_call_sites.py is pointed at the
+    writer as ACS-1800a-2's notes define (adaptation 3: reading the answer instead of
+    catching the exception).
+test_intent:
+  - clause: each call returns an answer naming a non-landed outcome and its cause
+    needs_test: true
+    reason: The three faults reach three different error paths, and each must end in an answer rather than an exception.
+  - clause: no call raises an exception into the caller
+    needs_test: true
+    reason: An escaping ValueError is the KI-BO-023 defect that stranded fast-lane records, and only an in-process call shows nothing escapes.
+  - clause: neither standard output nor standard error contains a Python traceback
+    needs_test: true
+    reason: A traceback on either stream means an exception escaped the command's boundary, which only capturing both streams shows.
+  - clause: each run prints exactly one JSON answer
+    needs_test: true
+    reason: An error path that prints an answer and then crashes or prints again would break parsing callers.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI-BO-023 regression file pointed at the writer is the BO-4500 parity proof and must run.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

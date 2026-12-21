@@ -34,9 +34,57 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: M
+delivers_to:
+  - agent: architecture-diagram-author
+    contract: >-
+      The parent step of a change: after the read-back, the writer derives the parent (an
+      explicit parent field first, else ac_parent_id.derive_parent_id), looks it up by
+      loaded id in the store, and returns parent {outcome, id, path, reason} plus stage
+      [record path, parent path when found] in the answer. The writer never stages,
+      commits or edits the parent; the commit step stages the files named in stage.
+      Drawn by ACS-1800f-5.
+  - agent: llm-expert
+    contract: >-
+      The answer's parent object ({outcome: "found" | "top_level" | "not_determinable",
+      id, path (store-relative), reason}) and stage list (repository-relative paths, only
+      on landed), which the migrated stage instructions read to report the parent and
+      hand both files to the commit step (ACS-1800g-4).
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE DERIVATION. The parent id comes from the record's explicit parent field when it
+    has one (ACS-1800f-1-i), otherwise from scripts/ac_store/ac_parent_id.derive_parent_id
+    imported from its one home (the module commit_step_parents.py already uses); no copy of
+    the derivation exists in the writer
+    (KI-ACS-20250925-derive-parent-id-copies-disagree records why).
+  - >-
+    The parent's file is found with the writer's own id lookup (ACS-1800a-1), so the same
+    loaded-id rule decides it; a parent id carried by two files is not_determinable naming
+    both.
+  - >-
+    The parent is computed whenever the record was found and named on every landed change
+    whatever the field; stage holds the record and the found parent only for landed
+    (ACS-1800f-4). Parent derivation reads only; it never takes the parent's lock.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The parent fields are only meaningful on a landed change, which this baseline establishes for the real family.
+  - clause: the answer names the parent as found, with id ACS-1100a-4 and the parent file's store-relative location
+    needs_test: true
+    reason: The parent id and its file location are computed by derivation plus lookup, and either step can produce a wrong file.
+  - clause: the answer names the changed record's own store-relative location
+    needs_test: true
+    reason: The commit step stages from this path, so a wrong or absolute path would stage the wrong file.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Naming the parent must never write it, which a byte comparison proves.
+  - clause: the answer again names the parent ACS-1100a-4 with its location
+    needs_test: true
+    reason: A writer that names the parent only for tree-shaped fields would omit it here, which the notes field case catches.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -43,9 +43,59 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    BUILT ON ACS-1800a-1's ENTRY. The byte-level locating and editing lives in the sibling
+    module scripts/ac_store/_ac_record_text.py (deployed flat, entry owned by ACS-1800c-3)
+    and is reached only through ac_record.set_field / add_item; no caller imports the text
+    module to write.
+  - >-
+    TOP-LEVEL KEYS COME FROM THE YAML PARSER, NOT FROM A LINE PATTERN. Which lines are a
+    top-level key, and where each value's lines end, are read from the composed document
+    of the same shared YAML loader the store readers use (scripts/ac_store/yaml_safe_loader.py).
+    A key-shaped text inside a block scalar, a quoted scalar, a comment or prose is never a
+    key. A duplicated top-level key is detected on the composed mapping (the plain loader
+    keeps only the last one) and answered refused_duplicate_key naming the key, keeping the
+    starting copy's rule (_fl_lifecycle._update_ac_work_status) as an answer, not an
+    exception.
+  - >-
+    The value after the change is proved by loading the result; the bytes outside the
+    field's own lines are proved by byte comparison. Both checks belong to the candidate
+    check of ACS-1800b-2 and run before the swap.
+  - >-
+    REGRESSION PARITY. unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    is pointed at the writer exactly as this record's notes define, with no assertion
+    deleted, loosened or skipped (BO-4500 standing rule, ADR-086 section 4.2).
+test_intent:
+  - clause: >-
+      the top-level work_status line reads "work_status: in_progress"
+    needs_test: true
+    reason: Writing the real key while a prose look-alike sits above it is the defect KI-ACS-20260925 recorded, and only a run on the real BO-202 bytes shows which line changed.
+  - clause: >-
+      every prose line containing the text "work_status", above and below the key, is byte-identical to before
+    needs_test: true
+    reason: An unanchored replace edits the first look-alike in prose, which a byte comparison of those lines catches and a loaded-value check does not.
+  - clause: >-
+      loading the file afterwards gives work_status "in_progress" and criteria and notes values equal to the values loaded before
+    needs_test: true
+    reason: The loaded values show the change landed on the real key and did not alter the two prose fields as parsed data.
+  - clause: the answer is a refusal that names the duplicated key work_status
+    needs_test: true
+    reason: A duplicated key is silently collapsed by the plain loader, so only a run on a record with two real keys shows the refusal happens.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: A refusal that wrote one of the two keys first would leave a changed file behind a refusal answer.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI regression file pointed at the writer is the parity proof the BO-4500 rule demands, and it is executed, not asserted.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

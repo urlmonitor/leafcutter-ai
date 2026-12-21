@@ -44,9 +44,75 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE WRITER'S NAME AND HOME (IT PO decision 5). The writer is the module
+    scripts/ac_store/ac_record.py, deployed flat like every other store module to
+    <install>/scripts/ac_store/ac_record.py (deploy entry owned by ACS-1800c-3). It has
+    two public functions, set_field(ac_id, field, value, *, evidence=None,
+    wait_limit_seconds=10.0) and add_item(ac_id, field, item, *, evidence=None,
+    wait_limit_seconds=10.0), each returning the answer mapping ACS-1800c-2 fixes, and one
+    command entry main(argv) with two sub-commands: set-field --id --field --value-json
+    [--evidence-json] [--wait-limit] and add-item --id --field --item-json
+    [--evidence-json] [--wait-limit]. Values travel as JSON so lists, mappings, null and
+    booleans keep their type. There is no third entry and no second write path (ADR-086
+    section 4.1: one module, callable in process and as a command).
+  - >-
+    NO LOCATION IS A REQUEST INPUT. The store is <R>/docs/acceptance-criteria for the
+    nearest ancestor-or-self R of the process's current working directory that holds it
+    (the store check_done_proof uses by default). No input names a store, a record file,
+    a repository or a test location; the module signature has no such parameter either.
+    A command line or keyword carrying any input outside the accepted set is answered
+    refused_input_not_accepted, naming the input and the requested field, before any
+    store is read. Converting the command parser's own error into that JSON answer is
+    part of this record (a parser that prints usage text and exits 2 is a second answer
+    shape).
+  - >-
+    THE RECORD IS CHOSEN BY ITS LOADED TOP-LEVEL id, never by its file name: every *.yaml
+    file under the store is a candidate and a file matches when its loaded top-level id
+    equals the requested id exactly. Zero matches is refused_unknown_id, two or more is
+    refused_duplicate_id naming every matching store-relative path. Files the writer's own
+    temporary copies use never match (their names do not end in .yaml, ACS-1800b-1-i).
+  - >-
+    LOOKUP COST. One landed, non-done change on the real store (about 3,100 records)
+    completes within 3 seconds on the CI runner, lookup included. A text prefilter used
+    for speed is allowed only when it cannot exclude a file whose loaded id matches; the
+    match itself is always decided on the loaded id.
+  - >-
+    Every file read and directory walk follows the project error handling policy (wrapped
+    I/O, specific exceptions, logged at WARNING or re-raised), and no exception reaches a
+    caller of either entry (ACS-1800c-2-i).
+test_intent:
+  - clause: the file whose own top-level id is ACS-200e now reads work_status in_progress
+    needs_test: true
+    reason: Selecting the record by its loaded id rather than its file name is computed behaviour, and a wrong selection would change another file.
+  - clause: the BO-202 file is byte-identical to before
+    needs_test: true
+    reason: A lookup that touched or rewrote a non-matching record would be invisible without a byte comparison of the neighbour.
+  - clause: the answer is a refusal that names ACS-9999z as an unknown id
+    needs_test: true
+    reason: The unknown-id outcome is a distinct branch that a writer falling back to a guessed file would skip.
+  - clause: every file in the store is byte-identical to before
+    needs_test: true
+    reason: A refusal that still opened a file for writing would leave a changed store behind a correct-looking answer.
+  - clause: the answer is a refusal that names both files carrying the id ACS-200e
+    needs_test: true
+    reason: Only a test with a second file carrying the same loaded id under another name shows the lookup reads ids and not file names.
+  - clause: neither file changes
+    needs_test: true
+    reason: A duplicate-id refusal that wrote the first match before noticing the second would corrupt the store.
+  - clause: the request is refused as carrying an input the writer does not accept
+    needs_test: true
+    reason: Accepting a caller-supplied record location is the exact trust hole the id-only rule closes, and only an executed request shows it is refused.
+  - clause: no file in the store changes
+    needs_test: true
+    reason: The refusal must happen before any write, which only a byte comparison after the run proves.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

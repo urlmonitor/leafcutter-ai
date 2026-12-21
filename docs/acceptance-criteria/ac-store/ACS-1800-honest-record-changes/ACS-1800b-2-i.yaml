@@ -29,9 +29,35 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The schema check before the swap judges the changed field only (this record's
+    decision). A key the schema does not define that is already in the record is carried
+    through unchanged and never reported; an unknown field is refused only when it is the
+    field being written (ACS-1800a-2-ii).
+  - >-
+    A record that does not load is answered refused_unreadable_record, with the loader's
+    error position in the reason, before any lock is taken for writing and before any
+    temporary file exists.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: A whole-record schema check would refuse this legacy record, and only a run on it shows the check is scoped to the changed field.
+  - clause: the legacy_note line is byte-identical to before
+    needs_test: true
+    reason: A writer that dropped or reformatted the unknown key to make the record valid would still land the change.
+  - clause: the answer is a refusal stating that the record cannot be read
+    needs_test: true
+    reason: An unreadable record must be refused rather than overwritten, and only a run on a truly cut-off record shows the branch.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Writing over an unreadable record would destroy what is left of it, which a byte comparison catches.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

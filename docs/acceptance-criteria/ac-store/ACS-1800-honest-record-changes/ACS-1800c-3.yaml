@@ -32,9 +32,51 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The ac_record.answer.v1 mapping, returned by set_field / add_item and printed by
+      main(); store-relative record_path and parent.path, repository-relative store_root
+      and stage, no absolute paths, no timestamps.
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    ONE IMPLEMENTATION, TWO ENTRIES. main() only parses the command line into the same
+    arguments set_field / add_item take, calls them, and prints the returned mapping. No
+    gate, check or lookup exists in one entry and not the other; the authority and done
+    gates run inside the shared core.
+  - >-
+    DEPLOYED AND IMPORTABLE (IT PO decision 5, deploy-map entry). Every writer module is
+    added to AC_STORE_DEPLOY_MAP in scripts/build_phases_ac_store.py, flat into
+    <install>/scripts/ac_store/: ac_record.py, _ac_record_text.py, _ac_record_guard.py,
+    _ac_record_answer.py, _ac_record_authority.py, _ac_record_done.py. The data file
+    config/ac_record_protected_fields.json joins the core config tuple there (ACS-1800d-1).
+    The intra-package closure guard (BP-900g-8) must pass with them, and the command must
+    run from a consumer layout produced by build.py --target-dir (CLAUDE.md "New hook / gate
+    dependencies must be in the build deploy-manifest").
+  - >-
+    The writer needs nothing beyond what the other deployed store tools need (the
+    standard library and PyYAML) and works on Linux, macOS and Windows; the lock and the
+    atomic swap have a working implementation on each.
+test_intent:
+  - clause: the module's returned answer, written out as JSON, equals the command's JSON answer once store locations are made relative to each store's root
+    needs_test: true
+    reason: A module entry that skipped part of the core would answer differently, and only comparing both entries on the same request shows parity.
+  - clause: the two record files are byte-identical to each other afterwards
+    needs_test: true
+    reason: Equal answers over different written bytes would mean one entry renders differently, which a byte comparison of the two files catches.
+  - clause: each pair of answers is equal by the same comparison
+    needs_test: true
+    reason: The refusal pairs are where a weaker second write path would show, because a module entry without the gates would land instead of refusing.
+  - clause: all four record files are byte-identical to before
+    needs_test: true
+    reason: Both refusals must leave both copies untouched through both entries.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

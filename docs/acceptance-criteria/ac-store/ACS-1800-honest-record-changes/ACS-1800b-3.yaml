@@ -53,9 +53,82 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: L
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 1, THE EXCLUSION. Each invocation takes an exclusive per-record lock
+    BEFORE the read its new content is built from, and holds it through the candidate
+    check, the pre-swap check, the rename and the read-back (ACS-1800c-1-i); it is
+    released only after the read-back. The lock is an operating-system advisory lock
+    (flock-style on POSIX, the platform byte-range lock on Windows) on a lock file that
+    lives outside the store and outside the working tree, in a per-user directory under
+    the system temporary directory, named from a hash of the record file's resolved
+    absolute path. The OS releases it when the holder dies, so a killed run never leaves
+    the record locked. The writer never deletes lock files (deleting one races a waiter)
+    and never creates any file in the store directory except its temporary copy.
+  - >-
+    THE WAIT LIMIT AND BUSY. An invocation polls for the lock for at most its wait limit:
+    10 seconds by default, settable per request between 0 and 60 seconds (wait_limit_seconds
+    / --wait-limit). The limit only shortens or lengthens waiting; it never unlocks
+    anything. On expiry the answer is refused_busy (its own non-zero exit status, ACS-1800c-2)
+    and nothing is read for writing or written. The default value is stated in the
+    reference (ACS-1800c-4). Because the done verdict is taken before the lock (decision 1
+    option b, owned by ACS-1800e-1), the lock is held only for the read-to-read-back
+    window, so 10 seconds is ample.
+  - >-
+    THE PRE-SWAP CHECK. Immediately before the rename, while still holding the lock, the
+    writer re-reads the record file and compares it byte for byte with the bytes the
+    candidate was built from. Any difference is refused_changed_after_read: the temporary
+    copy is removed and the file is left exactly as the other tool left it. This is the
+    only way a change by a tool that bypasses the writer becomes a refusal; the BA's
+    residual window between this check and the rename is accepted and stated in the
+    reference.
+  - >-
+    DONE REQUESTS (decision 1 option b, specified on ACS-1800e-1): the verdict is obtained
+    before the lock; under the lock the writer re-reads the target and every store record
+    the verdict depended on, and refuses refused_changed_after_read if any of them differs
+    from what the verdict saw. Fast-lane batches therefore never serialise on a test run.
+  - >-
+    PAUSE SEAMS FOR THE THREE CASES are in-process injection points at (i) right after the
+    read under the lock, (ii) after the pre-swap check and immediately before the rename,
+    and (iii) after the rename and before the read-back. They are not reachable from any
+    request input, command-line option or environment variable.
+test_intent:
+  - clause: >-
+      in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
+    needs_test: true
+    reason: Case (ii) is the lying interleaving the notes describe, and only a deterministic pause at each point shows the exclusion holds there.
+  - clause: in case (iii), either B waited for A, or B was refused or answered busy, and A's answer reports its change landed
+    needs_test: true
+    reason: The read-back must happen before the lock is released, which only a pause between the rename and the read-back can prove.
+  - clause: in every case, each answer that reports its change landed has its value in the final file
+    needs_test: true
+    reason: This is the goal test across interleavings, and a last-writer-wins writer fails it while each single run looks correct.
+  - clause: in every case, each change missing from the final file has an answer reporting that it did not land
+    needs_test: true
+    reason: The converse clause catches a writer that reports landed for a change another invocation then erased.
+  - clause: in every case the final file loads as a valid record
+    needs_test: true
+    reason: Concurrent writes can interleave bytes, which only loading the final file after each case detects.
+  - clause: A's answer is a refusal because the record changed after A read it
+    needs_test: true
+    reason: A bypassing tool cannot be excluded by the lock, so only the pre-swap byte comparison turns its edit into a refusal, and a test must drive that path.
+  - clause: the file is byte-identical to the file as the bypassing tool left it
+    needs_test: true
+    reason: A writer that detected the change but still swapped, or rolled the file back, would erase the other tool's edit.
+  - clause: in every round, each answer that reports its change landed has its value in the final file
+    needs_test: true
+    reason: The 50-round stress run is a supplementary check that random timing does not find an interleaving the pause points missed.
+  - clause: in every round the final file loads as a valid record
+    needs_test: true
+    reason: The stress run must also show no round leaves a broken record.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

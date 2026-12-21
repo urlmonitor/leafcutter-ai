@@ -46,9 +46,73 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per call; the approval step treats
+      only landed and already_set as success and reads the failing field from the answer's
+      field and reason.
+  - ac_id: ACS-1800a-3-i
+    contract: >-
+      add_item(id, "amended_by", item) appends one entry to a block list in the list's own
+      layout (column-0 or indented dashes) and answers through the same closed outcome set;
+      an absent or empty list is handled by the writer, not by the caller.
+  - ac_id: ACS-1800d-3
+    contract: >-
+      A person's approval is evidence the writer verifies: a signed approval grant (HMAC
+      under the ADR-085 per-install answer key, channel atlas or terminal, payload naming
+      record_id, field readiness, run_id, content_sha256 of the requirement-defining fields,
+      issued_at, expires_at), passed as --evidence-json / evidence=; without a valid grant
+      set_field(readiness, approved) answers refused_no_authority.
+declared_files:
+  - path: scripts/ac_store/approve_acs.py
+    state: existing
+  - path: scripts/ac_store/_approve_support.py
+    state: existing
+it_requirements:
+  - >-
+    ONE FIELD PER CALL, READINESS LAST: amended_by (add_item), then priority, then
+    readiness (with the approval grant). The step stops at the first answer that is not
+    landed or already_set, never writes readiness after a failed earlier call, and reports
+    the record as not approved naming that field and the writer's reason.
+  - >-
+    approve_acs keeps no write path of its own: the truncating whole-file write, the
+    per-file line-ending guess and the unanchored "readiness: reviewed" text replace
+    (_write_approved, _approve_support.set_top_level) are deleted. Its CLI and its caller
+    in templates/workflows-js/plan-feature.js keep their shape.
+  - >-
+    SEQUENCING: no grant issuer exists today (ADR-085 is planned), so set_field(readiness,
+    approved) is refused through the writer until one ships. This record must not be
+    merged before an issuer that plan-feature's approval gate can call (a recommended
+    follow-up AC); merging it earlier would make every /plan-feature approval fail closed.
+  - >-
+    An amended_by entry appended before a later failure stays (it is an audit trail of the
+    attempt); the step's report says the approval did not complete so the record is not
+    mistaken for approved.
+test_intent:
+  - clause: 'it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved'
+    needs_test: true
+    reason: Readiness last is what makes a half-done approval read not approved, and a different order defeats it.
+  - clause: afterwards amended_by has exactly one more entry, priority reads high and readiness reads approved
+    needs_test: true
+    reason: All three fields must land on the real LF and CRLF copies once a valid approval grant is given.
+  - clause: every byte outside those three fields is unchanged
+    needs_test: true
+    reason: The old whole-file write guessed one line ending per file, which a byte comparison of the CRLF copy catches.
+  - clause: readiness is not written and does not read approved
+    needs_test: true
+    reason: A failed priority call must stop the step before readiness, which only an injected fault shows.
+  - clause: the step reports the record as not approved, naming the failed field
+    needs_test: true
+    reason: The caller decides from this report, so a generic failure would hide which field broke.
+  - clause: only the real top-level readiness key reads approved, and the prose line is byte-identical
+    needs_test: true
+    reason: The unanchored replace changed the prose literal instead of the key, which one of the 22 real records exposes.
+  - clause: they exercise the writer itself, and every test in them passes
+    needs_test: true
+    reason: The KI-ACS-017 and ACD-300c-4 regression files must drive the real writer, or they pass on deleted code.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

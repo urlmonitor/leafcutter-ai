@@ -44,9 +44,73 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: llm-expert
-estimated_complexity: null
+estimated_complexity: L
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's CLI (python3 .leafcutter/scripts/ac_store/ac_record.py set-field --id
+      <id> --field <f> --value-json <json> [--evidence-json <json>]) and its single JSON
+      answer on stdout with the closed outcome set and exit statuses; instructions tell the
+      agent to act on outcome (landed / already_set = done; refused_* = report the reason
+      and stop; busy = retry once later) and never to fall back to a file edit.
+  - ac_id: ACS-1800a-3-i
+    contract: >-
+      add-item --id <parent> --field covered_by --item-json '"<child-id>"' appends one id
+      in the list's own layout; the stage instructions use it for parent covered_by and
+      implemented_by updates.
+  - ac_id: ACS-1800f-1
+    contract: >-
+      The answer's parent object {outcome, id, path} and stage list; the stage reports the
+      parent named in the answer and hands the stage list to the commit step.
+declared_files:
+  - path: templates/agents/product-owner.md
+    state: existing
+  - path: templates/agents/business-analyst.md
+    state: existing
+  - path: templates/agents/it-po.md
+    state: existing
+  - path: templates/agents/ac-fulfillment-gate.md
+    state: existing
+  - path: templates/agents/build-ac.md
+    state: existing
+  - path: docs/reference/ac-schema.md
+    state: existing
+it_requirements:
+  - >-
+    Templates are edited, never the deployed .claude copies (ADR-001). Every changed
+    instruction names the deployed writer path (.leafcutter/scripts/ac_store/ac_record.py)
+    as consumer installs see it.
+  - >-
+    The instructions state the writer's refusal handling explicitly: a refused answer is
+    reported with its reason and is never worked around by an Edit or Write of the record;
+    Edit/Write remain permitted only for authoring a NEW record file.
+  - >-
+    ac-fulfillment-gate and build-ac keep calling mark_ac_done.py for work_status
+    (the thin caller of decision 4, ACS-1800g-1) and read its JSON answer; their text
+    match on "marked <id> work_status=done" is removed. These template halves land in the
+    same pull request as ACS-1800g-1.
+  - >-
+    Stage instructions that set readiness approved are migrated in wording only; until an
+    approval-grant issuer exists the writer refuses that change (ACS-1800g-2 sequencing).
+    Any instruction text embedded in templates/workflows-js/plan-feature.js is outside
+    this record's surface (python-coder) and is raised as a caveat, not edited here.
+test_intent:
+  - clause: each instruction to change a field of an existing record tells the agent to call the writer and to act on its answer
+    needs_test: false
+    reason: This is prompt wording whose effect is proven by the behavioural stage run in the second scenario, so a text test would only grep it.
+  - clause: none of them tells the agent to change a field of an existing record with a file edit or a whole-file write
+    needs_test: false
+    reason: Absence of an instruction is a review judgement on prompt text, and the code-level regression guard is ACS-1800g-5.
+  - clause: instructions to author a NEW record file are left as they are
+    needs_test: false
+    reason: Unchanged authoring text is checked by reading the diff, and no executable behaviour depends on it.
+  - clause: the parent's covered_by change is present on disk
+    needs_test: true
+    reason: Only a real BA stage run against a temporary store shows the migrated instructions actually produce the parent change.
+  - clause: the stage's report of that change is the writer's answer, naming the parent
+    needs_test: true
+    reason: A stage that edited the file directly would report its own claim, which the absence of the writer's answer exposes.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

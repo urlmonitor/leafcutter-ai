@@ -47,9 +47,72 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer (schema ac_record.answer.v1: outcome from the closed
+      set, operation, id, field, record_path, value_before, value_after, reason, verdict,
+      parent, stage) and its exit status (0 landed/already_set, 2 refused, 3 busy, 4
+      failed_write, 5 mismatch, 1 internal_error). Callers branch on outcome and exit
+      status only, never on free text.
+  - ac_id: ACS-1800e-1
+    contract: >-
+      set_field(id, "work_status", "done") obtains the done-proof verdict itself (decision
+      1 option b, decision 2 environment) and answers refused_done_proof with the failing
+      test and verdict when the proof fails; no caller supplies a test location or a
+      verdict.
+declared_files:
+  - path: scripts/ac_store/mark_ac_done.py
+    state: existing
+  - path: scripts/build_orchestration/_fcs_close.py
+    state: existing
+it_requirements:
+  - >-
+    DECISION 4: mark_ac_done.py becomes a THIN CALLER, not retired. It keeps its CLI
+    (--ac, and --test-root accepted for compatibility but ignored for the verdict, with a
+    one-line notice on stderr that the writer obtains its own verdict), calls
+    ac_record.set_field for work_status, prints the writer's JSON answer unchanged on
+    stdout and exits with the writer's exit status. It keeps no read-modify-write path of
+    its own (its _set_work_status and anchored-write code are deleted). Reason: BO-202's
+    it_requirements and the ac-fulfillment-gate Step 3a name mark_ac_done.py as the one
+    writer, so keeping the entry point avoids a blocking BO-202 amendment and every caller
+    keeps working while the write itself moves into the writer.
+  - >-
+    Composite behaviour BO-202 relies on is preserved: when the writer refuses done on a
+    composite because children are unfinished, mark_ac_done sets work_status in_progress
+    through the writer (never directly) and prints both answers' outcomes. BO-202 needs no
+    blocking amendment; a wording amendment to its "One writer" constraint (the writer is
+    ac_record via mark_ac_done) is recommended and is NOT made here.
+  - >-
+    The finalize close step (_fcs_close.py) reads the outcome from the parsed JSON answer
+    and treats anything other than landed or already_set as not closed, reporting the
+    writer's reason; the "marked <id> work_status=done" text match is deleted.
+  - >-
+    Call-site audit (CLAUDE.md "Function Signature Extension"): every caller of
+    mark_ac_done (the finalize close step, the build-ac and ac-fulfillment-gate agent
+    steps) is migrated in the same change set; the agent-template halves are ACS-1800g-4
+    and must land in the same pull request.
+test_intent:
+  - clause: work_status stays todo and the step reports the writer's refusal
+    needs_test: true
+    reason: This is the discriminating scenario that fails on today's code, where the close step writes done without a test location.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: A refused done must leave the LF and CRLF copies byte-for-byte intact, which only a byte comparison proves.
+  - clause: work_status reads done
+    needs_test: true
+    reason: The passing-proof path must still land through the thin caller, or the migration would block every close.
+  - clause: the step's outcome is taken from the writer's JSON answer, not from a "marked <id> work_status=done" text line
+    needs_test: true
+    reason: A step that still matched the old text line would report success without the writer's answer, the KI this record closes.
+  - clause: the change goes through the writer and each caller reads the writer's answer, in the same change that migrates it
+    needs_test: true
+    reason: A caller left on the old path keeps the unguarded write alive, which a run through each migrated caller exposes.
+  - clause: it exercises the writer itself, not only the old tool's own code, and every test in it passes
+    needs_test: true
+    reason: The KI regression test must drive the real writer, or it stays green on a thin caller that never writes.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

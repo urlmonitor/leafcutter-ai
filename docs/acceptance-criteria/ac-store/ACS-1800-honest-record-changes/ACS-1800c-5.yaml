@@ -35,9 +35,54 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: documentation-expert
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800c-4
+    contract: >-
+      The reference's outcome table, wait limit and evidence section, linked from the
+      how-to's per-outcome next steps instead of being restated.
+declared_files:
+  - path: docs/how-to/change-a-requirement-field.md
+    state: to_be_created
+it_requirements:
+  - >-
+    Every runnable step uses the deployed command path a consumer has
+    (python3 .leafcutter/scripts/ac_store/ac_record.py ...) or, for the in-process graph
+    node, the module import the writer supports; steps are written so they can be run
+    verbatim from the repository root against a temporary store.
+  - >-
+    The retry guidance follows the writer's outcomes: refused_busy and
+    refused_changed_after_read may be retried after re-reading; every other refusal needs
+    a different request or evidence; not_landed_read_back_mismatch needs a person to look
+    at the file, never an automatic retry.
+  - >-
+    The step for protected fields states honestly that evidence comes only from a person
+    channel or the plan-feature graph (ACS-1800d-2 / d-3) and that an agent step cannot
+    produce it.
+  - >-
+    The new-record path named is the authoring agents' own file creation (the writer only
+    changes existing records); the guide does not invent a creation tool.
+test_intent:
+  - clause: it shows, as runnable steps, a script caller, an agent step and an in-process graph node each setting work_status and adding one item to covered_by
+    needs_test: false
+    reason: The presence of the three caller kinds is checked by review, and the steps themselves are executed by the last clause of this record.
+  - clause: for each outcome it states what the caller does next, including when a retry is and is not appropriate
+    needs_test: false
+    reason: Next-step guidance is prose judged by review against the reference's outcome table.
+  - clause: it shows how to read the parent named in the answer and pass it to the commit step for staging
+    needs_test: false
+    reason: The staging hand-off is prose checked by review against ACS-1800f-4, and the answer shape it reads is proven there.
+  - clause: >-
+      it shows a caller that used to parse the done-marking tool's "marked <id> work_status=done" text line reading the JSON answer instead
+    needs_test: false
+    reason: The migration example is prose checked by review against ACS-1800g-1.
+  - clause: it states that creating a new requirement file is out of the writer's scope and names the path that does it
+    needs_test: false
+    reason: A scope statement is checked by review.
+  - clause: each step produces the outcome the guide says it produces
+    needs_test: true
+    reason: Running every step against frozen copies of real records is the only proof the guide's commands and stated outcomes match the shipped writer.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

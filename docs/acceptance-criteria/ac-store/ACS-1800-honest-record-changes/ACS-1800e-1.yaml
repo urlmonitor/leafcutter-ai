@@ -39,9 +39,78 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      For any request whose candidate loads work_status "done": the answer's verdict key
+      is {eligible: bool, reason: string, unfinished_children: [AC id]} taken from
+      done_proof.verify_done_eligible for that record at that moment; landed only when
+      eligible is true; otherwise refused_done_proof with the verdict's reason. Callers
+      (finalize via mark_ac_done, ACS-1800g-1; the fast lane, ACS-1800g-1-i) read outcome
+      and verdict and never compute a verdict of their own.
+  - agent: architecture-diagram-author
+    contract: >-
+      The work_status transitions the writer allows: todo <-> in_progress, done -> todo or
+      in_progress unguarded, todo or in_progress -> done guarded by the writer's own
+      passing verdict (composite rule inside the verdict); a refused transition leaves the
+      state unchanged. Drawn by ACS-1800e-5.
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE GATE IS KEYED ON THE CANDIDATE, NOT THE REQUEST. Whenever the candidate's loaded
+    work_status equals "done" and the record's current loaded value is not "done", the
+    verdict is required, whatever spelling, quoting, insertion or operation produced it.
+  - >-
+    THE ORACLE IS THE ONE check_done_proof USES: done_proof.verify_done_eligible(ac_id,
+    ac_root=<the store>, test_root=<the git work-tree root that holds the store>), with the
+    same store and test root check_done_proof uses by default. The writer imports or
+    reimplements no part of the verdict rule, including the composite rule. If ADR-086's
+    ac_proof module replaces done_proof behind check_done_proof, the writer follows the
+    gate in the same change.
+  - >-
+    IT PO DECISION 1, OPTION (b): VERDICT BEFORE THE LOCK, RECHECK UNDER IT. Sequence: (1)
+    read the target without the lock and record the SHA-256 of its bytes and of every
+    store record the verdict depends on: the target itself (which carries test_required
+    and test_rationale, read by the waiver predicate) and every record in its transitive
+    covered_by closure as resolved by _done_proof_composite's own child-id helpers
+    (imported, never copied), plus the absence of any record not found; (2) obtain the
+    verdict (ACS-1800e-3 environment); (3) take the lock (ACS-1800b-3); (4) re-read the
+    target and every recorded file; if any byte differs, a recorded file vanished, or a
+    second file now carries one of those ids, answer refused_changed_after_read with a
+    reason naming the record that changed; (5) only then build, check, swap and read back.
+    Reason for (b) over (a): holding the lock through a test run would serialise
+    fast-lane batches for minutes and force a wait limit longer than any test run, and (a)
+    would still not lock the children, so it gives no stronger guarantee for composites.
+    Accepted residual: a test file edited after the verdict is not detected (the verdict
+    is "at that moment").
+  - >-
+    An unavailable verdict is never a pass: oracle start failure, crash, timeout, non-JSON
+    output or a missing test tree is refused_done_proof with the cause (ACS-1800e-2).
+test_intent:
+  - clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
+    needs_test: true
+    reason: A writer with its own copy of the rule, or one that trusts a cached verdict, would drift from the gate, and only observing the real oracle consulted at write time shows it is the same check.
+  - clause: the verdict passes and work_status reads done afterwards
+    needs_test: true
+    reason: The landed path through the gate must actually write done when the proof passes.
+  - clause: the answer reports the change landed and carries the verdict and its reason
+    needs_test: true
+    reason: Callers act on the verdict in the answer, so its presence and content must be checked.
+  - clause: no request results in a file whose loaded work_status is done
+    needs_test: true
+    reason: Quoted and space-padded spellings all load as done or near-done, and a gate keyed on the request text would let one through.
+  - clause: every spelling that would load as done is refused citing the failing test
+    needs_test: true
+    reason: The refusal must come from the failing verdict, which shows the gate fired on the loaded value for each spelling.
+  - clause: the file is byte-identical to before after every request
+    needs_test: true
+    reason: Any spelling that slipped past the gate would change the file, which a byte comparison after each request catches.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

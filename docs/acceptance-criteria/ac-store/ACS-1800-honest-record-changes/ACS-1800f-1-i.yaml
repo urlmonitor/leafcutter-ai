@@ -29,9 +29,28 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The explicit parent field (defined in docs/reference/ac-schema.md) wins over the
+    derived id whenever it is present and non-empty; when the record it names is not in
+    the store the outcome is not_determinable with a reason naming the explicit parent, and
+    the writer never falls back to the derived id.
+test_intent:
+  - clause: the answer names the parent as found, with id KM-ADM-100a and its location
+    needs_test: true
+    reason: KM-ADM-005 is the real record whose derived parent does not exist, so only it shows the explicit field takes precedence.
+  - clause: the answer names the parent as not determinable, with a reason stating that the explicit parent KM-ADM-100a has no record
+    needs_test: true
+    reason: A missing explicit parent is a separate branch that must not be reported as found or as top-level.
+  - clause: the answer does not name KM-ADM as the parent
+    needs_test: true
+    reason: Falling back to the derived id is the KI-ACS-20261025 mistake, and only removing the explicit parent's file shows the writer does not.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

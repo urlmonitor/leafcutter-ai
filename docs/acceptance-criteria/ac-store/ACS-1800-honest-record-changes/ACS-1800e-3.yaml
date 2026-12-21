@@ -72,9 +72,84 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The done gate and its oracle call, done_proof.verify_done_eligible with the store
+      and test root the writer locates itself.
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The protected-field list entries for test_required and test_rationale
+      (requirement_defining_role), which close the waiver channel.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 2, A SCRUBBED ENVIRONMENT FOR THE ORACLE CALL (not a fix inside
+    done_proof). The writer obtains the verdict in a child process it starts with its own
+    interpreter in a mode that ignores PYTHON* variables and the user site directory, with
+    the store and test root passed as arguments; the child imports
+    done_proof.verify_done_eligible and prints the verdict as one JSON object. The child's
+    environment is built from an allowlist, not by removing names from the caller's
+    environment: locale (LANG, LC_ALL, LC_CTYPE), the temporary directory variables, the
+    Windows system variables the platform needs, HOME set from the account database (not
+    from the caller), PYTHONNOUSERSITE=1 and the trusted PATH below. PYTEST_ADDOPTS,
+    PYTEST_PLUGINS, PYTHONPATH, PYTHONSTARTUP, PYTHONHOME, VIRTUAL_ENV, UV_*, LD_PRELOAD,
+    LD_LIBRARY_PATH, DYLD_* and every other caller variable therefore never reach the
+    oracle or the pytest run it starts (done_proof.py:1362 copies its parent's environment,
+    which is now the scrubbed one). Both entries use the child, so module callers get the
+    same protection without the writer mutating its own os.environ.
+  - >-
+    TRUSTED PATH AND A TRUSTED uv. The child's PATH is the operating system's default
+    search path (os.defpath, or the confstr CS_PATH value where available) followed by the
+    standard per-user uv install directories under the account-database home
+    (<home>/.local/bin, <home>/.cargo/bin) and the platform package-manager directories
+    (/opt/homebrew/bin, /usr/local/bin). The caller's PATH is never consulted, so a fake uv
+    placed first on it is never found. In a genuinely uv-managed consumer repository the
+    oracle's own resolution order (project_python: configured python_command, then .venv,
+    then uv) still applies: a repository with a .venv or a configured interpreter needs no
+    uv at all, and a uv installed by its official installer or package manager lives in one
+    of the trusted directories. A uv installed anywhere else is not found, the oracle falls
+    back as project_python already does, and a verdict it cannot obtain is a refusal, never
+    a pass; the reference (ACS-1800c-4) tells such users to declare
+    testing_context.python_command.
+  - >-
+    WHY NOT FIX done_proof. done_proof backs the required commit-time and CI gates; changing
+    its environment handling risks every merge for a change this tree does not own. The hole
+    as it stands in check_done_proof is NOT closed by this decision and is to be filed as a
+    known issue against done_proof (caveat to the gate).
+  - >-
+    NO TEST LOCATION AND NO VERDICT ARE ACCEPTED INPUTS. A request carrying either is
+    refused_input_not_accepted before any check (ACS-1800a-1); the writer reads no
+    environment variable that changes the store, the test tree or the verdict.
+test_intent:
+  - clause: every answer is a refusal citing the failing test in the repository's own tree
+    needs_test: true
+    reason: Each inherited-environment channel can rewrite a failing outcome to passed, and only running the real oracle under each hostile environment proves none reaches it.
+  - clause: the file is byte-identical to before after every combination
+    needs_test: true
+    reason: Any combination that got done written would change the file, which a byte comparison after each catches.
+  - clause: the first two answers are refusals naming the protected field and the missing authority
+    needs_test: true
+    reason: The waiver channel needs two unguarded writes, and only executing them shows both fields are protected at the write.
+  - clause: the done answer is a refusal citing no linked test
+    needs_test: true
+    reason: With the waiver writes refused, the done request must fall to the no-linked-test verdict, which proves the waiver was not applied.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: None of the three requests may change the record.
+  - clause: the answer is a refusal citing no linked test
+    needs_test: true
+    reason: The missing-key record proves the insert path runs through the done gate.
+  - clause: the file is byte-identical to before, with no work_status line added
+    needs_test: true
+    reason: An insert written before the gate refused would leave a done line behind a refusal.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows a plain done request with a passing test still lands, so the refusals are not a writer that refuses everything.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

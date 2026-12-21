@@ -32,9 +32,34 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The ending rule is the one in this record's notes (n-th produced line takes the n-th
+    replaced line's ending; extra lines take the last replaced line's ending; an inserted
+    key with no replaced lines takes the file's first line ending, ACS-1800a-2-ii). It is
+    implemented once and used for single-line and multi-line values alike.
+  - >-
+    Line endings are applied to the rendered value's lines after rendering, so no LF from
+    the YAML emitter survives into a CRLF line.
+test_intent:
+  - clause: every line the writer produced for the notes field ends with CRLF
+    needs_test: true
+    reason: The emitter writes LF, so a multi-line value in a CRLF file is exactly where a bare LF slips in.
+  - clause: the file afterwards contains no bare LF byte
+    needs_test: true
+    reason: A whole-file scan for bare LF catches an LF introduced anywhere, not only in the lines the test inspects.
+  - clause: the n-th line the writer produced for the notes field ends with the line ending of the n-th line it replaced
+    needs_test: true
+    reason: The positional ending rule is new behaviour the starting copy never exercised, and only the mixed variant tests it.
+  - clause: every line outside the notes field keeps its own ending
+    needs_test: true
+    reason: A writer that normalises the whole file to one ending would pass the CRLF case and fail the mixed one.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

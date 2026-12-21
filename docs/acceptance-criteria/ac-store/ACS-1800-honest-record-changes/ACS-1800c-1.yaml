@@ -36,9 +36,42 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    READ-BACK IS A FRESH READ OF THE FILE FROM DISK after the rename, through a new open
+    of the record path (never the candidate bytes held in memory, never a cached parse),
+    loaded with the shared store loader. value_after in the answer is that loaded value;
+    value_before is the value loaded from the bytes the candidate was built from. The
+    requested value never appears in value_after unless it was read back.
+  - >-
+    LANDED REQUIRES A FULL MATCH: the read-back field equals the intended value AND every
+    other top-level field equals the candidate's. Anything else is
+    not_landed_read_back_mismatch with differing_fields (ACS-1800c-1-i owns what happens
+    to the file then). The read-back runs while the lock is still held (ACS-1800b-3).
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The landed outcome is the baseline the two fault scenarios are measured against, and it is produced by the read-back comparison.
+  - clause: the answer's value before the change is todo and its value after the change is in_progress, as loaded from the file after the swap
+    needs_test: true
+    reason: Both values must come from disk reads, which only a test that also runs the fault scenarios can tell apart from echoing the request.
+  - clause: the answer reports the change did not land
+    needs_test: true
+    reason: The two injected faults are the only way to show the writer reports what is on disk instead of what it intended, the core goal test.
+  - clause: the answer's value after the change is todo
+    needs_test: true
+    reason: A writer that echoes the requested value would report in_progress here although the original bytes are back on disk.
+  - clause: the answer's value after the change is done
+    needs_test: true
+    reason: The interfering write shows value_after is read from the file, because neither the request nor the old value says done.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

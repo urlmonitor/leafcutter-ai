@@ -38,9 +38,42 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION ON THE BLOCK FORM: the writer renders a string value in whatever form
+    the shared YAML emitter produces that loads back equal (a literal block when it
+    round-trips, otherwise a double-quoted scalar), and accepts it only after the
+    candidate check of ACS-1800b-2 has loaded it back equal, character for character. A
+    form that does not load back equal is never written; there is no fallback that writes
+    anyway.
+  - >-
+    A value that cannot be encoded as UTF-8 (for example an unpaired surrogate) is
+    answered refused_value_not_storable before any temporary file is created.
+  - >-
+    REGRESSION PARITY. test_acd_1200b_5_ii.py (KI-ACS-017) is pointed at the writer as
+    ACS-1800a-2's notes define, with no assertion weakened.
+test_intent:
+  - clause: loading the file afterwards gives notes equal to the value given, character for character
+    needs_test: true
+    reason: Leading spaces, blank lines, a comment-like text and no final newline each break a naive block form, and only a load-back comparison proves the chosen form.
+  - clause: amended_by loaded afterwards equals amended_by loaded before
+    needs_test: true
+    reason: A notes write that disturbed the multi-line amended_by entries would leave a valid but altered record.
+  - clause: the answer is a refusal stating that the value cannot be stored so that it reads back equal
+    needs_test: true
+    reason: The surrogate case is the one value that cannot be saved at all, and only an executed request shows it is refused rather than crashing.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: The refusal must happen before the swap so the record is never left half-written.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI-ACS-017 regression file pointed at the writer is the BO-4500 parity proof and must run.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
