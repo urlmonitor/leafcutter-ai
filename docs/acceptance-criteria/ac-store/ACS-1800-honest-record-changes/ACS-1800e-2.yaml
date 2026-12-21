@@ -1,0 +1,133 @@
+id: ACS-1800e-2
+title: "A failing or unobtainable done verdict is a refusal with the reason, and the record is untouched"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e (work_status todo), once LF and once CRLF, and each of these test-tree
+    states in turn:
+    a test tagged "# covers: ACS-200e" that fails,
+    no test tagged for ACS-200e,
+    a test tree that cannot be found,
+    a fault injected so that the done-proof check raises an error,
+  When the writer is asked to set work_status to done on ACS-200e in each state,
+  Then each answer is a refusal whose reason names the state (failing test, no linked
+    test, test tree not found, proof check error),
+  And the file is byte-identical to before in every state.
+
+  Given the same repository with a passing tagged test, in the same test run,
+  When the writer is asked to set work_status to done,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800e, ACS-1800e-1]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The verdict dict from done_proof.verify_done_eligible and the refused_done_proof
+      outcome carrying its reason.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The answer's reason states which of the four states applies, in words a caller can
+    match: failing test (naming the test), no linked test, test tree not found (no git
+    work tree holds the store), proof check error (the oracle could not give a verdict,
+    with its cause). The classification comes from the oracle's own verdict reason and the
+    writer's own pre-checks; the writer never decides eligibility itself.
+  - >-
+    The oracle child has a bounded run time: done_proof's own pytest budget plus a fixed
+    margin; exceeding it is a proof check error refusal and the child is terminated.
+  - >-
+    IT PO HANDBACK DECISION 3, HOW "THE DONE-PROOF CHECK RAISES AN ERROR" IS INJECTED. End
+    to end, the test replaces _ac_record_done.start_oracle_child (ACS-1800e-1) with a
+    function that returns subprocess.CompletedProcess(argv, 3, stdout='{"error":
+    "RuntimeError: injected"}', stderr=""), the exact output a raising oracle produces. In
+    process, the child entry _ac_record_done.oracle_child_main is called with
+    done_proof.verify_done_eligible replaced by a function that raises, and it must print
+    that error object and return 3. The other three states (failing test, no linked test,
+    test tree not found) use the real launcher and the real oracle, with no seam. Reason:
+    the raising oracle lives in a child process that no in-process patch can reach, so the
+    child's error contract is tested on its own and the writer is tested on that contract.
+test_intent:
+  - clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
+    needs_test: true
+    reason: Each of the four states takes a different path to refusal, and a writer that treated an unavailable verdict as a pass would land in two of them.
+  - clause: the file is byte-identical to before in every state
+    needs_test: true
+    reason: A refusal path that wrote before the verdict returned would leave done or a half change behind.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows the refusals come from the states, not from a writer that refuses every done request.
+test_spec:
+  - name: test_each_unavailable_or_failing_verdict_state_is_refused_naming_the_state
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Real command in a temporary git repository holding the frozen real ACS-200e (LF and CRLF), parametrised over four states - tagged test failing, no test tagged, the store in a directory no git work tree holds, and the oracle child failing. The proof check error state replaces _ac_record_done.start_oracle_child (through the test-owned seam runner) with a function returning a CompletedProcess with returncode 3 and stdout holding the JSON error object for a RuntimeError with message injected; the other three states use the real launcher and oracle. A separate in-process case calls _ac_record_done.oracle_child_main with done_proof.verify_done_eligible replaced by a raising function and asserts it prints the error object and returns 3; each answer is refused_done_proof and its reason names failing test, no linked test, test tree not found, or proof check error respectively.
+    proves_clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - treat an unavailable verdict as a pass
+      - treat a missing test tree as a pass
+      - the gate always allows
+  - name: test_record_is_byte_identical_after_each_of_the_four_refusals
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Compare the record bytes after each state, and assert the directory listing is unchanged.
+    proves_clause: the file is byte-identical to before in every state
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_passing_tagged_test_lets_the_same_request_land
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: In the same run with a passing tagged test the done request is landed, so the refusals are not a writer that refuses everything.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  An unavailable verdict is a refusal, never a pass (ACS-1800e: "a failed verdict, or
+  one that cannot be obtained ... is a REFUSAL"). The last scenario is the pairing
+  control: a writer that refuses every done request would pass the four refusals.

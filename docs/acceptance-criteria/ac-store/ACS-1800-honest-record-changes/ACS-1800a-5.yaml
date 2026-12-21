@@ -1,0 +1,154 @@
+id: ACS-1800a-5
+title: "A multi-line value is stored so it reads back exactly as given, or it is refused"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a frozen byte copy of the real record GE-123a-4, whose amended_by holds
+    multi-line entries with blank lines inside a scalar, once LF and once CRLF,
+  When the writer sets notes to a value of three paragraphs separated by blank lines,
+    whose second paragraph starts with two spaces and contains the text
+    "key: value # not a comment", and which does not end with a newline,
+  Then loading the file afterwards gives notes equal to the value given, character
+    for character,
+  And amended_by loaded afterwards equals amended_by loaded before.
+
+  Given the same copy and a request to set notes to a string holding an unpaired
+    surrogate code point, which cannot be saved as UTF-8,
+  When the writer runs,
+  Then the answer is a refusal stating that the value cannot be stored so that it
+    reads back equal,
+  And the file is byte-identical to before.
+
+  Given both cases above,
+  When the regression test file test_acd_1200b_5_ii.py for KI-ACS-017 is pointed at
+    the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION ON THE BLOCK FORM: the writer renders a string value in whatever form
+    the shared YAML emitter produces that loads back equal (a literal block when it
+    round-trips, otherwise a double-quoted scalar), and accepts it only after the
+    candidate check of ACS-1800b-2 has loaded it back equal, character for character. A
+    form that does not load back equal is never written; there is no fallback that writes
+    anyway.
+  - >-
+    A value that cannot be encoded as UTF-8 (for example an unpaired surrogate) is
+    answered refused_value_not_storable before any temporary file is created.
+  - >-
+    REGRESSION PARITY. test_acd_1200b_5_ii.py (KI-ACS-017) is pointed at the writer as
+    ACS-1800a-2's notes define, with no assertion weakened.
+test_intent:
+  - clause: loading the file afterwards gives notes equal to the value given, character for character
+    needs_test: true
+    reason: Leading spaces, blank lines, a comment-like text and no final newline each break a naive block form, and only a load-back comparison proves the chosen form.
+  - clause: amended_by loaded afterwards equals amended_by loaded before
+    needs_test: true
+    reason: A notes write that disturbed the multi-line amended_by entries would leave a valid but altered record.
+  - clause: the answer is a refusal stating that the value cannot be stored so that it reads back equal
+    needs_test: true
+    reason: The surrogate case is the one value that cannot be saved at all, and only an executed request shows it is refused rather than crashing.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: The refusal must happen before the swap so the record is never left half-written.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI-ACS-017 regression file pointed at the writer is the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_cli_notes_value_reads_back_character_for_character_on_ge_123a_4
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field --field notes as a subprocess on the frozen real GE-123a-4 (multi-line amended_by with blank lines; LF and CRLF) with three paragraphs, the second starting with two spaces and holding the text from the criterion (key, colon, value, space, hash, not a comment), no final newline; the loaded notes equals the given string exactly.
+    proves_clause: loading the file afterwards gives notes equal to the value given, character for character
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_amended_by_loads_equal_after_a_notes_write
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Load amended_by before and after; equal. Guards KI-ACS-017 where a blank line inside a scalar truncated the matched region and corrupted the record.
+    proves_clause: amended_by loaded afterwards equals amended_by loaded before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - revert the fix
+      - end the field at the first blank line instead of the next parsed top-level key
+  - name: test_unpaired_surrogate_value_is_refused_as_not_storable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: Request notes holding "\ud800" through the module entry and the command (value-json escape); outcome refused_value_not_storable, no exception, and the directory listing never gains a temporary file.
+    proves_clause: the answer is a refusal stating that the value cannot be stored so that it reads back equal
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_surrogate_refusal_leaves_ge_123a_4_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes before equal bytes after the refused request (LF and CRLF).
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_ki_acs_017_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acd_1200b_5_ii.py, adapted per ACS-1800a-2's notes (approve_acs._promote_leaf replaced by ac_record.set_field calls on the real GE-123a-4 bytes), under pytest in a subprocess with the call-counting plugin; exit 0, same collected count, nothing skipped, writer called.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acd_1200b_5_ii.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-ACS-017's trigger was a blank line inside a multi-line scalar; GE-123a-4 is the
+  record its regression tests already use. The block form the writer chooses (literal
+  block, quoted string) is the IT PO's call; the criterion fixes only that the value
+  reads back equal or the request is refused. The check that a candidate reads back
+  before it replaces the original is ACS-1800b-2.

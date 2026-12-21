@@ -1,0 +1,193 @@
+id: ACS-1800b-2
+title: "The new content must read back as the intended record before it replaces the original"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record GE-123a-4, once LF and once CRLF, and a
+    fault injected so that the writer's new content for a notes change is cut off
+    after the amended_by key,
+  When the writer runs,
+  Then the answer reports the change failed because the new content did not read back
+    as a valid record,
+  And the record is byte-identical to before,
+  And no answer reporting success is produced.
+
+  Given the same copy and a fault injected so that the new content for a notes change
+    also alters the title value,
+  When the writer runs,
+  Then the answer reports the change failed because a field other than notes would
+    have changed,
+  And the record is byte-identical to before.
+
+  Given the same copy and a request to set work_status to finished, a value the store's
+    record schema does not allow for that field,
+  When the writer runs,
+  Then the answer is a refusal naming work_status and the values it allows,
+  And the record is byte-identical to before.
+
+  Given the cases above,
+  When the regression test file test_acd_1200b_5_ii.py for KI-ACS-017 is pointed at
+    the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: describes
+    status: exists
+  - path: config/ac_store_schema.json
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE CANDIDATE CHECK RUNS ON THE EXACT BYTES THAT WILL BE SWAPPED IN, loaded with the
+    shared store loader (yaml_safe_loader), before the rename. It passes only when the
+    candidate loads as a mapping, the changed field loads equal to the intended value,
+    that value passes the store schema's rule for that field (config/ac_store_schema.json,
+    the same file ACS-1800a-2-ii reads), and every other top-level field loads equal to its
+    value before the change (same key set, same values). Any other result is
+    refused_candidate_check with a reason naming what failed and differing_fields listing
+    the fields that would have changed; a schema rule failure is refused_value_not_allowed
+    with allowed_values when the schema states an enum.
+  - >-
+    The candidate is built and checked in memory; the temporary file is written only after
+    the check passes, so a rejected candidate never touches the directory.
+  - >-
+    IT PO HANDBACK DECISION 2, THE CANDIDATE SEAM. The cut-off candidate and the candidate
+    that also changes title are injected through _ac_record_guard.CANDIDATE_HOOK:
+    Callable[[bytes], bytes] | None = None (listed with the file-operation seams on
+    ACS-1800b-1). When it is set, the writer passes the built candidate bytes through it
+    immediately before the candidate check, and the returned bytes are the ones checked
+    and, if they pass, written. Reason: the check must be proven on bytes the writer did
+    not build itself, and this is the only point where that can be done without touching
+    the builder.
+  - >-
+    REGRESSION PARITY. test_acd_1200b_5_ii.py (KI-ACS-017) is pointed at the writer as
+    ACS-1800a-2's notes define, with no assertion weakened.
+test_intent:
+  - clause: the answer reports the change failed because the new content did not read back as a valid record
+    needs_test: true
+    reason: KI-ACS-017 reported success over files it had just broken, and only an injected cut-off candidate shows the check runs before the swap.
+  - clause: the record is byte-identical to before
+    needs_test: true
+    reason: A check that ran after the swap would report correctly but leave a broken record, which only a byte comparison distinguishes.
+  - clause: no answer reporting success is produced
+    needs_test: true
+    reason: A writer that printed a success answer before checking and then a failure would hand callers two answers, one of them false.
+  - clause: the answer reports the change failed because a field other than notes would have changed
+    needs_test: true
+    reason: A candidate that parses but alters another field is the subtle case a parse-only check misses.
+  - clause: the answer is a refusal naming work_status and the values it allows
+    needs_test: true
+    reason: The schema rule for the changed field is read from the schema file, and only a request with a disallowed value shows it is enforced.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI-ACS-017 regression file pointed at the writer is the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_cut_off_candidate_is_reported_failed_because_it_did_not_read_back
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the frozen real GE-123a-4 (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py, which assigns _ac_record_guard.CANDIDATE_HOOK to a function returning the built candidate bytes cut off after the amended_by key); outcome refused_candidate_check, reason says the new content did not read back as a valid record, non-zero exit.
+    proves_clause: the answer reports the change failed because the new content did not read back as a valid record
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_cut_off_candidate_never_reaches_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Record bytes equal the original after the cut-off fault and the directory holds no new file, so the check ran before the swap. Guards KI-ACS-017 where success was reported over files already made unparseable.
+    proves_clause: the record is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - revert the fix
+      - run the read-back check after the swap instead of before it
+      - write the temporary file before checking the candidate
+  - name: test_a_failed_candidate_check_produces_no_success_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Capture stdout of the command; exactly one JSON document and its outcome is not landed or already_set (never a success document followed by a failure one).
+    proves_clause: no answer reporting success is produced
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_candidate_that_alters_title_is_refused_naming_the_other_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Set _ac_record_guard.CANDIDATE_HOOK (in process, or in the child through the seam runner) to return the candidate bytes with the title value also changed, for a notes request; refused_candidate_check, reason says a field other than notes would have changed, differing_fields lists title.
+    proves_clause: the answer reports the change failed because a field other than notes would have changed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - drop the every-other-field-loads-equal condition
+      - check only that the candidate parses
+  - name: test_disallowed_work_status_value_is_refused_naming_the_allowed_values
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Request work_status finished; outcome refused_value_not_allowed, allowed_values equals the enum read from config/ac_store_schema.json, and the record is byte-identical.
+    proves_clause: the answer is a refusal naming work_status and the values it allows
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_ki_acs_017_regression_file_runs_against_the_writer_for_the_candidate_check
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Same adapted run of test_acd_1200b_5_ii.py as ACS-1800a-5, pointed at ac_record.set_field with the call-counting plugin; exit 0, nothing skipped.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acd_1200b_5_ii.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800b-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-ACS-017's dangerous half was the return code: success reported over five files it
+  had just made unparseable. Here the check happens BEFORE the swap, so a bad candidate
+  never reaches disk. "Valid" means: it loads as a mapping, the changed field holds the
+  intended value and passes the schema rule for that field, and every other field
+  loads equal to before. Records that already break the schema elsewhere are
+  ACS-1800b-2-i.

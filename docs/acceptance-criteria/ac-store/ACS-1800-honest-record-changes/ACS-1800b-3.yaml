@@ -1,0 +1,294 @@
+id: ACS-1800b-3
+title: "Two writer invocations on one record never yield an answer that reports a change the other one erased"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, restored
+    before each case, and two writer invocations: A setting work_status to in_progress,
+    and B setting readiness to reviewed,
+  And A paused, in three separate cases, at one of these points:
+    (i) right after A has read the record,
+    (ii) after A's check before the swap, immediately before A's rename,
+    (iii) after A's rename, before A's read-back,
+  When B is started at the pause and allowed to run until it either finishes or
+    blocks, and A is then resumed and both finish,
+  Then in cases (i) and (ii), one of these holds: B waited for A; B was refused
+    because the record changed after B read it, or B answered busy because it could not
+    obtain the record within the writer's stated wait limit; A was refused because the
+    record changed after A read it,
+  And in case (iii), either B waited for A, or B was refused or answered busy, and A's
+    answer reports its change landed,
+  And in every case, each answer that reports its change landed has its value in the
+    final file,
+  And in every case, each change missing from the final file has an answer reporting
+    that it did not land,
+  And in every case the final file loads as a valid record.
+
+  Given the same copy and writer A, setting work_status to in_progress, paused at
+    pause point (i),
+  When a tool that bypasses the writer sets readiness in the file to reviewed, and A
+    is then resumed and finishes,
+  Then A's answer is a refusal because the record changed after A read it,
+  And the file is byte-identical to the file as the bypassing tool left it.
+
+  Given the same copy, as a supplementary stress test, and two writer invocations
+    started together 50 times, one setting work_status to in_progress and one adding
+    "scripts/c.py" to implemented_by, with the copy restored before each round,
+  When both finish in each round,
+  Then in every round, each answer that reports its change landed has its value in
+    the final file,
+  And in every round the final file loads as a valid record.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 1, THE EXCLUSION. Each invocation takes an exclusive per-record lock
+    BEFORE the read its new content is built from, and holds it through the candidate
+    check, the pre-swap check, the rename and the read-back (ACS-1800c-1-i); it is
+    released only after the read-back. The lock is an operating-system advisory lock
+    (flock-style on POSIX, the platform byte-range lock on Windows) on a lock file that
+    lives outside the store and outside the working tree, in a per-user directory under
+    the system temporary directory, named from a hash of the record file's resolved
+    absolute path. The OS releases it when the holder dies, so a killed run never leaves
+    the record locked. The writer never deletes lock files (deleting one races a waiter)
+    and never creates any file in the store directory except its temporary copy.
+  - >-
+    THE WAIT LIMIT AND BUSY. An invocation polls for the lock for at most its wait limit:
+    10 seconds by default, settable per request between 0 and 60 seconds (wait_limit_seconds
+    / --wait-limit). The limit only shortens or lengthens waiting; it never unlocks
+    anything. On expiry the answer is refused_busy (its own non-zero exit status, ACS-1800c-2)
+    and nothing is read for writing or written. The default value is stated in the
+    reference (ACS-1800c-4). Because the done verdict is taken before the lock (decision 1
+    option b, owned by ACS-1800e-1), the lock is held only for the read-to-read-back
+    window, so 10 seconds is ample.
+  - >-
+    THE PRE-SWAP CHECK. Immediately before the rename, while still holding the lock, the
+    writer re-reads the record file and compares it byte for byte with the bytes the
+    candidate was built from. Any difference is refused_changed_after_read: the temporary
+    copy is removed and the file is left exactly as the other tool left it. This is the
+    only way a change by a tool that bypasses the writer becomes a refusal; the BA's
+    residual window between this check and the rename is accepted and stated in the
+    reference.
+  - >-
+    DONE REQUESTS (decision 1 option b, specified on ACS-1800e-1): the verdict is obtained
+    before the lock; under the lock the writer re-reads the target and every store record
+    the verdict depended on, and refuses refused_changed_after_read if any of them differs
+    from what the verdict saw. Fast-lane batches therefore never serialise on a test run.
+  - >-
+    PAUSE SEAMS FOR THE THREE CASES are in-process injection points at (i) right after the
+    read under the lock, (ii) after the pre-swap check and immediately before the rename,
+    and (iii) after the rename and before the read-back. They are not reachable from any
+    request input, command-line option or environment variable.
+  - >-
+    IT PO HANDBACK DECISION 2, THE NAMED PAUSE SEAM. scripts/ac_store/_ac_record_guard.py
+    has one module attribute STAGE_HOOK: Callable[[str, Path], None] | None = None and the
+    stage-name constants STAGE_AFTER_READ = "after_read" (pause point i),
+    STAGE_BEFORE_SWAP = "before_swap" (pause point ii: the temporary copy is fully written
+    and fsynced and the pre-swap check has passed) and STAGE_AFTER_SWAP = "after_swap"
+    (pause point iii: the record has been replaced and not yet read back). At each point
+    the writer calls _ac_record_guard.at_stage(stage, record_path), which calls STAGE_HOOK
+    when it is set and does nothing when it is None. The lock is held at all three points.
+    A hook pauses by blocking (for example until the test creates a release file), acts as
+    a tool that bypasses the writer by writing the record file, or raises. An exception
+    the hook raises is an unexpected error and is answered internal_error. Reason: one
+    hook with three named stages serves every pause, bypass and internal-error case in
+    ACS-1800b-1-i, b-3, c-1, c-1-i and c-2, and costs one None check in production.
+test_intent:
+  - clause: >-
+      in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
+    needs_test: true
+    reason: Case (ii) is the lying interleaving the notes describe, and only a deterministic pause at each point shows the exclusion holds there.
+  - clause: in case (iii), either B waited for A, or B was refused or answered busy, and A's answer reports its change landed
+    needs_test: true
+    reason: The read-back must happen before the lock is released, which only a pause between the rename and the read-back can prove.
+  - clause: in every case, each answer that reports its change landed has its value in the final file
+    needs_test: true
+    reason: This is the goal test across interleavings, and a last-writer-wins writer fails it while each single run looks correct.
+  - clause: in every case, each change missing from the final file has an answer reporting that it did not land
+    needs_test: true
+    reason: The converse clause catches a writer that reports landed for a change another invocation then erased.
+  - clause: in every case the final file loads as a valid record
+    needs_test: true
+    reason: Concurrent writes can interleave bytes, which only loading the final file after each case detects.
+  - clause: A's answer is a refusal because the record changed after A read it
+    needs_test: true
+    reason: A bypassing tool cannot be excluded by the lock, so only the pre-swap byte comparison turns its edit into a refusal, and a test must drive that path.
+  - clause: the file is byte-identical to the file as the bypassing tool left it
+    needs_test: true
+    reason: A writer that detected the change but still swapped, or rolled the file back, would erase the other tool's edit.
+  - clause: in every round, each answer that reports its change landed has its value in the final file
+    needs_test: true
+    reason: The 50-round stress run is a supplementary check that random timing does not find an interleaving the pause points missed.
+  - clause: in every round the final file loads as a valid record
+    needs_test: true
+    reason: The stress run must also show no round leaves a broken record.
+test_spec:
+  - name: test_b_during_a_pause_before_the_swap_waits_or_is_refused_and_a_is_refused_if_changed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Writer A runs the real command through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK set to block at STAGE_AFTER_READ (point i) or STAGE_BEFORE_SWAP (point ii) until a release file appears; it sets work_status in_progress on the frozen real ACS-200e (LF and CRLF). B is the real command setting readiness reviewed started while A is blocked, with a short --wait-limit. Run pause point (i) and pause point (ii) as two cases and assert one of the four allowed outcomes holds. Case (ii) is the lying interleaving where both read, A renames and answers landed, B renames over A from the original.
+    proves_clause: >-
+      in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - take no per-record lock and let the last writer win
+      - take the lock after the read the new content is built from
+      - skip the compare-before-swap check
+      - the gate always allows
+  - name: test_case_iii_pause_after_the_rename_still_reports_a_landed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Block A with STAGE_HOOK at STAGE_AFTER_SWAP (rename done, read-back not yet run, lock held) through the seam runner; B is started and finishes or blocks; A answers landed and B either waited or was refused or answered busy.
+    proves_clause: in case (iii), either B waited for A, or B was refused or answered busy, and A's answer reports its change landed
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_every_landed_answer_has_its_value_in_the_final_file_in_all_three_cases
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: After each of the three cases load the final file; for every answer with outcome landed its field holds the value it reported.
+    proves_clause: in every case, each answer that reports its change landed has its value in the final file
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_every_change_missing_from_the_final_file_has_a_not_landed_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: For each of A and B, if its value is not in the final file its answer outcome is not landed.
+    proves_clause: in every case, each change missing from the final file has an answer reporting that it did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_final_file_loads_as_a_valid_record_after_each_case
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load the final bytes with the shared store loader after each case; a mapping with the record's id.
+    proves_clause: in every case the final file loads as a valid record
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_a_bypassing_edit_after_a_read_turns_a_into_a_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command through the seam runner with STAGE_HOOK at STAGE_AFTER_READ that writes readiness reviewed into the record file (a tool that bypasses the writer) and returns; A answers refused_changed_after_read and exits 2.
+    proves_clause: A's answer is a refusal because the record changed after A read it
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_file_stays_exactly_as_the_bypassing_tool_left_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Final bytes equal the bypassing tool's output, not the original and not A's candidate.
+    proves_clause: the file is byte-identical to the file as the bypassing tool left it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - swap in the candidate after detecting the change
+      - roll the file back to the original after detecting the change
+  - name: test_fifty_round_stress_every_landed_answer_is_in_the_final_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: 50 rounds, copy restored each round, one set-field work_status in_progress and one add-item scripts/c.py on implemented_by started together as real subprocesses; supplementary stress, not the proof.
+    proves_clause: in every round, each answer that reports its change landed has its value in the final file
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_fifty_round_stress_final_file_always_loads
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: In each of the 50 rounds the final file loads as a valid record.
+    proves_clause: in every round the final file loads as a valid record
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Decision on the question ACS-1800b leaves open (fast-lane parallel batches): a
+  change made by another writer invocation after this one read the record is never
+  silently overwritten. One of the two waits or is refused. Last-writer-wins was
+  rejected. The deterministic pauses are what make the test reliable: the lying
+  interleaving (A and B both read and check; A renames and answers "landed"; B renames
+  over A from the original content) is case (ii). Random rounds hit it only by luck,
+  so the 50 rounds are a supplementary stress test, not the proof. Pausing A needs a
+  test seam; the seam's form, and whether the guarantee comes from a per-record lock
+  or a compare-before-swap check, are the IT PO's call. A pure compare-before-swap
+  without a lock cannot pass case (ii), which pushes towards a lock held from the read
+  until after the read-back (ACS-1800c-1-i).
+  Case (iii) is narrower than (i) and (ii) because A's read-back runs before A
+  releases the record (ACS-1800c-1-i), so A has already landed when B can act.
+  The third scenario needs a check, made while A still holds the record and before
+  the swap, that the file on disk still matches what A read. It is the only way to
+  produce "changed after it was read" under the exclusion, because a second writer
+  invocation waits or answers busy instead (ACS-1800c-2).
+  "Busy" is the answer of an invocation that cannot obtain the record within the
+  writer's wait limit: one JSON refusal, a non-zero exit status, the file unchanged.
+  The limit's value is the IT PO's call and is stated in the reference (ACS-1800c-4).
+  OPEN FOR THE IT PO, done verdict versus the exclusion: a done request needs the
+  oracle's verdict (ACS-1800e-1), which means a test run. The IT PO must choose
+  between (a) obtaining the verdict while holding the record, which accepts that
+  fast-lane batches touching one record serialise for the length of a test run and
+  that the wait limit must exceed one, and (b) obtaining it before taking the record,
+  then rechecking under the exclusion that the record still reads as it did when the
+  verdict was obtained, and refusing if it does not.
+  OUT OF REACH: edits by tools that bypass the writer and land between A's check
+  before the swap and A's rename cannot be detected by the writer. ACS-1800g-5
+  polices those tools. Retrying a refused or busy change is the caller's choice.

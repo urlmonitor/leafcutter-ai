@@ -1,0 +1,133 @@
+id: ACS-1800e-1-i
+title: "Every work_status change other than to done needs no proof and never consults the oracle"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e-1.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real record ACS-200e,
+    once LF and once CRLF, no test linked to it, and a fault injected so that any call
+    to the done-proof check fails the test run,
+  When the writer sets work_status from todo to in_progress, then from in_progress to
+    todo,
+  Then both answers report the change landed,
+  And the done-proof check was not called.
+
+  Given a copy of the same record whose work_status is done,
+  When the writer sets work_status to todo,
+  Then the answer reports the change landed,
+  And the done-proof check was not called.
+depends_on: [ACS-1800e-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The done gate's trigger: the verdict is requested only when the candidate's loaded
+      work_status is "done" and the current value is not.
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A work_status change to any value other than done, and any change to another field,
+    never starts the oracle child process and never imports or calls done_proof; the fast
+    lane's claim and release (ACS-1800g-1-i) stay at the cost of one ordinary write.
+  - >-
+    IT PO HANDBACK DECISION 3, HOW "THE DONE-PROOF CHECK WAS NOT CALLED" IS OBSERVED. The
+    fault "any call to the done-proof check fails the test run" is installed by replacing
+    _ac_record_done.start_oracle_child, the writer's only process launcher (ACS-1800e-1),
+    with a function that records the call and raises AssertionError. The test also wraps
+    _ac_record_done.obtain_verdict to count calls. Both counts must be zero after the three
+    changes, and every answer must be landed. Reason: the launcher is the single point
+    every verdict passes through, so a zero count there proves no verdict was requested.
+test_intent:
+  - clause: both answers report the change landed
+    needs_test: true
+    reason: The claim and release transitions must land even when the oracle would fail, which the injected oracle fault makes observable.
+  - clause: the done-proof check was not called
+    needs_test: true
+    reason: A writer that consulted the oracle on every work_status change would slow the fast lane and make its claims depend on test runs, which only a call observation shows.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: Demotion from done is not gated by proof, and a writer gating every transition touching done would refuse it.
+test_spec:
+  - name: test_todo_to_in_progress_and_back_land_with_the_oracle_rigged_to_fail
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: In a temporary repository holding the frozen real ACS-200e (LF and CRLF) with no linked test and _ac_record_done.start_oracle_child replaced (through the test-owned seam runner unit_tests/ac_store/ac_record_seam_runner.py) by a recorder that raises AssertionError on any call, run the real command twice (todo to in_progress, then in_progress to todo); both answers are landed.
+    proves_clause: both answers report the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_the_oracle_was_not_called_for_non_done_transitions
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The start_oracle_child call count and a wrapper count on _ac_record_done.obtain_verdict are both zero after both transitions and after changing another field (notes); done_proof is not imported by the writer process (sys.modules check in process).
+    proves_clause: the done-proof check was not called
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - consult the oracle on every work_status change
+      - drop the candidate loads as done condition
+  - name: test_demotion_from_done_to_todo_lands_without_an_oracle_call
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Copy of ACS-200e with work_status done, rigged oracle; set todo lands and the call counter stays zero.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - gate every transition that touches done
+  - name: test_demotion_does_not_start_the_oracle
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Same demotion run asserts the oracle-launch counter is zero.
+    proves_clause: the done-proof check was not called
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ACS-1800e boundaries: todo and in_progress need no proof; moving done back to todo
+  (TQ-400b demotion) is not gated. The fast lane's claim and release paths
+  (ACS-1800g-1-i) depend on this staying cheap and oracle-free.

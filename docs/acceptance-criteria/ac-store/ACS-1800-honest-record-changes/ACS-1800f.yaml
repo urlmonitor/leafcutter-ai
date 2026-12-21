@@ -1,0 +1,49 @@
+id: ACS-1800f
+title: "The record above a changed requirement is named so it travels with it"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Every answer names the parent record to save alongside the change.
+
+  Whenever a requirement is changed, the answer names the requirement above it, or
+  says plainly that it has none, so the step that saves the work can include both
+  and the repository's checks see them together.
+documentation_triggers: [sequence-diagram]
+depends_on: [ACS-1800]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800f-1, ACS-1800f-2, ACS-1800f-3, ACS-1800f-4, ACS-1800f-5]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Load-bearing constraints for the BA / IT PO:
+    - The writer NAMES the parent record (id and path) in its answer; the commit
+      step STAGES it (templates/scripts/commit_step_parents.py; CLAUDE.md "AC-store
+      commits — stage the parent alongside the child"). The writer never stages,
+      commits or edits the parent.
+    - The parent is derived the store's one way (scripts/ac_store/ac_parent_id.py
+      derive_parent_id, or the explicit parent field), not a new derivation.
+    - Three distinct outcomes, never collapsed: parent found; no parent because the
+      record is top-level (L0); parent could not be determined (for example bare
+      PREFIX-NNN ids where derive_parent_id returns None below L0). The third must
+      not read as the second.
+    - Named on every landed change, not only on tree-shape fields; whether the
+      parent's own content needs a change is the caller's concern.
+  Out of scope: ADR-078 §1.2's stage-set script, which consumes this answer.

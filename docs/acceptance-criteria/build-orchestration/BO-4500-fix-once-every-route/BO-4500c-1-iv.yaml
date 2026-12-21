@@ -1,0 +1,183 @@
+id: BO-4500c-1-iv
+title: "Reference: the shared review step's inputs and its one-answer contract"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given an author of a new route, or of a graph node on another orchestration framework, needs to
+    deliver a branch for review,
+  When they open the shared review step's reference page,
+  Then the page lists every input the step accepts -- the workspace, the title, the body file and
+    the optional base -- with what each is for,
+  And it lists every key of the answer and, for each of the four statuses, which keys are filled
+    and what a caller does next: continue on opened or reused, stop and fix the request on a
+    policy_ code, and decide whether to call again on a step_ code,
+  And it lists every reason code by family, taken from the step's contract file as built,
+  And it states the rules a caller can rely on: the account comes from the install configuration
+    or no switch is made, environment tokens are cleared for every gh call, the description is the
+    caller's file unchanged, an open review is reused and never duplicated, main, master and the
+    repository's default branch are refused, the REST path is used only on the EMU
+    createPullRequest error, and opened or reused is only said once the review can be seen,
+  And it states what the step never does: merge, write title or description text, or ask a person,
+  And it shows one complete example answer for each of the four statuses, captured from the built
+    step,
+  And it names no workflow engine, agent framework or model as a requirement for calling the step.
+depends_on: [BO-4500c-1, BO-4500c-2, BO-4500c-3, BO-4500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: reference-doc ('the one-answer contract every caller reads')."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "The commit step's reference page: same shape, same placement rationale."
+  - path: docs/architecture/agent_delivery_workflows.md
+    relationship: describes
+    status: exists
+    relevance: "Link the reference page from here."
+assigned_agent: documentation-expert
+risk_surface: internal
+estimated_complexity: M
+declared_files:
+  - path: docs/reference/shared-review-step.md
+    state: to_be_created
+  - path: docs/architecture/agent_delivery_workflows.md
+    state: existing
+  - path: docs/reference/skills-config-fields.md
+    state: existing
+it_requirements:
+  - >-
+    The page is docs/reference/shared-review-step.md, a reference doc under the repo's doc
+    frontmatter rules, linked from docs/architecture/agent_delivery_workflows.md and from the
+    install-config reference docs/reference/skills-config-fields.md, which gains the
+    github_delivery key (account, repository) with its type, its absent-means-no-switch rule and
+    the statement that the shipped default sets neither.
+  - >-
+    The inputs listed are the step's real CLI (--workspace, --title or --title-file, --body-file,
+    --base) and the deployed path <install>/scripts/open_pr.py, stating that shell-going callers
+    use --title-file and quote paths.
+  - >-
+    Every reason code and answer key on the page is taken from config/open_pr_step.json as built,
+    and every example answer is captured by running the built step; nothing is hand-typed JSON.
+    The page also states the exit-status rule and that answer_version null marks the bootstrap
+    answer.
+test_intent:
+  - clause: the page lists every input the step accepts -- the workspace, the title, the body file and the optional base -- with what each is for
+    needs_test: true
+    reason: The flags the page names can drift from the parser the step ships, so a check against the built step's accepted options catches it.
+  - clause: 'it lists every key of the answer and, for each of the four statuses, which keys are filled and what a caller does next: continue on opened or reused, stop and fix the request on a policy_ code, and decide whether to call again on a step_ code'
+    needs_test: true
+    reason: The key list on the page must equal answer_keys in the contract file, which changes independently of the page.
+  - clause: it lists every reason code by family, taken from the step's contract file as built
+    needs_test: true
+    reason: A code added to the contract file and missing from the page is a mismatch a comparison against the file detects.
+  - clause: 'it states the rules a caller can rely on: the account comes from the install configuration or no switch is made, environment tokens are cleared for every gh call, the description is the caller''s file unchanged, an open review is reused and never duplicated, main, master and the repository''s default branch are refused, the REST path is used only on the EMU createPullRequest error, and opened or reused is only said once the review can be seen'
+    needs_test: false
+    reason: These are prose statements of rules whose behaviour is proven by the step's own records, so a page test would only restate the text.
+  - clause: 'it states what the step never does: merge, write title or description text, or ask a person'
+    needs_test: false
+    reason: It is a fixed prose statement whose truth is proven by BO-4500c-4 and BO-4500c-1-iii against the step, not by the page.
+  - clause: it shows one complete example answer for each of the four statuses, captured from the built step
+    needs_test: true
+    reason: An example that no longer parses as the current contract, or lacks a key, is detectable by validating it against the contract file.
+  - clause: it names no workflow engine, agent framework or model as a requirement for calling the step
+    needs_test: false
+    reason: It is a reviewer judgement about the wording of requirements on one page, with no behaviour a test could exercise.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500c-1
+    contract: "The one-answer contract and its exit-status rule as built (keys, statuses, which keys each status fills)."
+  - ac_id: BO-4500c-1-ii
+    contract: "The reason_codes families and answer_keys of config/open_pr_step.json as built, the page's single source for codes."
+test_spec:
+  - name: test_page_lists_every_input_the_real_parser_accepts
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Parses the options the built step accepts (workspace, title, title-file, body-file, base) by running its parser and checks each is named on the page with a purpose, that no option the page names is unknown to the parser, and that the deployed path scripts/open_pr.py and the --title-file quoting advice appear.
+    proves_clause: "the page lists every input the step accepts -- the workspace, the title, the body file and the optional base -- with what each is for"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_key_list_equals_answer_keys_and_names_what_each_status_fills
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The key list on the page equals answer_keys of config/open_pr_step.json (a copy with an added key must fail naming it), and each of the four statuses has a section naming its filled keys and the caller's next move (continue, stop and fix, decide whether to call again).
+    proves_clause: "it lists every key of the answer and, for each of the four statuses, which keys are filled and what a caller does next: continue on opened or reused, stop and fix the request on a policy_ code, and decide whether to call again on a step_ code"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_lists_every_reason_code_under_its_own_family
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Every code of reason_codes.policy and reason_codes.step in config/open_pr_step.json is listed under its own family on the page; a config copy with an added or moved code makes the checker name it.
+    proves_clause: "it lists every reason code by family, taken from the step's contract file as built"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_examples_match_answers_captured_from_the_built_step
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the built open_pr.py as a subprocess for opened, reused, refused and failed fixtures, then checks the page holds one complete example per status that parses as JSON, carries the same key set as the real answers and the same status-to-keys-filled pattern.
+    proves_clause: "it shows one complete example answer for each of the four statuses, captured from the built step"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/shared-review-step.md
+  - templates/scripts/open_pr.py
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - config/commit_step.json
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings:
+  - file: docs/architecture/agent_delivery_workflows.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It already links the commit step's reference page from its Cross-References section (line 2028), the place the new page must be linked from.
+    decision: null
+  - file: docs/reference/skills-config-fields.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the install-config field reference (Build Behavior table at line 112 documents default_branch), where the github_delivery key must be added.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/agent_delivery_workflows.md
+  - docs/reference/skills-config-fields.md
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500c's documentation trigger reference-doc. Placed as an L3 under the contract L2
+  (not as an L2, as the BA prompt's doc-AC table says) because BO-4500c holds its five-L2 cap with
+  the behaviours -- the same placement BO-4500a-4-vi made. Written after the step is built; the
+  example answers are real outputs, not hand-typed JSON, and every code on the page is checked
+  against the contract file.

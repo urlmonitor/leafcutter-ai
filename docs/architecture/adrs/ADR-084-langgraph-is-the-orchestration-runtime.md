@@ -249,8 +249,8 @@ fail or block a run, and `langfuse` MUST NOT appear in the required graph requir
 - **Roadmap follow-up.** `docs/roadmap.json:148` says the kernel is not shipped to adopters. Shipping
   kernel pieces (contracts, checkpointer, interaction core) with the graphs makes that statement out of
   date, so the roadmap needs an update. That is a follow-up and is not part of this ADR.
-- ADR-083, which §2 binds to, is still Proposed; its acceptance is a prerequisite for §2. Checkpoint
-  databases build up under the log root and need a retention rule.
+- ADR-083, which §2 binds to, was accepted on 2026-12-21, with §1 and §8 amended to match the built
+  runner. Checkpoint databases build up under the log root and need a retention rule.
 
 ## Alternatives
 
