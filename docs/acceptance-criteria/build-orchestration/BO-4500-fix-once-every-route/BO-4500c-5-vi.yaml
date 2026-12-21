@@ -85,8 +85,90 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-5-v
   contract: "The pull-request agent delivers a branch only by running <install>/scripts/open_pr.py, so the skill points at the step and keeps no account steps of its own."
+test_spec:
+  - name: test_build_single_ticket_skill_has_no_switch_account_create_rest_or_inline_body
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Reads the deployed build-single-ticket skill from the shared layout (marked shared_layout_reader, no own build.py) and, with a detector proven first on samples of each wrong version, finds no gh auth switch (the Step 3.5.1 recipe), no literal account name, no gh pr create, no gh api pulls recipe and no -f body= value.
+    proves_clause: "it contains no account switch, no literal GitHub account name, no review-creation command, no REST review-creation recipe and no inline description"
+    code_file: templates/skills/build-single-ticket/SKILL.md
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+      - keep the REST recipe with an inline body
+      - keep the literal repository slug example
+  - name: test_build_single_ticket_skill_points_at_the_step_and_the_install_config_key
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The deployed skill names scripts/open_pr.py (that file exists in the layout) as the way a branch is delivered and github_delivery.account of the install configuration as the account source.
+    proves_clause: "it tells its reader that a branch is delivered for review by running the shared review step, and that the account comes from the project's install configuration"
+    code_file: templates/skills/build-single-ticket/SKILL.md
+  - name: test_build_single_ticket_skill_no_longer_tells_the_pr_phase_to_apply_account_steps
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The deployed skill holds no instruction that the pull-request phase switches or checks accounts itself, and no fall through to REST when the account is not active (the :145-149 behaviour).
+    proves_clause: "it no longer instructs the pull-request phase to apply account steps of its own"
+    code_file: templates/skills/build-single-ticket/SKILL.md
+    must_catch:
+      - revert the fix
+      - keep the skip to REST when the account is not active
+  - name: test_quick_fix_skill_has_no_account_switch_or_literal_account_name
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The deployed quick-fix skill holds no Step 7.2 gh auth switch and no literal account name.
+    proves_clause: "it contains no account switch and no literal GitHub account name"
+    code_file: templates/skills/quick-fix/SKILL.md
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+  - name: test_quick_fix_skill_close_phase_guidance_is_otherwise_unchanged
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The deployed quick-fix skill still carries the existing-PR check and the --body-file guidance with its no-inline-body warning and matches the JS route's Close dispatch order.
+    proves_clause: "its Close-phase delivery guidance is otherwise unchanged, matching the quick-fix JS route, whose delivery criteria moved to the tier-3 graph node"
+    code_file: templates/skills/quick-fix/SKILL.md
+  - name: test_adopter_without_an_account_is_never_told_to_switch_in_either_deployed_skill
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Marked shared_layout_reader; in the shared deployed layout whose install configuration names no github_delivery account, neither deployed skill contains a switch instruction or a named account.
+    proves_clause: "nothing in the skill asks them to switch to an account the adopter does not have"
+    code_file: templates/skills/build-single-ticket/SKILL.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/skills/build-single-ticket/SKILL.md
+  - templates/skills/quick-fix/SKILL.md
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/skills/build-single-ticket/SKILL.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Step 3.5 holds the hard-coded switch (line 139), the skip-to-REST check (lines 145-149) and the REST recipe with an inline body (lines 158-162) that the criteria replace with a pointer.
+    decision: null
+  - file: templates/skills/quick-fix/SKILL.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Step 7.2 holds the hard-coded gh auth switch at line 900 that the criteria remove, and its --body-file guidance (lines 946-964) stays.
+    decision: null
+file_findings_opened_files:
+  - templates/skills/build-single-ticket/SKILL.md
+  - templates/skills/quick-fix/SKILL.md
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -110,8 +110,135 @@ delivers_to:
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract: head and base keys (string or null); refused + policy_protected_branch / policy_detached_head / policy_no_remote / policy_base_is_head; failed + step_push_rejected / step_push_failed / step_default_branch_unreadable."
+test_spec:
+  - name: test_push_sets_upstream_and_is_never_forced
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A recording git wrapper that delegates to real git shows exactly one push of feature/bo-9999-demo to origin with upstream set and no --force, --force-with-lease, -f or + refspec, and no push of any other ref.
+    proves_clause: "the branch is pushed to the remote with its upstream set, without force"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_remote_branch_points_at_the_workspace_head_after_the_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A scratch workspace with two unpushed commits and a real bare origin; afterwards git ls-remote on the bare origin lists refs/heads/feature/bo-9999-demo at the workspace's rev-parse HEAD.
+    proves_clause: "afterwards the remote branch feature/bo-9999-demo points at the workspace's head commit"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_answer_names_head_and_the_trunk_base
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With the bare origin's HEAD pointing at trunk and no base named, the answer's head is feature/bo-9999-demo and base is trunk.
+    proves_clause: "the answer names feature/bo-9999-demo in head and trunk in base"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_workspace_on_a_protected_branch_is_refused_policy_protected_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The workspace on main, on master and on trunk (default trunk) each gives refused + policy_protected_branch with the branch in reason; each branch is its own fixture so a missing condition fails by name.
+    proves_clause: "it answers refused with reason_code policy_protected_branch and a reason naming the branch"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the main condition
+      - drop the master condition
+      - drop the repository default branch condition
+      - the gate always allows
+  - name: test_protected_refusal_sends_nothing_and_opens_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: On each protected branch the bare origin's refs are unchanged and the fake gh recorded no review look-up or creation.
+    proves_clause: "the branch is not sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - push before the protected check
+      - drop the repository default branch condition
+      - the gate always allows
+  - name: test_protected_set_follows_the_default_branch_each_repository_reports
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Two repositories, one whose remote HEAD is trunk and one whose is main; a workspace on trunk is refused in the first and delivered in the second, and main is refused in both.
+    proves_clause: "the set of protected branches is main, master and the default branch the repository itself reports, so trunk is protected in this repository and would not be in one whose default is main"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - protect a hard-coded list only
+      - drop the repository default branch condition
+      - the gate always allows
+  - name: test_named_base_is_passed_through_to_review_creation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With --base release/2.0 the recorded creation call and the answer's base are release/2.0, for the CLI path and the REST path.
+    proves_clause: "the review's base is release/2.0"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_base_without_a_named_one_is_the_repository_default_never_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: On a trunk repository with no --base the recorded creation call uses base trunk and never main (the eight copies that hard-code main are the earlier wrong behaviour), and a skills_config default_branch of main in the install config does not override it.
+    proves_clause: "with no base named the base is the repository's default branch, never an assumed main"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - assume main as the base
+      - read the base from skills_config default_branch
+  - name: test_push_lands_on_a_real_bare_remote_and_the_ref_is_read_back
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: Runs the step with real git against a real bare origin (only gh is a stand-in), then reads the bare repository back with git for the branch ref, its commit and the workspace's branch.<name>.remote upstream configuration.
+    proves_clause: "the branch is pushed to the remote with its upstream set, without force"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_pushes_and_names_head_and_base_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the trunk fixture and asserts exit 0 and the head and base keys of the printed answer.
+    proves_clause: "the answer names feature/bo-9999-demo in head and trunk in base"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - unit_tests/build_orchestration/_commit_step_support.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: [BO-4500c-3-i, BO-4500c-3-ii, BO-4500c-3-iii, BO-4500c-3-iv]

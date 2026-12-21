@@ -49,8 +49,8 @@ doc_links:
     relevance: "deliverAuthoringBranch (:636-721): hard-coded 'gh auth switch --user urlmonitor' with 'continue anyway' (:667-669), heredoc body (:676), inline REST body (:691), broad 'GraphQL' fallback trigger (:679-680), no look-up for an existing PR, unparseable reply returned as status ok (:712-718)."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: plan-feature is tier 1 and needs open_pr.py (PR at :700). 7.1 freeze; 7.2 blocker-fix exception; 7.3 precedent."
+    status: exists
+    relevance: "Section 3: plan-feature is tier 1 and needs open_pr.py (PR at :700). 7.1 freeze; 7.2 blocker-fix exception; 7.3 precedent."
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
     relationship: describes
     status: exists
@@ -111,8 +111,101 @@ expects_from:
     contract: "The one-answer contract: continue only on status opened or reused; pr_number and pr_url are filled only then."
   - ac_id: BO-4500c-5-v
     contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; the route decides on review_answer.status."
+test_spec:
+  - name: test_delivery_dispatch_writes_the_description_file_and_runs_the_step_once
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Runs the real deliverAuthoringBranch of plan-feature.js in isolation (run_isolated_e2, the BO-4500a-5-ii precedent) for branch ac/bo-9999-demo and asserts the single pull-request dispatch names one quoted open_pr.py call with --workspace, --title-file and --body-file, tells the agent to write the composed description to a file outside the tracked tree, and to relay the answer unchanged.
+    proves_clause: "its one delivery dispatch instructs that the description plan-feature composed is written to a file and the shared review step is run once with the authoring workspace, the title and that file, and its answer relayed unchanged"
+    code_file: templates/workflows-js/plan-feature.js
+    convention_test_file: unit_tests/workflows/_bo4500a5ii_support.py
+  - name: test_delivery_dispatch_carries_no_account_switch_push_heredoc_or_inline_body
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The captured dispatch text holds no gh auth switch, no literal account name, no git push, no heredoc marker, no -f body= or inline --body, and no continue-anyway wording (the :667-691 recipe), asserted on the prompt the route really sent.
+    proves_clause: "the dispatch carries no account name, no account switch, no push command, no heredoc and no inline description"
+    code_file: templates/workflows-js/plan-feature.js
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+      - keep the heredoc description
+      - keep the inline REST body
+  - name: test_opened_or_reused_answer_is_reported_delivered_with_number_and_url
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Scripted pull-request replies in the BO-4500c-5-v envelope with review_answer opened (number 61) and reused (number 42) make the route result report delivery carrying that pr_number and pr_url, read from review_answer not from the envelope status alone.
+    proves_clause: "it reports the branch as delivered with the answer's pr_number and pr_url"
+    code_file: templates/workflows-js/plan-feature.js
+  - name: test_refused_or_failed_answer_is_reported_not_delivered_with_its_fields
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Scripted refused (policy_protected_branch) and failed (step_push_rejected) answers make the route result status error and name the answer's status, reason_code and reason; an envelope claiming status ok around a refused review_answer is still not delivered.
+    proves_clause: "it reports the branch as not delivered, with the answer's status, reason_code and reason when there is one"
+    code_file: templates/workflows-js/plan-feature.js
+  - name: test_unreadable_reply_is_never_reported_as_delivered
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A scripted garbage reply, an envelope without review_answer and a review_answer that is not JSON each give not delivered; the removed branch that returned status ok with the verify-PR-manually message must not return.
+    proves_clause: "it never reports delivery on a reply it could not read"
+    code_file: templates/workflows-js/plan-feature.js
+    must_catch:
+      - revert the fix
+      - report an unparseable reply as success
+      - drop the review_answer status condition
+  - name: test_migration_adds_no_shell_runner_dispatch_or_shared_block
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The delivery path's recorded agent calls hold exactly one dispatch (label deliver-authoring-branch, agent type pull-request) and no command-step-runner or shell-runner dispatch, and plan-feature.js gains no new _shared block marker compared with its pre-migration count read at test time from the package's shared-block registry.
+    proves_clause: "it adds no shell-runner routing and no new or newly adopted shared JS block"
+    code_file: templates/workflows-js/plan-feature.js
+  - name: test_plan_feature_delivery_instruction_runs_the_real_step_and_the_ki_site_is_closed
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: Extracts the open_pr.py command line from the captured plan-feature dispatch, runs it with real argv against a scratch authoring workspace, a real bare origin and a stand-in gh holding no account, and reads back the created review's title and body from the stand-in repository and the pushed ref from the bare origin.
+    proves_clause: "the plan-feature site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved closed by a test that runs the migrated route's delivery path against the step"
+    code_file: templates/workflows-js/plan-feature.js
+    convention_test_file: unit_tests/workflows/_bo4500a5ii_support.py
+  - name: test_plan_feature_delivery_path_reaches_the_step_with_a_runnable_command
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Drives plan-feature.js's real delivery path under the E2 harness and asserts the dispatched command is accepted by the real open_pr.py parser (quoted paths, --title-file) and yields an opened answer with exit 0.
+    proves_clause: "its one delivery dispatch instructs that the description plan-feature composed is written to a file and the shared review step is run once with the authoring workspace, the title and that file, and its answer relayed unchanged"
+    code_file: templates/workflows-js/plan-feature.js
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/plan-feature.js
+  - templates/scripts/open_pr.py
+  - unit_tests/workflows/_bo4500a5ii_support.py
+  - unit_tests/_plan_feature_gate_harness.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/workflows-js/plan-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its deliverAuthoringBranch (lines 636-721) holds the hard-coded switch, heredoc body, broad GraphQL trigger and unparseable-reply-as-ok branch that the criteria replace.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/plan-feature.js
 amended_by: []
 superseded_by: null
 covered_by: []

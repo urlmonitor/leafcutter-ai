@@ -59,22 +59,21 @@ doc_links:
       non-empty) -- is this step's success definition.
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: constrains
-    status: planned
+    status: exists
     relevance: >-
-      NOT YET IN THIS TREE: on the unpushed branch feature/langgraph-base-runtime-adrs,
-      commit fdc0feca8. Section 3: deterministic steps are Python nodes that branch on typed
+      Section 3: deterministic steps are Python nodes that branch on typed
       answer fields.
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: constrains
-    status: planned
+    status: exists
     relevance: >-
-      NOT YET IN THIS TREE (commit fdc0feca8). Person gates belong to the graph and Atlas,
+      Person gates belong to the graph and Atlas,
       so this step never prompts.
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
+    status: exists
     relevance: >-
-      NOT YET IN THIS TREE (commit fdc0feca8). Section 3 (routes needing open_pr.py and
+      Section 3 (routes needing open_pr.py and
       their tiers), 4.1-4.3 (one Python step callable from a graph node and a CLI, standing
       rule, authored in this reserved slot), 5 (parity), 7 (freeze on E2-only mechanisms).
 assigned_agent: null

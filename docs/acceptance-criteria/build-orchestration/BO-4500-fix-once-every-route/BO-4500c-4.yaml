@@ -116,8 +116,95 @@ expects_from:
     contract: "The settled account (string) every review call runs under, with the cleared_environment_variables removed from every child's environment."
   - ac_id: BO-4500c-3
     contract: "head (string) on origin at the workspace's head commit, upstream set, never forced; base (string) settled from --base or the remote's reported default branch."
+test_spec:
+  - name: test_open_review_for_the_head_is_reused_with_number_and_address
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A stateful fake gh holding open review 42 (head feature/bo-9999-demo, this repository) makes the step answer reused with pr_number 42 and 42's html address as pr_url.
+    proves_clause: "it answers reused with pr_number 42 and review 42's address in pr_url"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_reuse_creates_no_second_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After a reuse call the fake repository still holds exactly one review for the branch and no create call (CLI or REST) was recorded; the copies without a look-up (plan-feature, fast-lane) are the earlier wrong behaviour.
+    proves_clause: "no second review is created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - skip the look-up for an existing review
+      - create before looking up
+  - name: test_reuse_leaves_title_and_description_of_the_review_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake repository's title and body of review 42 read back after the call equal what they were, and no pr edit or PATCH call was recorded.
+    proves_clause: "the title and description of review 42 are left exactly as they were"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_creation_passes_head_base_title_and_body_file_exactly_once
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With no open review the fake records one pr create with head feature/bo-9999-demo, the settled base, the title "Add widget export" and --body-file naming the caller's file, and none of fill, web, editor, draft or auto-merge options.
+    proves_clause: "exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title \"Add widget export\" and the body file's text as its description"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_opened_is_answered_only_after_the_readback_finds_the_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake whose create reply names review 99 while the later look-up lists 61 makes the answer's pr_number 61; a fake whose look-up never lists the review never yields opened (KI-BO-007 review half run against the step).
+    proves_clause: "the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has found that review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - take pr_number from the creation reply
+      - drop the confirming read-back condition
+  - name: test_no_path_merges_closes_readies_or_auto_merges_a_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Across the opened, reused, refused and failed fixtures the recording fake shows no pr merge, no --auto, no pr close, reopen, ready or draft call and no mutating REST call other than the one creation.
+    proves_clause: "no review has been merged, set to merge automatically, closed, reopened or marked ready or draft by the step, Because merging stays with finalize and its merge step, outside this step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_opens_a_review_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv, a title and a body file against a real bare origin and the stateful fake gh and asserts exit 0 and an opened answer whose number and address match the fake repository.
+    proves_clause: "exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title \"Add widget export\" and the body file's text as its description"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: [BO-4500c-4-i, BO-4500c-4-ii, BO-4500c-4-iii, BO-4500c-4-iv, BO-4500c-4-v, BO-4500c-4-vi, BO-4500c-4-vii]

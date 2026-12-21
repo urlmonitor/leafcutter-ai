@@ -101,8 +101,97 @@ delivers_to:
 expects_from:
   ac_id: BO-4500c-2-ii
   contract: "The install configuration the step reads in a real layout (derived_skills_config.json, then <workspace>/<d>/skills_config.json, then the enclosing install's) and its github_delivery key."
+test_spec:
+  - name: test_step_reads_the_account_key_from_a_test_installs_untracked_config_and_switches
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Builds a scratch install whose untracked skills_config.json sets github_delivery.account to octo-maintainer, runs open_pr.py against a stand-in gh and asserts the recorded switch names octo-maintainer; no real account appears in any fixture.
+    proves_clause: "it reads octo-maintainer from that key and switches gh to it"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_with_the_key_removed_the_step_makes_no_switch
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The same install with the key deleted yields zero auth switch calls in the stand-in gh record.
+    proves_clause: "with the key removed from that configuration it makes no switch"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_shipped_default_install_config_names_no_account_and_no_repository
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Reads config/skills_config.default.json and asserts github_delivery is absent or holds neither account nor repository (the file today carries only default_branch main).
+    proves_clause: "it names no GitHub account and no repository for delivery"
+    code_file: config/skills_config.default.json
+  - name: test_an_install_built_from_the_package_starts_with_no_account_it_did_not_set
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); reads the install configuration the build deployed and asserts no github_delivery account or repository is present.
+    proves_clause: "no install built from the package, this repository's included, starts with an account it did not set"
+    code_file: config/skills_config.default.json
+  - name: test_rewritten_tests_assert_the_step_reads_the_key_and_the_default_names_no_account
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Wrong-version proof for the rewritten tests, with a copy of the default config that gains an account, or a step copy that ignores the key, the rewritten assertions fail by name.
+    proves_clause: "it asserts instead the two facts above -- the step reads the account key, and the shipped default names no account --"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the account key read
+      - add an account to the shipped default
+  - name: test_no_git_tracked_file_sets_a_value_for_the_account_key
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Enumerates tracked files through git ls-files (an untracked install config is never read) and asserts none holds github_delivery with an account value; a planted tracked fixture proves the check can fail.
+    proves_clause: "it asserts that no tracked file in the repository sets a value for the account key"
+    code_file: config/skills_config.default.json
+  - name: test_the_old_assertions_that_a_tracked_file_names_an_account_are_gone
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Parses tests/test_pull_request_project_context.py and asserts it no longer holds test_emu_guard_urlmonitor_present or test_gh_auth_switch_instruction_present, while test_title_length_limit_70_present and test_pr_summary_structure_present remain unchanged.
+    proves_clause: "it no longer asserts that any tracked file names an account"
+    code_file: tests/test_pull_request_project_context.py
+  - name: test_open_pr_cli_reads_the_install_key_end_to_end
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv in the scratch install and asserts the answer's account is octo-maintainer.
+    proves_clause: "it reads octo-maintainer from that key and switches gh to it"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - config/skills_config.default.json
+  - tests/test_pull_request_project_context.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: tests/test_pull_request_project_context.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present (lines 84-106) that assert a tracked file names the account, the two tests the criteria replace.
+    decision: null
+file_findings_opened_files:
+  - tests/test_pull_request_project_context.py
 amended_by: []
 superseded_by: null
 covered_by: []

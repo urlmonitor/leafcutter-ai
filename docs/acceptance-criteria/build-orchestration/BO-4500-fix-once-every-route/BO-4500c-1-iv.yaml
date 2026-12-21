@@ -101,8 +101,73 @@ expects_from:
     contract: "The one-answer contract and its exit-status rule as built (keys, statuses, which keys each status fills)."
   - ac_id: BO-4500c-1-ii
     contract: "The reason_codes families and answer_keys of config/open_pr_step.json as built, the page's single source for codes."
+test_spec:
+  - name: test_page_lists_every_input_the_real_parser_accepts
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Parses the options the built step accepts (workspace, title, title-file, body-file, base) by running its parser and checks each is named on the page with a purpose, that no option the page names is unknown to the parser, and that the deployed path scripts/open_pr.py and the --title-file quoting advice appear.
+    proves_clause: "the page lists every input the step accepts -- the workspace, the title, the body file and the optional base -- with what each is for"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_key_list_equals_answer_keys_and_names_what_each_status_fills
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The key list on the page equals answer_keys of config/open_pr_step.json (a copy with an added key must fail naming it), and each of the four statuses has a section naming its filled keys and the caller's next move (continue, stop and fix, decide whether to call again).
+    proves_clause: "it lists every key of the answer and, for each of the four statuses, which keys are filled and what a caller does next: continue on opened or reused, stop and fix the request on a policy_ code, and decide whether to call again on a step_ code"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_lists_every_reason_code_under_its_own_family
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Every code of reason_codes.policy and reason_codes.step in config/open_pr_step.json is listed under its own family on the page; a config copy with an added or moved code makes the checker name it.
+    proves_clause: "it lists every reason code by family, taken from the step's contract file as built"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_page_examples_match_answers_captured_from_the_built_step
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the built open_pr.py as a subprocess for opened, reused, refused and failed fixtures, then checks the page holds one complete example per status that parses as JSON, carries the same key set as the real answers and the same status-to-keys-filled pattern.
+    proves_clause: "it shows one complete example answer for each of the four statuses, captured from the built step"
+    code_file: docs/reference/shared-review-step.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/shared-review-step.md
+  - templates/scripts/open_pr.py
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - config/commit_step.json
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: docs/architecture/agent_delivery_workflows.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It already links the commit step's reference page from its Cross-References section (line 2028), the place the new page must be linked from.
+    decision: null
+  - file: docs/reference/skills-config-fields.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the install-config field reference (Build Behavior table at line 112 documents default_branch), where the github_delivery key must be added.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/agent_delivery_workflows.md
+  - docs/reference/skills-config-fields.md
 amended_by: []
 superseded_by: null
 covered_by: []

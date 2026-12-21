@@ -67,8 +67,33 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-4
   contract: "The call order as built: the nine steps of BO-4500c-4's notes with each refused (policy_*) and failed (step_*) exit, matching templates/scripts/open_pr.py."
+test_spec:
+  - name: test_every_refused_or_failed_exit_in_the_diagram_carries_its_family_label
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Finds the diagram linked from the build-orchestration component page, parses its mermaid exit edges and checks each refused exit is labelled policy_ and each failed exit step_ as status_families of config/open_pr_step.json defines them, and that every code the diagram names exists in the contract file; a damaged copy with a swapped family label must make the checker name it.
+    proves_clause: "every point where the call can end refused or failed is drawn as an exit carrying its reason-code family"
+    code_file: docs/architecture/components/build-orchestration.md
+    convention_test_file: unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/architecture/components/build-orchestration.md
+  - unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose Entry Points list already names the commit step and whose frontmatter children list links the component's diagrams, so it is where the new sequence diagram is linked.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -71,12 +71,12 @@ doc_links:
     relevance: "BP-600d-4 tests of the JS route's terminal payload (pr_opened true / false with pr_url / declined). They keep passing unchanged, scripted replies included; the graph node's own tests script the step's answer instead."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). 7.3 precedent: this record's delivery criteria move to the tier-3 graph node; 7.1 freeze: the JS route gets no shell-runner routing and no shared block; 5.3: the JS route stays installed until the graph route passes a real run."
+    status: exists
+    relevance: "7.3 precedent: this record's delivery criteria move to the tier-3 graph node; 7.1 freeze: the JS route gets no shell-runner routing and no shared block; 5.3: the JS route stays installed until the graph route passes a real run."
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). The confirmation is a gate of the tier-3 graph, through Atlas, never of the step or the delivery node."
+    status: exists
+    relevance: "The confirmation is a gate of the tier-3 graph, through Atlas, never of the step or the delivery node."
 assigned_agent: python-coder
 risk_surface: safety
 estimated_complexity: M
@@ -145,8 +145,100 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract read directly by the graph node (no agent envelope): status opened -> pr_opened true; reused -> pr_opened false with pr_url; refused or failed or unreadable stdout -> blocked, halt_reason push_failed."
+test_spec:
+  - name: test_step_is_run_as_an_argument_list_subprocess_with_workspace_title_and_body_file
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Step-side half of the graph-node contract, since the node file does not exist yet; starts open_pr.py with shell=False and an argument list (--workspace, --title, --body-file, title with spaces and quotes) and asserts the typed answer a Python node branches on is read from stdout alone.
+    proves_clause: "the delivery node runs the shared review step once, as a subprocess with no shell, with the workspace, the title and a description file, and reads its answer"
+    code_file: templates/workflows-js/quick-fix.js
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_neither_node_style_caller_nor_step_asks_a_person_anything
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Runs the step as the node would, with stdin closed and stdout and stderr captured, on every status; no question text appears and stdin is never read, so the confirmation can only be the graph's own gate.
+    proves_clause: "neither the node nor the step asks a person anything; the confirmation is the graph's own gate, answered through Atlas"
+    code_file: templates/workflows-js/quick-fix.js
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_close_phase_dispatch_names_no_account_and_switches_none
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Runs the real quick-fix.js to the Close phase under the harness (the _full_success_responses fixture) and asserts the push-and-pr dispatch holds no gh auth switch and no literal account name (the :914 site of KI-BO-20260925).
+    proves_clause: "the dispatch names no GitHub account and switches no account"
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+      - keep the literal account name
+  - name: test_close_phase_is_otherwise_unchanged_push_first_lookup_confirm_and_body_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The captured Close dispatch still orders push, review look-up, user confirmation and --body-file (the ordering is asserted by position in the prompt), and the dispatch equals its pre-migration text with only the switch step removed.
+    proves_clause: "it is otherwise unchanged: the branch is still sent before the person is asked, the review is still looked up and the person still asked by the route, and the description is still passed as a file"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_terminal_payload_scenarios_pass_with_their_scripted_replies_unchanged
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Replays the three BP-600d-4 scenarios (pr_opened true with pr_url, the review already existing, the person declining with compare_url and pr_command) with the existing scripted replies byte for byte and asserts the terminal payload fields.
+    proves_clause: "the existing tests of its terminal payload (pr_opened true with pr_url, the review already existing, the person declining) pass with their scripted replies unchanged"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_quick_fix_site_of_the_personal_account_ki_is_closed_by_running_the_close_phase
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Executes the Close phase and asserts the dispatched text holds no account name or switch, replacing any text search of the file as the proof of closure.
+    proves_clause: "the quick-fix site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved closed by a test that runs the JS route's Close phase and finds no account name or switch in what it dispatches"
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+  - name: test_quick_fix_migration_adds_no_shell_runner_dispatch_or_shared_block
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The recorded agent calls of a full scripted quick-fix run add no shell-runner dispatch beyond the pre-migration set and quick-fix.js gains no new shared block.
+    proves_clause: "the change adds no shell-runner routing and no new or newly adopted shared JS block"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_quick_fix_close_phase_is_reachable_under_the_real_workflow_runner
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Drives the real quick-fix.js through the E2 harness to its final result and asserts the push-and-pr dispatch happened and the terminal payload carries pr_opened and pr_url as before.
+    proves_clause: "the dispatch names no GitHub account and switches no account"
+    code_file: templates/workflows-js/quick-fix.js
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/quick-fix.js
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - unit_tests/workflows/_quick_fix_harness.py
+  - unit_tests/workflows/test_quick_fix_commit_changelog_and_delivery.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/workflows-js/quick-fix.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Close phase (lines 902-943) holds the hard-coded gh auth switch to a personal account at line 914, the push, look-up, prose confirmation and --body-file guidance the JS half keeps or removes.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/quick-fix.js
 amended_by: []
 superseded_by: null
 covered_by: []

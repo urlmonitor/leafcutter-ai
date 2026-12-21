@@ -60,8 +60,79 @@ test_intent:
     reason: The order of the remote check before the look-up is behaviour a recording stand-in gh shows.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_detached_head_is_refused_policy_detached_head
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A workspace checked out at a commit (git checkout --detach) gives refused + policy_detached_head with a reason saying it is on no branch; a branch checkout in the same repository proceeds (the contrast proves the condition).
+    proves_clause: "it answers refused with reason_code policy_detached_head and a reason saying the workspace is on no branch"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the detached HEAD condition
+      - push HEAD as it stands
+      - the gate always allows
+  - name: test_detached_head_sends_nothing_and_opens_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After the detached refusal the bare origin's refs are unchanged and the fake gh recorded no review call.
+    proves_clause: "nothing is sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the detached HEAD condition
+      - push HEAD as it stands
+      - the gate always allows
+  - name: test_missing_origin_is_refused_policy_no_remote_naming_origin
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A workspace on feature/bo-9999-demo with no remote named origin (and one with only a remote called upstream) gives refused + policy_no_remote with origin named in reason, with no network used.
+    proves_clause: "it answers refused with reason_code policy_no_remote and a reason naming origin"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the origin remote condition
+      - accept any configured remote
+      - the gate always allows
+  - name: test_missing_origin_makes_no_review_gh_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The recording fake gh holds no pr list, pr create or api call after the no-remote refusal.
+    proves_clause: "no gh call that reads or creates a review is made"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_refuses_a_detached_workspace_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the detached fixture and asserts the refused answer and exit 1; a non-git --workspace gives policy_workspace_invalid first.
+    proves_clause: "it answers refused with reason_code policy_detached_head and a reason saying the workspace is on no branch"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

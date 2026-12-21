@@ -86,8 +86,99 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract (answer_version 1): status failed with reason_code step_gh_output_unreadable or step_gh_unavailable, the raw gh output in detail, pr_number/pr_url/path_used null."
+test_spec:
+  - name: test_creation_exit_zero_without_review_address_is_failed_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake gh whose pr create exits 0 and prints no address makes the step answer failed + step_gh_output_unreadable with the printed text in detail (finalize's unparseable-open-counts-done default must not return).
+    proves_clause: "it answers failed with reason_code step_gh_output_unreadable and the printed output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the review address condition
+      - treat exit status 0 as opened
+  - name: test_creation_exit_zero_without_address_is_never_opened
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixture the answer's status is not opened, pr_number and pr_url are null and no confirming read-back is trusted.
+    proves_clause: "it does not answer opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_truncated_json_list_is_failed_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake gh pr list printing the first 200 characters of a real review list (exit 0) makes the step answer failed + step_gh_output_unreadable; a lenient or regex reader would not.
+    proves_clause: "it answers failed with reason_code step_gh_output_unreadable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the complete JSON document condition
+      - read the readable prefix of a truncated list
+  - name: test_truncated_list_neither_creates_nor_reuses
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With the truncated list the fake gh records no pr create call and the answer is not reused even though the prefix names review 42.
+    proves_clause: "it neither opens a review nor answers reused on the strength of the part it could read"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_missing_gh_is_failed_gh_unavailable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Run with a PATH that holds git but no gh executable; the answer is failed + step_gh_unavailable and no traceback appears.
+    proves_clause: "it answers failed with reason_code step_gh_unavailable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_missing_gh_sends_nothing_to_the_remote
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With gh absent the bare origin's refs are byte-identical before and after the call (gh presence is checked before the push).
+    proves_clause: "the branch is not sent to the remote, so no branch is left on the remote without a review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the gh presence condition
+      - push before the gh check
+      - the gate always allows
+  - name: test_open_pr_cli_run_without_gh_is_reachable_and_fails_closed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with real argv and no gh on PATH and asserts the failed answer and exit 1.
+    proves_clause: "it answers failed with reason_code step_gh_unavailable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -39,8 +39,8 @@ doc_links:
     relevance: "OUT OF SCOPE: 'The person's confirmation. Gates belong to the graph and Atlas (ADR-085); the step never prompts.'"
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). Person gates are satisfied through the run-control path, never inside a step."
+    status: exists
+    relevance: "Person gates are satisfied through the run-control path, never inside a step."
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
     relationship: describes
     status: exists
@@ -91,8 +91,77 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-1-ii
   contract: "call_time_limit_seconds (integer > 0) and awaited_input_markers (list of strings) read from config/open_pr_step.json through the step's one loader."
+test_spec:
+  - name: test_a_would_ask_gh_call_ends_without_waiting
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A fake gh that blocks reading its stdin when stdin is inherited or open, and prints its question and exits when stdin is closed with prompting disabled, must return within a few seconds; the recorded child environment shows GH_PROMPT_DISABLED and GIT_TERMINAL_PROMPT=0 and stdin closed.
+    proves_clause: "that gh call ends without waiting"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_prompt_refusal_is_failed_awaited_input_with_the_question_in_detail
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake gh prints a configured awaited_input_marker question and exits non-zero; the answer is failed + step_awaited_input with the question verbatim in detail, and a copy of the contract with the marker removed changes the classification (markers are data).
+    proves_clause: "the step answers failed with reason_code step_awaited_input and the question gh printed in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_child_that_never_replies_is_ended_and_answered_timed_out
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With call_time_limit_seconds set to 2 in a disposable contract copy, a fake git push that accepts and never replies is killed with its process group and the answer is failed + step_timed_out.
+    proves_clause: "the step ends that call and answers failed with reason_code step_timed_out"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_whole_call_ends_within_the_limit_plus_ten_seconds_despite_a_grandchild
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The never-replying fake spawns a grandchild that holds the stdout pipe open; the measured wall clock of the step call is at most limit plus 10 seconds and no stray process remains.
+    proves_clause: "the whole call has ended by the time limit plus 10 seconds"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_status_path_asks_a_person_or_reads_stdin
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Each of opened, reused, refused and failed is run with stdin closed (reading it would raise) and stdout captured; stdout holds only the one answer, no question text, and the step never opened fd 0 (a FIFO stdin that records any read stays untouched).
+    proves_clause: "it asked no confirmation question of a person and read nothing from its standard input, Because a person's gate belongs to the route's graph and to Atlas, never to the step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_with_closed_stdin_is_reachable_and_never_prompts
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with stdin=DEVNULL and no tty and asserts it prints one answer and exits instead of waiting.
+    proves_clause: "that gh call ends without waiting"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

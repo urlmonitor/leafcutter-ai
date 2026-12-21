@@ -91,8 +91,121 @@ test_intent:
     reason: Reporting the race as a failure or retrying creation would duplicate the review on epic drives.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_merged_review_is_not_reused_and_a_new_one_is_opened
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A stateful fake repository whose only review for the branch, number 17, is merged; the step creates a new review and answers opened with a number other than 17.
+    proves_clause: "it opens a new review and answers opened with a number other than 17"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the open state condition
+      - look up by branch name alone
+      - the gate always allows
+  - name: test_merged_review_is_never_answered_reused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Across the merged and closed fixtures no answer is reused with 17, and the recorded look-up asks for open reviews only.
+    proves_clause: "it never answers reused with review 17"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the open state condition
+      - the gate always allows
+  - name: test_fork_review_with_the_same_branch_name_is_not_reused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: An open review 51 whose head repository is another owner's fork and no review of the repository itself leads to one creation and an opened answer with a number other than 51.
+    proves_clause: "it does not reuse review 51 and opens a review of its own"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the head repository condition
+      - look up by branch name alone
+      - the gate always allows
+  - name: test_the_review_whose_base_matches_is_chosen_among_two_open_reviews
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Open reviews 42 (base trunk) and 43 (base release/2.0), no base named, repository default trunk; the answer is reused with 42, and the listing order is swapped in a second run to defeat a first-entry pick.
+    proves_clause: "it answers reused with pr_number 42, the one whose base is the base the step would use"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the base match condition
+      - take the first listed review
+  - name: test_zero_or_two_base_matches_are_failed_probe_ambiguous_naming_both
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Neither review matching the base, and both matching it, each give failed + step_probe_ambiguous naming 42 and 43 and no creation call.
+    proves_clause: "with neither review's base matching, or with both matching, it answers failed with reason_code step_probe_ambiguous naming 42 and 43 and creates no review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - guess among several candidates
+      - drop the zero match check
+      - drop the two match check
+  - name: test_failed_creation_after_a_race_looks_again_and_reuses_review_44
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The fake lists none, rejects the creation because another caller opened review 44 for the same head and base in between, then lists 44; the step answers reused with 44 (confirmed as in 4-vi).
+    proves_clause: "it looks again and answers reused with pr_number 44"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the look again after a failed creation
+      - classify the race as a creation failure
+  - name: test_race_is_neither_failed_nor_opened_and_creates_no_second_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: In the race fixture the status is not failed and not opened, exactly one creation call was recorded and the repository holds only review 44.
+    proves_clause: "it answers neither failed nor opened, and no second review is created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the look again after a failed creation
+      - retry the creation after the race
+  - name: test_open_pr_cli_reuses_the_matching_review_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the two-review fixture and asserts exit 0 and the reused answer for 42.
+    proves_clause: "it answers reused with pr_number 42, the one whose base is the base the step would use"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

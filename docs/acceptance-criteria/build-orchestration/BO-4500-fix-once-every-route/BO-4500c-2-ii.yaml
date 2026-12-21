@@ -110,8 +110,75 @@ delivers_to:
     repository: owner/name string or absent/null}; no file means names none, an unreadable file
     is step_config_unreadable, a malformed value is policy_account_config_invalid.
 expects_from: null
+test_spec:
+  - name: test_unreadable_or_non_json_install_config_is_failed_step_config_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: An install configuration that exists but is a directory, has no read permission, holds invalid JSON or holds a JSON array each gives failed + step_config_unreadable naming that file, never the no-account path (finalize's unreadable-means-no-constraint default).
+    proves_clause: "it answers failed with reason_code step_config_unreadable and a reason naming the file"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat an unreadable file as no account named
+      - drop the valid JSON object condition
+  - name: test_unreadable_install_config_has_no_side_effects
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixtures the fake gh records no switch and no review call and the bare origin's refs are unchanged.
+    proves_clause: "it makes no account switch, does not send the branch to the remote and opens no review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_non_string_or_empty_account_is_refused_account_config_invalid_naming_key_and_value
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: github_delivery.account of "", 42 and ["octo-maintainer"], and a github_delivery that is not an object, each give refused + policy_account_config_invalid with the key and the found value in reason.
+    proves_clause: "it answers refused with reason_code policy_account_config_invalid and a reason naming the key and the value it found"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_empty_string_account_is_not_read_as_no_account_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With account "" the call is refused and the recorded gh calls hold no switch and no review call; with the key absent or null the call proceeds with no switch (the contrast proves a falsy check is not used).
+    proves_clause: "it does not treat that value as \"no account named\""
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat a falsy account value as absent
+      - drop the string type condition
+  - name: test_consumer_layout_install_config_is_found_and_the_account_switched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); writes skills_config.json naming octo-maintainer in the layout's install config directory, runs the layout's deployed scripts/open_pr.py as a subprocess from outside the package source tree with a fake gh, and asserts the switch to octo-maintainer; also covers the derived_skills_config.json then <d>/skills_config.json resolution order.
+    proves_clause: "it reads octo-maintainer from the configuration and switches to it, Because the place the step reads must exist in a real install, unlike the settings file finalize reads today, which no layout has"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

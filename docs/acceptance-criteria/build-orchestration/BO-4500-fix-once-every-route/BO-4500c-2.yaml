@@ -123,8 +123,134 @@ delivers_to:
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract: the account key (string or null) and refused + policy_account_mismatch / policy_account_not_logged_in / policy_account_config_invalid, failed + step_auth_status_unreadable / step_config_unreadable."
+test_spec:
+  - name: test_switch_precedes_every_gh_call_that_reads_or_creates_a_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A stateful fake gh (active octo-emu-corp, octo-maintainer also logged in) records every call in order; the auth switch to octo-maintainer comes before the first pr list, pr create and api call.
+    proves_clause: "it switches gh to octo-maintainer before any gh call that reads or creates a review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_active_account_is_read_from_gh_after_the_switch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: After the switch the recorded calls include gh's own auth status report, and a fake whose switch exits 0 while changing nothing is caught by it (the exit code alone is not trusted).
+    proves_clause: "after the switch it reads gh's own report of the active account and finds octo-maintainer"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_answer_names_the_verified_account
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The answer's account is octo-maintainer, filled from the verified report rather than from the config value alone (a fake that reports a different login makes it differ).
+    proves_clause: "the answer names octo-maintainer in account"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_step_does_not_switch_back_after_the_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: After the call the stateful fake's active account is still octo-maintainer and the recorded calls hold exactly one auth switch (none back to octo-emu-corp), on opened and on refused-later paths.
+    proves_clause: "after the step returns, gh's active account is still octo-maintainer: the step does not switch back to octo-emu-corp"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_account_named_means_no_switch_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With an install configuration naming no account the recorded gh calls hold no auth switch at all.
+    proves_clause: "it makes no account switch"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_account_named_answer_reports_the_active_account_from_gh
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With no account named the answer's account equals the account the fake gh reports active (read from gh, not null and not guessed).
+    proves_clause: "the answer names in account the account gh reports as active"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_switch_that_did_not_take_is_refused_account_mismatch_naming_both
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake whose switch exits 0 but leaves octo-emu-corp active makes the step answer refused + policy_account_mismatch with both logins in reason; the old switch-and-continue behaviour of the five templates must not return.
+    proves_clause: "it answers refused with reason_code policy_account_mismatch and a reason naming both octo-maintainer and octo-emu-corp"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the active-account verification condition
+      - continue after a failed switch
+      - the gate always allows
+  - name: test_account_mismatch_sends_nothing_and_opens_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: On the mismatch the bare origin's refs are unchanged and the recorded calls hold no pr list, pr create or api call.
+    proves_clause: "the branch is not sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - push before the account check
+      - drop the active-account verification condition
+      - the gate always allows
+  - name: test_account_comes_only_from_the_install_configuration
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Behavioural half runs the step with two different configured logins and asserts the recorded switch names each and no other login appears in any gh argument; the text half scans templates/scripts/open_pr.py, its imported helpers and config/open_pr_step.json for any literal login the fixtures use or any hard-coded switch target.
+    proves_clause: "none is found: the install configuration is the only source of the account"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_switches_to_the_configured_account_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv, an install configuration naming octo-maintainer and the stateful fake gh, and asserts exit 0, an opened answer whose account is octo-maintainer and the switch in the call record.
+    proves_clause: "it switches gh to octo-maintainer before any gh call that reads or creates a review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - config/skills_config.schema.json
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: config/skills_config.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the published schema of the install configuration (it declares top-level keys such as default_branch at line 116), the surface where the github_delivery key is declared.
+    decision: null
+file_findings_opened_files:
+  - config/skills_config.schema.json
 amended_by: []
 superseded_by: null
 covered_by: [BO-4500c-2-i, BO-4500c-2-ii, BO-4500c-2-iii]

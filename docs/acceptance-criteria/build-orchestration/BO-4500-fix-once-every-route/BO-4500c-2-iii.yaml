@@ -80,8 +80,82 @@ test_intent:
     reason: A multi-host report is where a first-marker parse reads another host's account, so this fixture discriminates the correct parse.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_account_without_a_stored_login_is_refused_not_logged_in
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A fake gh whose auth switch fails because octo-maintainer has no stored login gives refused + policy_account_not_logged_in, a reason naming octo-maintainer and telling a person to log in to gh; the recorded calls hold no login command run by the step.
+    proves_clause: "it answers refused with reason_code policy_account_not_logged_in and a reason naming octo-maintainer and telling a person to log that account in to gh"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_not_logged_in_sends_nothing_and_opens_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixture the bare origin's refs are unchanged and no pr list, pr create or api call was recorded.
+    proves_clause: "the branch is not sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_unreadable_auth_status_report_is_failed_auth_status_unreadable_with_gh_output
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Both a non-zero exit of the status command and an exit 0 report naming no active account give failed + step_auth_status_unreadable with gh's output in detail, as two separate fixtures.
+    proves_clause: "it answers failed with reason_code step_auth_status_unreadable and gh's output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_unreadable_report_does_not_assume_the_configured_account_is_active
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: After the unreadable report the recorded calls hold no push, pr list, pr create or api call, and the answer's account is null.
+    proves_clause: "it does not assume the configured account is active"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_multi_host_report_reads_the_repository_host_not_the_first_active_marker
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A status report with ghe.example.com first (octo-maintainer active) and github.com second (octo-emu-corp active), repository on github.com, gives refused + policy_account_mismatch naming both logins; a second fixture with the origin as the SSH alias git@github.com-urlmonitor:... still resolves to github.com.
+    proves_clause: "it reads the active account for github.com, finds octo-emu-corp, and answers refused with reason_code policy_account_mismatch naming both accounts"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - take the first active marker whatever the host
+      - drop the repository host condition
+      - compare an SSH host alias literally
+  - name: test_open_pr_cli_refuses_a_missing_login_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv and the fake gh lacking the login and asserts the refused answer and exit 1.
+    proves_clause: "it answers refused with reason_code policy_account_not_logged_in and a reason naming octo-maintainer and telling a person to log that account in to gh"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

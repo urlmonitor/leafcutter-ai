@@ -70,9 +70,9 @@ doc_links:
     relevance: "Cluster C6 (:152-172): six push/PR copies, five hard-coding a personal account. Cite; do not re-derive."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
+    status: exists
     relevance: >-
-      NOT IN THIS TREE (commit fdc0feca8). 4.2 standing rule per step; 5.1-5.2 parity (grep-only
+      4.2 standing rule per step; 5.1-5.2 parity (grep-only
       tests re-proven behaviourally); 5.3 JS route stays installed until its graph route passes a
       real run; 7.1 freeze (no new shell-runner routing, no new or newly adopted _shared/ block);
       7.2 blocker-fix exception; 7.3 precedent for moving a migration's criteria to the graph node.
@@ -154,8 +154,111 @@ expects_from:
     contract: "One-answer contract every migrated site reads (continue only on opened or reused)."
   - ac_id: BO-4500c-4
     contract: "The find-or-open behaviour, the body file and the REST fallback every route stops doing by hand."
+test_spec:
+  - name: test_every_delivery_site_found_by_the_census_calls_the_shared_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Derived census with no hard-coded site list; runs each shipped workflow's delivery path under the workflow-engine harness and scans deployed agent and skill text for push, switch and create instructions; every found site must run the step's deployed path, each mapped to its migration record id.
+    proves_clause: "every one of them delivers by calling the shared review step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_site_keeps_its_own_push_switch_or_create_recipe_except_a_record_that_moved_to_the_graph
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The exception is driven by the migration record's data (delivery criteria moved to a graph node, today only BO-4500c-5-iv); a fixture route with its own push is flagged, a fixture route named quick-fix without such a record is flagged too, and the exempt site still names no account and switches none.
+    proves_clause: "none of them pushes for review, switches the account or creates a review by a recipe of its own, Except a JS route whose migration record moves its delivery criteria to its graph route's delivery node (ADR-086 7.3) -- today only quick-fix, its workflow and its skill -- which keeps its own recipe until it is retired, names no GitHub account and switches no account, while that graph node delivers by calling the shared step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - exempt a route by its name in code
+      - drop the migration record condition
+      - the gate always allows
+  - name: test_a_delivery_site_with_no_migration_record_fails_the_census
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fixture workflow that pushes and creates a review by itself and has no migration record makes the census fail naming it; adding a record for it makes it pass.
+    proves_clause: "every site the enumeration finds is accounted for by a migration record, so a route added later with a delivery of its own fails the enumeration until it is migrated too"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the migration record condition
+      - list the sites in code instead of deriving them
+      - the gate always allows
+  - name: test_none_of_the_do_not_carry_weaknesses_is_present_in_the_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: One stand-in gh run per weakness, no layout-less config path (install config found in a real layout), a malformed look-up never read as no review, an unreadable creation reply never counted done, an unreadable reply never returned as success, a failed switch never continued past, a description never passed inline.
+    proves_clause: "none of the weaknesses BO-4500c's notes list under \"DO NOT CARRY\" is present in the step: a configuration path no layout has, a malformed look-up read as \"no review\", an unreadable creation reply counted as done, an unreadable reply returned as success, a hard-coded account switch that continues on failure, and a description passed inline"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - read the account from a settings.json no layout has
+      - treat a malformed look-up as no review
+      - continue after a failed account switch
+      - pass the body inline
+  - name: test_each_replaced_known_issue_has_a_regression_test_that_runs_the_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Imports the KI regression tests for KI-BO-20260925 (account, tokens, body), the review half of KI-BO-007 and the EMU fallback and asserts each, by executing it against a fake gh, drives templates/scripts/open_pr.py (a test whose target is a JS copy fails).
+    proves_clause: "each such issue's regression test exercises the shared step itself"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - point a regression test at a retired copy
+      - drop the step invocation from a regression test
+  - name: test_emu_fallback_creates_a_review_through_rest_from_the_body_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Replaces the grep-only test_ac4_pr_uses_gh_and_emu_fallback and keeps its covers tag for BO-2400f-4; runs the real open_pr.py CLI as a subprocess against a stand-in gh refusing pr create with the EMU createPullRequest error and asserts a review was created through the REST endpoint with the body file's text.
+    proves_clause: "a test that only searched a workflow's text for a command is replaced by one that runs the step against a stand-in gh and asserts what was created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+  - name: test_no_regression_test_points_only_at_a_retired_copy
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Scans the test files that carry a covers tag for the three replaced known issues and asserts each also references the step's path or runs it; the old grep-only fast-lane test is gone as the sole cover of BO-2400f-4.
+    proves_clause: "no regression test is left pointing only at a retired copy"
+    code_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+    convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - unit_tests/workflows/test_fast_lane_ship_structure.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: unit_tests/workflows/test_fast_lane_ship_structure.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the grep-only test_ac4_pr_uses_gh_and_emu_fallback (lines 143-152, covers BO-2400f-4) that the criteria replace with a behavioural run of the step.
+    decision: null
+file_findings_opened_files:
+  - unit_tests/workflows/test_fast_lane_ship_structure.py
 amended_by: []
 superseded_by: null
 covered_by: [BO-4500c-5-i, BO-4500c-5-ii, BO-4500c-5-iii, BO-4500c-5-iv, BO-4500c-5-v, BO-4500c-5-vi, BO-4500c-5-vii, BO-4500c-5-viii, BO-4500c-5-ix]

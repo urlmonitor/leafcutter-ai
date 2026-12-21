@@ -138,8 +138,102 @@ delivers_to:
   - agent: documentation-expert
     contract: "The reason_codes families and answer_keys of config/open_pr_step.json, from which the reference page (BO-4500c-1-iv) lists every code; the page is checked against the file."
 expects_from: null
+test_spec:
+  - name: test_added_answer_key_appears_in_every_answer_without_code_change
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A disposable copy of config/open_pr_step.json gains example_key (null) and is named by LEAFCUTTER_OPEN_PR_STEP_CONFIG; the unmodified step prints example_key null on opened, reused, refused and failed answers.
+    proves_clause: "every answer the step prints carries example_key with the value null"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_added_step_code_is_accepted_as_a_step_family_member
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With step_example_added added to the step family of the disposable copy, a contract-violation probe shows the step accepts it as failed-family and still rejects the same code placed in the policy family.
+    proves_clause: "the step accepts step_example_added as a member of the step_ family"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_missing_or_schema_invalid_contract_is_failed_step_config_unreadable_naming_the_file
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A missing file and a file that violates config/open_pr_step.schema.json each give failed + step_config_unreadable, answer_version null, a reason naming the file; the hand check and the schema refuse the same fixture files.
+    proves_clause: "it answers failed with reason_code step_config_unreadable and a reason naming the file"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_unreadable_contract_makes_no_gh_call_and_sends_no_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With the contract missing the recording fake gh holds zero calls and the bare origin's refs are unchanged.
+    proves_clause: "it makes no gh call and does not send the branch to the remote"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_unreadable_contract_has_no_builtin_vocabulary_fallback
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With the contract missing the only answer is the bootstrap one (eleven keys, failed, step_config_unreadable); no refused or opened answer with a built-in code is ever produced, even for an otherwise refusable request.
+    proves_clause: "it does not fall back to a vocabulary of its own"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_deployed_consumer_layout_carries_the_contract_file_and_the_step_runs_there
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); runs the deployed scripts/open_pr.py from that layout, which has no package source tree, with LEAFCUTTER_OPEN_PR_STEP_CONFIG pointing at a copy carrying example_key, and asserts the answer is not step_config_unreadable and carries example_key; also asserts config/open_pr_step.json is deployed and listed beside commit_step.json in the four deploy declarations.
+    proves_clause: "every answer the step prints carries example_key with the value null"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - config/commit_step.json
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_ac_store.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: scripts/build.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries commit_step.json in both core-config tuples (lines 530 and 808), where config/open_pr_step.json must be added beside it.
+    decision: null
+  - file: scripts/build_closure_guard.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _CONFIG_FILE_PHASE_BY_NAME map names commit_step.json as a build_ac_store dependency at line 86, the entry the new contract file needs.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its build_ac_store deploy tuple lists commit_step.json at line 485, the place the new contract file must be declared.
+    decision: null
+file_findings_opened_files:
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

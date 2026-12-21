@@ -116,8 +116,132 @@ test_intent:
     reason: A generated footer is a plausible addition that a byte comparison of the published text catches.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_description_read_back_equals_the_body_file_on_cli_and_rest_paths
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The six-line fixture (backticked identifier, $(whoami), double quotes, a bare EOF line, trailing newline) goes through the CLI creation and, in a second repository whose CLI creation fails with the EMU error, through REST; the stateful fake stores the received body and the test compares it byte for byte.
+    proves_clause: "in both runs the review's description, read back from the repository, equals the file's text exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - pass the body inline with --body
+      - pass the body through a heredoc
+      - pass the REST body as an inline -f field
+  - name: test_title_read_back_equals_the_given_title_exactly
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The title with a backticked word and escaped double quotes, given once as --title and once as --title-file, is stored by the fake exactly as given on both paths.
+    proves_clause: "in both runs the review's title, read back, equals the title exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - run the title through a shell
+  - name: test_no_command_named_in_description_or_title_is_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A sentinel command placed on PATH and named in the body and title through command substitution is never executed (no marker file appears) on either path.
+    proves_clause: "no command named in the description or title was run"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - start a child through a shell
+  - name: test_description_reaches_gh_by_file_never_inline
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The recorded argv and environment of the fake gh on both paths hold the body file path (--body-file, or a file-backed REST field) and never the body text, a heredoc or an inline -f body= value.
+    proves_clause: "in both runs the description reached gh by file, never as a value written into the command line, a heredoc or a REST field given inline"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - pass the body inline with --body
+      - pass the REST body as an inline -f field
+  - name: test_each_body_file_fault_has_its_own_policy_code
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: No --body-file, a path that does not exist, an unreadable file and an empty file give refused with policy_body_file_missing, policy_body_file_not_found, policy_body_file_unreadable and policy_body_file_empty respectively (empty judged on bytes).
+    proves_clause: "it answers refused with reason_code policy_body_file_missing, policy_body_file_not_found, policy_body_file_unreadable or policy_body_file_empty respectively"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - collapse the four body file faults into one code
+      - drop the empty file condition
+      - drop the path exists condition
+  - name: test_input_refusals_send_nothing_and_open_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After each of the four body refusals and the title refusal the bare origin's refs are unchanged and the fake gh recorded no call at all.
+    proves_clause: "nothing is sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - push before the input checks
+      - the gate always allows
+  - name: test_missing_or_blank_title_is_refused_policy_title_missing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: No title, a title of spaces and a --title-file holding only whitespace each give refused + policy_title_missing naming the source, and nothing is sent.
+    proves_clause: "it answers refused with reason_code policy_title_missing and nothing is sent"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - accept a whitespace only title
+      - check the title by truthiness only
+  - name: test_step_adds_removes_and_rewords_nothing_in_title_or_description
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Published title and body are compared byte for byte with the inputs (one trailing newline removed from a title file only), so a footer, prefix, trailer or trimmed trailing newline fails.
+    proves_clause: "the step has added, removed or reworded nothing -- no footer, no prefix, no trailer"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_publishes_the_awkward_body_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv and the awkward body file and asserts exit 0, an opened answer and the stored body equal to the file.
+    proves_clause: "in both runs the review's description, read back from the repository, equals the file's text exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

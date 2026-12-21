@@ -68,8 +68,64 @@ delivers_to: null
 expects_from:
   ac_id: BO-4500c-5-vii
   contract: "github_delivery.account in the install's untracked skills_config.json, the key the pointer names."
+test_spec:
+  - name: test_project_context_names_the_install_config_key_the_step_reads
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Reads the account section of .agents/agents/pull-request/PROJECT_CONTEXT.md and asserts it names github_delivery.account exactly and the open_pr.py step that reads it.
+    proves_clause: "it names the install configuration key the shared review step reads the account from"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+  - name: test_project_context_has_no_account_switch_command_or_check_step
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The account section holds no gh auth status, no gh auth switch and no step telling the agent to check or switch the account (the EMU Account Restriction recipe at lines 20-32 today).
+    proves_clause: "it contains no account-switch command and no step that tells the agent to check or switch the account itself"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+      - keep the gh auth status check step
+  - name: test_project_context_names_no_delivery_account_but_may_keep_the_transport_lines
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The file holds no GitHub login for delivery (the literal personal account in the old guard text and warning message) while the SSH host alias and repository path lines may remain, so the checker must tell the alias line from an account statement.
+    proves_clause: "it names no GitHub account for delivery, so the install configuration stays the one source; the git transport lines (the SSH host alias and the repository path) may stay as context"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    must_catch:
+      - revert the fix
+      - keep the literal account name
+      - flag the SSH host alias line as an account
+  - name: test_pr_writing_standards_section_is_unchanged
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The PR Writing Standards section still holds the 70 character title limit and the Summary and Test plan structure, and the existing test_title_length_limit_70_present and test_pr_summary_structure_present keep passing.
+    proves_clause: "the title limit of 70 characters and the Summary and Test plan structure are still there, unchanged"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - .agents/agents/pull-request/PROJECT_CONTEXT.md
+  - tests/test_pull_request_project_context.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its EMU Account Restriction section (lines 11-43) carries the gh auth status and gh auth switch recipe the criteria turn into a pointer, and its PR Writing Standards section (lines 47-86) stays.
+    decision: null
+file_findings_opened_files:
+  - .agents/agents/pull-request/PROJECT_CONTEXT.md
 amended_by: []
 superseded_by: null
 covered_by: []

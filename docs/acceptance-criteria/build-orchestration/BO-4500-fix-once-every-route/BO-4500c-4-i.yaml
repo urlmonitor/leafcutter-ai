@@ -71,8 +71,91 @@ test_intent:
     reason: Creation gated on a well-formed empty list is the one permitted path and must be shown to be reachable.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_failed_lookup_is_failed_probe_failed_with_output_in_detail
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "With open review 42 in the fake repository and the look-up exiting non-zero with HTTP 502 Bad Gateway, the answer is failed + step_probe_failed with that text in detail (finalize's malformed-probe-means-not-found default is the earlier wrong behaviour)."
+    proves_clause: "it answers failed with reason_code step_probe_failed and the look-up's output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat a failed look-up as no review
+      - drop the exit status condition
+  - name: test_failed_lookup_creates_no_duplicate_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After the 502 the fake repository still holds exactly one open review for the branch and no create call was recorded.
+    proves_clause: "no review is created, so the repository still holds exactly one open review for the branch"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat a failed look-up as no review
+  - name: test_non_list_lookup_text_on_exit_zero_is_failed_probe_failed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A look-up exiting 0 with "Welcome to GitHub CLI!", a JSON object instead of a list and a list element missing a required field each give failed + step_probe_failed.
+    proves_clause: "it answers failed with reason_code step_probe_failed"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat non-JSON text as an empty list
+      - drop the list shape condition
+  - name: test_non_list_lookup_text_creates_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: In the same fixtures no create call (CLI or REST) is recorded.
+    proves_clause: "no review is created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat non-JSON text as an empty list
+  - name: test_only_a_well_formed_empty_list_permits_creation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A look-up exiting 0 printing [] leads to exactly one creation call, showing the permitted path is reachable.
+    proves_clause: "and only then does it go on to create a review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_never_duplicates_on_a_bad_gateway_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv against the 502 fixture and asserts the failed answer, exit 1 and the unchanged fake repository.
+    proves_clause: "it answers failed with reason_code step_probe_failed and the look-up's output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -124,8 +124,110 @@ delivers_to:
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract the agent relays verbatim."
+test_spec:
+  - name: test_template_instructs_one_step_call_with_workspace_title_file_and_body_file
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Reads the pull-request template and asserts exactly one fenced command runs scripts/open_pr.py with --workspace, --title-file and --body-file, quoted, once per dispatch, with the caller's values passed unchanged (the BO-4500a-5-v test_bo4500a_5_v_commit_agent_runs_step.py shape).
+    proves_clause: "it runs the shared review step once with that workspace, that title and that file, unchanged"
+    code_file: templates/agents/pull-request.md
+    convention_test_file: unit_tests/workflows/test_bo4500a_5_v_commit_agent_runs_step.py
+  - name: test_template_names_the_reply_envelope_that_relays_the_answer_verbatim
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Asserts the template names status, review_answer and earlier_answers, states review_answer is the step's object exactly as printed with no key added, removed or reworded, status ok only when review_answer.status is opened or reused, and review_answer null with blocker when the step printed nothing.
+    proves_clause: "its reply contains the step's answer exactly as the step printed it, with no key added, removed or reworded"
+    code_file: templates/agents/pull-request.md
+  - name: test_template_has_no_confirmation_halt_inside_a_route_dispatch
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The deployed text states that a dispatch which says the route's gate was passed never stops for confirmation and that the split is a stated fact, not a guess; the old unconditional Confirmation Contract (must not run git push until the user says yes) is gone from that branch (KI-BO-007 halt).
+    proves_clause: "it does not stop to ask for confirmation, because the route's own gate has already been passed before the dispatch"
+    code_file: templates/agents/pull-request.md
+    must_catch:
+      - revert the fix
+      - keep the unconditional Confirmation Contract halt
+      - guess the dispatch kind from context
+  - name: test_template_writes_title_and_description_to_a_file_when_none_is_given
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Asserts the template tells the agent, when no description file arrives, to draft per the project's PR writing standards, write title and description to files outside the tracked tree and pass those files to the step.
+    proves_clause: "it writes the title and description following the project's review-writing standards to a file before running the step, and passes that file"
+    code_file: templates/agents/pull-request.md
+  - name: test_template_keeps_the_persons_yes_gate_on_direct_invocation
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Asserts that for a direct invocation the draft is shown first and the step command appears only after a yes instruction, by position and wording in the template.
+    proves_clause: "it shows the draft and runs the step only after the person's yes"
+    code_file: templates/agents/pull-request.md
+    must_catch:
+      - drop the person's yes condition
+      - run the step before showing the draft
+      - the gate always allows
+  - name: test_template_bounds_the_conflict_path_and_never_pushes_by_hand
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Asserts that on step_push_rejected the conflict path runs at most once and then exactly one fresh step call, the earlier answer goes into earlier_answers, and no fenced block holds git push.
+    proves_clause: "it follows its existing conflict path at most once and then makes one fresh call of the step, and never sends the branch to the remote by hand"
+    code_file: templates/agents/pull-request.md
+  - name: test_template_contains_no_switch_account_push_create_or_heredoc_recipe
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A detector, proven first on samples of each wrong version, finds no gh auth switch, no literal account name, no git push, no gh pr create or gh api pulls and no heredoc body in the deployed template text.
+    proves_clause: "they contain no account switch, no literal account name, no command that sends a branch to the remote, no review-creation command and no heredoc description"
+    code_file: templates/agents/pull-request.md
+    must_catch:
+      - revert the fix
+      - keep the heredoc description
+      - keep the review-creation command
+      - keep the push command
+  - name: test_template_names_the_step_as_the_only_delivery_path
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Asserts the template names the deployed path scripts/open_pr.py and says it is the only way the agent delivers a branch for review.
+    proves_clause: "they name the shared step as the only way this agent delivers a branch for review"
+    code_file: templates/agents/pull-request.md
+  - name: test_deployed_pull_request_agent_carries_the_step_instruction
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); reads the deployed pull-request agent file from the layout and asserts it names the step's deployed path, that scripts/open_pr.py exists in the layout and that requires_verification stays true while Edit or Write is in tools.
+    proves_clause: "they name the shared step as the only way this agent delivers a branch for review"
+    code_file: templates/agents/pull-request.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/agents/pull-request.md
+  - unit_tests/workflows/test_bo4500a_5_v_commit_agent_runs_step.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/agents/pull-request.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the Confirmation Contract halt (lines 122-131), the push and gh pr create steps and the heredoc body that the criteria remove or replace with the step call.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pull-request.md
 amended_by: []
 superseded_by: null
 covered_by: []

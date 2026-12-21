@@ -56,8 +56,65 @@ test_intent:
     reason: Ordering the empty-diff check after the look-up is what keeps an existing review reusable.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_branch_with_nothing_the_base_lacks_is_refused_nothing_to_deliver
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A pushed feature/bo-9999-demo identical to trunk on the real bare origin, no open review, gives refused + policy_nothing_to_deliver naming both branches; a branch one commit ahead of the remote base proceeds (the contrast proves the diff condition).
+    proves_clause: "it answers refused with reason_code policy_nothing_to_deliver and a reason naming both branches"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the nothing the base lacks condition
+      - compare against a stale local base ref
+      - rely on gh's own no commits between error
+      - the gate always allows
+  - name: test_nothing_to_deliver_creates_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake gh recorded no pr create and no REST creation call, and a gh that would answer its own no-commits-between error is never reached.
+    proves_clause: "no review is created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_existing_review_is_reused_even_when_the_branch_has_nothing_the_base_lacks
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With open review 42 for the head and an empty diff the answer is reused with pr_number 42, not refused (the empty-diff check runs only after the look-up found none).
+    proves_clause: "it answers reused with pr_number 42, because a review that already exists is still the one the branch is under"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - run the empty diff check before the look-up
+      - drop the existing review condition
+  - name: test_open_pr_cli_reports_nothing_to_deliver_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the empty-diff fixture and asserts the refused answer and exit 1.
+    proves_clause: "it answers refused with reason_code policy_nothing_to_deliver and a reason naming both branches"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

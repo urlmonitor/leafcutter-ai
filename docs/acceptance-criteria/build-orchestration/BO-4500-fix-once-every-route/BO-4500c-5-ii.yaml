@@ -58,8 +58,8 @@ doc_links:
     relevance: "Scripts a gh-config reply {gh_target_account, gh_repo} (:31). Moves to scripting the step's answer."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: finalize is tier 2 and needs open_pr.py (:754-767, :1678 -- push/open only; merge out of scope). 7.1 / 7.2 / 7.3."
+    status: exists
+    relevance: "Section 3: finalize is tier 2 and needs open_pr.py (:754-767, :1678 -- push/open only; merge out of scope). 7.1 / 7.2 / 7.3."
 assigned_agent: python-coder
 risk_surface: safety
 estimated_complexity: L
@@ -133,8 +133,142 @@ expects_from:
     contract: "The one-answer contract: status opened or reused with pr_number (integer) feeding Step 4; refused or failed halt Step 1."
   - ac_id: BO-4500c-5-v
     contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; finalize decides on review_answer.status."
+test_spec:
+  - name: test_step_1_dispatches_the_step_once_with_workspace_title_and_description_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Runs the real finalize-feature.js under run_workflow_under_e2 for feature/bo-9999-demo with the maker answer scripted and asserts the single step-1-open-pr dispatch names one quoted open_pr.py call with --workspace, --title-file and --body-file and tells the agent to relay the answer unchanged.
+    proves_clause: "its one delivery dispatch instructs the shared review step to be run once with the workspace, a title and a description file, and its answer relayed unchanged"
+    code_file: templates/workflows-js/finalize-feature.js
+    convention_test_file: unit_tests/test_finalize_feature_preflight_branch_detection.py
+  - name: test_no_lookup_account_switch_or_account_check_dispatch_remains_for_the_review
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The recorded agent labels hold no step-1-pr-probe, gh-config, gh-auth-status, gh-auth-switch or gh-auth-verify dispatch, and no prompt names gh pr list or gh auth switch.
+    proves_clause: "no separate look-up dispatch, account-switch dispatch or account-check dispatch is made for the review"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - keep the Pre-flight 2 account switch dispatch
+      - keep the separate look-up dispatch
+  - name: test_reused_answer_records_step_1_skipped_and_continues_to_step_2
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A scripted envelope with review_answer reused and pr_number 42 records the outcome skipped naming review 42 and the run dispatches Step 2's merge-of-origin/main work.
+    proves_clause: "Step 1 is recorded as skipped because review 42 is already open, and the run goes on to Step 2"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_opened_answer_records_step_1_done_with_review_57
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A scripted opened answer with pr_number 57 records Step 1 done with PR 57 and its url in the step outcomes.
+    proves_clause: "Step 1 is recorded as done with review 57"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_step_4_merges_the_review_number_step_1_recorded
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Scripts the run through Steps 2 and 3 with the existing finalize replies and asserts the Step 4 merge dispatch names review 57, the number from the opened answer, and never a number from any other source.
+    proves_clause: "review 57 is the one Step 4 later merges"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_refused_failed_or_unreadable_answer_halts_at_step_1_before_the_merge_of_origin_main
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Refused, failed and garbage replies each end the run at Step 1 with status and reason_code and reason in the result, and no Step 2 merge dispatch appears in the recorded calls.
+    proves_clause: "the run halts at Step 1, before origin/main is merged into the workspace, reporting the answer's status, reason_code and reason"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - continue to Step 2 after a non-opened answer
+      - drop the review_answer status condition
+  - name: test_unreadable_reply_never_counts_step_1_done_without_a_review_number
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A garbage reply and an opened answer with no pr_number never push Step 1 into completed steps and never produce the PR open with an unknown url outcome.
+    proves_clause: "it never records Step 1 as done with no review number"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - count Step 1 done on an unparseable reply
+  - name: test_finalize_no_longer_reads_account_or_repository_from_a_settings_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The captured dispatch prompts of a full scripted run name no settings.json or config/settings.json and no gh_target_account or gh_repo key, so the old model-read of a file no layout has is gone.
+    proves_clause: "finalize no longer reads the account or the repository from a settings file"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - read the account from settings.json
+  - name: test_step_4_repository_comes_from_the_github_delivery_install_key
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The configuration read finalize makes for Step 4 names github_delivery.repository in the install configuration, an unreadable configuration halts instead of proceeding with no account constraint, and with no repository named the merge dispatch has no GH_REPO as today.
+    proves_clause: "wherever its Step 4 merge still needs the account or the repository, it reads them from the same install configuration key the shared step reads"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_step_4_merge_dispatch_and_confirmation_are_unchanged
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The Step 4 merge dispatch prompt and the merge confirmation read in a scripted run equal the pre-migration text apart from the repository source, and the existing finalize merge-gate tests run unchanged.
+    proves_clause: "the merge itself, and its confirmation, are unchanged by this migration"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_migration_adds_no_shell_runner_dispatch_or_shared_block
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The count of shell-runner dispatches in the recorded agent calls does not exceed the pre-migration count (the two Pre-flight 2 ones are removed), and finalize-feature.js gains no new shared block.
+    proves_clause: "the change adds no shell-runner routing and no new or newly adopted shared JS block"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_step_1_reaches_the_step_end_to_end_under_the_harness
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real finalize-feature.js under the E2 harness to Step 1 and asserts the dispatched open_pr.py command is accepted by the real step parser against a scratch workspace and stand-in gh.
+    proves_clause: "its one delivery dispatch instructs the shared review step to be run once with the workspace, a title and a description file, and its answer relayed unchanged"
+    code_file: templates/workflows-js/finalize-feature.js
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - unit_tests/test_finalize_feature_preflight_branch_detection.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/workflows-js/finalize-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Pre-flight 2 (lines 594-658) and Step 1 (lines 729-778) hold the settings.json read, the model-read account switch, the malformed-probe-means-not-found default and the unparseable-open-counts-done path that the criteria change.
+    decision: null
+  - file: unit_tests/test_finalize_feature_preflight_branch_detection.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It scripts the gh-config reply {gh_target_account, gh_repo} at line 31 and in _run (label gh-config), the test seam the criteria move onto the step's answer.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - unit_tests/test_finalize_feature_preflight_branch_detection.py
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -55,8 +55,8 @@ doc_links:
     relevance: "test_ac4_pr_uses_gh_and_emu_fallback (:143-152): grep-only (# covers: BO-2400f-4). Re-proven behaviourally per ADR-086 5.2 / repo CLAUDE.md 'Verify Behaviorally, Not by Grep'."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: fast-lane-ship / AC-driven build graph stage A is tier 3 and needs open_pr.py (:1887-1902). 7.3 moved BO-4500a-5-i's commit criteria to the graph."
+    status: exists
+    relevance: "Section 3: fast-lane-ship / AC-driven build graph stage A is tier 3 and needs open_pr.py (:1887-1902). 7.3 moved BO-4500a-5-i's commit criteria to the graph."
 assigned_agent: python-coder
 risk_surface: safety
 estimated_complexity: M
@@ -119,8 +119,116 @@ expects_from:
     contract: "The one-answer contract: done only on status opened or reused, with pr_url (string)."
   - ac_id: BO-4500c-5-v
     contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; a declined step keeps its existing reply shape."
+test_spec:
+  - name: test_fastlane_pr_dispatch_writes_the_description_file_and_runs_the_step_once
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Runs the real fast-lane-ship.js under the E2 harness for BO-9999a-1 past commit and asserts the single fastlane-pr dispatch names one quoted open_pr.py call with --workspace (the lane's worktree), --title-file and --body-file, the description-to-file instruction and the relay-unchanged instruction.
+    proves_clause: "its one delivery dispatch instructs that the description the lane composed is written to a file and the shared review step is run once with the lane's workspace, its title and that file, and its answer relayed unchanged"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+  - name: test_fastlane_pr_dispatch_carries_no_account_switch_continue_anyway_push_or_inline_body
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The captured dispatch prompt holds no account name, no switch instruction, no continue anyway, no push step and no body text interpolated into the prompt (the :1880-1897 recipe), asserted on the prompt the lane really sent.
+    proves_clause: "the dispatch carries no account name, no account switch, no \"continue anyway\", no push command and no inline description"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - revert the fix
+      - keep the continue anyway account switch
+      - keep the inline body in the prompt
+      - keep the broad GraphQL fallback trigger
+  - name: test_opened_or_reused_answer_ends_the_run_done_with_the_answers_pr_url
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Scripted envelopes whose review_answer is opened and reused end the run done through buildFastLaneDeliveryOutcome carrying the answer's pr_url.
+    proves_clause: "the run ends done with the answer's pr_url"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_declined_step_halts_as_declined_exactly_as_before
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The existing scripted declined reply for the fastlane-pr step still yields buildDeclinedStepHalt output equal to its pre-migration shape (classifyStepReply untouched).
+    proves_clause: "a declined step halts as declined exactly as before this migration"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_every_other_non_ok_case_halts_with_failing_phase_branch_workspace_and_answer_fields
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Refused, failed and garbage replies each end with failing_phase pull-request, branch and worktree_path, plus the answer's status, reason_code and reason when present, and never with done.
+    proves_clause: "every other case halts with failing_phase pull-request, the branch and the workspace path, plus the answer's status, reason_code and reason when there is one"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - revert the fix
+      - report done on an unreadable reply
+      - drop the review_answer status condition
+  - name: test_ac4_pr_phase_runs_the_step_against_an_emu_refusing_gh_and_a_review_is_created_by_rest
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Replaces the grep-only test_ac4_pr_uses_gh_and_emu_fallback in test_fast_lane_ship_structure.py and keeps its covers tag for BO-2400f-4; runs the real open_pr.py CLI as a subprocess against a stand-in gh refusing pr create with the EMU createPullRequest error and asserts a review exists in the stand-in repository, created through REST, with the body file's text.
+    proves_clause: "it is replaced by a test that runs the shared step against a stand-in gh refusing command-line creation with the EMU createPullRequest error and asserts a review was created through REST from the body file"
+    code_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+    convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+  - name: test_lane_pull_request_phase_consumes_the_answer_in_its_control_flow
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Under the harness the same lane run ends done with a url for an opened answer and halts for a refused one with every other input equal, so the decision provably follows review_answer.status rather than the envelope text or the old reply shape.
+    proves_clause: "a test that asserts the lane's pull-request phase consumes that answer in its control flow"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_fastlane_migration_adds_no_shell_runner_dispatch_or_shared_block
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The delivery path's recorded agent calls add no shell-runner or command-step-runner dispatch beyond the pre-migration set and fast-lane-ship.js gains no new shared block.
+    proves_clause: "the change adds no shell-runner routing and no new or newly adopted shared JS block"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_fastlane_delivery_instruction_runs_the_real_step_and_the_review_is_read_back
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: Extracts the open_pr.py command line from the captured fastlane-pr dispatch, runs it with real argv against a scratch worktree, a real bare origin and a stand-in gh, then reads back the pushed ref and the created review's title and body from the stand-in repository.
+    proves_clause: "the run ends done with the answer's pr_url"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - templates/scripts/open_pr.py
+  - unit_tests/workflows/test_fast_lane_ship_structure.py
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its pull-request phase (lines 1873-1932) holds the push, hard-coded switch with continue-anyway, inline body, broad GraphQL trigger and the classifyStepReply halt that the criteria rewrite and keep.
+    decision: null
+  - file: unit_tests/workflows/test_fast_lane_ship_structure.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the grep-only test_ac4_pr_uses_gh_and_emu_fallback (lines 143-152) that the criteria replace with a behavioural test of the step.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_fast_lane_ship_structure.py
 amended_by: []
 superseded_by: null
 covered_by: []

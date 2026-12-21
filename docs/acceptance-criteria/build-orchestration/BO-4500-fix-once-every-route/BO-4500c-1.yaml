@@ -63,12 +63,12 @@ doc_links:
     relevance: "The real contract shape (one JSON object on stdout, diagnostics on stderr, --workspace)."
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: a deterministic step is a Python node that runs the step script as a subprocess with an argument list and no shell and branches on the answer's typed fields."
+    status: exists
+    relevance: "Section 3: a deterministic step is a Python node that runs the step script as a subprocess with an argument list and no shell and branches on the answer's typed fields."
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: constrains
-    status: planned
-    relevance: "NOT IN THIS TREE (commit fdc0feca8). 4.1: one Python script or module callable from a graph node and from a CLI."
+    status: exists
+    relevance: "4.1: one Python script or module callable from a graph node and from a CLI."
 assigned_agent: python-coder
 risk_surface: safety
 estimated_complexity: M
@@ -170,8 +170,140 @@ delivers_to:
   - agent: documentation-expert
     contract: "The contract above and the reason_code families, documented by the reference page BO-4500c-1-iv."
 expects_from: null
+test_spec:
+  - name: test_each_outcome_prints_exactly_one_json_object_on_stdout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Four real calls of open_pr.py (opened, reused, refused on the default branch, failed on an unreachable remote; fake gh on PATH, bare local origin) each print one JSON object and nothing else on stdout; diagnostics stay on stderr.
+    proves_clause: "its whole standard output is exactly one JSON object and nothing else"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_every_answer_carries_all_eleven_keys_with_null_when_not_applicable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: On all four outcomes the key set equals answer_keys of config/open_pr_step.json (status, reason_code, reason, pr_number, pr_url, path_used, head, base, account, detail, answer_version); inapplicable keys are null, never absent.
+    proves_clause: "that object always carries the keys status, reason_code, reason, pr_number, pr_url, path_used, head, base, account, detail and answer_version, a key that does not apply holding null rather than being absent"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_status_is_opened_reused_refused_failed_per_path
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The four fixtures of the scenario yield status opened, reused, refused, failed respectively, each from its own path.
+    proves_clause: "status is respectively opened, reused, refused and failed"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_pr_number_and_url_filled_only_on_opened_or_reused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: pr_number (integer) and pr_url (string) are set on opened and reused and are null on refused and failed.
+    proves_clause: "pr_number and pr_url are filled only when status is opened or reused, and are null otherwise"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_path_used_is_cli_or_rest_only_on_opened
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: path_used is cli on a CLI creation, rest on the EMU fallback creation, and null on reused, refused and failed (a reuse must not leak a path).
+    proves_clause: "path_used is cli or rest only when status is opened, and is null otherwise"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_reason_code_is_null_or_in_the_family_of_its_status
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: reason_code is null on opened and reused, policy_ on refused and step_ on failed, checked against status_families in the config file for several refusals and failures.
+    proves_clause: "reason_code is null on opened and reused, a code of the policy_ family on every refused answer and a code of the step_ family on every failed answer"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_refused_and_failed_carry_reason_and_verbatim_detail
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A fake gh that fails with a multi-line error makes the answer's detail equal that error byte for byte (several calls each introduced by their command); reason is non-blank plain words.
+    proves_clause: "every refused or failed answer carries a reason in plain words and, when a gh or git call failed, that call's error output verbatim in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_plain_command_and_argument_list_subprocess_give_equal_answers
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The same request run once through the shell as a plain command and once as an argument-list subprocess with shell=False yields equal answers in every key.
+    proves_clause: "the two answers are equal in every key"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_step_needs_only_a_command_and_stdout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The step is run with a scrubbed environment (no workflow-engine variables, a cwd other than the workspace, stdin closed) and still answers on stdout.
+    proves_clause: "reaching the step needs nothing but the ability to run a command in the workspace and read its standard output"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_accepted_input_names_a_workflow_engine_or_model
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The options the real argument parser accepts (read by running --help-equivalent refusal output and the parser) are exactly workspace, title, title-file, body-file, base; none contains an engine, framework or model name, and an unknown option is refused policy_unknown_option.
+    proves_clause: "none of the step's inputs names a workflow engine, an agent framework or a model"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_internal_failure_leaves_stdout_empty
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A forced crash before an answer can be composed (unreadable contract and an injected failure in the answer composer) leaves stdout empty and the exit non-zero, never a partial object or traceback on stdout.
+    proves_clause: "standard output is empty, never a partial JSON object, so every caller fails closed"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_is_reachable_and_answers_opened_with_exit_zero
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs python templates/scripts/open_pr.py --workspace ... --title ... --body-file ... as a subprocess with real argv and asserts an opened answer, exit status 0 and exit 1 on a refused answer.
+    proves_clause: "its whole standard output is exactly one JSON object and nothing else"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - templates/scripts/commit_changes.py
+  - config/commit_step.json
 origin_agent: business-analyst
 created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: [BO-4500c-1-i, BO-4500c-1-ii, BO-4500c-1-iii, BO-4500c-1-iv]
