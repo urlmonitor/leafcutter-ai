@@ -1,0 +1,51 @@
+id: DK-800f-1-iii
+title: 'Two answers to the same question: the first recorded one wins, the second is told who answered
+  and when, and the run continues once'
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-plan-0203 is waiting for a person on question-td-0203,
+  When the person answers "offline stub test" in Atlas at 2026-12-21T10:20:00Z and then answers
+    "labelled live run" in the terminal at 2026-12-21T10:20:05Z,
+  Then only the first answer is recorded for question-td-0203 and gr-plan-0203 continues once,
+    with "offline stub test",
+  And the second answer is refused with the reason that the question was already answered,
+    naming the channel "atlas" and the time 2026-12-21T10:20:00Z,
+  And the recorded answer is unchanged by the second attempt.
+depends_on:
+- DK-800f-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/persistence/run_store.py
+  relationship: related
+  status: exists
+  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
+    no second run record.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-1
+  contract: One submission entry point for both person channels.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Two person channels can be open at once (Atlas and the terminal). The submission ledger is
+  first-write-wins (run store module docstring, ADR-084 4.1).

@@ -1,0 +1,61 @@
+id: DK-800e-4
+title: 'Reference: the one way in, its operations, run states, records, refusal reasons and who may do
+  what'
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the reference document for the one way in,
+  When a reader looks up an operation,
+  Then it lists each operation (start, list, status, wait, answer, cancel, continue, read result)
+    with its inputs, its answer and every refusal reason it can give,
+  And it lists the six run states and maps the planning route's own status values onto them
+    (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed), so
+    no second state vocabulary exists,
+  And it lists the channels an answer can arrive through (atlas, terminal, agent session, host
+    node) and which of them may answer a person's question or cancel a run,
+  And it states that Atlas calls the same run command and reads the same run records as the
+    terminal and agents.
+depends_on:
+- DK-800e
+- DK-800e-1
+- DK-800e-2
+- DK-800e-3
+- DK-800f-1
+- DK-800e-5
+- DK-800f-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: kernel/persistence/run_store.py
+  relationship: related
+  status: exists
+  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
+    no second run record.
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: reference-doc (DK-800e). The planning status values come from
+  plan-feature-run.schema.json on branch ac/plan-feature-langgraph-flow (not yet on main).

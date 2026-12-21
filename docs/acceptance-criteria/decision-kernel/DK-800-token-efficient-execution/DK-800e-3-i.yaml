@@ -1,0 +1,44 @@
+id: DK-800e-3-i
+title: Waiting on a run that already waits for the person or has already ended returns at once with that
+  state
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-build-0301 has completed and gr-plan-0203 is waiting for a person on question-td-0203,
+  When an agent session asks the run command to tell it when each run next needs someone or
+    ends,
+  Then the wait on gr-build-0301 returns at once with the state "completed" and the run id,
+  And the wait on gr-plan-0203 returns at once with the state "waiting for a person" and
+    question-td-0203,
+  And neither wait stays open afterwards.
+depends_on:
+- DK-800e-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-3
+  contract: The one blocking wait for a run's next state change.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Prevents a session waiting forever for a change that already happened (a lost wake-up would
+  bring back polling).

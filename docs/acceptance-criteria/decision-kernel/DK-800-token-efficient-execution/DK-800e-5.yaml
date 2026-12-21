@@ -1,0 +1,59 @@
+id: DK-800e-5
+title: A run's result and costs are read through the same way in, with the same figures for every caller
+  and at no model cost
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-build-0301 has completed with ten steps whose live usage records total 70,100 tokens
+    and which names baseline gr-baseline-0300, and gr-build-0311 has failed at its red gate,
+  When an agent session, the Atlas screen and a terminal each read the result of gr-build-0301,
+  Then each receives the outcome "completed", the ten steps in run order with their outcomes,
+    the per-step breakdown and run total of 70,100 tokens as DK-800c-2 defines, and the
+    comparison with gr-baseline-0300 as DK-800c-3 defines,
+  And the figures are identical for all three callers,
+  And reading the result calls no model and leaves the run's usage total at 70,100 tokens,
+  And the result of gr-build-0311 reads "failed", naming the red gate as the step that failed
+    and the reason it recorded.
+depends_on:
+- DK-800e
+- DK-800e-2
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-2.yaml
+  relationship: related
+  status: exists
+  relevance: Per-step breakdown; shown, not redefined.
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-3.yaml
+  relationship: related
+  status: exists
+  relevance: Baseline comparison; shown, not redefined.
+- path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  relationship: related
+  status: exists
+  relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed,
+    70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-2
+  contract: Run records read by every caller.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Adds no measurement and no second cost view (L1 notes); the breakdown and comparison rules stay in
+  DK-800c-2 and DK-800c-3.

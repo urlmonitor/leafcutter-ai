@@ -54,6 +54,7 @@ covered_by:
   - DK-800c
   - DK-800d
   - DK-800e
+  - DK-800f
 implemented_by: []
 change_target: code
 risk_surface: cost
@@ -82,14 +83,17 @@ notes: |
   - Altitude check: the title names no workflow, tool or surface; it still matters
     if the engine behind it were swapped for any other automation.
 
-  FIVE L1s, EACH SEPARATELY BUILDABLE AND APPROVABLE (user request; DK-800d for
+  SIX L1s, EACH SEPARATELY BUILDABLE AND APPROVABLE (user request; DK-800d for
   planning runs added at the BA gate, 2026-12-21; DK-800e, one shared way for
   agents and a frontend to start, follow, answer and read runs, added at the IT PO
-  gate, 2026-12-21). No L1 depends on a sibling;
+  gate, 2026-12-21; DK-800f, answering, cancelling and continuing a run, split out of
+  DK-800e at the BA gate, 2026-12-21, because DK-800e exceeded five L2s). No L1
+  depends on a sibling;
   build order is a planning choice, not a hard edge. A natural order is b (code
   steps) before c (per-step measurement needs steps to measure), with a
   independent of both; d applies b's rule to planning runs; e is the way in to
-  the runs b and d define and shows a's answers and c's costs.
+  the runs b and d define and shows c's costs; f is where the person answers
+  (a's answers), cancels and continues those runs through e's way in.
 
   OVERLAP CHECKED (2026-12-21) AND HOW EACH IS HANDLED.
   - DK-700c (in-run context requests pause and resume in the same session):

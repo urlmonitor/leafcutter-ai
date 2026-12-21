@@ -1,0 +1,82 @@
+id: DK-800e-2
+title: 'Every caller sees the same run in the same state: one run list for the whole project, read from
+  the runs'' own records'
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given three runs recorded in the project's run location, started from three different
+    worktrees of the same project: gr-build-0301 completed, gr-plan-0203 waiting for a person
+    on question question-td-0203, and wf_799e0215-411 running,
+  When an agent session in one worktree, the Atlas screen and a terminal in the main checkout
+    each ask for the run list and for the status of gr-plan-0203,
+  Then all three receive the same three runs, each with the same state,
+  And each state is one of: running, waiting for a person, waiting for a host node,
+    completed, failed, cancelled,
+  And the status of gr-plan-0203 names, identically for all three, the finished step
+    assemble_context with outcome passed, the waiting step design_tests, the pending question
+    question-td-0203 addressed to the person with its recorded text, and where it can be
+    answered: Atlas or the terminal answer command,
+  And these answers are read from the runs' own records: no run step starts and no model is
+    called to produce them,
+  And the runs waiting for a person in this list are the one place to see what agents wait on
+    for graph runs (ACD-1300d); no second waiting list exists for them.
+depends_on:
+- DK-800e
+- DK-800e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/persistence/run_store.py
+  relationship: related
+  status: exists
+  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
+    no second run record.
+- path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300d.yaml
+  relationship: related
+  status: exists
+  relevance: One place to see everything agents wait on; the run list is that place for graph runs.
+- path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  relationship: related
+  status: exists
+  relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed,
+    70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-1
+  contract: One run record per run in the project's run location.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-800e-2-i
+- DK-800e-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  User decision 2026-12-21: runs are visible across all worktrees of a project on this machine.
+  ADR-084 5.2 puts each run directory under the durable log root, so the list is per project,
+  not per worktree. ADR-085 2.1: Atlas reads the same run files read-only; this AC holds the
+  run command's status answer to those same records so screen, terminal and agent cannot
+  disagree (BO-1000c progress in the chat reads the same source).
+  ONE FORMAT. The run record is the kernel run-store record (ADR-084 5.2). The planning route's
+  own PlanningRun fields (branch ac/plan-feature-langgraph-flow, plan-feature-run.schema.json:
+  status running / paused_awaiting_input / completed / cancelled / failed) are route state held
+  inside that run, not a second run record; paused_awaiting_input is shown as "waiting for a
+  person". DK-800e-4 records this mapping.

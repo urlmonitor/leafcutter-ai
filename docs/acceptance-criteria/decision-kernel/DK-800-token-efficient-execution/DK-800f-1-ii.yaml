@@ -1,0 +1,43 @@
+id: DK-800f-1-ii
+title: The terminal answer command takes no answer unless a person runs it at an interactive terminal
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-plan-0203 is waiting for a person on question-td-0203,
+  When the terminal answer command is started with its input piped from another program,
+  And when it is started from inside a Claude Code or Codex session,
+  Then in both cases it refuses before asking for an answer, naming the reason (input not from an
+    interactive terminal; started inside an agent session),
+  And no answer is recorded and gr-plan-0203 stays waiting on question-td-0203.
+depends_on:
+- DK-800f-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-1
+  contract: Terminal answer command.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ADR-085 3.4 (refuse when not a TTY or a host-CLI marker is present) and 3.6. ADR-085 3.7 states
+  the residual risk: this guards against honest mistakes and makes a breach visible; it is not a
+  security boundary against a determined same-user agent.

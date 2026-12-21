@@ -1,0 +1,42 @@
+id: DK-800e-1-i
+title: A start naming a route that is not registered is refused, naming the registered routes, and no
+  run is created
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the registered routes are the planning route and the AC-driven build route,
+  When any caller asks the run command to start the route "plan-feture",
+  Then the start is refused with a reason naming the unknown route "plan-feture" and listing
+    the registered route names,
+  And no run record is created, no step runs and no model is called,
+  And the same refusal is returned whether the caller is an agent session, Atlas or a terminal.
+depends_on:
+- DK-800e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-1
+  contract: Start through the one run command.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ADR-085 1.4: the route name comes from the runner's registry, never from free text.

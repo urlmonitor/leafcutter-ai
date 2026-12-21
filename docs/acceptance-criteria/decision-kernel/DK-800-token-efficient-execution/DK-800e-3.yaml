@@ -1,0 +1,68 @@
+id: DK-800e-3
+title: An agent that started a run is told once when the run needs the person or ends, without a model
+  session polling it
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an agent session started gr-plan-0203 and asked the run command to tell it when the run
+    next needs someone or ends,
+  When the run finishes assemble_context, runs design_tests and pauses on question-td-0203
+    addressed to the person,
+  Then the agent session is woken exactly once, at the pause,
+  And the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the
+    question id question-td-0203 and where the person can answer it: Atlas or the terminal
+    answer command,
+  And the agent session was not woken for the step that finished before the pause,
+  And no model was called on the agent session's behalf between the start and the wake-up,
+  And the agent session tells the person where to answer and neither puts the question to the
+    person itself nor takes an answer from them,
+  And a run that ends completed, failed or cancelled wakes its waiting agent session the same
+    way, exactly once, with the run id and the final state.
+depends_on:
+- DK-800e
+- DK-800e-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-1-i.yaml
+  relationship: related
+  status: exists
+  relevance: Waking on a background notification costs zero inside the run; this AC removes the polling
+    session outside it.
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2-i.yaml
+  relationship: related
+  status: exists
+  relevance: Waiting at a gate costs nothing inside the run.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-2
+  contract: Run state read from the run's own records.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-800e-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  SETTLES the L1 open question "how an agent learns its run waits on a person without polling a
+  model conversation awake": the run command offers one blocking wait that ends only on a change
+  of state that needs someone (waiting for a person, waiting for a host node) or ends the run.
+  Run as one background call, it produces one notification per such change instead of one per
+  step or per poll; gr-baseline-0300 measured 107 wake-ups at about 635,514 tokens each.
+  ADR-085 5.3: on waiting for a person the session points the person to Atlas or the terminal.
+  NOT REUSED: BO-1000c-1b (a launcher session polls a progress journal and relays it into the
+  chat) is the pattern this AC replaces for graph runs.

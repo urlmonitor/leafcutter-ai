@@ -1,0 +1,66 @@
+id: DK-800e-1
+title: A planning or build run is started through the one run command, and the caller gets the run id
+  back at once, whoever started it
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the registered routes include the planning route and the AC-driven build route,
+  When an agent in a Claude Code session, the Atlas screen and a person at a terminal each
+    start the build route for UXP-920a-1 through the one run command with the same arguments,
+  Then each start call returns a run id and the state "running" before any step of its run
+    has finished,
+  And each of the three runs has exactly one run record in the project's run location naming
+    the route, the AC id UXP-920a-1, the start time and the channel that started it
+    (agent session, Atlas or terminal),
+  And the three run records differ only in run id, start time and starting channel,
+  And after the start call returns, the agent session takes no part in its run: no step
+    result is passed back through it and no next step is chosen by it.
+depends_on:
+- DK-800e
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: templates/bin/leafcutter
+  relationship: related
+  status: exists
+  relevance: The one installed launcher the run commands extend (ADR-084 1.2); no second entry point.
+- path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-2.yaml
+  relationship: related
+  status: exists
+  relevance: The direct one-specialist run, its single receipt and fixed outcome codes; kept unchanged.
+assigned_agent: python-coder
+delivers_to:
+- agent: python-coder
+  ac_id: DK-800e-2
+  contract: One run record per run, with route, subject and starting channel, in the project's run location.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-800e-1-i
+- DK-800e-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  SETTLES the L1 open question on the build entry point: a graph build run is started by the
+  same run command as a planning run (ADR-084 1.2/1.3, ADR-085 1.4: Atlas calls the runner's
+  command line with a fixed argument list and a route name from the runner's registry). The
+  move of each route onto a graph is ADR-086's scope, not this AC's. DK-700f (same result
+  whichever caller starts the run) extended from one specialist to whole runs.

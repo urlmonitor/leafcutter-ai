@@ -1,0 +1,46 @@
+id: DK-800e-2-i
+title: A run whose worktree has been removed is still listed and can still be read and answered
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-plan-0203 was started from a worktree that has since been removed, and it is
+    waiting for a person on question-td-0203,
+  When the person asks for the run list from the main checkout of the same project,
+  Then gr-plan-0203 is listed as waiting for a person with question-td-0203,
+  And its status and its per-step usage can be read,
+  And an answer to question-td-0203 from a person channel continues gr-plan-0203 as the same
+    run.
+depends_on:
+- DK-800e-2
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: related
+  status: exists
+  relevance: The durable log root that outlives a workspace.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-2
+  contract: Project-wide run list read from the runs' own records.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ADR-084 5.3: a run outlives its workspace.

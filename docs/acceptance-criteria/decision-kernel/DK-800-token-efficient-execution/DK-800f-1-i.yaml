@@ -1,0 +1,51 @@
+id: DK-800f-1-i
+title: An answer to the person's question that an agent sends through the same way in is refused as not
+  coming through a person channel, and the run keeps waiting
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-plan-0203 is waiting for a person on question-td-0203,
+  When an agent session submits the well-formed answer "offline stub test" for question-td-0203
+    through the run command,
+  Then the answer is refused with the reason that it did not come through a person channel,
+    not that it could not be understood,
+  And gr-plan-0203 stays waiting with question-td-0203 open and no answer recorded for it,
+  And the refusal is recorded with the channel the answer came through: agent session,
+  And the same answer then given by the person through the terminal answer command is
+    accepted.
+depends_on:
+- DK-800f-1
+doc_links:
+- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
+  relationship: related
+  status: exists
+  relevance: Only the person answers; an answer not from the person is refused. Cited, not restated.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-1
+  contract: Answers recorded with their verified channel.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  The L1's checkable benefit "an answer to a person's question that arrives from an agent is
+  refused with a named reason". Applies ACD-2100c-4 to the shared way in; ADR-085 3.2 names the
+  stable code channel_unverified and 5.2 the session case.

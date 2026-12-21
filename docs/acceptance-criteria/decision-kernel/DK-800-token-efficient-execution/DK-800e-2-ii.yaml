@@ -1,0 +1,49 @@
+id: DK-800e-2-ii
+title: A run whose record cannot be read is listed as unreadable by name, never left out and never reported
+  as no runs
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the project's run location holds gr-build-0301 with a readable record and gr-plan-0207
+    whose run record was cut off mid-write,
+  When any caller asks for the run list,
+  Then gr-build-0301 is listed as completed,
+  And gr-plan-0207 is listed as "unreadable" with a reason naming its run record,
+  And the list as a whole neither fails nor leaves gr-plan-0207 out,
+  And nothing is written to gr-plan-0207's record.
+depends_on:
+- DK-800e-2
+doc_links:
+- path: kernel/persistence/run_store.py
+  relationship: related
+  status: exists
+  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
+    no second run record.
+- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-3-ii.yaml
+  relationship: related
+  status: exists
+  relevance: 'Same rule for pause records: unreadable is never reported as absent.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-2
+  contract: Project-wide run list.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Applies ACD-2100c-3-ii's rule (unreadable is never reported as absent) to the run list.

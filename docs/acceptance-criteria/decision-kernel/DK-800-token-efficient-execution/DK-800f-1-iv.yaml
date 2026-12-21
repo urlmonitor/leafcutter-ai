@@ -1,0 +1,47 @@
+id: DK-800f-1-iv
+title: 'Cancelling a run is the person''s decision: a cancel from an agent is refused and the run is untouched'
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 is waiting for a person at its business-analyst gate,
+  When an agent session asks the run command to cancel wf_799e0215-411,
+  Then the cancel is refused with the reason that it did not come through a person channel,
+  And wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records
+    unchanged,
+  And when the person cancels wf_799e0215-411 through the terminal answer command, the run's
+    state becomes "cancelled" and the cancel is recorded with the channel "terminal".
+depends_on:
+- DK-800f-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-5.yaml
+  relationship: related
+  status: exists
+  relevance: Work is thrown away only when the person chooses.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-1
+  contract: Person channels and channel recording.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Scope decision from the L1 notes: cancel belongs here. ADR-085 3.1 counts a cancel as a person
+  gate; 5.2: a session must not cancel a run.

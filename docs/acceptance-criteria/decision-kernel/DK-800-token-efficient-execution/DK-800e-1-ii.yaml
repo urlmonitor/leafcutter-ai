@@ -1,0 +1,54 @@
+id: DK-800e-1-ii
+title: Running one specialist directly stays a one-shot call through the same launcher, keeps its single
+  receipt and adds no entry to the run list
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a clean consumer with the installed launcher, the business-analyst role, the scripted
+    provider and the DK-700f-2 consumer fixture,
+  When the caller runs the business-analyst directly through the same launcher that starts
+    planning and build runs,
+  Then the call ends with exactly the single result receipt and the fixed outcome codes that
+    DK-700f-2 defines, unchanged,
+  And the run list of the project shows no new run for that call.
+depends_on:
+- DK-800e-1
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-2.yaml
+  relationship: related
+  status: exists
+  relevance: The direct one-specialist run, its single receipt and fixed outcome codes; kept unchanged.
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: templates/bin/leafcutter
+  relationship: related
+  status: exists
+  relevance: The one installed launcher the run commands extend (ADR-084 1.2); no second entry point.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-1
+  contract: The one launcher carrying the run commands.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  SETTLES the L1 open question "does the single-specialist direct run join this way in": it
+  joins the same launcher (ADR-084 1.2 puts the run commands next to the existing direct-run
+  command in one launcher; a second entry point is forbidden) but stays a one-shot call: it
+  cannot wait for anyone, so it has nothing to follow or answer and gets no run record. A
+  specialist that must be followed or answered runs as a node of a graph run (ADR-084 2.4).

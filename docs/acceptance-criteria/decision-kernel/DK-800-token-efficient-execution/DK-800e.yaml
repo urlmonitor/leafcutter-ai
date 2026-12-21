@@ -1,5 +1,5 @@
 id: DK-800e
-title: "Start, follow and answer any run the same way, whether an agent or a screen drives it"
+title: "Start, follow and read any run the same way, whether an agent or a screen drives it"
 component: decision-kernel
 components:
   - decision_kernel
@@ -13,15 +13,14 @@ readiness: draft
 priority: medium
 roadmap_phase: phase_1
 criteria: |
-  One way in to start, follow, answer and read every run, for agents and screens.
+  One way in to start, follow and read every run, for agents and screens.
 
   Whether an agent, a screen in your browser or you at a terminal is in charge, a
-  planning or build run is started, followed step by step, answered where it waits,
-  and read for its result and its costs through the same single way in, so each of
-  them sees the same run in the same state and none needs a model conversation to
-  host or relay it. Agents use it instead of driving the run themselves, and a
-  question or approval meant for you is still answered only by you, never passed on
-  by an agent in your name.
+  planning or build run is started, followed step by step and read for its result
+  and its costs through the same single way in, so each of them sees the same run in
+  the same state and none needs a model conversation to host or relay it. Agents use
+  it instead of driving the run themselves, and are told once when a run needs you
+  or ends instead of checking again and again.
 depends_on:
   - DK-800
 doc_links:
@@ -83,18 +82,34 @@ doc_links:
 delivers_to: null
 expects_from: null
 documentation_triggers:
-  - how-to
-  - sequence-diagram
   - reference-doc
 origin_agent: product-owner
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: "split: DK-800e -> DK-800e + DK-800f (answer, cancel and continue a run), 9 L2s -> 5 + 4, 2026-12-21"
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-800e-1
+  - DK-800e-2
+  - DK-800e-3
+  - DK-800e-4
+  - DK-800e-5
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  SPLIT (2026-12-21, product-owner, /plan-feature run wf_799e0215-411, user decision at
+  the BA gate). The BA's decomposition gave this L1 nine L2s, above the cap of five. On
+  the user's choice the L1 was split instead of overridden: DK-800e keeps "start, follow
+  and read a run" (DK-800e-1, -2, -3, -5 and the reference doc, renumbered DK-800e-9 ->
+  DK-800e-4); answering, cancelling and continuing a run moved to the new sibling
+  DK-800f (DK-800e-4 -> DK-800f-1, DK-800e-6 -> DK-800f-2, how-to DK-800e-7 ->
+  DK-800f-3, sequence diagram DK-800e-8 -> DK-800f-4; their L3s renamed with them).
+  Content of the moved ACs is unchanged. The reference doc stays here because it
+  describes the whole shared way in, including the operations DK-800f promises. The
+  notes below are the original framing; where they speak of answering, cancelling or
+  continuing, that part is now DK-800f's.
+
   ORIGIN (2026-12-21, product-owner, /plan-feature run wf_799e0215-411). Added on the
   user's decision of 2026-12-21 at the IT PO gate: "The fast lane is being moved into
   the graph. So there must be a CLI that is used by agents and by a frontend."
@@ -161,10 +176,8 @@ notes: |
     build run; the fast-lane workflow file cannot grow) is answered by this L1; the
     build-route move itself follows ADR-086.
 
-  Docs: a how-to (start, follow, answer, read costs, from an agent and from a
-  terminal), a reference doc of the shared agreement (commands, states, result record,
-  outcome codes), and a sequence diagram showing an agent and the browser screen
-  driving the same run, with a person's answer entering only through the person's own
-  channel.
+  Docs: a reference doc of the shared agreement (commands, states, result record,
+  outcome codes) stays here (DK-800e-4). The how-to and the sequence diagram moved to
+  DK-800f with the split (DK-800f-3, DK-800f-4).
 
   PRIORITY. medium by authoring default; the user sets priority at approval.
