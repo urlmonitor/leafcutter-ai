@@ -118,7 +118,8 @@
             "items": {
                 "leafcutter": "portable",
                 "leafcutter.cmd": "portable",
-                "requirements-standalone-agent.txt": "portable"
+                "requirements-standalone-agent.txt": "portable",
+                "requirements-standalone-graph.txt": "portable"
             }
         },
         "standalone-agent-runtime": {
