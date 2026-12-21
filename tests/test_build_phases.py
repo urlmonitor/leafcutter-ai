@@ -63,20 +63,26 @@ def _load_build_phases():
 # Helpers
 # ---------------------------------------------------------------------------
 
-_WORKSPACE_ANSWER_SOURCE = _TEMPLATES_WORKFLOWS_JS / "_shared" / "workspace-answer.js"
+_SHARED_BLOCKS = (
+    ("WORKSPACE-ANSWER", _TEMPLATES_WORKFLOWS_JS / "_shared" / "workspace-answer.js"),
+    ("PAUSE-STORE", _TEMPLATES_WORKFLOWS_JS / "_shared" / "pause-store.js"),
+)
 
 
 def _expected_deployed_text(source: Path) -> str:
-    """The text the build deploys for ``source``: the template with its EMPTY WORKSPACE-ANSWER marker pair
-    filled from the single tracked block (BO-4300c-3). A template without the pair deploys unchanged."""
+    """The text the build deploys for ``source``: the template with each of its EMPTY shared-block marker pairs
+    (WORKSPACE-ANSWER, BO-4300c-3; PAUSE-STORE, ACD-1300e-3) filled from that block's single tracked source, in
+    the template's own order. A template without a pair deploys unchanged."""
     text = source.read_text(encoding="utf-8")
-    start_mark, end_mark = "// WORKSPACE-ANSWER-START", "// WORKSPACE-ANSWER-END"
-    start = text.find(start_mark)
-    if start == -1:
-        return text
-    end = text.find(end_mark, start)
-    block = _WORKSPACE_ANSWER_SOURCE.read_text(encoding="utf-8").strip()
-    return text[: start + len(start_mark)] + "\n" + block + "\n" + text[end:]
+    for marker, block_source in _SHARED_BLOCKS:
+        start_mark, end_mark = f"// {marker}-START", f"// {marker}-END"
+        start = text.find(start_mark)
+        if start == -1:
+            continue
+        end = text.find(end_mark, start)
+        block = block_source.read_text(encoding="utf-8").strip()
+        text = text[: start + len(start_mark)] + "\n" + block + "\n" + text[end:]
+    return text
 
 
 def _sha256(path: Path) -> str:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 
+from unit_tests._pause_shell_reply import shell_labels  # ACD-1300e-3: pause steps answer as shell-runner results
 from unit_tests.workflows._acd_2100d_5_support import (
     build_args,
     drive,
@@ -25,11 +26,12 @@ from unit_tests.workflows._acd_2100d_5_support import (
 
 _GATE_ID = "gate-po"
 _APPROVE = {"gate_id": _GATE_ID, "type": "single_choice", "action": "approve", "channel": "person"}
-_LABELS = {
+_LABELS = shell_labels({
     "stage-0-triage": {"route": "strategic", "existing_acs": []},
     "stage-po-author": {"status": "ok", "acs_written": ["ACD-9999-1"]},
+    "peek-pause-record": {"exists": True, "stale": False},
     "read-pause-record": {"exists": True, "stale": False},
-}
+})
 _MISSING_VERDICT_TEXT = "No workspace-setup permission pre-flight verdict was supplied"
 
 

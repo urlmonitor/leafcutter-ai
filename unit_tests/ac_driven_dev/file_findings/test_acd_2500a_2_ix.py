@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _handback_support import (  # noqa: E402
     PENDING, UNDECIDED, by_round, calls, holds_reply, labels, names, position, run,
 )
+from _pause_shell_reply import written_record  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "unit_tests" / "ac_store"))
@@ -94,13 +95,10 @@ def _final_pauses(result) -> list:
 
 
 def _gate_context(result) -> dict:
-    import re  # noqa: PLC0415
 
     pauses = _final_pauses(result)
     assert pauses, f"the run never paused at final-gate; dispatched: {names(result)}"
-    match = re.search(r"--record '(\{.*\})'", pauses[0].prompt, re.DOTALL)
-    assert match, pauses[0].prompt[:400]
-    return json.loads(match.group(1)).get("context") or {}
+    return written_record(pauses[0].prompt).get("context") or {}  # ACD-1300e-3: one percent-encoded argument
 
 
 def test_handback_pass_runs_rule_check_for_handback_stage(prepass, monkeypatch):

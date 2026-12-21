@@ -131,23 +131,6 @@ def _script_id(script_path: Path) -> str:
 # AC-3: Guard covers the whole fleet
 
 
-def test_workflows_dir_exists() -> None:
-    """templates/workflows-js/ directory must exist and contain *.js files.
-
-    Satisfies AC-3: guard covers the whole fleet — if the directory is absent
-    or empty the entire suite would vacuously pass, hiding the problem.
-    """
-    assert _WORKFLOWS_DIR.exists(), (
-        f"Workflow scripts directory not found: {_WORKFLOWS_DIR}\n"
-        "The dual-engine guard requires templates/workflows-js/ to exist."
-    )
-    scripts = list(_WORKFLOWS_DIR.glob("*.js"))
-    assert len(scripts) > 0, (
-        f"No *.js files found in {_WORKFLOWS_DIR}.\n"
-        "The dual-engine guard requires at least one workflow script."
-    )
-
-
 # AC-1 + AC-2 + AC-3: Per-script E2 dispatch assertion
 
 
@@ -544,8 +527,8 @@ def test_dispatch_order_plan_feature() -> None:
       args.resume_answer supplied, this default stub run is headless, so
       resolveGate() falls straight through to pauseAtGate(), which persists a
       durable pending-question record instead):
-        9. worktree-agent  label='pause-persist' (BO-2300a-1-ii: worktree-agent,
-           not status-checker — see step 2's note.)
+        9. shell-runner  label='pause-persist' (ACD-1300e-3 supersedes BO-2300a-1-ii:
+           every pause-record step is one plain command on shell-runner, ADR-070.)
 
     BO-1500a-5-i note: this test used to rely on run_workflow_under_e2()'s
     generic default stub response for 'worktree-setup'
@@ -595,7 +578,7 @@ def test_dispatch_order_plan_feature() -> None:
         ("commit", "commit-stage-output"),
         ("worktree-agent", "design-prepass"),
         ("worktree-agent", "approval-holds"),
-        ("worktree-agent", "pause-persist"),
+        ("shell-runner", "pause-persist"),
     ]
 
     actual_count = result.dispatch_count

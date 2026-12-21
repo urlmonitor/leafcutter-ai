@@ -304,9 +304,8 @@ async function agent(promptOrOpts, opts) {
       preal.exit_code = 1;
     }
     record.real_result = preal;
-    var pparsed = null;
-    try { pparsed = JSON.parse((preal.output || '').trim()); } catch (_pe) { pparsed = null; }
-    response = pparsed;
+    // ACD-1300e-3: the pause-record steps are shell-runner commands answered as {command, exit_status, stdout, stderr}.
+    response = { command: preal.command, exit_status: preal.exit_code, stdout: preal.output, stderr: preal.stderr };
   } else if (typeof promptOrOpts === 'string' && _SHELL_STEP_RE.test(promptOrOpts)) {
     var sm = promptOrOpts.match(_SHELL_STEP_RE);
     var scmd = sm[1].replace(/\{\{config\.output_root\}\}/g, '.leafcutter');
@@ -528,6 +527,11 @@ def _drive_three_scenarios(tmp_path: Path, run_prefix: str) -> dict:
     marker_file = ac_workspace / ".leafcutter" / "workspace.json"
     marker_file.parent.mkdir(parents=True, exist_ok=True)
     marker_file.write_text(json.dumps({"project_root": worktree_paths.portable(str(project_dir), ac_workspace)}), encoding="utf-8")
+    # ACD-1300e-3: the pause-record steps run the workspace's OWN installed pause_store.py, the copy the build puts in
+    # every workspace it makes; the project keeps its copy too (the run's cwd plays no part in either).
+    workspace_store_script = ac_workspace / ".leafcutter" / "scripts" / "pause_store.py"
+    workspace_store_script.parent.mkdir(parents=True, exist_ok=True)
+    workspace_store_script.write_bytes(_REAL_PAUSE_STORE_PY.read_bytes())
 
     # Computed PER SCENARIO, from `cwd` set to that scenario's own starting
     # directory -- exactly what the plan-feature skill's real pre-flight
@@ -657,8 +661,11 @@ def test_every_resolved_support_file_path_observed_before_the_first_question_is_
             resolved_paths = _collect_resolved_absolute_paths(payload, project_dir)
             if resolved_paths:
                 any_paths_seen = True
+            # ACD-1300e-3: the store is the handed-in workspace's own, a linked checkout of this project (its marker
+            # names the project); the run's cwd, which differs in every scenario, is never where a path lands.
+            owned = (str(project_dir), str(Path(tmp) / "ac-authoring-workspace"))
             for resolved in resolved_paths:
-                assert resolved.startswith(str(project_dir)), (
+                assert resolved.startswith(owned), (
                     f"Scenario '{name}': observed a resolved support-file "
                     f"location ({resolved!r}) that is NOT inside the project "
                     f"this run was pointed at ({project_dir}). "

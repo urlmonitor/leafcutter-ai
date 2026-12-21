@@ -79,6 +79,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from unit_tests.workflows._pause_real_calls import _parsed_real_result, _read_shaped_calls, _real_calls, _write_shaped_calls  # noqa: F401
+
 _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
@@ -296,9 +298,9 @@ async function agent(promptOrOpts, opts) {
       real.exit_code = 1;
     }
     record.real_result = real;
-    var parsed = null;
-    try { parsed = JSON.parse((real.output || '').trim()); } catch (_pe) { parsed = null; }
-    response = parsed;
+    // ACD-1300e-3: every pause-record step is one command run by shell-runner, whose reply is the result
+    // {command, exit_status, stdout, stderr}; the JSON pause_store.py prints is the stdout string.
+    response = { command: real.command, exit_status: real.exit_code, stdout: real.output, stderr: real.stderr };
   } else if (label !== null && Object.prototype.hasOwnProperty.call(__labelResponses__, label)) {
     response = __labelResponses__[label];
   } else {
@@ -368,7 +370,7 @@ __SCRIPT_BODY__
 """
 
 
-def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict:
+def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict, workspace: Path | None = None) -> dict:
     """Drive the REAL templates/workflows-js/plan-feature.js top-level body,
     with every dispatch whose prompt embeds a `pause_store.py` command line
     ACTUALLY EXECUTED (not mocked) via a real Node child_process with `cwd`
@@ -381,6 +383,10 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     reaches the pause-store dispatches this file actually tests instead of
     halting at the workspace step. A caller-supplied entry for any label still
     wins (dict merge order below).
+
+    `workspace` is the folder the maker's answer names (ACD-1300e-3: the pause-store command is one shell-runner
+    command naming the store of THAT workspace, whatever the process cwd is); it defaults to `cwd`. The worktree
+    tests pass the project folder, so a run started inside a linked worktree still stores in the project's store.
     """
     source = _PLAN_FEATURE_JS.read_text(encoding="utf-8")
     body = _strip_exports(source)
@@ -388,7 +394,7 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     shim = (
         _SHIM_TEMPLATE
         .replace("__RUN_CWD_JSON__", json.dumps(str(cwd)))
-        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(cwd), **label_responses}))
+        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(workspace or cwd), **label_responses}))
         .replace("__ARGS_JSON__", json.dumps(args))
         .replace("__SCRIPT_BODY__", body)
     )
@@ -425,49 +431,6 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     return payload
 
 
-def _real_calls(payload: dict) -> list:
-    """All captured calls whose prompt was real-executed (a pause_store.py
-    dispatch), regardless of label.
-    """
-    return [c for c in payload.get("calls", []) if c.get("real_result") is not None]
-
-
-def _parsed_real_result(call: dict):
-    rr = call.get("real_result") or {}
-    try:
-        return json.loads((rr.get("output") or "").strip())
-    except (ValueError, TypeError):
-        return None
-
-
-def _write_shaped_calls(payload: dict) -> list:
-    """Real-executed calls whose stdout parsed to write_record()'s own output
-    shape ({"ok": ..., "idempotent": ..., "path": ...} or
-    {"ok": False, "error": ...}) -- identified structurally by the presence
-    of the "ok" key, not by matching wording in the dispatching prompt, so
-    this stays correct even if a future edit rewords the prompt text.
-    """
-    out = []
-    for c in _real_calls(payload):
-        parsed = _parsed_real_result(c)
-        if isinstance(parsed, dict) and "ok" in parsed:
-            out.append((c, parsed))
-    return out
-
-
-def _read_shaped_calls(payload: dict) -> list:
-    """Real-executed calls whose stdout parsed to read_record()'s own output
-    shape ({"exists": ..., "stale": ..., "record": ...}) -- identified
-    structurally by the presence of the "exists" key.
-    """
-    out = []
-    for c in _real_calls(payload):
-        parsed = _parsed_real_result(c)
-        if isinstance(parsed, dict) and "exists" in parsed:
-            out.append((c, parsed))
-    return out
-
-
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -489,6 +452,7 @@ def test_pause_record_written_from_a_worktree_lands_in_the_project_store():
         run_id = "acd2100a4-criterion-run"
         payload = _run_plan_feature_real(
             fixture["worktree_path"],
+            workspace=fixture["project_dir"],
             label_responses={"resolve-workspace-setup-permission": _permission_label_response()},
             args={
                 "run_id": run_id,
@@ -550,6 +514,7 @@ def test_pause_record_is_found_by_a_second_process_started_elsewhere():
         # Process 1: real headless write from inside the worktree.
         payload1 = _run_plan_feature_real(
             fixture["worktree_path"],
+            workspace=fixture["project_dir"],
             label_responses=permission,
             args={"run_id": run_id, "workspace_setup_permission": workspace_setup_permission},
         )
@@ -627,7 +592,7 @@ def test_reported_write_failure_matches_what_is_on_disk():
         try:
             leafcutter_dir.chmod(0o555)  # read + traverse, no write: mkdir() fails
             payload_unwritable = _run_plan_feature_real(
-                fixture["worktree_path"], label_responses=permission,
+                fixture["worktree_path"], workspace=fixture["project_dir"], label_responses=permission,
                 args={
                     "run_id": run_id_unwritable,
                     "workspace_setup_permission": workspace_setup_permission,
@@ -655,6 +620,7 @@ def test_reported_write_failure_matches_what_is_on_disk():
         run_id_writable = "acd2100a4-failure-writable"
         payload_writable = _run_plan_feature_real(
             fixture["worktree_path"],
+            workspace=fixture["project_dir"],
             label_responses=permission,
             args={
                 "run_id": run_id_writable,
@@ -697,6 +663,7 @@ def test_pause_write_is_reached_from_the_workflow_entry_point():
 
         payload = _run_plan_feature_real(
             fixture["worktree_path"],
+            workspace=fixture["project_dir"],
             label_responses=permission,
             args={
                 "run_id": run_id,

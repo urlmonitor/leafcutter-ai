@@ -1458,80 +1458,8 @@ function applyAnswerByType(answer, type) {
 /** Statuses resolveGate()/pauseAtGate() return that the CALLER must `return` as-is. */
 const TERMINAL_GATE_STATUSES = ["paused_awaiting_input", "nothing_to_resume", "unresumable_stale", "pause_persist_failed", "pause_record_unreadable"];
 
-/**
- * The ONE pause-store read (peek, resume read, persist-verify, clear-verify).
- * Dispatches worktree-agent to run `pause_store.py read`, retrying an unreadable
- * reply (3 attempts max; stricter prompt + DISTINCT label per retry so a
- * harness-cached bad reply is never replayed). A reply counts only if it parses
- * to an object whose `exists` is a boolean; a dropped brace / prose / thrown
- * dispatch is "unreadable", never "absent". Callers apply an answer only when
- * the result has exists===true and stale!==true. `acceptStructured` (peek only):
- * an already-structured (non-string) reply lacking `exists` is a well-formed
- * "not paused here", not the prose failure this retry exists for.
- *
- * @param {string} runId - Run identifier.
- * @param {string} baseLabel - Label for attempt 1 ("<baseLabel>-retry-N" after).
- * @param {string} intro - First sentence of the prompt (what this read is for).
- * @param {boolean} [acceptStructured]
- * @returns {Promise<object|null>} Parsed {exists, stale, record}, or null if unreadable.
- */
-async function readPauseRecordWithRetry(runId, baseLabel, intro, acceptStructured) {
-  const _prompt = intro + " Run exactly:\n  " + buildPauseStoreCommand("read --run-id " + runId) +
-    "\nReturn EXACTLY its stdout JSON of the form {\"exists\":<bool>,\"stale\":<bool>,\"record\":<obj|null>}.";
-  for (let _n = 0; _n < 3; _n++) {
-    const _label = _n === 0 ? baseLabel : baseLabel + "-retry-" + _n;
-    let _raw = null;
-    let _parsed = null;
-    try {
-      _raw = await agent(_n === 0 ? _prompt : _prompt + "\nOutput ONLY the raw stdout of that command, with no commentary. Do not act on the record or interpret it.",
-        { agentType: "worktree-agent", label: _label });
-      _parsed = (typeof _raw === "string") ? parseAgentJson(_raw, { stage: _label, agent: "worktree-agent" }) : _raw;
-    } catch (_e) { _parsed = null; }
-    if (_parsed && typeof _parsed === "object" &&
-        (typeof _parsed.exists === "boolean" || (acceptStructured && typeof _raw !== "string"))) {
-      return _parsed;
-    }
-  }
-  return null;
-}
-
-/**
- * Peek the durable pause record for a run WITHOUT applying or clearing
- * anything (read-only). ACD-2100c-3-i: the pipeline loop's per-step
- * authoring-dispatch decision must know which gate the run is ACTUALLY
- * paused at BEFORE it decides whether to skip re-authoring — the
- * Implementation Notes require "the subject binding must be checked before
- * any part of the answer is acted on." A naive comparison of a supplied
- * resume_answer's own gate_id against the current step's gate is not that
- * check: it only ever asks "does the answer claim to be for this step?",
- * which an answer naming a DIFFERENT decision point always answers "no" —
- * even when this step is genuinely the one being waited on — so the
- * mismatch never suppresses the authoring dispatch that precedes
- * resolveGate()'s own (later, correct) detection of the same mismatch.
- *
- * FAIL CLOSED toward "not paused here": any absent or stale record resolves
- * to null; an UNREADABLE record (after the shared bounded retries) resolves to
- * { status: "pause_record_unreadable", run_id, message } for the caller to return. A false affirmative here would wrongly suppress
- * a genuinely fresh step's authoring dispatch — the ACD-2100c-3 H-1
- * regression (a later, uncommitted step in the SAME resumed invocation
- * must still be authored normally) that this must not reintroduce.
- *
- * @param {string} runId - Current run identifier.
- * @returns {Promise<string|null>} The gate_id the run is genuinely paused
- *   at right now, or null when there is nothing (valid) to resume.
- */
-async function peekPausedGateId(runId) {
-  const _peekParsed = await readPauseRecordWithRetry(runId, "peek-pause-record",
-    "Read the durable pause record for this run (READ-ONLY — do not act on it or clear it).", true);
-  // Unreadable is NOT "not paused here": surface a terminal status so the caller
-  // does not re-dispatch the author over approved drafts.
-  if (_peekParsed === null) {
-    return { status: "pause_record_unreadable", run_id: runId, message: "The saved pause record could not be read, so your answer was not applied and nothing was re-authored. Re-send the same answer to retry." };
-  }
-  if (_peekParsed.exists !== true || _peekParsed.stale === true) { return null; }
-  const _peekedRecord = _peekParsed.record;
-  return (_peekedRecord && typeof _peekedRecord.gate_id === "string") ? _peekedRecord.gate_id : null;
-}
+// The pause-record machinery (pauseStoreStep, readPauseRecordWithRetry, peekPausedGateId, noteClear, pauseClearNote,
+// resolveGate, pauseAtGate) is the PAUSE-STORE block further down: _shared/pause-store.js, filled in by the build.
 
 /**
  * Resume-aware interactive gate resolver (ADR-024).
@@ -1554,12 +1482,10 @@ async function peekPausedGateId(runId) {
  * @param {string}   [runId]     - Explicit run id; falls back to args.run_id || "default-run".
  * @returns {Promise<object>}
  */
-async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId) {
+async function resolveGateInner(gateId, liveGateFn, args, context, descriptor, runId) {
   runId = runId || (args && args.run_id) || "default-run";
   const answerType = (descriptor && descriptor.type) || "single_choice";
   const validOptions = (descriptor && Array.isArray(descriptor.options)) ? descriptor.options : null;
-  // BO-2300a-1-ii: LOCAL constant -- see peekPausedGateId()'s comment above.
-  const _shellPermittedAgentId = "worktree-agent";
 
   // ADR-024 Rule 4: check resume_answer BEFORE liveGateFn.
   if (args && args.resume_answer && !args.resume_answer._appliedThisRun && args.resume_answer.gate_id === gateId) { // BO-2300d-1-iii: applied at most once per run
@@ -1582,11 +1508,10 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
       };
     }
     // Shape valid and person-attributed: consult the durable record via agent dispatch (body has no fs access per ADR-024).
-    const recCheck = await readPauseRecordWithRetry(runId, "read-pause-record",
-      "Read the durable pause record for this run.");
-    // An unreadable reply is NOT an absent record: never apply, never claim absence.
-    if (recCheck === null) {
-      return { status: "pause_record_unreadable", run_id: runId, gate_id: gateId, message: "The saved pause record could not be read after 3 attempts, so your answer was not applied. It is not known to be absent; re-send the same answer to retry." };
+    const recCheck = await readPauseRecordWithRetry(runId, "read-pause-record", gateId);
+    // An unreadable or declined look-up is NOT an absent record: never apply, never claim absence.
+    if (recCheck.lookupFailed) {
+      return { status: "pause_record_unreadable", run_id: runId, gate_id: gateId, message: pauseLookupMessage(recCheck, "The saved pause record could not be read after 3 attempts, so your answer was not applied. It is not known to be absent; re-send the same answer to retry.") };
     }
     // FAIL CLOSED: apply ONLY when exists===true AND stale is not true.
     if (recCheck.exists !== true) {
@@ -1603,35 +1528,19 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
     }
     // Why the pause record is cleared once the run moves past the gate (ACD-2100c-3 AC-4): docs/reference/plan-feature-workflow-rationale.md
     if (decision.action !== "edit") {
-      const _clearPrompt =
-        "This paused run has been resumed and is moving past the decision point " +
-        "it was waiting on. Clear its durable pause record so it no longer shows " +
-        "as waiting. Run exactly:\n" +
-        "  " + buildPauseStoreCommand("clear --run-id " + runId) + "\n" +
-        "Return EXACTLY the command's JSON stdout.";
-      const _clearRaw = await agent(_clearPrompt, { agentType: _shellPermittedAgentId, label: "clear-pause-record" });
-      let _clearParsed = null;
-      try {
-        _clearParsed = (typeof _clearRaw === "string")
-          ? parseAgentJson(_clearRaw, { stage: "clear-pause-record", agent: _shellPermittedAgentId })
-          : _clearRaw;
-      } catch (_clearParseErr) {
-        _clearParsed = null;
-      }
-      let _clearVerified = !!(_clearParsed && _clearParsed.ok === true);
+      const _clear = await pauseStoreStep("clear-pause-record", "clear", runId, gateId);
+      let _clearVerify = null;
+      let _clearVerified = _clear.ran && _clear.exit_status === 0 && !!_clear.json && _clear.json.ok === true;
       if (_clearVerified) {
-        const _clearVerifyParsed = await readPauseRecordWithRetry(runId, "clear-pause-record-verify",
-          "Confirm the pause record was cleared.");
-        _clearVerified = !!(_clearVerifyParsed && _clearVerifyParsed.exists === false);
+        _clearVerify = await readPauseRecordWithRetry(runId, "clear-pause-record-verify", gateId);
+        _clearVerified = _clearVerify.exists === false;
       }
 
       if (!_clearVerified) {
         // Why a failed pause-record clear is reported: docs/reference/plan-feature-workflow-rationale.md
-        log(
-          "[plan-feature][WARNING] Could not verify the durable pause record for run '" +
-          runId + "' (gate '" + gateId + "') was cleared after resume. A stale record " +
-          "may remain on disk. clear-pause-record result: " + JSON.stringify(_clearParsed)
-        );
+        const _note = pauseClearNote(gateId, runId, _clear, _clearVerify);
+        log("[plan-feature][WARNING] " + _note);
+        _pauseClearNotes.push(_note); // ACD-1300e-3-vi: stated in the run's terminal result (noteClear), not only logged
         decision._clearVerifyFailed = true;
       }
     }
@@ -1640,75 +1549,6 @@ async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId)
   // Why an unanswered gate pauses (ACD-2100c-1 / KI-ACD-005): docs/reference/plan-feature-workflow-rationale.md
   void liveGateFn;
   return pauseAtGate(gateId, runId, context, descriptor);
-}
-
-/**
- * Pause the workflow at an interactive gate and persist the pending-question
- * record (ADR-024 pause-resume mechanism).
- *
- * Dispatches a "pause-persist" agent call carrying the question shape and
- * context snapshot, then returns { status: "paused_awaiting_input" } so the
- * caller can `return` it immediately, exiting the workflow without losing
- * committed stages.
- *
- * Called by resolveGate() on the headless path. Direct callers should use
- * resolveGate() instead, which checks args.resume_answer first (ADR-024 Rule 4).
- *
- * @param {string} gateId        - Gate label (e.g. "final-gate", "covered-route-gate").
- * @param {string} runId         - Current run identifier.
- * @param {object} ctxSnapshot   - Workflow context snapshot at pause time.
- * @param {object} [descriptor]  - Gate question descriptor: { type, options, prompt }.
- * @returns {Promise<{status: "paused_awaiting_input", run_id: string, gate_id: string}>}
- */
-let _runRouteCtx = null; // ACD-2100c-3-iv: the run's effective route, persisted in every pause context
-async function pauseAtGate(gateId, runId, ctxSnapshot, descriptor) {
-  // BO-2300a-1-ii: LOCAL constant -- see peekPausedGateId()'s comment above.
-  const _shellPermittedAgentId = "worktree-agent";
-  const questionType = (descriptor && descriptor.type) || "single_choice";
-  const questionOptions = (descriptor && Array.isArray(descriptor.options))
-    ? descriptor.options : ["approve", "edit", "cancel", "defer"];
-  const questionPrompt = (descriptor && descriptor.prompt) ||
-    ("Interactive gate '" + gateId + "' requires a human decision. Options: " +
-      questionOptions.join(", ") + ".");
-  const question = {
-    type: questionType,
-    gate_id: gateId,
-    options: questionOptions,
-    prompt: questionPrompt,
-  };
-  const context = { ...(ctxSnapshot || { gate_id: gateId }), ...((typeof _runRouteCtx !== "undefined" && _runRouteCtx) || {}) };
-  const rec = {
-    run_id: runId, gate_id: gateId,
-    question: question, context: context,
-    status: "paused_awaiting_input",
-  };
-  // Repository-anchored (ACD-2100a-4): see buildPauseStoreCommand().
-  const _persistPrompt =
-    "Interactive gate '" + gateId + "' has no reachable human answerer. " +
-    "Persist this pending-question record so the run can be resumed later. Run exactly:\n" +
-    "  " + buildPauseStoreCommand("write --run-id " + runId + " --record '" + JSON.stringify(rec) + "'") + "\n" +
-    "That writes to the repository's own paused_runs store. Return the command's JSON stdout.";
-  await agent(_persistPrompt, { agentType: _shellPermittedAgentId, label: "pause-persist" });
-  // Why verifying the persist: docs/reference/plan-feature-workflow-rationale-helpers.md
-  const _verified = await readPauseRecordWithRetry(runId, "pause-persist-verify",
-    "Confirm a pause record was persisted.");
-  const _persistVerified = !!(_verified && _verified.exists === true);
-  if (!_persistVerified) {
-    // Fail loudly rather than advertising a resumable pause that does not exist.
-    return {
-      status: "pause_persist_failed",
-      run_id: runId,
-      gate_id: gateId,
-      message:
-        "Gate '" + gateId + "' needed a human answer, but the pause record for run '" +
-        runId + "' could not be verified as written, so this run CANNOT be resumed.\n" +
-        "Work already committed by earlier stages is safe on the authoring branch; " +
-        "uncommitted drafts remain in the authoring worktree.\n" +
-        "Re-run /plan-feature interactively, or drive the remaining authoring agents directly.",
-    };
-  }
-  // Why the pause payload carries the question (ACD-2100c-1): docs/reference/plan-feature-workflow-rationale.md
-  return { status: "paused_awaiting_input", run_id: runId, gate_id: gateId, question: question };
 }
 
 /**
@@ -1848,50 +1688,6 @@ function _buildRepoRootResolutionSnippet(targetDescription) {
     "echo \"REGISTRYREADFAIL reason=ENOREPO location=" + targetDescription + "\" >&2; " +
     "exit 1; " +
     "fi; "
-  );
-}
-
-/**
- * Build the single-line POSIX-sh command that resolves BOTH the
- * `pause_store.py` script's repository-anchored location AND the
- * repository-anchored `paused_runs` store directory it must read/write, then
- * invokes `python "$SCRIPT" <subcommandArgs> --store-dir "$STORE_DIR"` --
- * all within the SAME shell invocation the dispatched agent runs, so a
- * single `agent()` call both resolves and executes and the resolution can
- * never silently drift from the invocation it protects (ACD-2100a-4,
- * extending ACD-2100a-1 / ACD-2100a-3's shared
- * _buildRepoRootResolutionSnippet() to the pause-store's three sites: the
- * resume-check read in resolveGate(), the write in pauseAtGate(), and the
- * read-back verification in pauseAtGate()).
- *
- * Passing an explicit `--store-dir` (rather than relying on pause_store.py's
- * own `git rev-parse --show-toplevel`-derived default) matters even once the
- * script itself is found: `--show-toplevel` reports the WORKTREE's own
- * directory when run from inside a linked git worktree, not the repository
- * root every worktree shares (see _buildRepoRootResolutionSnippet's own
- * rationale for `--git-common-dir` vs `--show-toplevel`, KI-ACD-009 cause 1)
- * -- so a writer started in a worktree and a reader started at the project
- * root must both be handed the SAME repository-anchored store directory
- * rather than each deriving their own from their own cwd.
- *
- * @param {string} subcommandArgs - The pause_store.py subcommand and its own
- *                                   arguments, e.g. "read --run-id foo" or
- *                                   "write --run-id foo --record '...'".
- * @returns {string} A single-line POSIX shell command.
- */
-function buildPauseStoreCommand(subcommandArgs) {
-  const target = ".leafcutter/scripts/pause_store.py";
-  return (
-    (typeof authoringWorktreePath === "string" && authoringWorktreePath ? "cd \"" + authoringWorktreePath + "\" || exit 1; " : "") +
-    _buildRepoRootResolutionSnippet(target) +
-    "SCRIPT=\"$REPO_ROOT/" + target + "\"; " +
-    "if [ ! -f \"$SCRIPT\" ]; then " +
-    "echo \"Could not resolve a repository-anchored " + target + " (looked for: $SCRIPT)\" >&2; " +
-    "exit 1; " +
-    "fi; " +
-    "STORE_DIR=\"$REPO_ROOT/.leafcutter/paused_runs\"; " +
-    // Why the --store-dir placement: docs/reference/plan-feature-workflow-rationale-helpers.md
-    "python \"$SCRIPT\" --store-dir \"$STORE_DIR\" " + subcommandArgs
   );
 }
 
@@ -2082,6 +1878,12 @@ if (!request) {
 // WORKSPACE-ANSWER-START
 // WORKSPACE-ANSWER-END
 
+// The pause-record machinery, after the workspace block it dispatches through (_shared/pause-store.js, filled in by the build).
+// Rationale pointer for pauseAtGate's returned payload, kept here so it is pinned in this file:
+  // Why the pause payload carries the question (ACD-2100c-1): docs/reference/plan-feature-workflow-rationale.md
+// PAUSE-STORE-START
+// PAUSE-STORE-END
+
 // Detect whether the user's current checkout is on main. One shell-runner dispatch of one exact command; a
 // reply that is not a result (a decline, prose, no exit status) ends the run quoting it -- it is never taken
 // as the step having run.
@@ -2184,13 +1986,16 @@ const workingLocationNote = `Working location (the maker's workspace): ${authori
   "Do all work and write every file inside that folder only.\n";
 const acStoreDir = (typeof authoringWorkspace.answer.ac_store_path === "string" && authoringWorkspace.answer.ac_store_path) || "docs/acceptance-criteria";
 
+// ACD-1300e-3-vi: the rest of the body runs inside this one closure so every result it returns passes through noteClear below.
+const _planOutcome = await (async () => {
 // Pre-Stage-0 — Partial-Run Recovery: detect and resolve orphaned AC drafts
 // ACD-2100c-3-iii: on resume with candidates, the run's own drafts (pause record context.acs) are not orphans.
 let orphans = await scanOrphanedAcDrafts(acStoreDir, authoringWorktreePath);
 if (orphans.length > 0 && args.resume_answer && args.resume_answer.gate_id !== "resolve-orphans-choice") {
-  const _ownRec = await readPauseRecordWithRetry(args.run_id || "default-run", "orphan-scan-pause-record", "Read the durable pause record for this run (READ-ONLY — do not act on it or clear it).");
-  if (_ownRec === null) {
-    return { status: "pause_record_unreadable", run_id: args.run_id || "default-run", message: "The saved pause record could not be read, so your answer was not applied. Re-send the same answer to retry." };
+  const _ownRec = await readPauseRecordWithRetry(args.run_id || "default-run", "orphan-scan-pause-record");
+  // ACD-1300e-3-v: a look-up that cannot be read (declined, empty or unreadable) ends the run naming the step; the scan is never skipped.
+  if (_ownRec.lookupFailed) {
+    return { status: "pause_record_unreadable", run_id: args.run_id || "default-run", message: pauseLookupMessage(_ownRec, PAUSE_UNREADABLE_PEEK) };
   }
   const _ownAcs = (_ownRec.exists === true && _ownRec.stale !== true && _ownRec.record && _ownRec.record.context && _ownRec.record.context.acs) || [];
   const _ownAcIds = (Array.isArray(_ownAcs) ? _ownAcs : []).map((a) => (a && typeof a === "object") ? (a.id || a.ac_id) : a);
@@ -2253,7 +2058,11 @@ if (orphans.length > 0) {
 const committedStageKeys = await scanCommittedStages(authoringWorktreePath);
 
 // ACD-2100c-3-iv: resuming any gate but covered-route-gate keeps the paused run's route; it is never re-triaged.
-const _pr = args.resume_answer ? await readPauseRecordWithRetry(runId, "peek-pause-record", "Read the durable pause record for this run (READ-ONLY — do not act on it or clear it).", true) : null;
+const _pr = args.resume_answer ? await readPauseRecordWithRetry(runId, "peek-pause-record") : null;
+// ACD-1300e-3-v: a look-up that cannot be read (declined, empty, unreadable) is never "not paused": the run ends here, nothing is re-triaged or re-authored.
+if (_pr && _pr.lookupFailed) {
+  return { status: "pause_record_unreadable", run_id: runId, message: pauseLookupMessage(_pr, PAUSE_UNREADABLE_PEEK) };
+}
 const _resumedCtx = (_pr && _pr.exists === true && _pr.stale !== true && _pr.record && _pr.record.gate_id !== "covered-route-gate" && _pr.record.context && typeof _pr.record.context.route === "string") ? _pr.record.context : null;
 // Stage 0 — ac-triage: duplicate check + route classification
 const triageResult = _resumedCtx ? null : await agent(
@@ -3067,5 +2876,7 @@ return {
   acs_written: allAcsWritten,
   route: effectiveRoute,
 };
+})();
+return noteClear(_planOutcome);
 
 // DECISION HISTORY: moved to docs/reference/plan-feature-workflow-rationale.md
