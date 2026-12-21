@@ -1,0 +1,71 @@
+id: DK-700a-5-v
+title: "Migrate legacy model aliases to neutral tiers and reject conflicting or unmappable declarations"
+component: decision-kernel
+components:
+  - agent_registry
+  - template_compiler
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given role templates where some still declare a legacy model alias of haiku,
+  sonnet or opus and have no neutral model_tier,
+  When the build resolves each role during migration,
+  Then a legacy alias with no neutral tier is accepted and converted to the
+  matching tier (haiku to fast, sonnet to standard, opus to smart), preserving
+  the existing compiled choice,
+  And a template that declares both a neutral tier and a conflicting legacy alias
+  is refused with a diagnostic naming the role and both declared values,
+  And an unknown tier, a tier with no mapping in the policy, and an unsupported
+  provider are each refused with a diagnostic naming the role and the unmet
+  mapping,
+  And the roles whose registry alias and template alias disagree are reported for
+  reconciliation rather than silently resolved either way.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-iv
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Accept legacy aliases, reject conflicting dual declarations / unknown tier
+      / missing mapping / unsupported provider; reconcile the registry/template
+      disagreement for brainstorm-lead and worktree-agent.
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The registry aliases compared against the compiled template choices during migration."
+  - path: config/codex_agent_compatibility.v1.json
+    relationship: related
+    status: exists
+    relevance: "The policy whose missing mapping or unsupported provider triggers a refusal."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-iv
+    contract: "The tier-to-provider resolution the migration converts legacy aliases into."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+  - model
+risk_surface: contract_boundary
+notes: |
+  The registry and template aliases are known to disagree for brainstorm-lead and
+  worktree-agent; the migration preview preserves the existing compiled choice and
+  reports the redundant registry value for reconciliation before shipping. Missing
+  inputs and unmappable declarations are never guessed — they fail with an
+  actionable, role-named diagnostic.

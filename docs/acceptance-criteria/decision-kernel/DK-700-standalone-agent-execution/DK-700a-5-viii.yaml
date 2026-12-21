@@ -1,0 +1,63 @@
+id: DK-700a-5-viii
+title: "Check install-relative declarations for gaps and fail closed on a missing required rule"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_registry
+  - build_pipeline
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a set of roles whose templates reference rules, reads, skills and tools
+  by install-relative references,
+  When the build checks those declarations for the installed catalog,
+  Then a reference that is missing, a declaration that conflicts with another,
+  an unknown declaration and a tool the host does not support are each reported
+  against the role that declares them,
+  And when a role requires a rule that cannot be resolved, that role fails closed
+  — the runner denies the invocation and names the unmet required rule — rather
+  than proceeding with a narrower default,
+  And a role with no unmet required rule is admitted with exactly the rights its
+  declarations resolve to.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-vii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "Generate install-relative references checked for missing, conflicting or unknown declarations and unsupported tools; a missing required rule must fail closed."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — a BLOCKED result names its unmet prerequisite; deny by default."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The role declarations whose references are validated for completeness."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-vii
+    contract: "The declaration-derived required-rule set and references to validate."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: auth
+notes: |
+  Fail-closed on a missing required rule, consistent with ADR-083 deny-by-default
+  and the DK-700a-2-iii blocked-names-its-prerequisite semantics. Reference
+  completeness is checked over install-relative references so a relocated consumer
+  is validated, not just the source tree.

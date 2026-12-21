@@ -1,0 +1,99 @@
+id: DK-700a-5-i
+title: "Generate the role catalog from the canonical templates during the existing build"
+component: decision-kernel
+components:
+  - build_pipeline
+  - agent_registry
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the canonical role templates, the active registry, the configured skills
+  and the project substitutions that the existing build already consumes,
+  When Leafcutter is built for a consumer,
+  Then the build reads each active role's canonical template self-description and
+  frontmatter before the platform-header filter runs and compiles that role's
+  installed prompt from the same configuration the build already uses,
+  And a versioned, machine-readable role-catalog manifest is written to the
+  installed runtime directory, holding one entry per active role with
+  install-relative references to that role's compiled prompt and output contract,
+  And the catalog is produced only by the build, never hand-authored, so no
+  second author-maintained list of roles exists,
+  And a single launcher discovers every catalog entry without a per-role code
+  path,
+  And the existing Claude, Gemini and agent-card generation still produce their
+  current outputs from the same build.
+depends_on:
+  - DK-700a-5
+  - DK-700f-2
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "\"Generate the CLI during the existing build\" and the source-field usage table."
+  - path: scripts/build.py
+    relationship: related
+    status: exists
+    relevance: "The build the catalog phase is added beside (not interleaved into)."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: related
+    status: exists
+    relevance: "The agents/skills build phase that already compiles installed prompts."
+  - path: scripts/template_compiler.py
+    relationship: related
+    status: exists
+    relevance: "parse_frontmatter reads the canonical template before the platform-header filter."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "Active inventory, template path, deprecation, category and caller metadata, validated against the template."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-ii
+    contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+  - agent: python-coder
+    ac_id: DK-700a-5-iii
+    contract: "The install-relative catalog whose references must resolve after relocation."
+  - agent: python-coder
+    ac_id: DK-700a-5-vii
+    contract: "The compiled role declarations the dynamic effective-rights computation is derived from."
+  - agent: python-coder
+    ac_id: DK-700a-5-x
+    contract: "The installed role catalog and compiled prompts the planning group selects — the smallest common installed build contract."
+  - agent: python-coder
+    ac_id: DK-700a-5-xi
+    contract: "The installed role catalog and compiled prompts the build-pair group selects — the same smallest common build contract."
+  - agent: python-coder
+    ac_id: DK-700a-5-xiii
+    contract: "The template-frontmatter-reading build phase the eval-suite reference validation and role-to-suite index extend."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+declares_side_effect: true
+notes: |
+  The first independently Fast-Lane-selectable prerequisite: a real
+  template-driven CLI build with no second author-maintained role list. It stays
+  selectable alone — every genuine consumer of the installed catalog is
+  downstream of it, so selecting -i resolves only DK-700f-2 (plus the parent),
+  never the full role catalog. The reciprocal consumers of this build are
+  drift/dry-run (-ii), the relocation check (-iii), the dynamic rights
+  computation (-vii), both role groups (-x, -xi) and the eval-suite contract
+  (-xiii). The runtime fields reused are name/description/model/produces,
+  inputs/pre_flight_reads, outputs/mutates and tools/skills/spawn_allowlist/
+  visibility/signoff — interpreted downstream, never granted here.

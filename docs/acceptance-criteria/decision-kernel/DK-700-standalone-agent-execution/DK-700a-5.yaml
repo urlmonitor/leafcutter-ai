@@ -1,0 +1,169 @@
+id: DK-700a-5
+title: "Run any installed role through one shared 'leafcutter agent run <role-id>' contract, not one spec per role"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_pipeline
+  - agent_registry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a relocated consumer install whose generated role catalog enumerates
+  every active role in the registry, and a permitted caller who supplies a valid
+  assignment for one named role, the reading area that role is allowed, an
+  explicit provider and an explicit output location,
+  When the caller runs "leafcutter agent run <role-id>" for any one of those
+  enumerated roles,
+  Then the command runs exactly that role from its installed compiled
+  instructions and returns one validated result in the role's own declared
+  output format, carrying the execution evidence for the run,
+  And one shared contract governs every role so that adding a role needs no new
+  per-role acceptance file,
+  And an invalid assignment, a missing required authority, an unavailable
+  provider and an unknown role each yield a distinct, named failure that makes no
+  unauthorized write and starts no provider it is not allowed to,
+  And the caller, tool and approval restrictions the role carries in the project
+  still hold when it is invoked through the CLI.
+depends_on:
+  - DK-700a
+  - DK-700f-2
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The approved request: one shared CLI contract for all current roles,
+      selected by "leafcutter agent run <role-id>", not 60 near-identical files.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-cli.flow.json
+    relationship: related
+    status: exists
+    relevance: >-
+      The single-role CLI journey (install, accept assignment, run, emit result,
+      invalid input, provider failure, invalid output) generalized to every role.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "assign / invoke / validate and the directSuppliedInput branch this shared contract reuses."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 2 (one versioned contract validated at every edge, actual
+      artifacts included), Decision 3 (role permissions enforced, denial is not
+      absence) and Decision 5 (one library entry behind every surface).
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: DK-700f-2
+    contract: "The shipped single-role CLI direct entry point and receipt shape this contract generalizes to every role."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-5-i
+  - DK-700a-5-ii
+  - DK-700a-5-iii
+  - DK-700a-5-iv
+  - DK-700a-5-v
+  - DK-700a-5-vi
+  - DK-700a-5-vii
+  - DK-700a-5-viii
+  - DK-700a-5-ix
+  - DK-700a-5-x
+  - DK-700a-5-xi
+  - DK-700a-5-xii
+  - DK-700a-5-xiii
+  - DK-700a-5-xiv
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE ONE SHARED ACCEPTANCE PARENT the request asks for. DK-700a already holds
+  four L2 children (DK-700a-1..4) and the L1 child hard cap is 5 (_MAX_L2_PER_L1),
+  so this is the single remaining L2 slot. Every further behaviour the request
+  names is an L3 under this record rather than a new L2 — which is also exactly
+  the "not 60 near-identical AC files" intent: role coverage is one shared
+  contract measured by a generated full-registry matrix (DK-700a-5-xii), not one
+  file per role.
+
+  Reuses the shipped base DK-700f-2 (the single-role direct CLI path and receipt)
+  and the run/validate behaviours DK-700a-2 / DK-700a-4. The existing
+  business-analyst role, registry, trusted-caller restrictions and provider
+  boundary are preserved, not re-created.
+
+  L3 MAP: template-driven CLI build (-i), catalog drift / dry-run / overwrite
+  (-ii), install-relocate consumer check (-iii), model_tier resolution (-iv),
+  legacy alias migration + conflict detection (-v), provider dispatch safety
+  (-vi), dynamic least-privilege rights = intersection (-vii), install-relative
+  reference checking + fail-closed (-viii), relocated-consumer grant provenance
+  tests (-ix), nine-role planning group (-x), build-pair group (-xi), informational
+  full-registry coverage matrix separating inventory / verified execution /
+  semantic quality (-xii), deferred centralized versioned eval-suite contract +
+  build-time discovery/validation + role-to-suite index (-xiii), deferred isolated
+  offline BA EVAL-A structural + denial proof with semantic quality unassessed
+  (-xiv). The two groups (-x, -xi) and
+  the build prerequisite (-i) are independently Fast-Lane-selectable: each is its
+  own node with its own depends_on, so selecting it resolves only its genuine
+  prerequisites. -i stays selectable alone — nothing it needs is downstream of it,
+  and the eval slice (-xiii, -xiv) depends on -i, never the reverse.
+
+  PARENT HANDOFFS: this L2 carries no delivers_to. The earlier delivers_to to the
+  coverage matrix (-xii) was a false structural parent-to-matrix artifact
+  dependency — the matrix is this record's own grandchild and expects from the two
+  groups (-x, -xi), not from the parent — so it is removed (PO review 2026-12-20).
+  The one retained handoff is the required first delivery: this shared contract
+  expects_from the shipped single-role base DK-700f-2. It does NOT depend on the
+  full role catalog or all future roles to stand up -i.
+
+  EVAL CENTRALIZATION (PO edit 2026-12-20, scope limited by the 2026-12-21 edit
+  above): "centralize the eval sets ... they need a specific structure". One
+  discoverable, versioned suite contract, one source per fact — canonical template
+  frontmatter references stable suite IDs, build.py validates those references and
+  generates the role-to-suite index from templates (no second handwritten role
+  list). -xiii owns the contract + the one small build-time discovery/validation
+  check and requires the golden/held-out case split per TQ-200a-3 (distinct from the
+  permitted/denied outcome axis), one logical suite grouping several sets with their
+  own scoring modes and thresholds, before/after variants preserved, and
+  eval_selector-driven affected-suite detection across both BA paths. -xiv proves
+  one isolated offline BA EVAL-A as a STRUCTURAL match plus a denial from existing
+  fixtures and marks semantic quality UNASSESSED — there is no existing BA semantic
+  grader in the runner or its config; behavioural grading is left to the separate
+  pending DK-700d-2-i effort WITHOUT any dependency on it, a graph, or either role
+  group. Both -xiii and -xiv are DEFERRED follow-up work, not first-delivery
+  prerequisites. No per-role eval AC explosion and no mass migration of legacy
+  cases; existing suites are retained via adapters and before/after variants
+  preserved. -xii is the INFORMATIONAL coverage matrix (inventory / verified
+  execution / semantic quality), gating only the selected migrated roles and
+  reporting coverage elsewhere without blocking.
+
+  FIRST DELIVERY / PATH TO LANGGRAPH (PO edit 2026-12-21, superseding any earlier
+  universal eval gate): "if we just move the status quo to LangGraph it's also fine
+  if we do not evaluate everything just now." First delivery preserves existing
+  Claude behaviour for the migrated roles on the path to LangGraph, keeping the
+  generation of all active roles and the existing eval/CI checks, install, model
+  routing, rules, permissions, workflow-caller proofs and handoffs. The plan
+  distinguishes three things and never conflates them: inventory, verified execution
+  and semantic quality. The required first-delivery gate is the SCOPED
+  contract/regression check of the selected migrated roles only (-x, -xi): a valid
+  fixture with the correct prompt and input, a validated output, a denied action and
+  no side effects. Missing evaluations elsewhere, new live runs, curated benchmarks,
+  semantic graders and full-registry execution MUST NOT block first delivery. The
+  plan stays honest about untested roles and failures and preserves the existing
+  gates. -xii is now INFORMATIONAL for missing evaluation coverage outside the
+  selected roles. -xiii and -xiv are explicitly DEFERRED, separately selectable
+  follow-up work and are NOT prerequisites for the catalog (-i), the role groups
+  (-x, -xi) or subsequent LangGraph integration. This plan reconciles the affected
+  ACs only (parent DK-700a-5, -x, -xi, -xii, plus the -xiii/-xiv corrections); it
+  adds no new IDs and no graph implementation.
+
+  No matching pattern found in the store-wide pattern inventory — this is novel
+  runner/build infrastructure, so standalone criteria are used here and on every
+  child. DK-700g owns the guide and diagrams; no documentation ACs are produced
+  (the parent L1 DK-700a carries no documentation_triggers).

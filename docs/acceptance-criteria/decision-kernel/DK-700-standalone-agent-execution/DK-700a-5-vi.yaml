@@ -1,0 +1,67 @@
+id: DK-700a-5-vi
+title: "Forward only an authorized provider and keep requested and observed model separate"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_pipeline
+  - template_compiler
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a role resolved to a requested tier and provider model, and a provider
+  the policy marks unavailable,
+  When the deployed CLI dispatches the run,
+  Then it never silently falls back to another provider and never makes a
+  provider call the invocation was not authorized to make,
+  And the run records the requested tier, the requested provider and model, and
+  the observed model as three separate facts, leaving the observed model unknown
+  when the host does not report it rather than copying the requested value,
+  And a scripted run skips model dispatch entirely and is labelled as scripted,
+  never as a live-provider result,
+  And a test double captures the actual host arguments for both the Claude and
+  the Codex paths, including the unavailable-provider and unauthorized cases,
+  with live evaluation remaining opt-in.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-iv
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Forward the resolved model and reasoning to the host; record requested and
+      observed separately; scripted runs skip dispatch; a provider marked
+      unavailable must not silently fall back; keep live eval opt-in.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 5 (offline and live kept apart; an offline pass is not live proof)
+      and Decision 8 (no new external reach, no unapproved provider call).
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-iv
+    contract: "The resolved provider model and reasoning setting to forward and record as requested."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - model
+risk_surface: cost
+notes: |
+  Provider dispatch safety. A generated catalog alone does not enforce provider
+  selection; this record is what keeps an unapproved or unavailable provider from
+  being called and keeps offline/scripted status distinct from live proof. Tests
+  stay offline via the host test double; live evaluation is a separate,
+  explicitly labelled opt-in case.

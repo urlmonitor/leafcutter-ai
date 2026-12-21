@@ -1,0 +1,88 @@
+id: DK-700a-5-x
+title: "Cover the nine planning roles as one independently selectable group"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the installed catalog and the nine planning roles ac-triage,
+  pt-classifier, mock-data-author, mockup-author, flow-author, product-owner,
+  business-analyst, it-po and test-designer, each with its upstream result
+  supplied as a pinned fixture,
+  When this group is selected independently of any other group,
+  Then every one of the nine roles passes a scoped contract/regression check — a
+  valid fixture with the correct installed prompt and input produces a result that
+  passes a meaningful role-specific check, and a denied action is refused with a
+  named rule and leaves no side effects — which is the check required for first
+  delivery of these migrated roles, no semantic grader or live run required,
+  And pt-classifier is refused any write, it-po and test-designer are each
+  refused unless the invocation carries the verified workflow handoff they
+  require, and business-analyst is held to the proposals its grant allows,
+  And the existing business-analyst behaviour and the workflow-only caller
+  restrictions are preserved,
+  And the group reuses the one installed build contract without requiring the
+  build-pair group, with the reciprocal handoffs between these roles measured in
+  a separate step rather than during this group's coverage.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - DK-700a-5-vii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The nine planning roles table, the count-BA-once rule, supply upstream
+      results as fixtures then evaluate real handoffs separately, and the
+      per-role caller/write restrictions.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The assign/invoke/validate behaviour each planning role run reuses."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The caller metadata enforcing the workflow-only restrictions on it-po and test-designer."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-xii
+    contract: "The selected-group per-role coverage verdicts for the nine planning roles that the full-registry matrix gates on and aggregates alongside the informational out-of-scope rows."
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The installed role catalog and compiled prompts — the smallest common installed build contract this group reuses."
+  - ac_id: DK-700a-5-vii
+    contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) each planning role is held to."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  One of the two independently selectable groups, and one of the SELECTED migration
+  groups whose scoped contract/regression check is required for first delivery (PO
+  edit 2026-12-21). First delivery preserves existing Claude behaviour for these
+  roles on the path to LangGraph: a valid fixture with the correct prompt and input,
+  a validated output, a denied action and no side effects. Missing evaluations
+  elsewhere, new live runs, curated benchmarks, semantic graders and full-registry
+  execution do not block this group.
+
+  Group membership controls coverage, not execution order. The existing BA is
+  counted once and preserved. Upstream results are supplied as fixtures so each role
+  is testable alone; the real reciprocal handoffs are evaluated separately (not
+  folded into this group's coverage). pt-classifier cannot write; it-po and
+  test-designer require verified workflow handoffs; BA is limited to allowed
+  proposals.

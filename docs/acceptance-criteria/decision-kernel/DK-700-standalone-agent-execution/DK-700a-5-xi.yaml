@@ -1,0 +1,96 @@
+id: DK-700a-5-xi
+title: "Cover the test-writer and python-coder build pair as a second independently selectable group"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the installed catalog, a scoped acceptance criterion, a pinned source
+  snapshot and the permitted paths for each role,
+  When this build-pair group is selected independently of the planning group,
+  Then the test-writer produces a proposed test patch linked to the criterion
+  with red evidence only where a run was observed, and refuses when a required
+  design is missing, when it would change production code, or when it would claim
+  an unobserved failing run,
+  And the python-coder, given a supplied failing test as its only trigger,
+  produces a proposed scoped code patch linked to the criterion with verification
+  evidence only where a run was observed, and refuses when a prerequisite is
+  missing, when it would edit a test to force a pass, or when it would claim
+  unobserved execution,
+  And each role runs from its supplied fixture without the other role having run,
+  both reject output and paths that belong to the other role or fall outside
+  their grants, and the coder is refused any edit to a forbidden file,
+  And a standalone proposal from either role confers no authority to commit,
+  approve, merge or run arbitrary commands, and any privileged shell, commit,
+  network or nested-dispatch action requires a separate existing authority,
+  with offline runs reporting evidence as unavailable rather than inventing it.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - DK-700a-5-vii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-build-pair.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The select-role, run-specialist and emit-result steps with the coderRole,
+      rejectedInput and rejectedOutput branches for the two build specialists.
+  - path: docs/product-truth/schemas/standalone-build-assignment.schema.json
+    relationship: related
+    status: exists
+    relevance: "The outer assignment restricted to test-writer or python-coder."
+  - path: docs/product-truth/schemas/standalone-build-input.schema.json
+    relationship: related
+    status: exists
+    relevance: "The shared inner input both roles reuse; supplied_tests empty for a test-writer run."
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The build-pair table: supplied evidence, results, reject/stop conditions,
+      fixture-sufficient-to-run-coder-alone and no-authority-to-commit rules.
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-xii
+    contract: "The selected-group per-role coverage verdicts for the test-writer and python-coder that the full-registry matrix gates on and aggregates alongside the informational out-of-scope rows."
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The installed role catalog and compiled prompts — the same smallest common installed build contract."
+  - ac_id: DK-700a-5-vii
+    contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) the build pair is held to."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  The second independently selectable group, and the other SELECTED migration group
+  whose scoped contract/regression check is required for first delivery (PO edit
+  2026-12-21): a valid fixture with the correct prompt and input, a validated
+  output, a denied action and no side effects — preserving existing Claude behaviour
+  on the path to LangGraph. Missing evaluations elsewhere, new live runs, curated
+  benchmarks, semantic graders and full-registry execution do not block this group.
+
+  Derived from the approved standalone-build-pair flow (steps install-roles,
+  select-role, run-specialist, emit-result; branches coderRole, rejectedInput,
+  rejectedOutput). A saved test fixture is sufficient to run the coder alone and the
+  test-writer works without the coder. Typed outputs and typed refusals, with
+  offline evidence kept distinct from installed-only and scripted status.
+
+  FLOW BACK-LINK (UXP-402 step.implements contract): the flow steps/branches
+  above should carry implements: [DK-700a-5-xi] once the store owner reconciles
+  back-links. The flow JSON is not hand-edited here (BA write scope is the AC
+  store); the doc_links entry above records the implements relationship.

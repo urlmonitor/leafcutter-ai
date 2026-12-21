@@ -1,0 +1,88 @@
+id: DK-700a-5-vii
+title: "Build each role's effective rights as the intersection of template grants, caller, scope, policy and provider"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_registry
+  - build_pipeline
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a role whose canonical template declares its tools, skills (including
+  their conditions), spawn_allowlist, pre_flight_reads, inputs, outputs, mutates,
+  visibility and signoff, and optional typed per-mode limits and rule-specific
+  prerequisites,
+  When the runner computes what that role may do for one invocation,
+  Then the effective rights are the intersection of the template grants, the
+  verified caller's grant, the current invocation scope, the repository policy
+  and the selected provider's capabilities, taken only from those declarations
+  and never from a separate per-role permission table or from free-text prose,
+  And a rule that requires a particular read, write, tool, skill or caller is
+  treated as a precondition that must be satisfied and never as something that
+  grants an access the template did not,
+  And every required grant is verified before the role is invoked and enforced
+  again for each operation during the run,
+  And the kernel-owned compiler, self-description, skill-delivery and
+  context-preparation delivery gates and the ADR-083 admission and budget
+  authority continue to apply unchanged.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Build rule selection and least-privilege rights dynamically from the
+      canonical declarations; reuse the listed fields; rules require but never
+      grant; effective rights = intersection; keep existing gates and authority.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 3 and 8 — role permissions enforced and never widened;
+      kernel-owned identity/permission/budget authority; no new external reach.
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "Role inventory and caller metadata validated against the template declarations."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-viii
+    contract: "The declaration-derived rights and required-rule set whose references are checked for completeness."
+  - agent: python-coder
+    ac_id: DK-700a-5-ix
+    contract: "The dynamically computed effective rights a template edit or revocation must change."
+  - agent: python-coder
+    ac_id: DK-700a-5-x
+    contract: "The per-invocation effective rights the nine planning roles are held to when exercised as a group."
+  - agent: python-coder
+    ac_id: DK-700a-5-xi
+    contract: "The per-invocation effective rights the test-writer / python-coder build pair is held to when exercised as a group."
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The compiled role declarations the rights are derived from."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: auth
+notes: |
+  THE MANDATORY ACCEPTANCE REQUIREMENT from the product owner. No independent
+  hand-written permission table per role; no prompt-only enforcement; no parsing
+  of free text as authority. Rules may require a read/write/tool/skill/caller but
+  may never grant one. Effective rights are a strict intersection, verified
+  before invocation and enforced per operation. Existing gates and ADR-083
+  admission/budget authority are kept, not re-created.

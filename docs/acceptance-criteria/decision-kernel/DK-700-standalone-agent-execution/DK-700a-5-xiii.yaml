@@ -1,0 +1,168 @@
+id: DK-700a-5-xiii
+title: "Centralize eval sets behind one versioned suite contract validated at build time with a generated role-to-suite index"
+component: decision-kernel
+components:
+  - build_pipeline
+  - agent_registry
+  - testing_quality
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the existing eval sets and runner (the shared registry, the agent-eval
+  and classifier-eval row schemas and the standalone-agent cases) and canonical
+  role templates whose frontmatter names a stable eval-suite ID,
+  When Leafcutter is built for a consumer,
+  Then one discoverable, versioned suite contract is the single source per fact —
+  each suite names its own stable ID and revision, binds exactly one role, and
+  groups its cases into one or more sets, each set carrying its own scoring mode and
+  threshold, so that one logical suite can hold several sets (for example the
+  test-designer's two sets) and the before/after comparison variants are preserved,
+  And every case carries a stable case ID, its golden-or-held-out split tag per
+  TQ-200a-3 kept distinct from whether the case tests a permitted or a denied
+  outcome, an agent-visible input or fixture, its allowed scope and constraints,
+  evaluator-only expected evidence and role-specific assertions kept separate from
+  the agent-visible input, and optional AC references,
+  And a legacy row that carries no golden-or-held-out tag is reported as an explicit
+  coverage gap, never guessed into a split,
+  And the build reads each role's suite ID from its template frontmatter, resolves
+  the suite from the central contract, and generates the role-to-suite index from
+  the templates alone so that no second hand-authored role-to-suite list exists,
+  And changing a prompt or a case that a suite binds selects the affected suite's
+  runs through the existing eval_selector and marks the prior results stale, so that
+  a change to either BA path — eval/standalone-agent/cases.json or
+  templates/agents/business-analyst.md — selects the BA suite without selecting any
+  unrelated role,
+  And existing eval sets are retained by adapting them to the contract and the
+  before/after comparison variants are preserved, rather than migrated en masse,
+  And the build rejects, before any case executes, a duplicate suite or case ID, a
+  broken or unresolved reference, an unknown scoring mode, and a case whose scope
+  or fixture path escapes its allowed boundary, each named against the role and
+  suite that declares it,
+  And a role whose template names a suite that is missing or that leaves a required
+  case uncovered surfaces a visible coverage gap that never silently passes,
+  And the suite contract neither expands the effective rights a role's template
+  grants nor overrides the approved model policy, only safe public suite metadata
+  is installed alongside a role, and no evaluator-only expected evidence or hidden
+  answer is shipped into any path the role can read as input,
+  And run evidence is recorded apart from the suite and case definitions — each run
+  records the case and the suite/case revision, the prompt provenance, whether its
+  source was scripted, captured or live, the verdict and the findings — and a
+  role's own output is never recorded as the gold it is scored against.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      "Find and validate an agent's evaluations": one logical suite per role, the
+      Suite/Case/Run shared-field tables, build validates references and derives
+      the lookup from templates, missing/broken references are gaps/failures, keep
+      expected evidence and scoring outside the agent's inputs/tools/search roots.
+  - path: scripts/evals/agent_eval_config.json
+    relationship: related
+    status: exists
+    relevance: "The shared eval registry adapted into the versioned suite contract, not replaced."
+  - path: scripts/evals/run_agent_eval.py
+    relationship: related
+    status: exists
+    relevance: "The existing runner reused through adapters; the suite contract feeds it, it is not re-authored."
+  - path: scripts/evals/eval_selector.py
+    relationship: related
+    status: exists
+    relevance: >-
+      The existing selector reused for affected-suite detection and stale-evidence
+      marking when a bound prompt or case changes — the mechanism that selects the
+      BA suite from a change to cases.json or the BA template without selecting
+      unrelated roles.
+  - path: docs/acceptance-criteria/testing-quality/TQ-200-per-agent-eval-coverage/TQ-200a-3.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The golden/held-out case split each set must carry, distinct from the
+      permitted/denied outcome axis; an untagged legacy row is a coverage gap, not a
+      guessed split.
+  - path: docs/product-truth/schemas/agent-eval.schema.json
+    relationship: related
+    status: exists
+    relevance: "The artifact-row schema the contract normalizes to at the boundary for the suites that use it."
+  - path: docs/product-truth/schemas/classifier-eval.schema.json
+    relationship: related
+    status: exists
+    relevance: "The classifier-row schema used for mode-specific validation of classifier suites at the boundary."
+  - path: docs/acceptance-criteria/testing-quality/TQ-200-per-agent-eval-coverage/TQ-200.yaml
+    relationship: related
+    status: exists
+    relevance: "The per-agent eval-coverage contract this centralization serves; coverage gaps stay visible under it."
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "An existing case set retained via an adapter and reused by the BA suite proven in DK-700a-5-xiv."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-xiv
+    contract: "The discovered, validated BA suite and its central contract the isolated offline EVAL-A proof runs against."
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The template-frontmatter-reading build phase the suite-reference validation and role-to-suite index extend."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  PO EDIT (2026-12-21): this is deferred, separately selectable follow-up work — NOT
+  a prerequisite for the catalog (-i), the role groups (-x, -xi) or subsequent
+  LangGraph integration. Centralizing the eval sets is desirable ("they need a
+  specific structure") but does not gate first delivery.
+
+  One discoverable, versioned suite contract; one source per fact. Canonical template
+  frontmatter references stable suite IDs; build.py validates the references and
+  generates the role-to-suite index from templates — no second handwritten role list.
+  This is the one small independent build-time discovery/validation check the PO
+  asked for; it does NOT add a per-role eval AC (that would be the explosion the PO
+  forbids) and does NOT migrate the legacy cases en masse — existing sets are
+  retained via adapters and before/after variants preserved.
+
+  CASE SPLIT (PO edit 2026-12-21): every case carries a golden-or-held-out split tag
+  per TQ-200a-3, a distinct axis from the permitted/denied outcome it tests. A legacy
+  row with no such tag is an EXPLICIT coverage gap, never guessed into a split. One
+  logical suite groups one or more sets, each set with its own scoring mode AND
+  threshold (e.g. the test-designer's two sets), and the before/after comparison
+  variants are preserved.
+
+  AFFECTED-SUITE DETECTION: the existing eval_selector is reused to select the
+  affected suite's runs and mark prior results stale when a bound prompt or case
+  changes. Both BA paths must select the BA suite — eval/standalone-agent/cases.json
+  and templates/agents/business-analyst.md — without selecting any unrelated role.
+
+  Reuses scripts/evals/agent_eval_config.json and run_agent_eval.py and the two
+  row schemas (agent-eval, classifier-eval) with mode-specific validation at the
+  boundary. The suite contract is subordinate to authority: it cannot expand a
+  template's granted rights (DK-700a-5-vii) nor override the model policy
+  (DK-700a-5-iv/-v/-vi). Only safe public suite metadata is installed with a role;
+  evaluator-only expected evidence and role-specific assertions never ship into a
+  role's input/tool/search roots. Reject duplicate IDs, broken refs, unknown
+  scoring modes and scope-escaping cases before execution; a missing suite or
+  uncovered required case is a visible gap that never passes. Run evidence is
+  separate from the gold, and no role scores its own output as the gold.
+
+  -xii stays the execution coverage aggregate (full-registry matrix); this record
+  is the eval-suite contract, a distinct concern. No matching store-wide pattern;
+  standalone criteria used. No documentation ACs (parent L1 DK-700a carries no
+  documentation_triggers).

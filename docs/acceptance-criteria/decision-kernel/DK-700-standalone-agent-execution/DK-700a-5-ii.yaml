@@ -1,0 +1,63 @@
+id: DK-700a-5-ii
+title: "Detect catalog drift and honour dry-run and overwrite on rebuild"
+component: decision-kernel
+components:
+  - build_pipeline
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an installed catalog carrying a manifest hash for each role entry, and a
+  canonical template that has since changed for one role and been retired for
+  another,
+  When the build runs again in dry-run mode,
+  Then it reports the exact drift — the changed role entry and the retired role
+  entry — and leaves every installed file unchanged,
+  And when the build runs again without dry-run, the changed role's entry is
+  regenerated to match the new template, the retired role's entry no longer
+  appears in the catalog, and unchanged entries keep their prior hash,
+  And the existing compiler, agent-card and self-description build checks still
+  pass over the regenerated catalog.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "Check manifest hashes, rebuild after a template change, retire stale entries, respect dry-run and overwrite."
+  - path: scripts/build.py
+    relationship: related
+    status: exists
+    relevance: "The build whose dry-run and overwrite behaviour the catalog phase must honour."
+  - path: unit_tests/test_agent_self_description_validation.py
+    relationship: related
+    status: exists
+    relevance: "An existing self-description check that must stay green over the regenerated catalog."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  Keeps the generated catalog honest across template edits without a second
+  hand-maintained list. Dry-run is the no-change path; overwrite is the
+  regenerate-and-retire path. Content equality of individual compiled prompts is
+  the build's existing compiler/card/self-description checks, reused not replaced.

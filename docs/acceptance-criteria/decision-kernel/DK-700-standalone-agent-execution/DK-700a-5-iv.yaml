@@ -1,0 +1,73 @@
+id: DK-700a-5-iv
+title: "Resolve a neutral model_tier to a provider model and reasoning setting through one versioned lookup"
+component: decision-kernel
+components:
+  - template_compiler
+  - build_pipeline
+  - agent_registry
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a role template that declares a neutral model_tier of fast, standard or
+  smart, and a versioned provider policy that maps each tier to a Claude alias
+  and to an explicit provider model with a supported reasoning effort,
+  When the build resolves that role for a selected provider,
+  Then fast resolves to the Claude haiku alias or the policy's low-reasoning
+  provider model, standard to sonnet or the medium-reasoning model, and smart to
+  opus or the high-reasoning model, taken from the one versioned lookup,
+  And the resolved model and reasoning setting are the values the deployed CLI
+  forwards to the chosen host,
+  And no provider name is compiled per role, and the tier is never taken from the
+  registry's agent-hierarchy "tier" field,
+  And an installation setting overrides the resolved model and reasoning rather
+  than a provider-specific literal baked into the template.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - AGC-100b-2
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "The fast/standard/smart vocabulary and the provider resolution table; prefer installation settings over compiled literals."
+  - path: config/codex_agent_compatibility.v1.json
+    relationship: related
+    status: exists
+    relevance: "The versioned policy reused as the per-provider resolution lookup."
+  - path: docs/acceptance-criteria/agent-compatibility/AGC-100-native-codex-compatibility/AGC-100b-2.yaml
+    relationship: related
+    status: exists
+    relevance: "The existing versioned Codex compatibility policy contract this resolution reuses."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-v
+    contract: "The tier-to-provider resolution the migration converts legacy aliases into."
+  - agent: python-coder
+    ac_id: DK-700a-5-vi
+    contract: "The resolved provider model and reasoning setting forwarded to the host, recorded as the requested values."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+  - model
+risk_surface: contract_boundary
+notes: |
+  Neutral tier is the public interface; per-provider resolution lives in one
+  versioned lookup (config/codex_agent_compatibility.v1.json), reusing the
+  AGC-100b-2 contract. The first adapter may use the Claude alias as the v1
+  compatibility key. The build compiles native prompt frontmatter and CLI
+  metadata from the same resolver.
