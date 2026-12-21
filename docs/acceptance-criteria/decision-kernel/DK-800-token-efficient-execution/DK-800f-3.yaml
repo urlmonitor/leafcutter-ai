@@ -74,3 +74,19 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: how-to (DK-800f).
+file_findings:
+- file: docs/how-to/resume-a-paused-plan-feature-run.md
+  verdict: consistent
+  reason: It is the ACD-2100e-2 answering guide to extend; its paused-run record is .leafcutter/paused_runs/<run_id>.json, a different store from graph runs under the durable log root, so the new section must say which store each guide reads and link instead of repeating.
+  line_range: null
+  found_in: null
+  decision: null
+- file: docs/INDEX.md
+  verdict: consistent
+  reason: The how-to rows are one table line each sorted alphabetically by title (| title | [path](how-to/x.md) | description |), so the new page needs a row in the d position, not appended.
+  line_range: null
+  found_in: null
+  decision: null
+file_findings_opened_files:
+- docs/how-to/resume-a-paused-plan-feature-run.md
+- docs/INDEX.md

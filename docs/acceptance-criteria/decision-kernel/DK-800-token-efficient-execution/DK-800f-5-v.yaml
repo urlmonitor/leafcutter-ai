@@ -78,3 +78,65 @@ risk_surface: auth
 notes: |
   The ledger entry is the commit point for an answer (DK-800a-2's it_requirement). A crash in the
   window between that write and the resume must neither lose the answer nor let a second answer in.
+test_spec:
+- name: test_new_process_finds_the_ledger_entry_with_same_answer_channel_and_time
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Child process killed after the ledger write and before the resume (restart_harness crash code); a new process reads submissions/<id>.json from the run directory: answer, channel terminal, recorded_at 2026-12-21T10:20:00Z.'
+  proves_clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_run_continues_past_test_design_once_with_the_recorded_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Resume value equals the entry value; step-run records show one continuation past test-design.
+  proves_clause: gr-plan-0203 continues past "test-design" once, with "offline stub test"
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answered_question_is_not_presented_again
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After restart no new interaction packet or interrupt is presented for question-td-0203.
+  proves_clause: question-td-0203 is not shown to the person again
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answer_after_restart_is_refused_naming_the_first_answer_time
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A late answer is refused as already answered naming the 10:20:00Z answer.
+  proves_clause: an answer to question-td-0203 submitted after the restart is refused as already answered, naming the 10:20:00Z answer
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_restart_resume_through_runtime_entry_in_a_new_process
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A new subprocess calls the runtime load-and-resume entry for the run; once DK-800f-2 lands it can drive the run command continue instead.
+  proves_clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/runtime.py
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

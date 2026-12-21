@@ -73,3 +73,62 @@ notes: |
   context. Risk if wrong: a run that could have succeeded with a trimmed context
   stops instead; the opposite choice risks a model step working from a silently
   incomplete assignment. 46,200 is an illustrative value.
+test_spec:
+  - name: test_step_over_its_allowance_does_not_call_the_model_and_has_no_usage
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800b_2_i_allowance_stop.py: allowance 40,000 and assembled context 46,200; assert provider counter 0 and no usage record, and that 40,000 exactly still calls the model."
+    proves_clause: "the model is not called and the step has no usage record"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the allowance condition"
+      - "the gate always allows"
+  - name: test_blocked_reason_names_step_allowance_and_assembled_size_as_structured_fields
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: run.json status 'blocked' and the reason names the step, 40,000 and 46,200 in words and as structured fields (step id, allowance, measured size)."
+    proves_clause: "the run ends \"blocked\" with a reason naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_context_is_sent_whole_or_the_step_stops_never_trimmed
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: when the model is called the provider received exactly the assembled context (byte-equal); when over the allowance nothing was sent."
+    proves_clause: "the starting context is never cut down to fit without saying so"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_allowance_stop_is_reachable_in_a_subprocess_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs the model step through the public runtime entry with a 40,000 allowance and an oversized context and prints a blocked status as JSON."
+    proves_clause: "the model is not called and the step has no usage record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

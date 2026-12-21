@@ -72,3 +72,19 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800c documentation_triggers: reference-doc.
+file_findings:
+  - file: docs/architecture/components/agent-telemetry.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the component doc the new reference page must be linked from: add the link under its Cross-links section (line 121 onward, relative paths of the form ../../reference/...) and mention the per-step usage record beside the BO-2400d record, which still uses tokens_in and tokens_out."
+    decision: null
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It already lists the reference pages as rows of | name | [path](relative path) | description | in the Reference table (line 221 onward, sorted by name, e.g. 'build telemetry' at line 238), so the new graph-run-step-usage row must be added there in that form."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/agent-telemetry.md
+  - docs/INDEX.md

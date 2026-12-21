@@ -71,3 +71,55 @@ notes: |
   Zero is reserved for code steps and the offline stand-in; a live call recorded
   as zero would understate cost (risk_surface cost). ASSUMPTION: the run still
   completes; only its figures are marked incomplete.
+test_spec:
+  - name: test_missing_provider_usage_marks_all_four_counts_unknown_with_reason
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A live step whose provider reply carries no usage block is recorded with input, output, cache_write and cache_read each the distinct unknown value and unknown_reason 'provider response carried no usage'; model claude-opus-5-5 is kept. Reads the record back as a dict and asserts each count is not 0 and not an int."
+    proves_clause: "its usage record marks all four counts as unknown and names \"provider response carried no usage\" as the reason"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_run_total_is_incomplete_and_names_the_step_with_missing_usage
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Two live steps, one with usage and one without: the run total has incomplete true and names the step id of the one without usage; the known step's counts are still summed."
+    proves_clause: "the run's total is marked incomplete, naming that step"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_unknown_usage_is_never_recorded_or_summed_as_zero
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A missing-usage step adds nothing that equals 0 to any per-field sum or total_tokens: totals stay unknown/incomplete rather than a smaller int; one warning log names run id and step id (assertLogs). Contrast with an offline scripted step, which is 0 and not incomplete."
+    proves_clause: "the step is never recorded as, or summed as, 0 tokens"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_live_step_without_usage_is_recorded_through_the_graph_runtime_and_run_continues
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: drive one live model step through the route-graph runtime (kernel/graphs/runtime.py model-step entry) with a stub 'claude' executable first on PATH that prints a CLI envelope lacking the usage key; assert the run completes (not failed), the usage record file exists with unknown counts and the warning was logged. Note kernel/standalone_agent/ba/claude_host.py currently raises ProviderUnavailableError on missing usage, so this path must change there."
+    proves_clause: "its usage record marks all four counts as unknown and names \"provider response carried no usage\" as the reason"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - kernel/contracts/capability.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

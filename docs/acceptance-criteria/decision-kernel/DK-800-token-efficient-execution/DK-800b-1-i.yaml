@@ -83,3 +83,63 @@ risk_surface: cost
 notes: |
   This is the single largest cost in the baseline (68 of 72 million tokens came from
   wake-ups), so it is pinned as its own edge case.
+test_spec:
+  - name: test_each_notification_starts_one_model_free_merge_watch_step_without_usage
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800b_1_i_merge_watch.py: deliver the 4-of-6 and then the 6-of-6-merged notification; each starts exactly one merge-watch step with model_called false and no usage record, provider counter 0."
+    proves_clause: "each notification starts one merge-watch step that calls no model and has no usage record"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_run_stays_waiting_then_completes_and_a_late_notification_changes_nothing
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same file: after notification 1 the run is 'waiting', after notification 2 it is 'completed'; a third notification afterwards leaves run.json byte-identical; the required-check set comes from repository configuration (with 3 required checks the run completes at 3 of 3)."
+    proves_clause: "after the first notification the run is still \"waiting\", and after the second it is \"completed\""
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the required checks condition"
+      - "drop the merged condition"
+      - "the gate always allows"
+  - name: test_earlier_step_output_is_not_read_again_on_wake_up
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: spy on reads of earlier step outputs; assert none occur on either notification and that the step record lists only the keys the merge watch needs."
+    proves_clause: "neither notification causes the output of any earlier step to be read again"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_notification_resumes_the_checkpointed_run_in_a_new_process
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess opens the run through the public runtime entry and applies a notification, exits 0 and prints the run status as JSON (how a notification reaches the runner is DK-800e's)."
+    proves_clause: "each notification starts one merge-watch step that calls no model and has no usage record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

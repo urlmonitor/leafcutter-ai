@@ -81,3 +81,66 @@ notes: |
   a new run with separately counted usage, and the stale pause is never reused.
   Reason: the L1 forbids "quietly starting over"; an opt-in restart keeps that
   promise while not stranding the work.
+test_spec:
+  - name: test_stale_report_names_the_changed_criterion_and_offers_exactly_two_choices
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800a_3_i_fresh_start_choice.py: the refusal report names UXP-920a-1-i and lists exactly two choices ('start a fresh run on the current assignment', 'leave the work stopped')."
+    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_no_fresh_run_starts_without_the_explicit_choice
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same file: report the refusal, wait (no default, retry or timeout) and assert runs/ still holds only the original run directory and the provider counter is 0; picking 'leave the work stopped' also starts nothing."
+    proves_clause: "no fresh run starts until the user picks the fresh-start choice"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the explicit fresh-start choice condition"
+      - "the gate always allows"
+  - name: test_fresh_start_gets_its_own_run_thread_and_usage_and_stale_pause_stays_unusable
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: picking fresh start creates a new run id, run directory and thread from the current assignment, its usage is recorded on the new run only (the refused run's totals unchanged), and ckpt-0205 stays 'refused-stale' with every later continuation attempt refused."
+    proves_clause: "when the user picks it, a new run with its own run thread starts from the current assignment, its model usage is recorded as that new run's own, and ckpt-0205 stays \"refused-stale\" and can never be continued afterwards"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_fresh_start_choice_is_reachable_from_a_second_process
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess calls the public runtime entry with the fresh-start choice and prints the new run id as JSON; the launcher command that surfaces it is DK-800e's."
+    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

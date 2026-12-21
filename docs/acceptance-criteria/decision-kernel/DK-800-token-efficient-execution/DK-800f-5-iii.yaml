@@ -82,3 +82,68 @@ notes: |
   (ADR-085 3.2).
 
   IT PO (2026-12-21): the 'product-owner' case is refused as already answered (with the current gate named), which the BA notes allow; see the open question returned to the caller.
+test_spec:
+- name: test_answer_for_other_or_answered_gate_is_refused_naming_current_gate
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Submissions for the it-po gate (not-waiting-here code) and for the answered product-owner gate (already-answered code per the IT PO decision) both name business-analyst; the waiting point is read from the run open interaction, not the submission.
+  proves_clause: 'each submission is refused with the reason that the run is not waiting at that gate, naming the gate it is waiting at: "business-analyst"'
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the current waiting point condition
+  - the gate always allows
+- name: test_refused_gate_submissions_write_nothing_and_leave_product_owner_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No new ledger file and the product-owner entry is byte-identical.
+  proves_clause: no ledger entry is written for either submission and the "product-owner" gate's recorded answer is unchanged
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_run_stays_waiting_at_business_analyst_with_drafts_unchanged
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Before-and-after hashes of drafted records and the open interaction.
+  proves_clause: wf_799e0215-411 stays waiting at the "business-analyst" gate with its drafted records unchanged
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_correctly_addressed_answer_is_accepted_after_the_refusals
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: approve for business-analyst via terminal is accepted as first entry for that gate.
+  proves_clause: '"approve" addressed to the "business-analyst" gate through the same channel is then accepted'
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_gate_refusal_reachable_from_a_fresh_process
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A subprocess calls the core public submit function with a wrong gate and prints the refusal code and the named gate.
+  proves_clause: 'each submission is refused with the reason that the run is not waiting at that gate, naming the gate it is waiting at: "business-analyst"'
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_submissions.py
+- tests/kernel/persistence/test_fixb_cross_process.py

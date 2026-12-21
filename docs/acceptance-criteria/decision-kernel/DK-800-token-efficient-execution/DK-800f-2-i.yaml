@@ -55,3 +55,46 @@ change_target: code
 risk_surface: contract_boundary
 notes: |
   Guards the one-run-one-thread rule against an over-eager continue from a second caller.
+test_spec:
+- name: test_continue_of_a_running_run_is_refused_with_stable_code
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A worker subprocess holds the run lock; continue is refused with the stable still-running code before any worker starts.
+  proves_clause: the request is refused with the reason that the run is still running
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+  must_catch:
+  - drop the run lock condition
+  - the gate always allows
+- name: test_refused_continue_starts_no_second_process_and_runs_no_step_twice
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No second worker pid appears and the step-run records are unchanged after the refused continue.
+  proves_clause: no second process is started for the run and no step runs twice
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_continue_refusal_through_run_command_subprocess
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs continue as a subprocess against a live worker; asserts the refusal JSON and exit code.
+  proves_clause: the request is refused with the reason that the run is still running
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/run_control.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

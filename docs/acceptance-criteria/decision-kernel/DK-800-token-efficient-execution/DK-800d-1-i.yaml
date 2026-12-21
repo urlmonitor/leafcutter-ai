@@ -83,3 +83,80 @@ notes: |
   ASSUMPTION: "approve" is withheld while a check fails, because the stage save would
   run the same checks and fail. Risk if wrong: the person could approve a draft that
   cannot be saved and meets the failure later, at the save step (DK-800d-2-iii).
+test_spec:
+  - name: test_check_fails_naming_the_l1_its_six_children_and_the_limit_of_five
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Tmp AC store with L1 DK-800b and six L2 children; the check node runs the real validate_ac_schema.py/requirement_rule_check.py as subprocesses and its result (unchanged) names DK-800b, 6 children, limit 5; the limit is read from config/ac_store_schema.json, not a graph constant."
+    proves_clause: "the check fails, naming DK-800b, its six L2 children and the limit of five"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_check_step_calls_no_model_and_has_no_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step-run record of the check node has node_kind code, model_called false, context_tokens 0 and no usage file exists for it."
+    proves_clause: "the check step calls no model and has no usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_shows_drafts_and_check_result_and_offers_edit_and_cancel_not_approve
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "interrupt payload names the six draft record paths plus the check result; choices are exactly edit and cancel. Companion case: a passing check offers approve. Guards the gate that withholds approve."
+    proves_clause: "the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers \"edit\" and \"cancel\" but not \"approve\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the check_passed condition"
+      - "the gate always allows"
+  - name: test_failed_check_runs_no_stage_save_and_no_repair_model_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the failed check the run has no commit step-run and no model step-run after the BA step; the drafts are not committed."
+    proves_clause: "no stage save runs and no model step is started by the run to repair the draft"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_passes_the_check_result_into_the_fresh_business_analyst_feedback
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Choose edit: the fresh BA step's input state keys include the check result text with DK-800b, 6 and 5."
+    proves_clause: "when the person chooses \"edit\", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-800d-3)"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the plan-feature graph (scripted provider, tmp run root) to the BA gate and assert the pause carries the check failure; resume with the person's 'edit' answer through the kernel submission check."
+    proves_clause: "the check fails, naming DK-800b, its six L2 children and the limit of five"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/ac_store/requirement_rule_check.py
+  - kernel/persistence/checkpointer.py
+  - kernel/interaction/submissions.py
+  - templates/bin/requirements-standalone-graph.txt
+file_findings: []
+file_findings_opened_files: []

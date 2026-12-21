@@ -107,3 +107,74 @@ notes: |
   "not configured" is the reason that corresponds to A1.4's "disabled". If the IT PO keeps a
   separate "disabled" answer word, it must still never look like an empty result.
   Out of scope here: what the index answers when Neo4j is reachable (the projection itself, A1.3).
+test_spec:
+  - name: test_unconfigured_index_status_is_unavailable_not_configured
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Case A: kernel config knowledge.neo4j_uri_env names an environment variable that is unset (backend 'none' as in config/kernel_config.default.json); run the index status command via the launcher from an agent-session and a terminal env; assert state 'unavailable', reason_code 'disabled', reason 'not configured', no network connection opened (monkeypatch socket.create_connection)."
+    proves_clause: "in case A both receive the answer \"unavailable\" with the reason \"not configured\""
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_unreachable_index_status_is_unavailable_not_reachable_naming_the_address
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Case B: set the variable to bolt://localhost:7687 with nothing listening; assert state 'unavailable', reason_code 'unreachable', reason 'not reachable' and address 'bolt://localhost:7687', answered within 2 seconds; repeat with the neo4j driver absent (stable reason code, no traceback)."
+    proves_clause: "in case B both receive the answer \"unavailable\" with the reason \"not reachable\" naming the address \"bolt://localhost:7687\""
+    code_file: kernel/graphs/cli.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_unavailable_index_answer_carries_no_run_count_and_no_run_list
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In both cases assert the JSON has no run_count, runs or list field at all (not 0, not [])."
+    proves_clause: "in neither case is the answer an empty result, a run count of zero or an empty run list"
+    code_file: kernel/graphs/cli.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_run_list_and_status_are_unchanged_while_the_index_is_down
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In both cases list and status of gr-plan-0203 return gr-build-0301 completed and gr-plan-0203 waiting for a person on question-td-0203, identical to DK-800e-2's fixture; the index module is not imported by list/status (sys.modules)."
+    proves_clause: "in both cases the same agent session and terminal, asking for the run list and the status of gr-plan-0203, receive gr-build-0301 completed and gr-plan-0203 waiting for a person on question-td-0203, read from the project's run location exactly as in DK-800e-2"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_index_status_writes_nothing_to_any_run_record
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Byte snapshot of both run directories before and after the index status call; equal; checkpoints.sqlite not created or opened."
+    proves_clause: "nothing is written to either run's records"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/kernel_config.default.json
+  - config/kernel_config.schema.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/cli.py
+  - kernel/graphs/run_control.py
+  - kernel/observability/tracer.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/secrets.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

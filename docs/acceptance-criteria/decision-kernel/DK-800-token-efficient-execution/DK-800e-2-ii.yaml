@@ -80,3 +80,64 @@ change_target: code
 risk_surface: contract_boundary
 notes: |
   Applies ACD-2100c-3-ii's rule (unreadable is never reported as absent) to the run list.
+test_spec:
+  - name: test_readable_run_is_listed_completed_next_to_a_broken_neighbour
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Fixture gr-build-0301 (valid) and gr-plan-0207 whose run.json is cut off mid-write; list shows gr-build-0301 completed."
+    proves_clause: "gr-build-0301 is listed as completed"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_cut_off_run_record_is_listed_unreadable_naming_the_record
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0207 appears with marker 'unreadable', its run id and a reason naming runs/gr-plan-0207/run.json relative to the run root; also an empty run.json and a run directory without run.json (list_run_ids in kernel/persistence/run_store.py skips those, so run_control must enumerate directories itself). A WARNING is logged."
+    proves_clause: "gr-plan-0207 is listed as \"unreadable\" with a reason naming its run record"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_list_neither_fails_nor_leaves_the_unreadable_run_out
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Invoke the list command via the launcher; exit 0, two entries, no traceback on stderr; 'unreadable' is not one of the six states."
+    proves_clause: "the list as a whole neither fails nor leaves gr-plan-0207 out"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_listing_writes_nothing_to_the_unreadable_run_directory
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Hash every byte and list every file in gr-plan-0207 before and after list; equal; no run.lock created."
+    proves_clause: "nothing is written to gr-plan-0207's record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "get_run raises RunStoreCorrupt for an empty or truncated run.json while list_run_ids silently skips a directory without run.json, so the unreadable marker must come from run_control enumerating run directories itself and catching RunStoreCorrupt, with no write or lock in that directory."
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/run_store.py

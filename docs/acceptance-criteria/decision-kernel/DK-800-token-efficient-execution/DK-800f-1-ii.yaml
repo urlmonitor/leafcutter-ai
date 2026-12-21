@@ -60,3 +60,47 @@ notes: |
   ADR-085 3.4 (refuse when not a TTY or a host-CLI marker is present) and 3.6. ADR-085 3.7 states
   the residual risk: this guards against honest mistakes and makes a breach visible; it is not a
   security boundary against a determined same-user agent.
+test_spec:
+- name: test_answer_command_refuses_piped_stdin_and_host_cli_marker_before_prompting
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Case 1: stdin is a pipe (subprocess, any OS). Case 2: stdin is a pseudo-terminal (Linux CI only) with each marker from the single host-CLI marker list set. Both refuse before any prompt is written and before answer.key is read or created, naming the reason, with a non-zero exit code.'
+  proves_clause: in both cases it refuses before asking for an answer, naming the reason (input not from an interactive terminal; started inside an agent session)
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+  must_catch:
+  - drop the interactive terminal condition
+  - drop the host-CLI marker condition
+  - the gate always allows
+- name: test_refused_start_records_no_answer_and_run_keeps_waiting
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After either refusal the run directory has no ledger entry for question-td-0203 and the run is still waiting on it.
+  proves_clause: no answer is recorded and gr-plan-0203 stays waiting on question-td-0203
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_terminal_answer_cli_subprocess_with_pipe_exits_nonzero
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs python -m kernel.graphs.cli answer as a real subprocess with piped stdin and asserts the documented exit code and the named reason.
+  proves_clause: in both cases it refuses before asking for an answer, naming the reason (input not from an interactive terminal; started inside an agent session)
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/cli.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

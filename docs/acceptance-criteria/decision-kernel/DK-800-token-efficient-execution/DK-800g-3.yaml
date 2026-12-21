@@ -101,3 +101,78 @@ notes: |
   promise extended to runs. The new part is the saved runs: an update must neither delete them
   nor make a waiting run unanswerable when the route it waits in did not change. The case where
   the update does change that route is DK-800g-3-i.
+test_spec:
+  - name: test_update_replaces_run_packages_and_requirements_with_the_updates
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Build into 'plant shop' (run A completed, run B waiting), change one carried run module in a private package copy, build again into the same target; every carried file equals the update's bytes."
+    proves_clause: "the installed run packages and the run requirements file equal those of the update"
+    code_file: scripts/build.py
+  - name: test_update_leaves_project_files_byte_identical
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Hash acceptance criteria, product truth, settings and unrelated files before and after; identical; run directories and the durable log root untouched."
+    proves_clause: "the project's acceptance criteria, product truth, settings and unrelated files are byte-identical to before the update"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_bp_900g_8_ii.py
+  - name: test_update_keeps_saved_runs_listed_with_the_same_ids_results_and_costs
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "List shows run A completed, run B waiting, same ids; run A result and costs JSON equal the pre-update bytes."
+    proves_clause: "the run list shows run A as \"completed\" and run B as \"waiting for a person\" with the same run ids, and run A's result and costs read the same as before"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - name: test_waiting_run_continues_after_the_update_without_redoing_a_step
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Answer run B; same id reaches completed; finished step records unchanged."
+    proves_clause: "after the person answers run B's question, run B continues from its waiting step and reaches \"completed\" without redoing a finished step"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - name: test_runs_survive_moving_the_project_folder_before_the_update
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Move the project to 'plant shop 2', rebuild declaring the new run root, repeat the list/answer scenario; checkpointed state holds only run-relative paths."
+    proves_clause: "the same holds after the project folder was moved to \"C:/work/plant shop 2\" before the update"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/package_boundary.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - eval/standalone-agent/cases.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - requirements-dev.txt
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - scripts/build_referential_integrity_closure.py
+  - templates/bin/leafcutter
+  - templates/bin/requirements-standalone-graph.txt
+  - unit_tests/_standalone_package_sources.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - unit_tests/test_bp_900g_8_ii.py
+file_findings: []
+file_findings_opened_files: []

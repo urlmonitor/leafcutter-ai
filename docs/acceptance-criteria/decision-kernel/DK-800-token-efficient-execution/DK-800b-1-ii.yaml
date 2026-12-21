@@ -74,3 +74,62 @@ risk_surface: cost
 notes: |
   The red-gate decision itself is the fast lane's existing one (BO-2400f /
   BO-2400a-3); this AC pins only that the run stops on it.
+test_spec:
+  - name: test_red_gate_fails_naming_the_test_that_already_passes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800b_1_ii_red_gate_stop.py: stub the fast-lane verify_red_baseline answer (gate_passed false, the already-passing test listed) for 3 proposed tests of which 1 passes; assert the red gate step carries that verdict and test name unchanged. Compare the stub shape with the real verify_red_baseline return in scripts/build_orchestration/fast_lane.py."
+    proves_clause: "the red gate fails, naming the test that already passes"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the gate_passed condition"
+      - "the gate always allows"
+  - name: test_no_later_step_runs_after_a_failed_red_gate
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: implement, green gate, wrong-version check, commit, push and merge-watch never start (no provider call, no subprocess for them)."
+    proves_clause: "the implement, green gate, wrong-version check, commit, push and merge-watch steps do not run"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_run_ends_failed_with_exactly_three_step_runs
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: run.json status 'failed' and exactly 3 step-run records (assemble context, write failing tests, red gate)."
+    proves_clause: "the run ends \"failed\" with exactly 3 step runs recorded"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_failed_red_gate_stop_is_reachable_in_a_subprocess_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs the build route through the public runtime entry with an already-passing test and prints run status 'failed' as JSON."
+    proves_clause: "the red gate fails, naming the test that already passes"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

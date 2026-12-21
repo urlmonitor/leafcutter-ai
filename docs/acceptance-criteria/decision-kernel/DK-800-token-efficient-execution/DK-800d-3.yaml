@@ -102,3 +102,73 @@ notes: |
   everything the first attempt produced. The existing limit on edit retries per gate
   is unchanged. A question or handback raised inside the step is DK-800a's, not this.
   The feedback text in the scenario is the real BA-gate answer of run wf_799e0215-411.
+test_spec:
+  - name: test_edit_runs_the_ba_again_as_a_new_step_with_its_own_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After edit, a second BA step-run with its own step id and usage record exists in the same run and thread."
+    proves_clause: "the business-analyst step runs again as a new step of the same run, with its own usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_context_is_built_only_from_recorded_state_and_feedback
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "state_keys_read are the stage inputs, the 25 drafts and the feedback; no key or text from the first BA step's conversation."
+    proves_clause: "its starting context is built only from the run's recorded state: the stage's inputs, the 25 drafted records and the feedback text, and contains no part of the first business-analyst step's conversation"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_context_stays_within_the_allowance_and_over_allowance_stops_before_the_model_call
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Within-allowance case runs; with a shrunken allowance the step stops with provider call count 0 (DK-800b-2-i)."
+    proves_clause: "its starting context stays within the step's allowance as DK-800b-2 defines, and a context over the allowance stops the step before any model call as DK-800b-2-i defines"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_waits_at_the_same_ba_gate_with_the_revised_draft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run status is waiting at the same gate node id with the revised draft paths."
+    proves_clause: "after the step the run is \"waiting\" at the same business-analyst gate with the revised draft"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_first_ba_usage_record_is_kept_and_the_run_total_counts_both_steps
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The 52,000-token record is byte-identical and the run total is the sum of both steps."
+    proves_clause: "the first step's 52,000-token usage record is kept, and the run total counts both steps"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: answer 'edit' with the feedback through the submission check on a real graph run waiting at the BA gate."
+    proves_clause: "the business-analyst step runs again as a new step of the same run, with its own usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+file_findings: []
+file_findings_opened_files: []

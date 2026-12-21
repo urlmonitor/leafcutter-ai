@@ -129,3 +129,91 @@ notes: |
   SCOPE: build runs only. Planning orchestration as a graph is NOT an L2 here
   (PO open question returned to the caller with a recommendation; see the BA
   sign-off). DK-700f covers one node only; this is the multi-step run.
+test_spec:
+  - name: test_exactly_two_steps_call_a_model_and_each_has_one_usage_record
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800b_1_build_run.py: run gr-build-0301 offline with the scripted provider and stub step scripts; the ten steps run in the stated order and only 'write failing tests' and 'implement' have exactly one usage record and one provider call each."
+    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_the_other_eight_steps_call_no_model_have_no_usage_and_zero_starting_context
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the eight code steps record model_called false, no usage record and starting context 0 tokens; the red gate, green gate and wrong-version steps run the existing scripts/build_orchestration/fast_lane.py and the wrong-version gate script as subprocess argv lists (no shell) and branch only on the JSON answer fields."
+    proves_clause: "each of the other eight steps calls no model, has no usage record and sends a starting context of 0 tokens"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_run_reports_two_model_steps_and_eight_code_steps
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the run summary reads 2 model steps and 8 code steps computed from the step records; a step whose kind is misrecorded changes the count."
+    proves_clause: "the run reports 2 model steps and 8 code steps"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_total_usage_70100_equals_the_sum_of_the_two_model_steps
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the run total is 70,100 tokens, equal to the sum of the two model steps' usage, with no usage attributed to choosing the next step."
+    proves_clause: "the run's total model usage, 70,100 tokens, equals the sum of the two model steps' usage, with nothing charged for deciding which step runs next"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_build_run_is_reachable_through_the_graph_node_seam_in_a_subprocess
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess starts the run through the public runtime entry; the model steps call run_assignment through kernel.standalone_agent.graph_node and the process exits 0 with the step list as JSON. The direct standalone run must still import no langgraph (guarded by unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py)."
+    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    code_file: kernel/standalone_agent/graph_node.py
+  - name: test_run_directory_holds_checkpoint_run_record_and_step_records
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Same file: after the run read <root>/runs/<run-id>/ and assert checkpoints.sqlite, run.json and the step-run files written through kernel/persistence/run_store.py exist and parse, with no second record store."
+    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings:
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the one run store but has no step-run files and RunRecord.status (RunStatus in kernel/contracts/enums.py) has no 'waiting' or step records, so the step-run records and the waiting status must be added here and mirrored in RunStorePort (kernel/persistence/base.py) and MemoryRunStore (kernel/persistence/memory.py), neither declared, or the shared contract mixin in tests/kernel/persistence/test_run_store.py breaks."
+    decision: null
+  - file: kernel/persistence/checkpointer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It already provides open_checkpointer(run_root, extra_types=...), so graph state types go in through extra_types with thread_id equal to the run id and no second saver or serializer."
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/run_store.py
+  - kernel/persistence/checkpointer.py

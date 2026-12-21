@@ -72,3 +72,49 @@ change_target: code
 risk_surface: contract_boundary
 notes: |
   ADR-084 5.3: a run outlives its workspace.
+test_spec:
+  - name: test_run_of_a_removed_worktree_is_listed_waiting_for_a_person
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Create the run from a worktree directory under tmp_path, delete that directory, list from a different cwd; assert gr-plan-0203 is 'waiting for a person' with question-td-0203 and that run.json stores no absolute worktree path that is dereferenced."
+    proves_clause: "gr-plan-0203 is listed as waiting for a person with question-td-0203"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_status_and_per_step_usage_of_a_run_whose_worktree_is_gone_can_be_read
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same fixture with usage records for two steps; status succeeds and the per-step usage equals run_usage's breakdown (never recomputed in run_control)."
+    proves_clause: "its status and its per-step usage can be read"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_answer_from_a_person_channel_continues_the_same_run_after_worktree_removal
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Answer question-td-0203 through the DK-800f-1 answer operation from a pty-free person-channel test double of the ledger and assert the same run id reaches completed from the waiting step."
+    proves_clause: "an answer to question-td-0203 from a person channel continues gr-plan-0203 as the same run"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

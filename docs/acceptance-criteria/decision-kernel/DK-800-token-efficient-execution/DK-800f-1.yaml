@@ -134,3 +134,86 @@ notes: |
   person channels (atlas, terminal) and the channel is recorded with each accepted answer.
   DK-800a-3-i owns the stale-refusal choice; this way in is where that choice is offered and
   taken, the rule stays in DK-800a-3-i.
+test_spec:
+- name: test_answer_command_lists_every_waiting_person_question_with_run_id
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Two runs wait for a person (gr-plan-0203 on question-td-0203, one more); the answer command, started with Atlas not running and a temporary user config dir, prints both with their run ids. Run files are built with the real FileRunStore under a temporary run root.
+  proves_clause: it lists every question waiting for the person across the project's runs, including question-td-0203 with its run id gr-plan-0203
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answer_command_prints_question_text_verbatim
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The text saved in the interaction file is printed byte-for-byte (including the parentheses and question mark); no truncation or re-wrapping.
+  proves_clause: 'it shows the question text exactly as the run recorded it: "should the provider-unavailable case (exit 3) be covered by an offline stub test or only by a labelled live run?"'
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_terminal_answer_recorded_once_with_channel_terminal_and_person
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: A Linux-only pseudo-terminal run (pty.fork, skipped on other platforms; the answer operation itself is also called in-process with a valid proof so the clause is covered on every OS) types "offline stub test"; submissions/question-td-0203.json is read back from the real run directory and holds the answer once, channel terminal, answerer a person and a recorded_at.
+  proves_clause: when the person types the answer "offline stub test", the answer is recorded once for question-td-0203 with the channel "terminal" and the person as the one who answered
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_accepted_answer_continues_the_same_run_in_its_own_worker
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the accepted answer the run keeps run id gr-plan-0203 and thread id, no new run directory appears, and the continuing step runs in a worker process whose pid differs from the answering command.
+  proves_clause: gr-plan-0203 continues as the same run, as DK-800a-2 defines
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_atlas_proof_through_run_command_records_channel_atlas
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A proof computed with kernel/interaction/channel_proof.py for channel atlas is passed to the run command with its fixed argument list; the ledger entry carries channel atlas and the run continues as in the terminal case.
+  proves_clause: the same answer submitted from Atlas through the run command is recorded with the channel "atlas" and continues the run in the same way
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answer_command_runs_as_a_subprocess_and_prints_one_json_object
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Starts python -m kernel.graphs.cli as a subprocess with real argv against a temporary run root and user config dir; asserts exactly one JSON object on stdout and the documented exit code.
+  proves_clause: it lists every question waiting for the person across the project's runs, including question-td-0203 with its run id gr-plan-0203
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_channel_proof_matches_documented_vector_and_key_file_is_private
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: HMAC-SHA256 over run_id|interaction_id|expected_state_revision|channel|sha256(canonical response) equals a fixed documented vector (so Atlas can reproduce it); the first use creates answer.key with 32 bytes at mode 0600 (POSIX) under the temporary user config dir and never under the repo, workspace or run root; the key, proof and answer text never appear in captured logs.
+  proves_clause: it lists every question waiting for the person across the project's runs, including question-td-0203 with its run id gr-plan-0203
+  code_file: kernel/interaction/channel_proof.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/cli.py
+- kernel/graphs/run_control.py
+- kernel/interaction/channel_proof.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py
+- tests/kernel/interaction/test_submissions.py

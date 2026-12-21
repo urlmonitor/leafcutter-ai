@@ -72,3 +72,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800b documentation_triggers: sequence-diagram.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the build-orchestration component doc whose front matter children list and bullet sections (for example 'Interactive Pause/Resume Diagrams') carry the diagram links, so the sequence diagram must be added to the children list and linked in a body section with a resolving ../diagrams/ path, and last_updated refreshed."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md

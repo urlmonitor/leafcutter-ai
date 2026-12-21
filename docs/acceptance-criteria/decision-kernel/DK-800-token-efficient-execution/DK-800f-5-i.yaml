@@ -85,3 +85,86 @@ notes: |
   seconds apart. This AC fixes the ledger guarantee when the two writes overlap in time from two
   processes (Atlas server and terminal command), the case where a check-then-write would let both
   through. DK-800a-2-i relies on this refusal for a second continuation.
+test_spec:
+- name: test_two_processes_racing_one_waiting_point_write_exactly_one_entry
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Two real subprocesses (new helper core_race_child.py modelled on cas_child.py, shared start time) submit "offline stub test"/terminal and "labelled live run"/atlas; repeated at least 20 rounds with a widened check-to-write window; exactly one entry per round.
+  proves_clause: exactly one of the two is written to the ledger for question-td-0203
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+  must_catch:
+  - drop the exclusive create condition
+  - the gate always allows
+- name: test_loser_is_refused_as_already_answered_naming_answer_channel_and_time
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The refusal is built from the stored entry and carries its answer, verified channel and recorded_at.
+  proves_clause: the other is refused with the reason that question-td-0203 was already answered, naming the recorded answer, its channel and its recorded time
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+- name: test_refused_submission_leaves_the_entry_file_unchanged
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Bytes and mtime_ns of submissions/question-td-0203.json are identical before and after the refused submission.
+  proves_clause: the refused submission leaves the ledger entry unchanged
+  code_file: kernel/persistence/run_store.py
+- name: test_run_continues_once_with_the_recorded_answer_only
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Step-run records show one continuation and the resume value equals the winner.
+  proves_clause: gr-plan-0203 continues once, with the recorded answer only
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_third_answer_from_new_process_is_refused_naming_the_first_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A new process after the race gets the same already-answered reason naming the same first answer, read from disk.
+  proves_clause: a third answer submitted a minute later from a new process is refused with the same reason naming the same first answer
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+- name: test_race_children_reach_the_core_through_its_public_submit_entry
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: The child processes call the core public submit function with real argv; nothing is mocked except the widened write window.
+  proves_clause: exactly one of the two is written to the ledger for question-td-0203
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py
+- tests/kernel/persistence/test_fixb_cross_process.py
+file_findings:
+- file: kernel/persistence/run_store.py
+  verdict: consistent
+  reason: FileRunStore.record_submission is the atomic exclusive create the race test must exercise (the core must branch on its created flag and never pre-check with get_submission), and get_submission is keyed by interaction id only, so the refusal naming answer, channel and time must read the stored SubmissionRecord.
+  line_range: null
+  found_in: null
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/run_store.py
+- kernel/persistence/base.py

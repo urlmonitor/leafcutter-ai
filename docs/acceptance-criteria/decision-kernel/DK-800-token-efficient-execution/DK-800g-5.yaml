@@ -70,3 +70,12 @@ risk_surface: internal
 notes: |
   ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Required by
   DK-800g documentation_triggers "component-diagram".
+file_findings:
+  - file: docs/architecture/components/decision-kernel.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the root L2-Container component doc with front matter (related_docs, last_updated), so the diagram link goes into related_docs and the body, and last_updated is bumped."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/decision-kernel.md

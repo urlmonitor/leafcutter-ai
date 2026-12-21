@@ -111,3 +111,69 @@ notes: |
   chat) is the pattern this AC replaces for graph runs.
 
   IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to Atlas or leafcutter answer, and lists no answer path (ADR-085 section 5.3).
+test_spec:
+  - name: test_agent_session_is_woken_exactly_once_at_the_pause
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run gr-plan-0203 as a scripted two-step route (assemble_context, then design_tests pausing on question-td-0203); start the wait command as a subprocess before the first step ends; assert it prints exactly one JSON object and exits once, only after the pause."
+    proves_clause: "the agent session is woken exactly once, at the pause"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_wake_up_carries_run_id_state_question_and_answer_places_but_no_answer_command
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Wake-up JSON has run id, state 'waiting for a person', question id and answer places atlas and the terminal answer command; no field or command a session could answer with."
+    proves_clause: "the wake-up carries the run id gr-plan-0203, the state \"waiting for a person\", the question id question-td-0203 and where the person can answer it: Atlas or the terminal answer command"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_no_wake_up_for_the_step_that_finished_before_the_pause
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "While assemble_context has a step-run record but the run is still running, the wait process stays alive (poll for 1.5 seconds) and prints nothing."
+    proves_clause: "the agent session was not woken for the step that finished before the pause"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_no_model_call_between_start_and_wake_up
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With the scripted provider assert the provider call counter and the run's usage records show zero model calls until the wake-up."
+    proves_clause: "no model was called on the agent session's behalf between the start and the wake-up"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_completed_failed_and_cancelled_runs_wake_the_waiting_session_exactly_once
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Parametrise over completed, failed and cancelled endings; each wait returns once with run id and final state."
+    proves_clause: "a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

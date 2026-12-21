@@ -86,3 +86,72 @@ notes: |
   ASSUMPTION: repairing a failed commit (e.g. engaging a restructuring specialist)
   is outside this run; the run stops and reports. Risk if wrong: a run that could
   have self-repaired stops for a person; widening this later is additive.
+test_spec:
+  - name: test_push_and_merge_watch_do_not_run_after_a_non_committed_answer
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800b_3_i_commit_failure.py: for the answer {status hook_failed, hook_name check-file-size, one failing file} assert push and merge-watch never start; a 'committed' answer still proceeds."
+    proves_clause: "the push and merge-watch steps do not run"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the committed status condition"
+      - "the gate always allows"
+  - name: test_run_ends_failed_and_stores_the_shared_answer_unchanged
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: run.json status 'failed' and the stored answer equals the parsed printed JSON including status, hook_name and the failing file; any remedy or handoff field is passed on and not acted on."
+    proves_clause: "the run ends \"failed\" and its record carries the shared step's answer unchanged, including the status, the hook name and the failing file"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_refused_and_nothing_to_commit_take_the_same_stop_path
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: parametrised over 'refused' and 'nothing_to_commit': failed run, push and merge-watch not run, answer stored unchanged."
+    proves_clause: "the same holds for the answers \"refused\" and \"nothing_to_commit\""
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_no_repair_model_step_starts_inside_the_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the provider counter keeps its value from before the commit step and the step list has no model step after it."
+    proves_clause: "no model step is started inside this run to repair the failure"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_commit_failure_stop_is_reachable_in_a_subprocess_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs the build route with a failing stub commit step through the public runtime entry and prints run status 'failed' as JSON."
+    proves_clause: "the push and merge-watch steps do not run"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

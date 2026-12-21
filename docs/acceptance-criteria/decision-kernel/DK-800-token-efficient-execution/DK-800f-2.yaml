@@ -89,3 +89,64 @@ notes: |
   Continuing carries no decision, so an agent may request it (ADR-085 5.1). ADR-084 5.3: resume
   loads state from the checkpoint, never by scanning git or the AC store. DK-800d-2-ii covers
   the planning-specific case of a pause that could not be recorded.
+test_spec:
+- name: test_status_of_killed_worker_reports_process_not_alive_and_can_continue
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A worker subprocess is killed (restart_harness crash code) while step 5 runs; run.json still says running but the run lock is free, so status reports process_alive false and can_continue true.
+  proves_clause: it reports that the run's process is no longer alive and that the run can be continued
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_continue_resumes_same_run_id_and_thread_from_the_fifth_step
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Continue starts a new worker that takes the run lock, loads the checkpoint for thread_id equal to the run id and runs step 5 first.
+  proves_clause: when an agent session or the person asks the run command to continue it, the run continues under the same run id and run thread from its fifth step
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_saved_steps_and_their_model_calls_are_not_run_again
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The scripted provider call counter and the step-run records show steps 1-4 once; usage of saved model steps is recorded once.
+  proves_clause: none of the first four steps runs again and no model step among them is called again
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_continue_creates_no_new_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The set of run directories (FileRunStore.list_run_ids) is the same before and after continue.
+  proves_clause: no new run is created
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_continue_through_run_command_subprocess
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs the continue command as a subprocess and asserts one JSON object, same run id and the documented exit code; no channel proof is passed.
+  proves_clause: it reports that the run's process is no longer alive and that the run can be continued
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/run_control.py
+- kernel/graphs/runtime.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

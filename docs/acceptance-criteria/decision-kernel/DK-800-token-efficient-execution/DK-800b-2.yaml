@@ -99,3 +99,59 @@ risk_surface: cost
 notes: |
   BO-2400c (prompt-prefix reuse) is complementary: it lowers each model step's
   cost; this AC bounds and freshens the context each model step starts from.
+test_spec:
+  - name: test_implement_context_is_built_only_from_named_recorded_state_keys
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800b_2_model_step_context.py: the implement step's starting context contains only the criterion text, failing tests, red-gate report and target files read from named checkpoint keys, the step record lists those keys and no text of the test writer's conversation appears."
+    proves_clause: "its starting context is built only from the run's recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer's conversation"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_implement_context_measures_37800_tokens_equal_to_provider_counts
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the scripted provider reports new input 7,100, cache-write 18,300 and cache-read 12,400; assert the measured starting context is 37,800, equals that sum and is within the allowance read from configuration (default 40,000, not a constant in code)."
+    proves_clause: "its starting context is 37,800 tokens, within the 40,000 allowance, and equals its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400)"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_write_tests_context_uses_its_own_sources_and_measures_21000_tokens
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the write-failing-tests step reads only the criterion text, the flow, the mock-data records and the target files and measures 21,000 tokens."
+    proves_clause: "the write-failing-tests step likewise starts from the criterion text, the flow, the mock-data records and the target files only, at 21,000 tokens"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_model_step_starts_a_fresh_provider_process_through_the_graph_node_seam
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs one model step through the public runtime entry; the step calls run_assignment through kernel.standalone_agent.graph_node as a new invocation carrying no earlier conversation."
+    proves_clause: "its starting context is built only from the run's recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer's conversation"
+    code_file: kernel/standalone_agent/graph_node.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

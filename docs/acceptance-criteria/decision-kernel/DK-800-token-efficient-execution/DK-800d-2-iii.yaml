@@ -95,3 +95,76 @@ notes: |
   Risk if wrong: if the user prefers today's abort, the run ends "failed" instead and
   DK-800d-2-ii's restart path recovers it; the "waiting" clause and "retry save"
   choice drop out.
+test_spec:
+  - name: test_it_po_does_not_start_after_a_save_that_is_not_committed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrised over hook_failed, refused and nothing_to_commit, the shared commit step is a stub script returning that JSON on stdout (run as a subprocess, no shell); the IT PO node never starts. Guards the commit-before-next-stage gate."
+    proves_clause: "the IT PO step does not start"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the committed_status condition"
+      - "the gate always allows"
+  - name: test_run_is_waiting_again_at_the_ba_gate_showing_the_commit_answer_unchanged
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Gate payload carries status hook_failed, hook_name check-glossary-coverage and failing file DK-800d-2.yaml exactly as the stub returned them, and names the stage not saved."
+    proves_clause: "the run is \"waiting\" again at the business-analyst gate, showing the commit step's answer unchanged (status, hook name and failing file) and naming the stage that was not saved"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_save_leaves_the_drafted_records_on_disk_uncommitted
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Drafted files are present, byte-identical, not committed, not moved."
+    proves_clause: "the drafted records are still on disk, not committed and not discarded"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_save_gate_offers_retry_save_edit_and_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Payload choices are exactly retry save, edit, cancel; retry save re-runs only the commit step for the same files."
+    proves_clause: "the gate offers three choices: \"retry save\" after the person has fixed the files, \"edit\" (a fresh business-analyst step with the answer as feedback, as DK-800d-3 defines) and \"cancel\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_save_starts_no_repair_model_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No model step-run appears after the failed save (scripted provider call counter unchanged)."
+    proves_clause: "no model step is started by the run to repair the failure"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: approve the BA stage through the kernel submission check in a real graph run with the stub commit step failing."
+    proves_clause: "the IT PO step does not start"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+file_findings: []
+file_findings_opened_files: []

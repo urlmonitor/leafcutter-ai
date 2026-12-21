@@ -72,3 +72,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800a documentation_triggers: state-diagram.
+file_findings:
+  - file: docs/architecture/components/decision-kernel.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the container overview whose 'Decision lifecycle diagrams' table is its only diagram list, so the pause-record state diagram must be linked there with a resolving relative path and its states spelled open, resumed, refused-stale exactly as the pause record stores them."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/decision-kernel.md

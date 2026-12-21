@@ -65,3 +65,58 @@ risk_surface: auth
 notes: |
   Covers "does the answer fit the question". The key edge: a refused answer must not take the
   waiting point's one ledger slot, or the person could never answer correctly afterwards.
+test_spec:
+- name: test_choice_not_offered_is_refused_listing_offered_choices_in_order
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: '"approve all" for a gate offering approve, edit, cancel is refused as not fitting the question and lists the three choices in offered order (read from the interrupt payload).'
+  proves_clause: the submission check refuses it with the reason that the answer does not fit the question, listing the offered choices "approve", "edit" and "cancel"
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the offered choices condition
+  - the gate always allows
+- name: test_unfitting_answer_writes_no_entry_and_run_keeps_waiting
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No ledger file; gate and run state unchanged.
+  proves_clause: no ledger entry is written and wf_799e0215-411 stays waiting at the "business-analyst" gate
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_next_valid_answer_is_accepted_as_first_for_the_gate
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: approve through atlas is accepted and is the first entry.
+  proves_clause: because nothing was recorded, the person's next answer "approve" through the same channel is accepted as the first answer for that gate
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_choice_refusal_reachable_from_a_fresh_process
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A subprocess calls the core public submit function with "approve all" and prints the code and choices.
+  proves_clause: the submission check refuses it with the reason that the answer does not fit the question, listing the offered choices "approve", "edit" and "cancel"
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_submissions.py
+- tests/kernel/persistence/test_fixb_cross_process.py

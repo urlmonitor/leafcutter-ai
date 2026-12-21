@@ -68,3 +68,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: sequence-diagram (DK-800f).
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  reason: It already lists child diagrams in the "Decision lifecycle diagrams" table of [title](../diagrams/...) rows, so the sequence diagram link goes in a row or a sibling table there, using the relative ../diagrams/ path and keeping its front matter and last_updated current.
+  line_range: null
+  found_in: null
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

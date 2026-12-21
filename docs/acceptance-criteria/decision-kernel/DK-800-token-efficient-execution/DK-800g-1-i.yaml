@@ -84,3 +84,74 @@ notes: |
   Deploy-Manifest"): a data file counts exactly as an imported module does. The two example
   files are illustrative of the two kinds; the test may use any one data file and any one
   module the run packages read.
+test_spec:
+  - name: test_build_fails_before_success_when_a_read_data_file_and_module_are_not_carried
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Private package copy: remove kernel/graphs/run_states.json and kernel/observability/tracer.py from the phase's declaration; run build.py as a subprocess; exit non-zero, no success line, nothing partial written (guard runs before phases)."
+    proves_clause: "the build fails before it reports success"
+    code_file: scripts/build.py
+  - name: test_failure_names_the_reading_run_package_and_each_missing_file_once
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "stderr holds exactly one '[CLOSURE GUARD] UNDEPLOYED DEPENDENCY' line per file, each naming the reading module and the file; the phase named is the graph-run phase, not the fallback text 'build_workflow_tools or build_template_standalone_scripts' (scripts/build_closure_guard.py _phase_for_deploy_path needs a kernel/ prefix mapping)."
+    proves_clause: "the failure names the run package that reads each file and the file it reads but the install does not carry, once for the data file and once for the module"
+    code_file: scripts/build.py
+  - name: test_data_file_is_reported_although_leaving_it_out_raises_no_import_error
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Import the reading module from the incomplete copy in a fresh interpreter: no ImportError; the guard still reports the data file. Gate conditions the guard must keep: module import resolution and data-file read detection (build_referential_integrity_closure._extract_data_file_read_candidates)."
+    proves_clause: "the data file is reported even though leaving it out raises no import error"
+    code_file: scripts/build.py
+    must_catch:
+      - "drop the module import condition"
+      - "drop the data file read condition"
+      - "the gate always allows"
+  - name: test_build_passes_after_the_two_files_are_added_to_the_carried_set
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Re-add the two entries to the declaration only; the same build exits 0 and both files exist in the target."
+    proves_clause: "after the two files are added to the carried set, the same build passes with no other change"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/package_boundary.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - requirements-dev.txt
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_standalone_agent.py
+  - scripts/build_referential_integrity_closure.py
+  - templates/bin/leafcutter
+  - templates/bin/requirements-standalone-graph.txt
+  - unit_tests/_standalone_package_sources.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - unit_tests/test_bp_900g_8_ii.py
+file_findings:
+  - file: scripts/build.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "_check_intra_package_closure_guard only walks the .py deploy paths of _get_source_deployable_scripts, which enumerates scripts/ families and no kernel/ file, so the graph-run entry modules need a manifest helper there and scripts/build_closure_guard.py (not declared) needs a kernel/ prefix in _phase_for_deploy_path and _source_file_for_deploy_path, while scripts/build_referential_integrity.py already detects open/read_text/read_bytes and Path-division data reads and needs no change."
+    decision: null
+file_findings_opened_files:
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_referential_integrity.py
+  - scripts/build_referential_integrity_closure.py

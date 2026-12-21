@@ -74,3 +74,51 @@ notes: |
   DK-800g-2: the run dependencies stay optional for everything that is not a run. Which legacy
   routes exist at build time changes as ADR-086 retires them; the two cases named are the ones
   DK-700e already pins.
+test_spec:
+  - name: test_legacy_routes_finish_the_same_without_the_run_dependencies
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Install whose environment lacks langgraph and checkpoint-sqlite: run the direct standalone run (reuse run_cli) and the DK-700e-4 legacy smoke case; same outcome and same output file bytes as the install with the graph-run files removed from a copy."
+    proves_clause: "each finishes with the same outcome and the same output files as on an install built without the run packages"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_legacy_routes_print_no_message_about_missing_run_dependencies
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "stdout and stderr of both legacy runs contain no langgraph, graph, requirements-standalone-graph text; sys.modules in a fresh interpreter has neither langgraph nor kernel.graphs."
+    proves_clause: "neither prints a message about the missing run dependencies"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_only_starting_a_run_reports_the_missing_run_dependency
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Start in the same environment is refused with the missing-dependency reason code (DK-800g-2-ii); the same environment then runs the legacy command successfully."
+    proves_clause: "only starting a run reports the missing run dependency, as DK-800g-2-ii describes"
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - eval/standalone-agent/cases.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The direct 'agent run' path and the legacy smoke case must import neither langgraph nor kernel.graphs and print nothing about graph dependencies, so the lazy dispatch to kernel/graphs/cli.py is the only place the missing-dependency check may run."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/cli.py

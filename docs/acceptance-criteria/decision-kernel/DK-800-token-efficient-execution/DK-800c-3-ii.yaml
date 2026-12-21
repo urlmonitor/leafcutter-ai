@@ -128,3 +128,85 @@ notes: |
   - Reading transcripts is a local, offline operation on the user's machine; the
     transcript content itself is never stored in the record, only counts, ids and file
     names.
+test_spec:
+  - name: test_streamed_lines_counted_once_window_filtered_and_no_usage_message_listed
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Synthetic JSONL: msg_A/req_1 on two lines counted once; msg_C (13:05Z) excluded; msg_D listed as 1 message without usage counts and not summed. Also window start is included and end excluded, compared in UTC (a +02:00 timestamp is converted)."
+    proves_clause: "msg_A is counted once, msg_C is not counted, and msg_D is not summed and is listed in the record as 1 assistant message without usage counts"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_totals_and_cache_creation_stored_as_cache_write
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Totals input 1,210, output 500, cache_write 6,000, cache_read 600,000, total 607,710; the stored record has no cache_creation key."
+    proves_clause: "the record's totals are input 1,210, output 500, cache-write 6,000, cache-read 600,000 and total 607,710 tokens, with cache-creation stored as cache-write"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_wakeup_recognised_from_the_notification_marker_and_costs_601210
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "One wake-up of 601,210 tokens (all four counts of msg_B); a user turn typed by the person that merely mentions 'background task' in prose is not a wake-up."
+    proves_clause: "the record counts 1 wake-up costing 601,210 tokens, the four counts of the assistant messages answering the notification turn"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_record_names_models_files_window_kind_mode_and_given_restarts
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Record lists model ids ['claude-opus-5-5'], transcript file names, the window, usage_kind 'session-transcript', execution_mode 'session-driven-baseline', fresh_restarts 2 labelled as given at capture; no transcript text appears in the record or in logs."
+    proves_clause: "the record names the model ids seen (\"claude-opus-5-5\"), the transcript files it read and the window, has usage kind \"session-transcript\" and execution mode \"session-driven-baseline\", and carries the 2 fresh restarts labelled as given at capture, not measured from the transcripts"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_baseline_is_stored_under_the_new_id_and_existing_baselines_are_untouched
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Capture as gr-baseline-0400 into a run store that already holds gr-baseline-0300: both present, 0300 unchanged; capturing again under gr-baseline-0400 is refused; capturing twice into fresh stores from the same files gives identical figures."
+    proves_clause: "it is stored as a new fixed baseline record under gr-baseline-0400 as DK-800c-3-i defines, with no existing baseline record changed"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_capture_cli_runs_as_a_subprocess_over_synthetic_transcripts
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: python scripts/agent-health/capture_session_baseline.py with real argv (id, window, --fresh-restarts 2, transcripts dir) against tmp JSONL fixtures; exit 0, one JSON record on stdout with the 607,710 total."
+    proves_clause: "the record's totals are input 1,210, output 500, cache-write 6,000, cache-read 600,000 and total 607,710 tokens, with cache-creation stored as cache-write"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_baseline_record_file_is_written_to_the_run_store_and_read_back_and_transcripts_unchanged
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: the capture writes the baseline run directory under a tmp operational log root, a fresh reader loads it, and the transcript files' hashes are the same before and after (read-only)."
+    proves_clause: "it is stored as a new fixed baseline record under gr-baseline-0400 as DK-800c-3-i defines, with no existing baseline record changed"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/agent-health/capture_session_baseline.py
+  - kernel/observability/run_usage.py
+  - unit_tests/agent_health/test_weekly_health.py
+  - scripts/agent-health/agent_telemetry.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

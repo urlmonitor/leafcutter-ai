@@ -81,3 +81,79 @@ notes: |
   self-declared provenance never counts, and the ordering that makes the reason a provenance
   reason (ADR-085 3.2: after actor_mismatch, before the full parse). The channel proof itself is
   ADR-085 3.4 and DK-800f-1's surface.
+test_spec:
+- name: test_host_node_channel_answer_is_refused_as_channel_unverified
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: Answer with verified channel host_node, actor.kind human, relayed_by set and payload channel terminal is refused with channel_unverified.
+  proves_clause: the submission check refuses it with the reason that the answer did not arrive through a verified person channel
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the verified channel condition
+  - trust the submitter-written channel field
+  - the gate always allows
+- name: test_submitter_fields_never_change_the_channel_verdict
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Matrix over actor.kind, relayed_by and a payload channel field: verdict depends only on the verified-channel parameter.'
+  proves_clause: neither the submitter marking nor the written channel field changes that verdict
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_channel_refusal_writes_no_ledger_entry_and_run_keeps_waiting
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No submissions file exists and the interaction is still open after the refusal.
+  proves_clause: no ledger entry is written for question-td-0203 and gr-plan-0203 stays waiting on it
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_malformed_answer_from_unverified_channel_gets_the_provenance_reason
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Empty answer text from host_node returns channel_unverified, never a parse or schema code.
+  proves_clause: the same refusal reason is given when that answer is also malformed (an empty answer text), so a provenance failure is never reported as an answer that could not be understood
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_same_answer_through_verified_terminal_is_accepted_afterwards
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The identical answer with verified channel terminal is accepted as the first ledger entry.
+  proves_clause: the same answer through the verified channel "terminal" is then accepted
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_core_refusal_reachable_from_a_fresh_process
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A subprocess calls the core public submit function with channel host_node and prints the refusal code.
+  proves_clause: the submission check refuses it with the reason that the answer did not arrive through a verified person channel
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_fixb_cross_process.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_submissions.py
+- tests/kernel/persistence/test_fixb_cross_process.py

@@ -116,3 +116,86 @@ notes: |
   record with the shared fields; either way there is one field vocabulary.
   The mock's NodeTokenUsage has no agent field; agent identity comes from the
   step's specialist invocation.
+test_spec:
+  - name: test_exactly_one_usage_record_per_live_step_even_when_recorded_twice
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Record nr-0301-4 of run gr-build-0301 once and again: one record naming run and step exists; a code step gets none; recording does not create a second file."
+    proves_clause: "exactly one usage record exists for that step, naming run gr-build-0301 and step nr-0301-4"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_usage_record_carries_four_counts_and_computed_total
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Feed 7,100 / 7,400 / 18,300 / 12,400: record carries those four counts and total_tokens 45,200; passing a conflicting total is rejected or ignored (total is always the sum)."
+    proves_clause: "it carries input_tokens 7,100, output_tokens 7,400, cache_write_tokens 18,300, cache_read_tokens 12,400 and total_tokens 45,200"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_usage_record_carries_model_provider_kind_and_source
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Record built from a claude CLI reply (modelUsage claude-opus-5-5) has model_id claude-opus-5-5, provider 'claude', usage_kind 'live', source 'provider-response'. Existing Usage.provider is Literal jev|host|native, so the mapping to 'claude' must be explicit."
+    proves_clause: "it carries model id \"claude-opus-5-5\", provider \"claude\", usage kind \"live\" and source \"provider-response\""
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_shared_fields_match_the_existing_telemetry_record_and_agent_is_named
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Reads the key names of the existing record from scripts/agent-health/agent_telemetry.py (tokens_in, tokens_out, cache_read_tokens, agent) and asserts each shared field of the usage record has the same name and meaning and that agent 'python-coder' is present; also asserts kernel/observability/run_usage.py does not import agent_health or agent_telemetry. The existing record uses tokens_in/tokens_out, not input_tokens/output_tokens as the clause says: the planner must settle the names before this test is written."
+    proves_clause: "input_tokens, output_tokens and cache_read_tokens carry the same names and meanings as in the existing per-agent-invocation telemetry record, and the record names the agent that ran the step (\"python-coder\") as that record does"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_live_step_usage_is_recorded_through_the_graph_runtime
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run a live model step through kernel/graphs/runtime.py with a stub 'claude' executable on PATH returning the four counts; assert one usage record for the step is written to the run directory."
+    proves_clause: "it carries input_tokens 7,100, output_tokens 7,400, cache_write_tokens 18,300, cache_read_tokens 12,400 and total_tokens 45,200"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_usage_record_file_is_written_beside_step_run_records_and_read_back
+    target_dir: tests/kernel/persistence/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: write the usage record through FileRunStore into <run_root>/runs/<run_id>/, then read it back with a new FileRunStore instance; run_id/step_id path segments pass safe_component and a hostile step id is refused. Needs new methods on FileRunStore and the memory double so the contract mixin in test_run_store.py stays in parity."
+    proves_clause: "exactly one usage record exists for that step, naming run gr-build-0301 and step nr-0301-4"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - kernel/persistence/run_store.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - tests/kernel/persistence/test_run_store.py
+  - scripts/agent-health/agent_telemetry.py
+  - docs/reference/build-telemetry.md
+  - kernel/contracts/capability.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/providers.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings:
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the right surface (run directory layout, safe_component paths, atomic and first-write-wins writers) but holds no generic per-run file read/write, so usage records need new methods on FileRunStore and MemoryRunStore together (test_run_store.py runs one contract mixin against both) and RunRecord in kernel/persistence/base.py carries no usage field."
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/run_store.py
+  - tests/kernel/persistence/test_run_store.py

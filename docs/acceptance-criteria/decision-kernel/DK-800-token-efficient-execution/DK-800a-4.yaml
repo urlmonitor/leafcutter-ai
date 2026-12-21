@@ -70,3 +70,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800a documentation_triggers: sequence-diagram.
+file_findings:
+  - file: docs/architecture/components/decision-kernel.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the container overview whose 'Decision lifecycle diagrams' table (Diagram | Shows rows with ../diagrams/ links) is its only diagram list, so the new sequence diagram needs a row or a new section there with a relative link that resolves, and last_updated in the front matter must be refreshed."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/decision-kernel.md

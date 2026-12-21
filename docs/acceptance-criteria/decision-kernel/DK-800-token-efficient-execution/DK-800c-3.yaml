@@ -105,3 +105,63 @@ notes: |
   comparison is only honest if the number it compares against does not move. A
   new measurement is a new record (DK-800c-3-i). How a baseline is captured from a
   transcript is not specified here.
+test_spec:
+  - name: test_comparison_shows_breakdown_total_and_baseline_figures_with_id_and_window
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-build-0301 comparison holds the per-step breakdown, 70,100 total and gr-baseline-0300's four counts, 72,000,000 total, 107 wake-ups, 68,000,000 wake-up tokens, 4 fresh restarts, id and window 2026-12-20T00:00Z to 2026-12-21T08:00Z."
+    proves_clause: "it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_baseline_figures_are_shown_as_recorded_never_recomputed
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Store a baseline whose total_tokens deliberately differs from the sum of its four counts: the comparison shows the stored number unchanged."
+    proves_clause: "the baseline's figures are shown exactly as recorded and are never recomputed when shown"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_baseline_is_labelled_session_transcript_distinct_from_live_records
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each figure carries its source label: 'session-transcript' for the baseline, 'live step records' for the run; an offline-scripted run gets no comparison."
+    proves_clause: "the baseline is labelled as measured from a session transcript, distinct from the run's live per-step records"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_comparison_of_a_stored_run_is_readable_from_run_store_files_alone
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: subprocess entry that loads gr-build-0301 and its baseline from run directories (baseline run.json has execution mode session-driven-baseline) without LangGraph import; prints the comparison. Needs RunRecord/store support for that execution mode (kernel/persistence/base.py RunRecord has no such field and forbids extras)."
+    proves_clause: "it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - kernel/persistence/run_store.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - tests/kernel/persistence/test_run_store.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings:
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the right surface for baselines as run directories, but RunRecord (kernel/persistence/base.py, extra=forbid) has no execution_mode field, so a session-driven-baseline run needs a new RunRecord field or a baseline file beside run.json, with write-once refusal of an existing id on both store implementations."
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/run_store.py
+  - tests/kernel/persistence/test_run_store.py

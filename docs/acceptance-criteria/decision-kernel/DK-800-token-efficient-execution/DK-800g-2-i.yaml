@@ -80,3 +80,65 @@ notes: |
   DK-800g-2: an adopter who copied settings from another project often has these services named
   but not running. "Not configured" is DK-800g-2 itself; this is the configured-but-down case.
   Any time limit on how long the run may wait for either service is the IT PO's to set.
+test_spec:
+  - name: test_run_completes_with_the_same_steps_and_result_when_services_are_configured_but_down
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Consumer of DK-800g-2 with Neo4j address and Langfuse host/keys configured, nothing listening; same run reaches 'completed'; step ids and result equal the unconfigured run; wall-clock within 2 seconds of it."
+    proves_clause: "the run reaches \"completed\" with the same steps and the same result as with neither service configured"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_run_list_and_status_are_read_from_the_run_location_while_services_are_down
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "List and status show the run; Neo4j driver never imported."
+    proves_clause: "the run list and the run's status are read from the project's run location and show the run"
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_index_status_reports_unavailable_not_empty_in_the_installed_project
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Index status from DK-800e-2-iii returns state 'unavailable', reason_code 'unreachable', no run count/list field."
+    proves_clause: "asking the derived run index reports it as unavailable, not as an empty result"
+    code_file: kernel/graphs/cli.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_unreachable_langfuse_sends_no_trace_and_leaves_no_tracing_error
+    target_dir: tests/kernel/graphs/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Tracer chosen per ADR-084 8.2 falls back (NoOpTracer in kernel/observability/tracer.py); a local socket listener on the configured host receives no connection; no step record carries a tracing error."
+    proves_clause: "no trace is sent and the run carries no error caused by the tracing service"
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/kernel_config.default.json
+  - config/kernel_config.schema.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - eval/standalone-agent/cases.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/cli.py
+  - kernel/graphs/runtime.py
+  - kernel/observability/tracer.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/secrets.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

@@ -136,3 +136,82 @@ notes: |
 
   REUSED. DK-700e-2's proof rules (clean consumer, outside the source tree, no developer path,
   workspace pass not accepted).
+test_spec:
+  - name: test_consumer_start_returns_run_id_and_running
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Build into a path with a space, create a fresh venv, install templates/bin/requirements-standalone-graph.txt, hide the checkout (cwd inside the consumer, python -I), network off, no credential; start the offline practice build run for UXP-920a-1 (pinned inputs in eval/standalone-agent/cases.json, new case); assert run id and 'running'."
+    proves_clause: "the start call returns a run id and the state \"running\""
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_consumer_run_list_shows_waiting_for_a_person_with_the_question_text
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Run list from the consumer shows the run 'waiting for a person' with the scripted stand-in's one question text."
+    proves_clause: "the run list shows that run as \"waiting for a person\" with the question's text"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_terminal_answer_continues_the_same_run_to_completed_without_redoing_a_step
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Answer through the terminal answer command attached to a pseudo-terminal (pty.openpty, Linux only: skipif sys.platform == 'win32', no test-only flag); the same run id reaches 'completed'; finished step-run records are unchanged (same ids, same timestamps)."
+    proves_clause: "after the person answers the question through the terminal answer command, the same run id continues from the waiting step and reaches \"completed\" without redoing a finished step"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_consumer_result_and_costs_show_offline_scripted_zero_counts
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Read result and costs: every step has usage kind 'offline-scripted' and all counts 0."
+    proves_clause: "reading the run's result shows its outcome, and reading its costs shows every step with usage kind \"offline-scripted\" and all counts 0"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_run_records_live_in_the_consumer_run_location_only
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Assert the run directory lies under the declared run root of the consumer, outside the checkout and the build directory; only the answer key may be in the user config dir (HOME/XDG_CONFIG_HOME set to tmp)."
+    proves_clause: "the run's records are stored in the project's run location, not inside the Leafcutter source tree and not in the build machine's folders"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_a_pass_from_the_workspace_or_developer_environment_is_rejected_by_the_check
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Run the check helper from cwd inside the checkout, with the checkout on sys.path, with network on and with a credential set, one at a time; each is rejected by the check itself."
+    proves_clause: "a pass produced from Leafcutter's own workspace or its developer environment is not accepted as proof of this criterion"
+    code_file: eval/standalone-agent/cases.json
+    must_catch:
+      - "drop the source hidden condition"
+      - "drop the network off condition"
+      - "drop the no credential condition"
+      - "drop the fresh virtual environment condition"
+      - "the gate always allows"
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - eval/standalone-agent/cases.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: eval/standalone-agent/cases.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds the fixture manifest (cases EVAL-A..EVAL-M, consumer_root, input_sha256 of consumer inputs) so the pinned scripted-stand-in answers are one new case with its input hashes, and the existing hash and expected-record tests must keep passing."
+    decision: null
+file_findings_opened_files:
+  - eval/standalone-agent/cases.json
+  - eval/standalone-agent/README.md

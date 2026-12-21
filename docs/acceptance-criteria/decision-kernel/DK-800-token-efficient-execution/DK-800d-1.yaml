@@ -155,3 +155,76 @@ notes: |
   run (gr-plan-0201/0203/0205 are single-stage enrich or test-design runs). The
   scenario values here are not yet mock records; a mock-data extension would let the
   test writer use one.
+test_spec:
+  - name: test_exactly_seven_steps_call_a_model_each_with_one_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Mock-data-only strategic run, scripted provider, every gate approved: model step-runs are triage, classification and the five authoring steps (mock-data author, PO, BA, IT PO, test designer); seven usage records."
+    proves_clause: "exactly seven steps call a model: request triage, product-truth classification and the five authoring steps, and each of them has one usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_routing_check_gate_and_save_steps_call_no_model_and_start_with_zero_context
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Every routing, check, gate pause, gate continuation and stage-save step-run has model_called false, context_tokens 0 and no usage record."
+    proves_clause: "every routing step (choosing the route from the triage result, choosing the product-truth stages from the classification outcome), every check step (record format and tree limits on an authoring step's output), every gate pause, every gate continuation and every stage save calls no model, has no usage record and sends a starting context of 0 tokens"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_total_equals_the_sum_of_the_seven_usage_records
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run total equals the per-field sum of the seven records; nothing is charged for edge decisions."
+    proves_clause: "the run's total model usage equals the sum of the seven usage records, with nothing charged for deciding which step runs next"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_model_step_starts_from_recorded_state_keys_only
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "state_keys_read of triage and classification is request plus AC-store and product-truth indexes only; authoring steps read request, classification and saved artifacts; no key holds an earlier step's conversation."
+    proves_clause: "each of the seven model steps starts fresh from the run's recorded state within its allowance, as DK-800b-2 defines for build runs: triage and classification from the request text and the AC-store and product-truth indexes only, and each authoring step from the request, the classification and the artifacts that earlier stages saved, never from an earlier step's conversation"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the whole planning graph for the mock-data-only outcome through its public entry with all gates approved; assert completion and the seven model steps."
+    proves_clause: "exactly seven steps call a model: request triage, product-truth classification and the five authoring steps, and each of them has one usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_directory_holds_checkpoint_run_record_and_step_runs_after_a_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: after the run, <log_root>/runs/<run-id>/ holds run.json, step-run files, interactions/ and the checkpoint database, and a second process loads the state from them without scanning git or the AC store."
+    proves_clause: "every routing step (choosing the route from the triage result, choosing the product-truth stages from the classification outcome), every check step (record format and tree limits on an authoring step's output), every gate pause, every gate continuation and every stage save calls no model, has no usage record and sends a starting context of 0 tokens"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/checkpointer.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/standalone_agent/providers.py
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+file_findings: []
+file_findings_opened_files: []

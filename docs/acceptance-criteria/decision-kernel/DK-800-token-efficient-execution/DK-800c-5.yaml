@@ -64,3 +64,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800c documentation_triggers: how-to.
+file_findings:
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It lists how-to guides as rows of | name | [path](how-to/...) | description | in the How-To Guides table (line 156 onward, sorted by name), so the read-graph-run-step-costs row must be added there in that form."
+    decision: null
+file_findings_opened_files:
+  - docs/INDEX.md

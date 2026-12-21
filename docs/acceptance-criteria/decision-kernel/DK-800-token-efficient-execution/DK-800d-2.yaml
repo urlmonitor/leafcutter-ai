@@ -158,3 +158,85 @@ notes: |
   ACD-1300e-2 (several gates in turn), UXP-544..549 (product-truth order, surgical
   commits, crash-resume). A specialist pause inside a planning step (question or
   handback) continues as DK-800a defines, including its stale refusal.
+test_spec:
+  - name: test_approval_saves_the_drafted_records_through_the_shared_commit_step_before_the_it_po
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The 25 drafted record paths are passed to the stub shared commit step as exactly the stage's files and it is called before the IT PO node starts."
+    proves_clause: "the 25 drafted records are saved through the shared commit step, as DK-800b-3 defines, before the IT PO step starts"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_it_po_runs_in_the_same_run_and_thread_with_no_new_session
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After Command(resume=...) the IT PO step-run is in run wf_799e0215-411 with thread_id equal to the run id; no new run directory or session is created."
+    proves_clause: "the IT PO step then runs in the same run, under run id wf_799e0215-411 and its run thread, with no new orchestrating session started and no step dispatched by the person"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_step_before_the_gate_runs_again_after_approval
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step-run records of triage, classification, product-truth stages and the product-owner stage keep count 1 after the approval."
+    proves_clause: "no step before the gate runs again: not triage, not classification, not a product-truth stage and not the product-owner stage"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_it_po_context_comes_from_saved_records_and_references_not_the_ba_conversation
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "state_keys_read for the IT PO step lists the saved L0/L1 and L2/L3 records and product-truth references, not any BA conversation key."
+    proves_clause: "the IT PO step starts fresh from the run's recorded state: the saved L0/L1 and L2/L3 records and the saved product-truth references, and not from the business analyst's conversation"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_model_call_between_the_pause_and_the_approval
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Provider call count is unchanged between the pause and the accepted answer."
+    proves_clause: "no step called a model between the pause at the gate and the approval"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: submit the approval through the interaction core's submission check and first-write-wins ledger (DK-800f-5, kernel/interaction/core.py) and resume the real graph."
+    proves_clause: "the IT PO step then runs in the same run, under run id wf_799e0215-411 and its run thread, with no new orchestrating session started and no step dispatched by the person"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_pause_and_approval_leave_interaction_and_submission_files_in_the_run_directory
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: interactions/<id>.json exists while waiting and submissions/<id>.json after the approval, both in <log_root>/runs/<run-id>/ and read back."
+    proves_clause: "the 25 drafted records are saved through the shared commit step, as DK-800b-3 defines, before the IT PO step starts"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/checkpointer.py
+  - kernel/interaction/submissions.py
+file_findings: []
+file_findings_opened_files: []

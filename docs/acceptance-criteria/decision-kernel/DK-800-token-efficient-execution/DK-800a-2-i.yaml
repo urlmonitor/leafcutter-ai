@@ -90,3 +90,66 @@ notes: |
   continuation would redo or fork work that the first already did, which is the
   cost the L1 exists to remove. A retry after an INTERRUPTED continuation is
   DK-700's separate 'retry' resume reason and is out of scope here.
+test_spec:
+  - name: test_second_answer_to_a_resumed_pause_is_refused_naming_the_first_invocation
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800a_2_i_second_continuation.py: with ckpt-0201 resumed by inv-graph-itpo-0202 submit a second answer to handback-itpo-0201; assert a blocked result whose reason names 'inv-graph-itpo-0202', decided from the stored ledger entry before any resume or provider call."
+    proves_clause: "the attempt is refused with a \"blocked\" result whose reason says the pause was already continued by \"inv-graph-itpo-0202\""
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the resumed status condition"
+      - "the gate always allows"
+  - name: test_refused_attempt_starts_no_model_call_no_second_continuation_no_fresh_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: provider call counter and usage total unchanged, no second Command(resume) on the thread and runs/ still holds one run directory after the refused attempt."
+    proves_clause: "no model is called for the attempt and neither a second continuation nor a fresh run is started"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_refusal_only_appends_to_attempts_and_two_racing_attempts_yield_one_continuation
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: after the refusal resume_attempts holds the refused attempt, status stays 'resumed' and resumed_by stays 'inv-graph-itpo-0202'. Run two continuation attempts in parallel threads (and once across two processes) on a fresh open pause and assert exactly one is accepted."
+    proves_clause: "the refused attempt is added to ckpt-0201's continuation attempts while its status stays \"resumed\" and its continuing invocation stays \"inv-graph-itpo-0202\""
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_second_answer_refusal_is_reachable_from_a_second_process
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess submits the second answer through the public runtime entry and prints the blocked result as JSON naming the first invocation. The first-write-wins refusal comes from kernel/interaction/core.py (DK-800f-5) and must not be copied into graph code."
+    proves_clause: "the attempt is refused with a \"blocked\" result whose reason says the pause was already continued by \"inv-graph-itpo-0202\""
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

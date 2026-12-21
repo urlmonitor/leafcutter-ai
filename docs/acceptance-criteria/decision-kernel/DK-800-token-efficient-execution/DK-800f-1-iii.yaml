@@ -69,3 +69,53 @@ risk_surface: auth
 notes: |
   Two person channels can be open at once (Atlas and the terminal). The submission ledger is
   first-write-wins (run store module docstring, ADR-084 4.1).
+test_spec:
+- name: test_two_channels_only_first_answer_recorded_and_run_continues_once
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Atlas answer at 2026-12-21T10:20:00Z (injected clock), terminal answer at 10:20:05Z; the ledger holds only "offline stub test" and the step-run records show one continuation.
+  proves_clause: only the first answer is recorded for question-td-0203 and gr-plan-0203 continues once, with "offline stub test"
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_second_answer_refusal_names_channel_atlas_and_recorded_time
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The second submission, made from a new process, is refused as already answered with channel atlas and 2026-12-21T10:20:00Z read from the stored entry.
+  proves_clause: the second answer is refused with the reason that the question was already answered, naming the channel "atlas" and the time 2026-12-21T10:20:00Z
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_recorded_answer_is_unchanged_by_the_second_attempt
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Ledger file bytes and mtime are identical before and after the second attempt.
+  proves_clause: the recorded answer is unchanged by the second attempt
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_second_answer_through_cli_subprocess_is_refused_with_stable_code
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Both answers go through the real run command and cli as subprocesses; stdout is one JSON object with the stable reason code.
+  proves_clause: only the first answer is recorded for question-td-0203 and gr-plan-0203 continues once, with "offline stub test"
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/cli.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

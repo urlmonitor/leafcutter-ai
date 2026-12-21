@@ -86,3 +86,69 @@ notes: |
   DK-800g-3. DK-800a-3 today names an assignment change as the stale reason; whether a route
   change is detected by the same fingerprint or needs one more input is the IT PO's question
   (see the open question in the BA hand-off). This AC fixes only the consumer-visible outcome.
+test_spec:
+  - name: test_answer_after_a_route_change_is_refused_with_the_stale_result_naming_route_changed
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Update whose build route adds a step before B's waiting step; answer run B via the launcher; refused before any model use with DK-800a-3's blocked result naming the route, both fingerprints and 'route changed'. Today's DK-800a-3 check covers only a changed assignment: the fingerprint comparison is new."
+    proves_clause: "the continuation is refused before any model use with the stale refusal of DK-800a-3, naming the route change as what changed since the pause"
+    code_file: scripts/build.py
+    must_catch:
+      - "drop the route fingerprint comparison condition"
+      - "drop the before any model step condition"
+      - "the gate always allows"
+  - name: test_refused_run_stays_listed_with_its_id_saved_state_and_finished_steps
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "List and status still show run B, state shown as failed with the stale code, checkpoint and step records untouched."
+    proves_clause: "run B stays in the run list with its run id, its saved state and its finished steps"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - name: test_no_new_run_starts_unless_the_person_chooses_a_fresh_start
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Run count unchanged after the refused answer; explicit fresh-start choice starts exactly one new run."
+    proves_clause: "no new run is started unless the person explicitly chooses a fresh start, as DK-800a-3-i describes"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - name: test_update_completes_while_a_run_is_waiting_and_does_not_touch_it
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run python scripts/build.py as a subprocess (the update) with run B waiting; exit 0 and run B directory bytes unchanged before and after."
+    proves_clause: "the update itself completes; a waiting run never blocks or rolls back the update"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/package_boundary.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/pause.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - requirements-dev.txt
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_standalone_agent.py
+  - scripts/build_referential_integrity_closure.py
+  - templates/bin/leafcutter
+  - templates/bin/requirements-standalone-graph.txt
+  - unit_tests/_standalone_package_sources.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - unit_tests/test_bp_900g_8_ii.py
+file_findings: []
+file_findings_opened_files: []

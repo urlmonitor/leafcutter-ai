@@ -74,3 +74,68 @@ notes: |
   The L1's checkable benefit "an answer to a person's question that arrives from an agent is
   refused with a named reason". Applies ACD-2100c-4 to the shared way in; ADR-085 3.2 names the
   stable code channel_unverified and 5.2 the session case.
+test_spec:
+- name: test_session_answer_refused_as_channel_unverified_not_unreadable
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A well-formed human answer submitted by the agent session (no proof) is refused with code channel_unverified; the code is decided before the parse, so a malformed answer gets the same code.
+  proves_clause: the answer is refused with the reason that it did not come through a person channel, not that it could not be understood
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the verified channel condition
+  - decide channel_unverified after the answer parse
+  - the gate always allows
+- name: test_refused_session_answer_takes_no_ledger_slot_and_run_keeps_waiting
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the refusal no submissions/question-td-0203.json exists, run state and checkpoint are unchanged and the interaction is still open.
+  proves_clause: gr-plan-0203 stays waiting with question-td-0203 open and no answer recorded for it
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_refusal_is_appended_to_events_with_channel_session
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: events.jsonl of the real run directory gains one event with channel session, the interaction id and a time; no ledger entry and no run.json change.
+  proves_clause: 'the refusal is recorded with the channel the answer came through: agent session'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_terminal_answer_is_accepted_after_a_session_refusal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The same answer given with a valid terminal proof is accepted as the first ledger entry.
+  proves_clause: the same answer then given by the person through the terminal answer command is accepted
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_run_command_answer_without_proof_exits_with_refusal_json
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs the run command as a subprocess with the answer arguments and no proof; asserts one JSON object with the stable reason code channel_unverified and the documented non-zero exit code.
+  proves_clause: the answer is refused with the reason that it did not come through a person channel, not that it could not be understood
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/run_control.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py
+- tests/kernel/interaction/test_submissions.py

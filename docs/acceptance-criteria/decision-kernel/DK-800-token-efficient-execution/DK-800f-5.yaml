@@ -172,3 +172,106 @@ notes: |
   No builder ships the kernel enforcement alone: until (a) and (b) land in the same change, the
   everyday kernel use (answering kernel questions through the agent session) would break. The
   route-graph side of this AC is not bound by this constraint. The criteria text is unchanged.
+test_spec:
+- name: test_core_accepts_terminal_answer_and_writes_the_ledger_entry
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Without KernelService, scheduler or Jev credential, the core accepts "offline stub test" for question-td-0203 at gate test-design with verified channel terminal and writes one ledger entry holding answer, channel terminal, a person answerer and recorded_at (UTC ISO-8601).
+  proves_clause: the submission check accepts it, and the answer is written to the run's answer ledger as the one answer for that waiting point, with the channel "terminal", the person as the one who answered, and the time it was recorded
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_fixb_ledger.py
+- name: test_ledger_entry_exists_before_the_graph_resumes
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A spy on the resume call asserts that get_submission already returns the entry when the resume value is handed over, and that the value equals the stored entry.
+  proves_clause: the ledger entry is written before gr-plan-0203 continues, so the run continues only with an answer the ledger holds
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_fixb_ledger.py
+- name: test_ledger_entry_lives_in_run_directory_and_a_new_process_reads_it
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: The entry is written under <run_root>/runs/<run-id>/submissions/<id>.json through FileRunStore; a fresh subprocess pointed at another workspace but the same durable root reads the same entry.
+  proves_clause: the ledger entry is stored with gr-plan-0203's own run files under the durable log root, where a new process started later, from this or any other workspace of the project, reads the same entry
+  code_file: kernel/persistence/run_store.py
+- name: test_kernel_and_route_graph_give_equal_verdicts_for_same_submissions
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Four submissions (accepted answer, second answer, other-gate answer, agent-session answer) are run against a route-graph waiting point and a kernel decision run waiting on a HumanQuestion; verdict and refusal code are equal for the first three. Runs now.
+  proves_clause: a kernel decision run waiting on a person's question, given the same four submissions (this accepted answer, a second answer to the same question, an answer from an agent session, and an answer for another gate), reaches the same verdict and the same refusal reason for each as gr-plan-0203 does
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_kernel_run_refuses_session_relayed_answer_like_the_route_graph
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'The fourth submission (agent-session answer): the kernel decision run refuses it with channel_unverified exactly as the route graph does. DELIVERY CONSTRAINT: guarded by one module constant KERNEL_CHANNEL_ENFORCED = False (unittest.skipUnless); the change that ships the kernel skill pointing people to Atlas or leafcutter answer and leafcutter answer support for kernel runs flips it to True in the same commit. Until then the adapter keeps the old behaviour and this test is skipped, never deleted.'
+  proves_clause: a kernel decision run waiting on a person's question, given the same four submissions (this accepted answer, a second answer to the same question, an answer from an agent session, and an answer for another gate), reaches the same verdict and the same refusal reason for each as gr-plan-0203 does
+  code_file: kernel/interaction/ledger.py
+- name: test_submit_interaction_goes_through_the_core
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Calls the real submit_interaction (ledger.py) and asserts through a spy that check and ledger write ran in kernel/interaction/core.py; a fresh subprocess importing kernel.interaction.core must leave kernel.scheduler, kernel.capabilities and kernel.service out of sys.modules.
+  proves_clause: the submission check accepts it, and the answer is written to the run's answer ledger as the one answer for that waiting point, with the channel "terminal", the person as the one who answered, and the time it was recorded
+  code_file: kernel/interaction/ledger.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/contracts/interaction.py
+- kernel/interaction/__init__.py
+- kernel/interaction/core.py
+- kernel/interaction/ledger.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/support.py
+- tests/kernel/interaction/test_fixb_ledger.py
+- tests/kernel/interaction/test_submissions.py
+file_findings:
+- file: kernel/interaction/ledger.py
+  verdict: consistent
+  reason: It holds today the ledger-before-resume entry point (_submit, _accept, record_submission); as an adapter it must keep SubmissionRejected, RejectionCode and the identical-hash REPLAYED path (the core refuses every second answer as already answered, the adapter must not turn a harmless replay into a refusal) and keep tests/kernel/interaction green.
+  line_range: null
+  found_in: null
+  decision: null
+- file: kernel/interaction/submissions.py
+  verdict: consistent
+  reason: It holds check_submission, but it imports kernel.capabilities.host.registry at module level and its order today is shape, run, interaction, revision, kind, actor, parse, so the core must take the host-contract check out into the adapter and fix the order actor_mismatch, channel_unverified, already answered, not current, parse without renaming any existing RejectionCode.
+  line_range: null
+  found_in: null
+  decision: null
+- file: kernel/contracts/interaction.py
+  verdict: consistent
+  reason: InteractionSubmission has no channel field and the verified channel must stay a function parameter, never a new payload field; HumanQuestion carries choices (offered order) but no gate id, so the gate id is an explicit core input, and the human_answer.v1 to actor human binding in the model stays untouched.
+  line_range: null
+  found_in: null
+  decision: null
+- file: kernel/persistence/run_store.py
+  verdict: consistent
+  reason: record_submission already uses create_exclusive (atomic across processes) and returns whether it created the entry, which the core must use instead of check-then-write; the stored SubmissionRecord (declared nowhere, kernel/persistence/base.py) has accepted_at but no channel, answerer or recorded_at, so that record model must be extended there and no second ledger file written.
+  line_range: null
+  found_in: null
+  decision: null
+file_findings_opened_files:
+- kernel/interaction/ledger.py
+- kernel/interaction/submissions.py
+- kernel/contracts/interaction.py
+- kernel/persistence/run_store.py
+- kernel/persistence/base.py
+- kernel/interaction/__init__.py

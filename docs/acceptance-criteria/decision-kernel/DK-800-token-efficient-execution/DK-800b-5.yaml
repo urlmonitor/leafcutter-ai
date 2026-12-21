@@ -76,3 +76,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-800b documentation_triggers: component-diagram.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the build-orchestration component doc whose front matter children list and body bullet sections carry diagram links, so the component diagram must be listed in both places with a resolving ../diagrams/ path, kept apart from the sequence diagram's entry."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md

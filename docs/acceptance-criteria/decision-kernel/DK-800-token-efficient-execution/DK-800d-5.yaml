@@ -69,3 +69,12 @@ covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
+file_findings:
+  - file: docs/architecture/components/ac-driven-dev.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the component doc that links its diagrams: the new component diagram must be added to the related_docs frontmatter (lines 12-15) and as a bullet under '## Architecture Diagrams' (line 113 onward); DK-800d-4 edits the same two places, so the two additions must be merged, not overwritten."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/ac-driven-dev.md

@@ -99,3 +99,69 @@ notes: |
   ASSUMPTION: an uncommitted draft is recognised from the files on disk the
   authoring step reported. Risk if wrong: the author step would run again (model cost)
   instead of re-presenting the gate.
+test_spec:
+  - name: test_unrecordable_pause_is_reported_with_gate_and_reason_and_never_as_waiting
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Inject an OSError on the interaction file write, and a case where the file does not read back as written: the run reports 'pause not recorded' with structured gate and reason fields and its status is never waiting. A pause counts as recorded only when checkpoint write and interaction file both read back."
+    proves_clause: "it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as \"waiting\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "drop the checkpoint_write_read_back condition"
+      - "drop the interaction_file_read_back condition"
+      - "the gate always allows"
+  - name: test_failed_pause_keeps_the_drafts_and_records_no_stop
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The drafted dataset files are still on disk, not moved or committed; run record holds no cancel/stop by the person."
+    proves_clause: "the drafted dataset is still on disk and the run does not record the person as having chosen to stop"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_restart_skips_saved_stages_represents_the_gate_and_does_not_rerun_the_author
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Start again for the same request in the same workspace: saved stages are recognised from run-store records (not git), the gate is presented with the draft paths found on disk and the scripted mock-data-author call count stays 0."
+    proves_clause: "when the run is started again for the same request in the same workspace, the stages saved before that gate are skipped, the gate is presented again with the drafted dataset found on disk, and the mock-data author does not run again"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approval_after_restart_runs_the_remaining_stages_in_the_restarted_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Approve at the re-presented gate: PO, BA, IT PO and test designer run in that run with no stage dispatched by the person."
+    proves_clause: "after the person approves there, the remaining stages run in that started run as DK-800d-2 defines, with no stage dispatched by the person"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the planning graph through its public entry with the pause write failing, then rerun it for the same request."
+    proves_clause: "it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as \"waiting\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/checkpointer.py
+file_findings: []
+file_findings_opened_files: []

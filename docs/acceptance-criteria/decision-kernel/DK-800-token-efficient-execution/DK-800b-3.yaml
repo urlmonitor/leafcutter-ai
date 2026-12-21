@@ -114,3 +114,67 @@ notes: |
   yet for a shared push / open-PR step, although its L0 names "deliver". Until one
   exists, "the shared delivery step the other routes use" has no AC to point at;
   reported to the caller.
+test_spec:
+  - name: test_commit_step_receives_exactly_the_changed_files_and_keeps_the_answer_unchanged
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800b_3_commit_push.py: the commit node runs templates/scripts/commit_changes.py (resolved install-relative) as a subprocess argv list with --message-file and exactly the 2 changed files, no shell; the stored answer equals the parsed stdout JSON (answer_version 1) with no field dropped or renamed."
+    proves_clause: "the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_push_step_goes_through_the_shared_delivery_step_and_records_branch_and_pr
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: with a stub open_pr.py at the install-relative shared-step path (the real one is BO-4500's and is not on disk today) the run record names branch ac/UXP-920a-1 and the opened pull request from its answer; no git push or gh call happens outside that step."
+    proves_clause: "the push step delivers the branch through the shared delivery step the other routes use, and the run's record names the pushed branch and the opened pull request"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_commit_and_push_steps_call_no_model
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: both steps record model_called false, no usage and provider counter 0."
+    proves_clause: "neither step calls a model"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_commit_and_push_are_reachable_through_the_build_route_in_a_subprocess
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs the build route from the passed wrong-version check to push through the public runtime entry, exits 0 and prints the record as JSON."
+    proves_clause: "the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record"
+    code_file: kernel/persistence/run_store.py
+  - name: test_commit_is_really_made_in_a_temporary_repo_and_the_record_reads_back
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Same file: run the real commit_changes.py in a temporary git repository with 2 changed files; assert the commit holds exactly those paths and the run record on disk holds the answer unchanged."
+    proves_clause: "the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings: []
+file_findings_opened_files: []

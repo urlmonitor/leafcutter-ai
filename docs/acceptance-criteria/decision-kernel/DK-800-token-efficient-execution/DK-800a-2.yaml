@@ -125,3 +125,88 @@ notes: |
   SpecialistInvocation.continuation.resume_reason 'handback_answered'.
   Checkable through the continuing step's usage: nu-0201-3 output 1,800 tokens
   against the paused step's 2,900, with 26,100 cache-read tokens.
+test_spec:
+  - name: test_answer_continues_the_same_thread_and_session_with_the_saved_state
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800a_2_continue_pause.py: pause ckpt-0201 and answer handback-itpo-0201; assert the resume used thread_id equal to the run id (thread-plan-0201), the provider seam received continuation state cont-itpo-0201 and resume reason 'handback_answered', and the answer passed the submission check and was written to the ledger before Command(resume=...). Also assert kernel.contracts.work.Continuation accepts 'handback_answered' and still accepts the three existing values."
+    proves_clause: "the run continues in the same run thread \"thread-plan-0201\" and the same session as the paused step, carrying continuation state \"cont-itpo-0201\" and the resume reason \"handback answered\""
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continuation_reads_only_saved_steps_draft_and_answer
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: spy on every read of the four source criteria files; assert zero reads after the pause and that the continuing step's recorded input keys are exactly completed_steps, draft and the answer."
+    proves_clause: "the continuing step reads only the saved completed steps, the saved draft and the answer, and does not read the four source criteria again"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continuation_produces_only_the_remaining_enrichment
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the scripted provider returns the DK-700a-3 enrichment; assert exactly one model call whose output holds only DK-700a-3 and none of the DK-700a-1, DK-700a-2 and DK-700a-4 enrichments, and one usage record for the continuing step."
+    proves_clause: "it produces only the remaining enrichment for DK-700a-3 and none of the three saved enrichments a second time"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_pause_record_becomes_resumed_naming_invocation_and_time
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: after the answer ckpt-0201 reads back status 'resumed', resumed_by 'inv-graph-itpo-0202', an ISO-8601 resumed_at and resume_attempts containing that invocation. Simulate a crash between the ledger write and the record update and assert the two cannot diverge (the ledger entry is the single commit point)."
+    proves_clause: "ckpt-0201 becomes \"resumed\", naming the continuing invocation \"inv-graph-itpo-0202\" and the time of continuation, and lists that invocation among its continuation attempts"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continue_is_reachable_from_a_second_process
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: process A pauses the run; process B (subprocess, argv list) answers and resumes through the public runtime entry; B exits 0 and the run continued without rebuilding state from git or the AC store."
+    proves_clause: "the run continues in the same run thread \"thread-plan-0201\" and the same session as the paused step, carrying continuation state \"cont-itpo-0201\" and the resume reason \"handback answered\""
+    code_file: kernel/contracts/work.py
+  - name: test_resumed_pause_record_is_read_back_from_the_run_directory
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Same file: after the resume read interactions/ckpt-0201.json and submissions/handback-itpo-0201.json from disk and assert status, resumed_by, resumed_at, resume_attempts and the ledger entry are present."
+    proves_clause: "ckpt-0201 becomes \"resumed\", naming the continuing invocation \"inv-graph-itpo-0202\" and the time of continuation, and lists that invocation among its continuation attempts"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings:
+  - file: kernel/contracts/work.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds Continuation.resume_reason, whose closed pattern must gain 'handback_answered' and its question counterpart inside the same pattern (no parallel list) while CapabilityInvocation.continuation and the existing three reasons keep working."
+    decision: null
+file_findings_opened_files:
+  - kernel/contracts/work.py

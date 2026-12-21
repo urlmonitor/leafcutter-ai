@@ -92,3 +92,54 @@ notes: |
   Code steps show 0 here regardless of whether DK-800b is built: a step with no
   usage record contributes 0. The breakdown covers planning runs as well as build
   runs (gr-plan-0201).
+test_spec:
+  - name: test_breakdown_lists_all_ten_steps_in_run_order_with_code_steps_at_zero
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Fixture from the mock: gr-build-0301 with nu-0301-2, nu-0301-4 and eight code steps; breakdown has ten rows in node-run order, each with four counts, total and model (null for code steps, 0 counts)."
+    proves_clause: "it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_run_total_is_the_per_field_sum_of_live_records
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400, total 70,100; a stored total that disagrees raises and is never shown; offline records are excluded from the sum."
+    proves_clause: "the run total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400 and total 70,100, the per-field sum of the two live records"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_paused_step_and_its_continuation_are_two_rows
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0201: nu-0201-2 (34,400) and nu-0201-3 (31,400) are two rows with distinct step ids, total 65,800."
+    proves_clause: "for run gr-plan-0201, whose IT PO step paused and was continued, the paused step (34,400) and the continuation (31,400) are listed as two rows and the total is 65,800"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_breakdown_reads_run_store_files_only_without_langgraph_or_checkpoint_db
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: in a subprocess, call the breakdown entry on a run directory holding only run-store files and assert exit 0, correct JSON, langgraph absent from sys.modules and checkpoints.sqlite never created."
+    proves_clause: "it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - kernel/persistence/run_store.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

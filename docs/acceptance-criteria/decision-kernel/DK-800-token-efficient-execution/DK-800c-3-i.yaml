@@ -63,3 +63,45 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: cost
+test_spec:
+  - name: test_second_baseline_is_a_new_record_and_the_first_is_unchanged
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Store gr-baseline-0300, then a second baseline with a different id and window: both exist, gr-baseline-0300 figures and window are byte-identical; writing under an existing id is refused and changes nothing."
+    proves_clause: "it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_runs_keep_the_baseline_they_named_after_a_newer_baseline_is_added
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures after a newer baseline exists (guards against a 'latest baseline' lookup)."
+    proves_clause: "gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_capture_cli_run_twice_adds_a_second_baseline_and_leaves_the_first
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run scripts/agent-health/capture_session_baseline.py as a subprocess twice with different ids over synthetic transcripts; second exit 0, first record byte-identical, comparisons of existing runs unchanged."
+    proves_clause: "it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - scripts/agent-health/capture_session_baseline.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - unit_tests/agent_health/test_weekly_health.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []
