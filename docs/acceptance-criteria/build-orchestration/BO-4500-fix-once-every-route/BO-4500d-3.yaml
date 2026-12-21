@@ -1,0 +1,98 @@
+id: BO-4500d-3
+title: "Every catch-up result is compared line by line with the shared line as just fetched, and losing any of its content stops the catch-up and names each file -- the branch's own deliberate deletions are listed, not stopped"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given a merge base M0 in which src/a.py has 10 lines and docs/cards/c.md has 1 line,
+  And origin's main at M1 appended 2 lines to src/a.py and grew docs/cards/c.md to 43 lines,
+  And feature/x's own ordinary commit F1 deleted line 5 of src/a.py and added src/b.py,
+  When the catch-up step is called,
+  Then the answer is merged,
+  And audit.compared_against and judged_against both equal M1 as fetched in this call,
+  And deleted_shared_content is empty,
+  And own_deletions lists src/a.py with 1 deleted line.
+
+  Given feature/x carries an earlier merge commit of origin's main M1 in which docs/cards/c.md
+    was left at its 1 pre-merge line while M1 had it at 43 lines,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/cards/c.md with 42 deleted lines,
+  And no merge commit exists on feature/x after the call and HEAD is unchanged,
+  And the merge of M2 is left in progress with merge_in_progress true, so a person can restore
+    the lines and call again.
+
+  Given a result in which src/a.py lacks 3 lines that origin's main has and that no ordinary
+    commit of feature/x removed, and also lacks 1 line that feature/x's ordinary commit F1
+    removed,
+  When the step judges the result,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists src/a.py with 3 deleted lines,
+  And own_deletions lists src/a.py with 1 deleted line.
+depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' (HARDENED SOURCE as amended in 2d9d43cf3): two-dot diff against a freshly fetched origin/main, correct before or after the merge commit; never three-dot; numstat columns are added, deleted, path; every deletion must be one you can explain."
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: "C6 :159-161 -- merge / freshness exists only as CLAUDE.md prose; consolidation target sync_with_main.py: fetch, merge, additive-only audit, halt on deletions (:170)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Four near-deletions in one session, each caught only by the manual additive-only audit this record automates."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found, deleted_shared_content, own_deletions, audit."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500d-3-i, BO-4500d-3-ii, BO-4500d-3-iii, BO-4500d-3-iv, BO-4500d-3-v, BO-4500d-3-vi]
+implemented_by: []
+notes: |
+  COVERAGE POINTS 1 AND 3, D1.
+  - The comparison is between the result (the merged tree, before any merge commit) and the tip of
+    the shared line fetched IN THIS CALL. Freshness itself -- the fetch updates the ref the audit
+    reads, and a failed fetch refuses -- is BO-4500d-3-i and -3-ii.
+  - TWO-DOT, NEVER THREE-DOT. The second scenario is built so a three-dot comparison (against the
+    merge base) reports nothing: the 42 lines were never one of the branch's own changes relative to
+    the old base. A three-dot implementation therefore fails it. Named wrong versions for the IT
+    PO's test_spec: three-dot comparison; comparing against the pre-fetch ref; reading a deleted
+    count of 0 as "no deletion" when the file is binary (-3-iv).
+
+  D1 -- WHICH DELETIONS STOP (BrainCandy, gate-PO: PROPOSED accepted). A line of the shared line
+  absent from the result stops the catch-up UNLESS an ordinary (non-merge) commit of the branch
+  removed it. "The branch's own commits" means its ordinary commits: a removal that happened inside
+  a merge -- an earlier merge commit (second scenario, the 2026-07-23 shape), the merge in progress,
+  or a resolution of it (BO-4500d-4-iv, the 2026-09-07 shape) -- is never counted as the branch's
+  own. Without that clause D1 would bless both incidents. The escape for a deliberate removal of the
+  shared line's content is an ordinary commit after the merge (BO-4500d-3-v), which is explicit and
+  reviewable.
+
+  WHY THE MERGE IS LEFT IN PROGRESS ON deletions_found (not aborted): same reason as D2 -- the person
+  needs the merged state to see what was lost, and the next call continues it (BO-4500d-4). The step
+  never aborts a merge. ASSUMPTION; risk if wrong: a caller that wants a clean tree back runs the
+  abort itself, as the how-to (BO-4500d-1-v) says.
+
+  PO CHALLENGE 2 (audit when already up to date) is BO-4500d-3-iii.
+
+  RENAMES: a file the branch renamed in an ordinary commit shows as a removal of the old path; it is
+  the branch's own and is listed, not stopped. No separate record; the IT PO may add a test.

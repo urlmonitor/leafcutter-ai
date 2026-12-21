@@ -1,0 +1,74 @@
+id: BO-4500d-2-iii
+title: "When the workspace's checks refuse the merge commit, nothing is recorded, the merge stays ready for a second call, and a request to skip the checks is ignored and named"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given feature/x behind origin's main, where origin's main adds bad.txt, and the workspace's
+    commit checks include a fixture check that fails on any file named bad.txt with the output
+    "bad.txt is not allowed",
+  When the catch-up step is called and the merge itself is clean,
+  Then no merge commit exists on feature/x after the call and HEAD is unchanged,
+  And the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files,
+    and carrying "bad.txt is not allowed" in hook_output,
+  And the merge is still in progress with every change from origin's main present in the
+    working tree, and merge_in_progress is true,
+  And the step did not edit bad.txt.
+
+  Given that answer, and bad.txt then renamed to good.txt and staged by the caller,
+  When the step is called again,
+  Then it continues the merge it left in progress and the answer is merged.
+
+  Given the caller's environment asks for the fixture check to be skipped (SKIP naming it),
+  When the step is called in the first situation above,
+  Then the fixture check still runs and the answer is still hook_failed,
+  And skip_request_ignored names the fixture check.
+
+  Given the step cannot record the merge commit for a reason that is not a check (the index is
+    locked by another process),
+  When it is called,
+  Then the answer is refused with a step_ reason code, not hook_failed.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling rule in the commit step: no route can switch the checks off through the shared step."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "hook_failed + check_failed; refused + step_index_locked; skip_request_ignored."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 2, "the merge commit runs the normal checks; they are never skipped", and PO
+  challenge 3's "the answer distinguishes a refused check from a step failure" (last scenario).
+
+  NO AUTOFIX LOOP HERE. Unlike the commit step (BO-4500a-3), the catch-up step makes one attempt and
+  reports. A fixing check that rewrites files during the merge commit leaves the merge in progress;
+  the caller's second call (D2 continuation, BO-4500d-4) re-audits and retries. ASSUMPTION; risk if
+  wrong: one extra call for a fixing check. Keeps the step from re-implementing BO-4500a-3's retry
+  policy a second time.
+
+  The second scenario relies on the D2 continuation rule (BO-4500d-4): a merge the step itself left
+  in progress -- for hook_failed as for conflict -- is its own continuation, not dirt.
+
+  KI-CG-20261012 (merge checks see only conflicted files) is a neighbour: the step runs the checks
+  as installed and does not re-scope them.

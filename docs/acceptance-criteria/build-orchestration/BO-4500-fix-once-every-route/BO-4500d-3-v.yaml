@@ -1,0 +1,62 @@
+id: BO-4500d-3-v
+title: "A deliberate removal of the shared line's content, made in an ordinary commit of the branch, is listed and does not stop the catch-up"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 added the 5-line function legacy_export() to src/export.py,
+  And feature/x merged M1 cleanly, and then its ordinary commit F3 removed legacy_export() from
+    src/export.py,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called,
+  Then the answer is merged,
+  And own_deletions lists src/export.py with 5 deleted lines,
+  And deleted_shared_content is empty.
+
+  Given the same history, except that legacy_export() was removed while resolving the earlier
+    merge of M1 rather than in an ordinary commit,
+  When the step is called,
+  Then the answer is deletions_found, and deleted_shared_content lists src/export.py with 5
+    deleted lines.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "D1 (gate-PO): a deletion halts unless the branch's own commits made it; the branch's own deletions are listed, not halting."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "own_deletions vs deleted_shared_content."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  D1's discriminating pair. The same 5 lines, the same file, the same final tree on the branch: the
+  only difference is whether an ordinary commit or a merge removed them. The first scenario proves
+  D1 does not halt every real branch ("the literal reading would halt every real branch and train
+  callers to ignore the halt", L1 notes). The second proves the escape cannot be taken by accident
+  inside a merge (the 2026-07-23 / 2026-09-07 shapes).
+
+  This is also the only way out for a person who really does want the shared line's content gone:
+  make it an ordinary commit, which is visible in review. Without it, a single unwanted line from
+  the shared line would stop every later catch-up of that branch for ever.
+
+  Named wrong versions: "every deletion halts" (fails scenario 1); "any deletion reachable from the
+  branch tip counts as own" (fails scenario 2).

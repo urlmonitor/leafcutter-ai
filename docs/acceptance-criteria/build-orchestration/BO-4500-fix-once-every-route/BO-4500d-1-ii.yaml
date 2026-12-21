@@ -1,0 +1,76 @@
+id: BO-4500d-1-ii
+title: "One published answer reader turns any reply into continue, hand-off or stop -- and a reply it does not recognise is never continue"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given the answer reader published with the catch-up step, which every consumer calls to decide
+    what to do with a reply,
+  When it is given a well-formed answer of each status,
+  Then up_to_date and merged map to continue,
+  And conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch
+    and head_branch unchanged,
+  And hook_failed maps to hand off the check failure, carrying hook_name, failing_files and
+    hook_output unchanged,
+  And deletions_found and refused map to stop, carrying the reason.
+
+  Given each of these replies in turn: empty standard output; text that is not JSON; two JSON
+    objects; a JSON object whose status is already_up_to_date; an answer whose answer_version is
+    2; a refused answer whose reason_code is not in the published list; a refused answer whose
+    reason_code is conflict_unmerged_paths; a merged answer whose merge_sha is null; an up_to_date
+    answer whose judged_against is null; a conflict answer whose conflicted_files is empty,
+  When the reader is given each one,
+  Then every one maps to stop with the reason "unrecognised answer" and the offending part named,
+  And none of them maps to continue or to a hand-off.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "The FIN-100h rule at :845-867 (a refused or unrecognised status never reaches success) is the hardened copy; the fail-open default at :827-828 (a malformed reply becomes already_up_to_date) is the weaker one this record forbids."
+  - path: unit_tests/workflows/test_fin_100h_refusal_not_success.py
+    relationship: related
+    status: exists
+    relevance: "Existing FIN-100h tests against the JS body. Per ADR-086 §5.2 their behaviour is re-proved here against the reader."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "A reader function and CLI that maps one reply (raw standard output) to {decision: continue | hand_off_resolver | hand_off_check | stop, reason, payload}. Graph route adoption (ADR-086 route L1s) imports it; no consumer re-implements the mapping."
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "One-answer contract, the published status list, reason-code families and answer_version."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY A READER IS PART OF THE STEP, NOT OF EACH CONSUMER. Coverage point 7 requires "an
+  unrecognised or malformed answer never reaches success in ANY consumer" (finalize's FIN-100h
+  rule). Adoption by the consumers is out of scope (L1 ADOPTION SPLIT), so the only way this L1 can
+  prove the rule is to ship the one mapping every consumer must use, and prove it here. The
+  analysis's C2 cluster (five reply-reading styles, fallbacks that read an unreadable reply as ok)
+  is the failure this prevents.
+
+  FRAMEWORK NEUTRAL. A Python function plus a CLI. It is NOT a new _shared/ JS block: ADR-086 §7.1
+  freezes new _shared/ blocks and new COMMIT-ANSWER-style adoptions. Graph nodes are Python and
+  import it; a person can pipe an answer into the CLI.
+
+  The already_up_to_date case is deliberate: it is finalize Step 2's status word today, and a
+  consumer migrated carelessly would keep emitting it. The reader must not accept it as up_to_date.
+
+  The conflict_unmerged_paths-on-refused case checks the family rule from BO-4500d-1's notes: a
+  code from the conflict family under refused is a contract violation, not a refusal.

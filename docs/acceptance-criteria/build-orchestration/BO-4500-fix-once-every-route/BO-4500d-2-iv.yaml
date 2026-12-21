@@ -1,0 +1,56 @@
+id: BO-4500d-2-iv
+title: "No merge commit is made in a workspace whose commit checks are not installed -- an unchecked catch-up is refused, not reported as merged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given feature/x behind origin's main, in a workspace with no commit checks installed (no
+    pre-commit hook in the repository's hook location),
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating that the workspace's commit checks are not
+    installed,
+  And HEAD is unchanged and no merge is in progress.
+
+  Given the same workspace already containing origin's main, with nothing of origin's main lost,
+  When the step is called,
+  Then the answer is up_to_date, because no merge commit is needed.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Workspace pre-commit config (run the maker)': all nine package hooks were silently skipped for a whole drive because a workspace's hook config was absent."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_checks_not_installed."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  "CHECKS ARE NEVER SKIPPED" HAS A SILENT FORM: a commit in a workspace with no hook runs no check
+  and looks exactly like a commit whose checks passed. This record makes that a refusal. The fix is
+  the workspace maker's (re-ask for the workspace, BO-4300), not the step's.
+
+  ASSUMPTION: every workspace this package makes carries installed checks, so the refusal only bites
+  a broken workspace. Risk if wrong: a consumer project that deliberately runs without commit checks
+  cannot use the step to merge; the user can drop this record at the gate or ask for an explicit
+  opt-out option (which the answer would then have to name).
+
+  Proposed code: policy_checks_not_installed.

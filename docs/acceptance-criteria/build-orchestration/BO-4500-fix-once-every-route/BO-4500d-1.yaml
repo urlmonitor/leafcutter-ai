@@ -1,0 +1,148 @@
+id: BO-4500d-1
+title: "Every call of the catch-up step ends in one machine-readable answer with one of six outcomes, readable by a graph node, a person at the command line or any other caller"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given a workspace on branch feature/x whose origin is a local bare repository, and six
+    calls of the catch-up step that end, in turn, with origin's main already contained in
+    feature/x, with a clean merge, with a conflict on src/a.py, with a line of origin's main
+    missing from the result, with the workspace's commit checks refusing the merge commit,
+    and with the workspace on main instead of feature/x,
+  When each call finishes,
+  Then its whole standard output is exactly one JSON object and nothing else,
+  And status is respectively up_to_date, merged, conflict, deletions_found, hook_failed and
+    refused,
+  And all six answers carry the same set of keys, and a key that does not apply to an
+    outcome holds null or an empty list, never absent,
+  And judged_against holds the 40-character id of the commit of origin's main that the call
+    fetched and judged against, on every status except a refusal made before the fetch, where
+    it is null,
+  And every answer whose status is not up_to_date or merged carries a reason_code from the
+    published list and a reason in plain words, and up_to_date and merged carry null for both.
+
+  Given the published list of statuses, reason codes, answer keys and answer_version is held
+    in one configuration file beside the step,
+  When a reason code is added to that file,
+  Then the step accepts and emits that code with no change to the step's code,
+  And when that file is missing or does not match its schema, every call answers refused with
+    a reason naming the file, and no fetch or merge happens.
+
+  Given the step is started as a plain command by a test harness that is not a workflow
+    engine, with --workspace naming the workspace and no other input,
+  When it finishes,
+  Then its answer has the same keys and values as the answer a graph node receives when it
+    runs the same command as a subprocess with an argument list and no shell,
+  And no input of the step names or requires a workflow engine, an agent, the shell-runner
+    relay, or an environment variable set by one of them.
+
+  Given the step is called with an option it does not know, --rebase,
+  When it finishes,
+  Then the answer is refused with a reason naming --rebase,
+  And the branch, the working tree and origin's refs are exactly as they were before the call.
+
+  Given the step fails internally before its answer is composed,
+  When it exits,
+  Then standard output is either empty or one refused answer, never partial JSON and never a
+    traceback,
+  And diagnostics appear on standard error only.
+depends_on: [BO-4500d]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 7 (ONE ANSWER). Mirrors the commit step's contract."
+  - path: templates/scripts/commit_changes.py
+    relationship: related
+    status: exists
+    relevance: "The contract shape to mirror: config-held vocabulary and answer_version, status + reason_code families, answer composed before anything reaches stdout (_safe_run / main), --workspace."
+  - path: config/commit_step.json
+    relationship: related
+    status: exists
+    relevance: "Name.json + name.schema.json convention to copy for the catch-up step's own vocabulary file."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling contract (answer_version 1, policy_/step_ families, all keys always present, crash leaves stdout empty). Cite, do not restate."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: constrains
+    status: planned
+    relevance: "§3.1: a deterministic step is a Python node running the step as a subprocess with an argument list, no shell, one JSON answer; edges branch on typed fields. On branch feature/langgraph-base-runtime-adrs, not yet on this branch."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      PROPOSED ONE-ANSWER CONTRACT (answer_version 1; the IT PO finalises names). Standard output
+      is one JSON object. Keys, all always present: status (up_to_date | merged | conflict |
+      deletions_found | hook_failed | refused); reason_code (null iff up_to_date or merged); reason
+      (plain words, null iff up_to_date or merged); shared_line (the ref judged, e.g. origin/main);
+      judged_against (40-hex id of the fetched shared-line tip, null only on a refusal before the
+      fetch); head_before (branch tip before the call); merge_sha (40-hex iff merged, else null);
+      merge_in_progress (bool: true iff the call left a merge in progress, i.e. conflict,
+      deletions_found or hook_failed on a fresh merge); conflicted_files (list iff conflict);
+      base_branch and head_branch (iff conflict; the conflict-resolver input keys);
+      deleted_shared_content (list of {path, deleted_lines: int | "binary" | "whole file: N"},
+      non-empty iff deletions_found); own_deletions (same shape, listed on every audited outcome);
+      audit ({compared_against, files_differing, result_tree, shared_tree} or null when no audit
+      ran); hook_name, failing_files, hook_output (iff hook_failed); skip_request_ignored (list);
+      check_sources_changed (list of paths, BO-4500d-1-iii); workspace (absolute path the call ran
+      in); answer_version (integer 1).
+  - agent: documentation-expert
+    contract: "The contract above and the reason_code families, for the reference page BO-4500d-1-iv."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500d-1-i, BO-4500d-1-ii, BO-4500d-1-iii, BO-4500d-1-iv, BO-4500d-1-v, BO-4500d-1-vi]
+implemented_by: []
+notes: |
+  THIS L2 IS THE CONTRACT every other BO-4500d record answers through (the BO-4500a-4 role for
+  the commit step). It is listed first because every sibling's criteria are stated as values of
+  this answer.
+
+  SIX STATUSES, WHY NOT FOUR. The commit step has four. The catch-up step needs two more that are
+  not refusals and not successes: conflict (the merge is left in progress for the separate
+  conflict-resolver node, D2) and deletions_found (the additive-only audit stopped it, D1). Folding
+  either into refused would make a consumer read "hand this to the resolver" or "a person must look
+  at lost lines" as "the request was not allowed". hook_failed is kept separate from refused for the
+  reason BO-4500a gives: a refused check is not a step failure (PO challenge 3).
+
+  PROPOSED reason_code FAMILIES (IT PO finalises; held in config, not code):
+    refused + policy_ (stop, do not retry; fix the request or the workspace): policy_protected_branch,
+      policy_detached_head, policy_dirty_tree, policy_untracked_in_the_way,
+      policy_foreign_operation_in_progress, policy_unrelated_history, policy_outside_workspace,
+      policy_checks_not_installed, policy_unknown_option.
+    refused + step_ (the step could not finish; a caller may retry): step_fetch_failed,
+      step_default_branch_unreadable, step_shared_line_missing, step_audit_unreadable,
+      step_vcs_error, step_index_locked, step_config_unreadable.
+    conflict + conflict_: conflict_unmerged_paths, conflict_markers_remain.
+    deletions_found + deletions_of_shared_content.
+    hook_failed + check_failed.
+  A refused answer whose code is outside policy_/step_ is a contract violation (BO-4500d-1-ii).
+  Exit status (proposal): 0 on up_to_date and merged, non-zero otherwise; consumers branch on the
+  JSON, never on the exit status alone.
+
+  --rebase IS REFUSED, NOT IGNORED (PO challenge 1). The step never rebases, so a caller asking for
+  it gets a named refusal rather than a merge it did not ask for.
+
+  CONSUMERS (L1 notes, ADR-064): finalize graph, fast-lane / AC-driven build close step, quick-fix
+  before push, the pull-request agent's pre-push conflict path, the conflict-resolver node, a person
+  at the CLI. Adoption by each is OUT OF SCOPE (L1 ADOPTION SPLIT); this record only guarantees the
+  answer they will read.
+
+  ASSUMPTION: the step's own vocabulary file is separate from config/commit_step.json (different
+  statuses and keys); sharing one file would couple two contracts' answer_versions. Risk if wrong:
+  the IT PO may prefer one shared file with two sections; the criteria hold either way.

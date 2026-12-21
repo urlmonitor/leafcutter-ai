@@ -1,0 +1,75 @@
+id: BO-4500d-4-iv
+title: "While a merge is in progress the step never restores, resets, stashes or aborts anything -- and a resolution that threw away the shared line's side of a file is caught"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given origin's main at M1 grew docs/agents/cards/card.md from 1 to 43 lines and also changed
+    line 3 of src/a.py, which feature/x changed differently,
+  And the step's previous call answered conflict on [src/a.py], leaving the merge in progress with
+    card.md at 43 lines,
+  And while resolving, card.md was put back to its 1 pre-merge line and staged, and src/a.py was
+    resolved and staged,
+  When the catch-up step is called again,
+  Then the answer is deletions_found, with deleted_shared_content listing
+    docs/agents/cards/card.md with 42 deleted lines,
+  And no merge commit exists after the call, and the merge is still in progress.
+
+  Given every call of the step made across this record's and BO-4500d-4's scenarios, with every git
+    command the step runs recorded,
+  When the recorded commands issued while a merge was in progress are examined,
+  Then none of them restores a path, resets the index or HEAD, stashes, or aborts the merge.
+
+  Given the step's previous call answered conflict on [src/a.py], which has since been resolved and
+    staged, and README.md, which was not part of the merge, has been changed in the working tree and
+    not staged,
+  When the step is called again,
+  Then the answer is refused with a reason naming README.md as changed outside the merge,
+  And README.md's content is unchanged, and the merge is still in progress.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "2026-09-07: 'git restore --staged --worktree' during an in-progress merge takes content from the pre-merge HEAD and silently reverts main's side (card file 43 -> 1 lines). 'never git restore while a merge is in progress'."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 6, second half: 'The step never runs git restore while a merge is in progress.'"
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found on a continuation; refused + policy_dirty_tree on a continuation."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  2026-09-07 INCIDENT AS A FIXTURE (first scenario). The step cannot stop a person or an agent from
+  running git restore between calls; what it guarantees is (a) it never does so itself (second
+  scenario) and (b) the loss is caught by the continuation's audit before any merge commit is
+  recorded (first scenario). Under D1 a removal made during a merge is never the branch's own, so it
+  stops.
+
+  The second scenario observes the step's git invocations (for example a recording git wrapper
+  first on PATH in the test). It asserts behaviour across real runs, not text in the source; it is
+  not a grep test.
+
+  Third scenario: the D2 continuation does not tidy unrelated working-tree changes (that would need
+  a restore); it refuses and names them. Staged resolutions of merge paths are expected and are not
+  dirt.

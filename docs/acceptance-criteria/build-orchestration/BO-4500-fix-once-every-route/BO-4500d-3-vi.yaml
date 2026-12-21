@@ -1,0 +1,54 @@
+id: BO-4500d-3-vi
+title: "A whole file of the shared line missing from the result stops the catch-up with its full line count; a file the branch itself deleted is listed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 added docs/adr/ADR-041.md with 120 lines,
+  And feature/x carries an earlier merge commit of M1 whose tree lacks docs/adr/ADR-041.md,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines.
+
+  Given feature/x's ordinary commit F1 deleted tools/old.sh (30 lines), which origin's main has not
+    changed since the merge base,
+  When the step merges cleanly,
+  Then the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted
+    lines.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Occurrence 2 would have deleted whole trees and ADR-041; occurrence 3 the whole ACD-2200 and ACD-2300 trees. Whole-file losses are the common shape, not an edge."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deleted_lines \"whole file: N\" form."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  KI-BO-20260909's four occurrences were dominated by whole files and whole AC trees, not stray
+  hunks. A per-line audit that only inspects files present on both sides misses them entirely.
+  Named wrong version: "only files present in both trees are compared".
+
+  A file the branch deleted while the shared line modified it is a conflict (modify/delete), so it
+  lands in BO-4500d-4, not here.

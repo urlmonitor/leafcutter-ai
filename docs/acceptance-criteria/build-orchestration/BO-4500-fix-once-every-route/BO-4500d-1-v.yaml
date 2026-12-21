@@ -1,0 +1,56 @@
+id: BO-4500d-1-v
+title: "How-to: catch a branch up with the shared line from the command line, and what to do with each answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given a person in a workspace on a feature branch wants to bring it up to date with the shared
+    line before pushing,
+  When they follow the how-to,
+  Then it gives the one command to run, with --workspace,
+  And for each of the six statuses it says what happened and the next action: up_to_date and
+    merged -- push; conflict -- resolve the named files (or hand them to the conflict resolver),
+    stage them, run the same command again; deletions_found -- restore the named lines of the
+    shared line and run again, or remove them deliberately in an ordinary commit of the branch;
+    hook_failed -- fix the named check failure and run again; refused -- act on the reason,
+  And it shows how to give up a merge the step left in progress, stated as the person's own
+    decision and never as something the step does,
+  And it warns that running git restore on a path while a merge is in progress throws away the
+    shared line's side of that path.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' is the prose this how-to replaces for a person; once the step ships, that section should point here (follow-up, not this record)."
+assigned_agent: documentation-expert
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The CLI, its six outcomes and their reason codes."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger how-to ("a person running the catch-up from the
+  CLI"). Placement per docs/how-to conventions (documentation-expert decides).
+
+  FOLLOW-UP, NOT HERE: shrinking the CLAUDE.md "Post-origin/main-merge diff audit" section to a
+  pointer at this how-to once the step exists. That is a project-rules edit the user should decide
+  on when the step ships.

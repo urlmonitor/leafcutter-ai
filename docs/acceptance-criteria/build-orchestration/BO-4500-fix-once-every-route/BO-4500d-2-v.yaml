@@ -1,0 +1,47 @@
+id: BO-4500d-2-v
+title: "A branch that shares no history with the shared line is refused, not merged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given a workspace on branch orphan/x created with no parent commit, holding only readme.md,
+    and origin's main holding its own unrelated history,
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating that orphan/x and origin/main share no commit,
+  And HEAD, the index and the working tree are exactly as before, and no merge is in progress,
+  And judged_against names the fetched tip of origin's main.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "PO challenge 4: 'origin/main unrelated history' is a named refusal, never clean."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_unrelated_history."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The step never passes an "allow unrelated histories" request to the merge. Joining two unrelated
+  histories is a person's decision, not a catch-up. judged_against is set because the refusal comes
+  after the fetch (the step had to fetch to know).
+
+  Proposed code: policy_unrelated_history.

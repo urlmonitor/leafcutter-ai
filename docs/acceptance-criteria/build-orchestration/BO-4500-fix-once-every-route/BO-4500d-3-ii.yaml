@@ -1,0 +1,58 @@
+id: BO-4500d-3-ii
+title: "A fetch that fails is refused -- the step never judges against the ref it already had"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a workspace on feature/x whose local origin/main ref points at M0, already contained in
+    feature/x,
+  And origin's URL points at a path that does not exist,
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating the fetch from origin failed and quoting the
+    error,
+  And status is not up_to_date and judged_against is null,
+  And the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is
+    in progress.
+
+  Given a workspace with no remote named origin,
+  When the step is called,
+  Then the answer is refused with a reason stating there is no remote named origin,
+  And status is not up_to_date.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 1: 'A failed fetch refuses; it never judges against the old ref.' PO challenge 4: 'no remote / fetch fails'."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + step_fetch_failed."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The first scenario is built so that the OLD ref would say "already up to date": an implementation
+  that falls back to the local ref on a failed fetch answers up_to_date and fails the test. Named
+  wrong version: "fetch failure ignored, ancestry checked against the existing ref" (finalize
+  Step 2's ordering, and its fail-open default at :827-828).
+
+  Both are step_ failures (a caller may retry; a network blip is transient). No remote at all could
+  be argued policy_; the IT PO decides the family, the behaviour (refused, never up_to_date) is the
+  same.

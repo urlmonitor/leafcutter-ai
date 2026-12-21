@@ -1,0 +1,67 @@
+id: BO-4500d-4-i
+title: "A second call that finds conflict markers or unmerged paths left behind answers conflict again and records nothing -- a markdown heading underline is not a marker"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given the step's previous call answered conflict on [docs/x.md, src/a.py],
+  And src/a.py has since been staged but still contains a line starting with "<<<<<<< " and a
+    line starting with ">>>>>>> ",
+  And docs/x.md has been cleanly resolved and staged,
+  When the catch-up step is called again,
+  Then the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that
+    conflict markers remain in it,
+  And no merge commit exists after the call, and the merge is still in progress.
+
+  Given the step's previous call answered conflict on [docs/x.md, src/a.py], and only docs/x.md has
+    since been resolved and staged, leaving src/a.py unmerged,
+  When the step is called again,
+  Then the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists
+    after the call.
+
+  Given the step's previous call answered conflict on [docs/guide.md], which has since been
+    resolved and staged, and whose resolved content contains a heading underlined by a line
+    "=======" with no "<<<<<<< " or ">>>>>>> " line anywhere in the file,
+  When the step is called again,
+  Then docs/guide.md is not reported as holding conflict markers, and the answer is merged.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: templates/agents/conflict-resolver.md
+    relationship: describes
+    status: exists
+    relevance: "The resolver checks for leftover markers only in Python source files (:132-133); for every other file the step's check is the only one."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "conflict + conflict_markers_remain / conflict_unmerged_paths."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 4: "conflict markers left in a file the resolver claims resolved" is a named answer,
+  never clean. Staging a file clears git's unmerged flag even when the markers are still in it, so
+  git's own unmerged list cannot catch the first scenario; the step must look at the content.
+
+  Which files are checked for markers: every file that was in the merge's conflicted set (the
+  step's own record of the first call). A whole-tree scan would flag fixture files that legitimately
+  contain marker text; a scan of only git's current unmerged list misses staged files.
+
+  The third scenario is the false positive a naive "=======" match produces on a markdown setext
+  heading. Named wrong versions: "only git's unmerged list is checked" (fails 1); "a lone ======= line
+  is a marker" (fails 3).

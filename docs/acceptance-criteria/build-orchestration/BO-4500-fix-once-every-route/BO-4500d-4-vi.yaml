@@ -1,0 +1,53 @@
+id: BO-4500d-4-vi
+title: "State diagram: the catch-up's states and every transition between them"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given a reader wants to know what state a workspace is in after any call and what the next call
+    does from there,
+  When they open the state diagram,
+  Then it shows the states fetched, up to date, merged, conflicted with the merge in progress,
+    stopped on lost shared-line content with the merge in progress, stopped on a refused check with
+    the merge in progress, and refused,
+  And it shows each transition labelled with the event that causes it, including: a second call
+    from each in-progress state, markers or unmerged paths still present, the shared line having
+    moved between calls, and a person aborting the merge,
+  And it shows that refused leaves the workspace in the state it was in before the call,
+  And every state on it maps to one of the step's six answer statuses or to the workspace's state
+    between calls.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Link the diagram from the component page."
+assigned_agent: architecture-diagram-author
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-4
+  contract: "D2 states and transitions as built."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger state-diagram ("fresh / up to date / merged /
+  conflicted-in-progress / halted-on-deletion / refused, with explicit transitions (D2)"). The
+  hook_failed in-progress state is added to the L1's list because BO-4500d-2-iii leaves the merge in
+  progress there too. Diagram id: run the next-free-number allocator immediately before publishing.

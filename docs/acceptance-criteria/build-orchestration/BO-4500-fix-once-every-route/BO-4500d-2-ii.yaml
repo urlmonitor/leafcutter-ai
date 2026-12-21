@@ -1,0 +1,73 @@
+id: BO-4500d-2-ii
+title: "A workspace with uncommitted changes is refused and left exactly as it was -- nothing is stashed, and an untracked file the catch-up would overwrite is named"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given feature/x behind origin's main, with src/a.py changed in the working tree and not staged,
+    and no merge in progress,
+  When the catch-up step is called,
+  Then the answer is refused with a reason naming src/a.py,
+  And src/a.py's content is unchanged, the stash list is unchanged, HEAD is unchanged and no
+    merge is in progress.
+
+  Given the same branch with a change to src/b.py staged and nothing else changed,
+  When the step is called,
+  Then the answer is refused with a reason naming src/b.py, and the staged change is still staged.
+
+  Given feature/x behind origin's main, with an untracked file notes.txt that origin's main does
+    not contain,
+  When the step is called,
+  Then the catch-up proceeds and the answer is merged,
+  And notes.txt is still untracked with its content unchanged.
+
+  Given feature/x behind origin's main, where origin's main adds docs/new.md and the workspace
+    holds an untracked file docs/new.md with different content,
+  When the step is called,
+  Then the answer is refused with a reason naming docs/new.md,
+  And docs/new.md's content is unchanged and no merge is in progress.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 6 (DIRTY TREE): refused, never stashed."
+  - path: docs/known-issues/build-orchestration/open-low-ki-bo-20260925-commit-agent-pkill-kills-parallel-test-runs.md
+    relationship: related
+    status: exists
+    relevance: "The commit agent's bare git stash is the counter-example: a stash taken on someone else's behalf is work they can lose."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_dirty_tree / policy_untracked_in_the_way."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 6, first half. "Dirty" means a staged or unstaged change to a tracked file.
+  Untracked files are not dirt unless the catch-up would overwrite one (fourth scenario), because
+  refusing on every untracked scratch file would make the step unusable in a real workspace.
+  ASSUMPTION; risk if wrong: none for safety (git itself refuses to overwrite an untracked file);
+  the step only names it.
+
+  The second half of point 6 (never git restore while a merge is in progress) and the D2 rule that
+  a merge this step left in progress is NOT dirt live under BO-4500d-4 (-4 and -4-iv), where the
+  in-progress state exists.
+
+  Proposed codes: policy_dirty_tree, policy_untracked_in_the_way.

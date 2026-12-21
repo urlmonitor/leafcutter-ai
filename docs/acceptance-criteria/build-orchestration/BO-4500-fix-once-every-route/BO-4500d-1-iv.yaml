@@ -1,0 +1,53 @@
+id: BO-4500d-1-iv
+title: "Reference: the catch-up step's inputs, its six outcomes and the one-answer contract every consumer reads"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given a consumer author needs to call the catch-up step and act on its answer,
+  When they open the reference page,
+  Then it lists every input the step accepts (--workspace and each other option) with its
+    meaning and default,
+  And it lists the six statuses, and for each one what the step did to the branch and the
+    working tree, and whether a merge is left in progress,
+  And it lists every answer key with its type and its value when it does not apply,
+  And it lists every reason code with its family and what a caller does on it (stop, retry or
+    hand off),
+  And it states that the step never pushes, never rebases, never squashes, never resolves a
+    conflict and never stashes,
+  And every status, key and reason code on the page matches the step's configuration file
+    exactly, with none missing and none extra.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling reference page for the commit step; same shape, and the 'tested against the config file, never a hand-typed copy' rule."
+assigned_agent: documentation-expert
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The one-answer contract and the configuration file it is read from."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger reference-doc ("the one-answer contract every
+  consumer reads"). The last clause is checkable mechanically (page vocabulary vs the config file);
+  the IT PO decides whether that check is a test or a reviewer's reading.

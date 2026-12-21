@@ -1,0 +1,59 @@
+id: BO-4500d-3-iv
+title: "A binary file the catch-up changed is never counted as zero deletions"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main changed the binary file assets/logo.png since the merge base,
+  And the catch-up result holds the merge base's version of assets/logo.png, and no ordinary
+    commit of feature/x changed that file,
+  When the catch-up step judges the result,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists assets/logo.png with deleted_lines "binary", never 0.
+
+  Given feature/x's own ordinary commit changed assets/logo.png and origin's main did not change
+    it since the merge base,
+  When the step merges cleanly,
+  Then the answer is merged,
+  And own_deletions lists assets/logo.png with deleted_lines "binary", and
+    deleted_shared_content is empty.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 3: 'Binary files (numstat \"-\") are never read as zero.'"
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deleted_lines takes an integer or \"binary\"."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A line-count comparison prints "-" for both columns of a binary file. Parsed naively as an
+  integer it becomes 0 (or crashes), and a 0 in the deleted column is exactly what "additive only"
+  looks like. Named wrong version: "numstat '-' parsed as 0".
+
+  Rule for a binary file that differs from the shared line: it stops the catch-up unless the
+  branch's own ordinary commits changed it and the shared line did not change it since the merge
+  base. (Both sides changing it is a conflict, BO-4500d-4.)
+
+  The first scenario's fixture: produce it the same way as BO-4500d-3's second scenario (an earlier
+  merge commit on the branch that kept the old binary), or by a resolution during a continuation.

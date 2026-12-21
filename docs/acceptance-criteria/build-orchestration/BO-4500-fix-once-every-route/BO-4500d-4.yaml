@@ -1,0 +1,98 @@
+id: BO-4500d-4
+title: "A conflict ends in an answer naming every conflicted file with the merge left in progress for the conflict resolver, and a second call finishes the same merge and audits it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given origin's main at M1 and feature/x's own commit F1 both changed line 3 of src/a.py
+    differently and both changed line 1 of docs/x.md differently,
+  And M1 also added src/new.py, which feature/x does not have,
+  When the catch-up step is called,
+  Then the answer is conflict, with conflicted_files exactly [docs/x.md, src/a.py],
+  And base_branch is origin/main and head_branch is feature/x, the two names the conflict
+    resolver's input takes, alongside conflicted_files,
+  And no merge commit exists on feature/x after the call and HEAD is still F1,
+  And the merge of M1 is in progress: git's own list of unmerged paths equals conflicted_files,
+    the commit being merged is M1 (judged_against), and src/new.py is present in the working tree
+    and staged,
+  And merge_in_progress is true.
+
+  Given that answer, and both conflicted files since edited to keep both sides' changes, with no
+    conflict marker left, and staged, as the conflict resolver does,
+  When the step is called again,
+  Then it treats the merge in progress as its own continuation, and does not refuse it as a
+    dirty tree or as someone else's merge,
+  And it fetches again before judging,
+  And it compares the result with the fetched main exactly as a first call does,
+  And it records the merge commit with the workspace's commit checks running, with first parent
+    F1 and second parent M1,
+  And the answer is merged, with merge_sha equal to that commit's id.
+
+  Given any call that answers conflict,
+  When it finishes,
+  Then the step itself has changed no conflicted file's content beyond what git's merge wrote,
+    and has not aborted the merge.
+depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2, BO-4500d-3]
+doc_links:
+  - path: templates/agents/conflict-resolver.md
+    relationship: describes
+    status: exists
+    relevance: "Input contract :48-58 takes conflicted_files, base_branch, head_branch; Step 1 :63-72 works from git's live list of unmerged paths, and the resolver stops at git add (:191-192) -- so the merge must still be in progress when it runs, and someone else must finish it."
+  - path: templates/agents/pull-request.md
+    relationship: describes
+    status: exists
+    relevance: "Counter-example verified at :328-335: it runs the trial merge, ALWAYS aborts it (:329-330), then spawns the resolver -- which finds nothing to resolve -- and passes branch / base where the resolver expects base_branch / head_branch. Fixing pull-request.md is the PR sibling slot's, not this record's (gate-PO decision)."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "Step 2 :817-819 aborts on conflict and halts with merge_conflict. Superseded behaviour under D2 (BO-4500d-5 notes)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "Conflict hand-off: the conflict answer carries conflicted_files, base_branch and head_branch under exactly the conflict resolver's input key names, with the merge left in progress. A caller passes them to the resolver unrenamed, then calls the step again."
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "conflict status and its keys; merged on the continuation."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500d-4-i, BO-4500d-4-ii, BO-4500d-4-iii, BO-4500d-4-iv, BO-4500d-4-v, BO-4500d-4-vi]
+implemented_by: []
+notes: |
+  COVERAGE POINT 4 AND D2 (BrainCandy, gate-PO: PROPOSED accepted -- the merge is left in progress
+  on conflict; a second call finishes it and audits).
+  - RESOLVING IS NOT THIS STEP. The separate conflict-resolver node resolves; the step only names the
+    files and keeps git's conflict state for it (third scenario: the step never touches a conflicted
+    file and never aborts).
+  - THE CONTINUATION (second scenario) is the consequence the L1 told the BA to specify: the second
+    call recognises its own in-progress merge, still refuses unresolved conflicts and markers
+    (BO-4500d-4-i), and never refuses "merge in progress" as a dirty tree on the first call's behalf.
+    It also applies to a merge left in progress by deletions_found (BO-4500d-3) and hook_failed
+    (BO-4500d-2-iii).
+  - HOW the step recognises its own merge (a record of the merge it started, kept in the repository's
+    own metadata, matched against the commit being merged) is the coder's choice. The observable
+    rule: the step's own previous conflict / deletions_found / hook_failed answer -> continuation;
+    any other in-progress operation -> refused (BO-4500d-4-ii).
+
+  THE HAND-OFF CONTRACT (L1: "BO-4500d delivers the step and the conflict hand-off contract only").
+  The key names are the conflict resolver's own, so the pull-request agent's wrong keys
+  (branch / base) are not repeated by anyone who reads this answer. Fixing pull-request.md to use it
+  is NOT here (gate-PO: left to the PR sibling slot).
+
+  ORDER OF conflicted_files: sorted by path, so two calls over the same state give identical answers.
+
+  REAL-REPO TEST SHAPE: the "resolver" in the second scenario is the test itself editing and staging
+  the files; no agent runs in the unit test.

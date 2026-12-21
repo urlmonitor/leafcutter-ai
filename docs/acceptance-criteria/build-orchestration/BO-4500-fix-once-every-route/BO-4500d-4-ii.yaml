@@ -1,0 +1,66 @@
+id: BO-4500d-4-ii
+title: "A merge, rebase or cherry-pick in progress that the step did not start is refused and left exactly as it was"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given a person ran a merge of branch topic/y into feature/x by hand and it stopped on a conflict
+    in src/a.py, and the catch-up step has not been called on this merge,
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating that a merge the step did not start is in
+    progress and naming the commit being merged,
+  And the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and
+    HEAD is unchanged.
+
+  Given the step's previous call answered conflict while merging M1, and a person has since
+    aborted that merge and started a merge of topic/y by hand,
+  When the step is called,
+  Then the answer is the same refusal, naming topic/y's commit, not a continuation.
+
+  Given a rebase that stopped on a conflict is in progress in the workspace,
+  When the step is called,
+  Then the answer is refused with a reason stating a rebase is in progress, and the rebase state is
+    unchanged.
+
+  Given a cherry-pick that stopped on a conflict is in progress in the workspace,
+  When the step is called,
+  Then the answer is refused with a reason stating a cherry-pick is in progress, and the
+    cherry-pick state is unchanged.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "PO challenge 4: 'a merge already in progress that the step did not start' is a named refusal."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_foreign_operation_in_progress."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The other side of the D2 continuation rule: the step finishes only the merge it started. The
+  second scenario is the stale-record case -- the step's own record still exists, but the merge in
+  progress is a different one; recognising "a merge is in progress" alone would wrongly continue it.
+  Named wrong version: "any merge in progress is treated as the step's continuation".
+
+  The step never aborts, finishes or skips another operation; the person decides.
+
+  Proposed code: policy_foreign_operation_in_progress (the reason names which operation).

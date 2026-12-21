@@ -1,0 +1,83 @@
+id: BO-4500d-2-i
+title: "The catch-up step refuses on main, on the default branch the remote reports, and on no branch at all -- and says so when the default branch cannot be read"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given a workspace whose current branch is main, behind origin's main,
+  When the catch-up step is called,
+  Then the answer is refused with a reason naming the branch main,
+  And HEAD, the index and the working tree are exactly as before, and no merge is in progress.
+
+  Given origin reports its default branch as trunk, while the workspace's own local settings name
+    no default branch, and the workspace is on trunk,
+  When the step is called,
+  Then the answer is refused with a reason naming trunk.
+
+  Given origin reports its default branch as trunk and the workspace is on feature/x,
+  When the step is called,
+  Then the shared line it catches up with is origin/trunk, and the answer's shared_line names
+    origin/trunk.
+
+  Given a workspace with no current branch (a detached checkout),
+  When the step is called,
+  Then the answer is refused with a reason stating the workspace is on no branch.
+
+  Given a workspace on branch main-followup, behind origin's main,
+  When the step is called,
+  Then it catches up normally and the answer is merged.
+
+  Given origin does not report a default branch when asked,
+  When the step is called on feature/x,
+  Then the answer is refused with a reason stating the default branch could not be read from
+    origin,
+  And no merge is in progress after the call.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'In-Place Workflow Specs -- Protected-Branch AC Required': a step that commits in place MUST refuse on the protected line."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling refusal in the commit step (whole-name match, main-followup allowed). Same shape; the difference is that here the default branch is read from the remote, per coverage point 5."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_protected_branch / policy_detached_head / step_default_branch_unreadable."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 5 (PROTECTED LINE). "Read from the remote, never hard-coded": the second scenario
+  proves the default branch comes from origin, not from a local setting the workspace might lack or
+  carry stale. main is refused even when origin's default is trunk (first scenario uses main;
+  whole-name match, so main-followup passes).
+
+  ONE SOURCE FOR TWO USES. The default branch origin reports is both the protected line and the
+  shared line the step catches up with (third scenario). ASSUMPTION: catching up with a line other
+  than the remote's default branch is out of scope. Risk if wrong: a project that integrates into a
+  non-default line needs an extra option later; additive.
+
+  DEFAULT BRANCH UNREADABLE (PO challenge 4) is refused as a step_ failure (may be transient), and
+  the step does not fall back to main. Refusal happens before any merge, so nothing is left in
+  progress.
+
+  Proposed codes: policy_protected_branch, policy_detached_head, step_default_branch_unreadable.

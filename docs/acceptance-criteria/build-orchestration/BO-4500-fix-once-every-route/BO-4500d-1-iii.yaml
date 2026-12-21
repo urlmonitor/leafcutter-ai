@@ -1,0 +1,65 @@
+id: BO-4500d-1-iii
+title: "When the catch-up brings in changed check sources, the answer names them so the caller knows the deployed checks are now stale -- the step itself rebuilds nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given the configured list of check-source locations names templates/scripts/commit_guardian/
+    and .pre-commit-config.yaml,
+  And origin's main changed templates/scripts/commit_guardian/check_x.py and
+    .pre-commit-config.yaml since feature/x was cut, and nothing else,
+  When the catch-up step merges cleanly,
+  Then the answer is merged and check_sources_changed lists exactly
+    templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml,
+  And the step starts no build or install, and the workspace's deployed copies of the checks
+    (its .leafcutter/ install and its installed git hooks) are byte-identical before and after
+    the call.
+
+  Given origin's main changed only docs/readme.md since feature/x was cut,
+  When the step merges cleanly,
+  Then check_sources_changed is an empty list.
+
+  Given a location is added to the configured list of check-source locations,
+  When a merge brings in a change under that location,
+  Then that path appears in check_sources_changed with no change to the step's code.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-004.md
+    relationship: describes
+    status: exists
+    relevance: "A worktree's deployed hooks are frozen at build time, so after merging main the gates enforce the previous ruleset. This record makes that visible in the answer; rebuilding stays the caller's (or the workspace maker's)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The check_sources_changed key of the one-answer contract."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 6 -- CONFIRMED, NOT DROPPED. The merge commit's own checks run from the deployed
+  copies, which predate the merge (KI-BP-004). The step cannot fix that without rebuilding, which
+  would make it a second workspace maker (BO-4300 owns "one door"). Reporting the paths is cheap,
+  machine-readable, and lets a graph route decide to rebuild and re-check before pushing.
+
+  The location list is configuration (beside the step's vocabulary file), not code, so a consumer
+  project with different check locations edits data only. Default content is the IT PO's call;
+  the two locations in the criteria are the package's own.
+
+  Also reported on up_to_date? No: up_to_date brought nothing in, so the list is empty by
+  definition. On conflict / deletions_found / hook_failed the list describes the merge in progress.

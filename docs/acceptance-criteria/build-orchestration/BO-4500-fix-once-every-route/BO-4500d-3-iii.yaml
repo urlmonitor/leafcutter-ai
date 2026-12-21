@@ -1,0 +1,63 @@
+id: BO-4500d-3-iii
+title: "'Already up to date' is still compared with the shared line, so content lost in an earlier merge is caught, not blessed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 grew docs/agents/cards/card.md from 1 to 43 lines,
+  And feature/x already carries a committed merge of M1 in which card.md was left at 1 line,
+  And origin's main is still M1, so feature/x already contains it,
+  When the catch-up step is called,
+  Then the answer is deletions_found, not up_to_date,
+  And deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines,
+  And judged_against is M1, and no new commit is made and no merge is started.
+
+  Given feature/x already contains origin's main M1 and holds every line M1 has, apart from lines
+    feature/x's own ordinary commits removed,
+  When the step is called,
+  Then the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal
+    to M1,
+  And own_deletions lists those removals, and HEAD is unchanged.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "2026-09-07: git restore mid-merge reverted main's side of docs/agents/cards/ (a file went from 43 lines to 1) and the merge was committed; the later audit was the only remaining defence."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "Step 2 :800-804 returns already_up_to_date on 'merge-base --is-ancestor' alone, with no audit -- the weaker copy this record replaces."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "up_to_date / deletions_found with audit figures."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 2 -- CONFIRMED. The 2026-09-07 loss was in an already-committed merge. An
+  "up to date" answer that skips the audit would have blessed it. The first scenario is that
+  incident as a fixture (43 -> 1 lines, 42 deleted).
+
+  Named wrong version: "if the shared line is an ancestor of HEAD, answer up_to_date without
+  comparing" (finalize Step 2 today).
+
+  No merge is started on this path, so nothing is left in progress; the person restores the lines
+  in an ordinary commit and calls again.

@@ -1,0 +1,86 @@
+id: BO-4500d-1-i
+title: "A catch-up that could not look is refused, never reported clean -- wrong directory, missing shared line, unreadable comparison or a zero count that does not match the trees"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given --workspace names /tmp/ws-parent, a directory that holds the workspace feature-x/ but is
+    not itself inside any git working tree,
+  When the catch-up step is called,
+  Then the answer is refused with a reason naming /tmp/ws-parent as not a working tree,
+  And judged_against and audit are null, and status is neither up_to_date nor merged.
+
+  Given --workspace is not given and the current directory is /tmp/ws-parent,
+  When the step is called,
+  Then the answer is the same refusal naming /tmp/ws-parent.
+
+  Given a workspace whose origin is reachable but has no branch named by origin's default
+    branch (an empty bare repository),
+  When the step is called,
+  Then the answer is refused with a reason naming the missing shared line,
+  And status is not up_to_date.
+
+  Given a workspace behind origin's main, where comparing the merged result with the fetched
+    main fails to produce a readable result,
+  When the step is called,
+  Then the answer is refused with a reason stating the comparison could not be read,
+  And no merge commit exists on the branch after the call.
+
+  Given a clean merge whose result tree differs from the fetched main's tree in 3 files,
+  When the step answers merged,
+  Then audit.files_differing is 3 and audit.compared_against equals judged_against.
+
+  Given a comparison that reports zero differing files while the result tree and the fetched
+    main's tree have different ids,
+  When the step judges it,
+  Then the answer is refused with a reason stating the comparison inspected nothing,
+  And a zero count is reported as clean only when the two tree ids are equal.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' -- 'A check that examined nothing must not look like a check that found nothing', and the mirror image: KI-CG-20260901 (a probe run from outside the worktree root read as a finding)."
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-20260901-precommit-probe-reports-false-where-it-means-could-not-look.md
+    relationship: describes
+    status: exists
+    relevance: "The 'could not look' vs 'looked and found' confusion this record forbids for the catch-up step."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "One-answer contract; refused + step_/policy_ families."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  KI-CG-20260901-STYLE REGRESSION (BO-4500d-5 table). Coverage point 7: "An audit that inspected
+  nothing (missing ref, zero files compared, unreadable diff, run outside the workspace root) is
+  NEVER reported as clean." Each of the four is one scenario here; the last two scenarios make
+  "zero files compared" testable by tying the count to the tree ids, so a stubbed comparison that
+  always returns nothing cannot pass.
+
+  NAMED WRONG VERSIONS the tests must catch (for the IT PO's test_spec): a comparison failure read
+  as "no differences"; resolving the workspace from the current directory when it is the parent of
+  the workspace; treating a missing shared-line ref as "nothing to merge" (up_to_date).
+
+  The unreadable-comparison scenario needs a way to make the comparison fail in a real repository
+  (for example a git wrapper first on PATH that fails only the comparison call). That is a test
+  fixture choice for the IT PO, not part of the behaviour.
+
+  Proposed codes: policy_outside_workspace, step_shared_line_missing, step_audit_unreadable.

@@ -110,7 +110,7 @@ origin_agent: BrainCandy
 created: 2026-12-21
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by: [BO-4500d-1, BO-4500d-2, BO-4500d-3, BO-4500d-4, BO-4500d-5]
 implemented_by: []
 documentation_triggers:
   - component-diagram
@@ -170,6 +170,12 @@ notes: |
   D2 = PROPOSED (the merge is left in progress on conflict; a second call finishes it and audits).
   pull-request.md fix = left to the PR sibling slot, NOT an L2 here; BO-4500d delivers the step
   and the conflict hand-off contract only.
+
+  GATE-BA DECISIONS (BrainCandy, 2026-12-21): the BA tree (BO-4500d-1..5 and their L3s) is
+  approved, including two merge commits in one second call when main moved (BO-4500d-4-iii)
+  and no automatic retry after hook_failed (BO-4500d-2-iii). Always a merge commit, even when
+  a fast-forward is possible (BO-4500d-2). No commit checks installed -> refuse (BO-4500d-2-iv).
+  deletions_found leaves the fresh merge in progress; the step never aborts (BO-4500d-3).
 
   DECISIONS FOR THE GATE (as put to the user; PO recommendation stated).
     D1. WHICH DELETIONS HALT. Read literally, "any deletion halts" also halts on every line the
