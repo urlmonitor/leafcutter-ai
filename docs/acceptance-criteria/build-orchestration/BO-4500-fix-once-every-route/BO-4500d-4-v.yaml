@@ -1,0 +1,81 @@
+id: BO-4500d-4-v
+title: "Sequence diagram: a graph node calls the catch-up step, hands a conflict to the resolver, calls again and gets the audited merge"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given a reader wants to follow one catch-up that hits a conflict,
+  When they open the sequence diagram,
+  Then it shows, in order: the graph node runs the step; the step fetches the shared line from the
+    remote; the step merges; the step answers conflict with conflicted_files, base_branch and
+    head_branch; the node passes those to the conflict-resolver node; the resolver edits and stages
+    the files and stops; the node runs the step again; the step fetches again, checks for markers,
+    compares the result with the fetched shared line, records the merge commit with the checks
+    running, and answers merged,
+  And it shows the alternative endings deletions_found and hook_failed returning to the node,
+  And it shows no message from the step or the resolver to the remote other than the fetch.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Link the diagram from the component page."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - >-
+    A sequence diagram under docs/architecture/diagrams/ in the write-c4-diagram conventions. Its id
+    comes from scripts/next_diagram_seq.py, run immediately before publishing. Link it from
+    docs/architecture/components/build-orchestration.md.
+  - >-
+    Label the conflict message with the answer's real key names (conflicted_files, base_branch,
+    head_branch) and the two calls with the real command (sync_with_main.py --workspace). Draw the
+    graph node as planned (ADR-086) and the resolver as the conflict-resolver agent. Its only effect
+    is git add, and it never pushes or fetches.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-4
+  contract: "The conflict hand-off and continuation as built."
+test_required: false
+test_rationale: >-
+  This record delivers one sequence diagram of a catch-up that hits a conflict, is handed to the
+  conflict resolver and is finished by a second call. The ordering it draws is proved by BO-4500d-4's
+  real-repository tests. The diagram itself has no executable behaviour and is reviewed against the
+  built step and its answer keys.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose children front-matter list links the diagrams that this sequence diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger sequence-diagram ("graph node -> step ->
+  conflict-resolver node -> second call -> audit is a multi-actor flow"). Diagram id: run the
+  next-free-number allocator immediately before publishing.

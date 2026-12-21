@@ -1,0 +1,426 @@
+id: BO-4500d-5
+title: "The catch-up step is built from the hardened copy of each piece of logic, and every incident and known issue it replaces is re-proved against the step itself in a real repository"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given each piece of catch-up logic the step carries -- when and how the shared line is fetched,
+    which ref the comparison reads, how the merge is made and recorded, how the result is
+    compared, what happens on a conflict, what is never done while a merge is in progress, which
+    branches and workspace states are refused, and how a consumer reads the answer,
+  When the change that builds the step is reviewed,
+  Then for each piece it names the copy the step's version was taken from, matching the
+    HARDENED SOURCE table in this record's notes,
+  And no piece is taken from finalize Step 2's ordering (ancestry judged before fetching), from its
+    merge being run by a general-purpose agent, from its reading of a malformed reply as already up
+    to date, or from the pull-request agent's abort-before-resolving.
+
+  Given one regression test for each incident and known issue in the KI / INCIDENT REGRESSION table
+    in this record's notes, each built as a real git repository with a local bare origin that
+    reproduces the incident's history,
+  When the test suite runs,
+  Then each such test runs the catch-up step itself as a command and asserts on its answer and on
+    the resulting repository,
+  And no such test passes by reading the text of a workflow, agent or step file,
+  And each such test fails when the protection the table names for it is removed from the step.
+
+  Given four repositories reproducing the four KI-BO-20260909 occurrences, each with feature/x cut
+    from origin's main before main gained, respectively: a script, its test and its acceptance
+    record (233 lines); two whole acceptance-criteria trees and an ADR; two whole
+    acceptance-criteria trees plus 264 lines appended to a known-issues register that feature/x
+    also edited elsewhere; and, minutes after the cut, a merge changing run_hook.py and its tests,
+  When the catch-up step is called in each,
+  Then each answer is merged,
+  And afterwards every file and every line origin's main gained since feature/x was cut is present
+    on feature/x, and a comparison of feature/x with the fetched main shows no line of main's
+    removed.
+
+  Given finalize's existing merge-step tests for a clean merge (FIN-100b-1), for already up to date
+    (FIN-100b-3) and for a refused or unrecognised status never reaching success (FIN-100h),
+  When the step is built,
+  Then each behaviour that still holds is re-proved against the step and its answer reader: a clean
+    merge answers merged, and a refused or unrecognised answer never maps to continue,
+  And the two behaviours this L1 deliberately changes -- aborting on conflict (FIN-100b-2) and
+    judging up to date by ancestry before fetching (FIN-100b-3) -- are listed as superseded, with
+    the record that supersedes each, rather than re-proved,
+  And a test that only reads finalize-feature.js is not counted as a regression test of the step.
+depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2, BO-4500d-3, BO-4500d-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: parent
+    status: exists
+    relevance: "STANDING RULE :84-92 -- (1) start from the hardened copy, never a weaker sibling's; (2) the regression tests of every KI the shared step replaces run against the step itself. Must survive to L2 as criteria, not a note."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' -- the recipe (as amended in 2d9d43cf3) and the incidents of 2026-07-23 and 2026-09-07 (x2), and the KI-CG-20260901 'could not look' mirror image."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Four occurrences, all 2026-09-09, and the 'fetch origin main updates FETCH_HEAD, not refs/remotes/origin/main' finding."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "Step 2 :780-879 -- compared in the HARDENED SOURCE table."
+  - path: templates/agents/pull-request.md
+    relationship: describes
+    status: exists
+    relevance: "Conflict path :322-346 -- compared in the HARDENED SOURCE table."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: describes
+    status: exists
+    relevance: "Close step (Phase 5 commit :1767, Phase 6 push and PR :1847-1886) -- compared in the HARDENED SOURCE table: it carries no catch-up logic at all."
+  - path: unit_tests/workflows/test_finalize_pre_merge_safety_gate.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100b-1/-2/-3 tests against the finalize JS body (fourth scenario)."
+  - path: unit_tests/workflows/test_fin_100h_refusal_not_success.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100h tests against the finalize JS body (fourth scenario)."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "§4.2: the AC run MUST name the hardened copy after comparing finalize, fast-lane-ship and the CLAUDE.md recipe; §5.2: a test that only greps the JS does not move, its behaviour is re-proved. On branch feature/langgraph-base-runtime-adrs."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    PROVENANCE IN THE STEP. The step's module documentation names, for each of the nine pieces in
+    this record's HARDENED SOURCE table, the copy the step's version was taken from and the copies
+    that were rejected. It also lists FIN-100b-2 and FIN-100b-3 as superseded, with the record that
+    supersedes each (BO-4500d-4; BO-4500d-3-i and -3-iii). A reviewer checks that text against the
+    table. It is the reviewed artefact for the first scenario.
+  - >-
+    REGRESSION TESTS R1-R7 are behavioural and live in real git repositories with a local bare
+    origin. Each runs the step as a subprocess with an argument list and asserts on its answer and
+    on the repository afterwards. None reads a workflow, agent or step file to pass. The R4 fixtures
+    recreate the shape of each KI-BO-20260909 occurrence synthetically (file and line counts, whole
+    trees, a register edited on both sides). They do not copy the historical files. The wrong
+    versions each test must go red under are the "Red when" entries of the KI / INCIDENT REGRESSION
+    table, carried to the test design of the matching R test. That each test goes red when its
+    protection is removed is shown by the repository's existing wrong-version tooling applied to
+    the step's real source, never by a test that ships variant copies of the step or patches its
+    text, and never by a switch inside the step.
+  - >-
+    NO OFF SWITCH (review B3). The step has no option, input, configuration value or environment
+    value that turns off the fetch, the audit, the attribution of deletions or the commit checks,
+    and no such value exists for tests either. A test reaches a case only through real repository
+    state. This extends BO-4500d-2's rule that no option, input or environment value can switch a
+    check off to every protection R1-R7 names.
+  - >-
+    The existing finalize JS-body tests (unit_tests/workflows/test_finalize_pre_merge_safety_gate.py,
+    unit_tests/workflows/test_fin_100h_refusal_not_success.py) stay unchanged. finalize-feature.js
+    stays installed until its graph route passes a real run (ADR-086 §5.3, §6.1), and deleting or
+    editing those tests is out of scope here. They are simply not counted as regression tests of the
+    step.
+  - >-
+    The regression fixtures build their repositories with git alone. They never spawn build.py
+    (repo CLAUDE.md "Tests must not spawn their own build.py").
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1
+    contract: "One-answer contract."
+  - ac_id: BO-4500d-1-ii
+    contract: "The answer reader: a refused or unrecognised reply never maps to continue (FIN-100h re-proof, R7)."
+  - ac_id: BO-4500d-2
+    contract: "Merge commit behaviour."
+  - ac_id: BO-4500d-3
+    contract: "Fresh-fetch and additive-only audit behaviour."
+  - ac_id: BO-4500d-4
+    contract: "Conflict hand-off and continuation behaviour."
+test_intent:
+  - clause: "for each piece it names the copy the step's version was taken from, matching the HARDENED SOURCE table in this record's notes"
+    needs_test: false
+    reason: Provenance is a reviewer's comparison of the step's documentation with the table, as the record's notes state, and it has no executable behaviour.
+  - clause: "no piece is taken from finalize Step 2's ordering (ancestry judged before fetching), from its merge being run by a general-purpose agent, from its reading of a malformed reply as already up to date, or from the pull-request agent's abort-before-resolving"
+    needs_test: false
+    reason: This is judged at review, and each excluded behaviour is already proved absent by the sibling tests (3-i, 3-iii, 1-ii, 4).
+  - clause: "each such test runs the catch-up step itself as a command and asserts on its answer and on the resulting repository"
+    needs_test: true
+    reason: The regression tests are this record's deliverable, and they must exercise the real step in a real repository.
+  - clause: "no such test passes by reading the text of a workflow, agent or step file"
+    needs_test: false
+    reason: This is a property of the test code, checked when the tests are reviewed, not behaviour of the step.
+  - clause: "each such test fails when the protection the table names for it is removed from the step"
+    needs_test: true
+    reason: A regression test that stays green with its protection removed proves nothing, so each must go red under its "Red when" wrong version.
+  - clause: "each answer is merged"
+    needs_test: true
+    reason: The four KI-BO-20260909 histories are the real shapes that nearly lost merged work, and each must catch up cleanly.
+  - clause: "afterwards every file and every line origin's main gained since feature/x was cut is present on feature/x, and a comparison of feature/x with the fetched main shows no line of main's removed"
+    needs_test: true
+    reason: A merged answer is only worth something if the repository afterwards really holds all of main's gains.
+  - clause: "each behaviour that still holds is re-proved against the step and its answer reader: a clean merge answers merged, and a refused or unrecognised answer never maps to continue"
+    needs_test: true
+    reason: ADR-086 §5.2 requires the FIN-100b-1 and FIN-100h behaviours to be proved against the new step, not the JS body.
+  - clause: "the two behaviours this L1 deliberately changes -- aborting on conflict (FIN-100b-2) and judging up to date by ancestry before fetching (FIN-100b-3) -- are listed as superseded, with the record that supersedes each, rather than re-proved"
+    needs_test: false
+    reason: The superseded list is documentation in the step, checked at review, and the new behaviours are tested under BO-4500d-4 and -3-i.
+  - clause: "a test that only reads finalize-feature.js is not counted as a regression test of the step"
+    needs_test: false
+    reason: This is a counting rule for the review of the regression set, not behaviour of the step.
+test_spec:
+  - name: test_each_incident_regression_runs_the_step_as_a_command_in_a_real_repository
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Builds the R1 (2026-07-23 clean merge carrying an earlier loss), R2 (2026-09-07 restore mid-merge), R3 (stale ref and committed bad merge) and R6 (could not look) histories in real repositories with a local bare origin, runs sync_with_main.py as a subprocess with an argument list in each, and asserts on the parsed answer and on the repository afterwards; the module never opens a workflow, agent or step file and never spawns build.py."
+    proves_clause: "each such test runs the catch-up step itself as a command and asserts on its answer and on the resulting repository"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_r1_clean_merge_carrying_an_earlier_loss_is_stopped
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R1 (2026-07-23): real repository with a local bare origin where an earlier merge on feature/x dropped main's lines and the next merge is clean; runs the step as a subprocess and asserts deletions_found and no merge commit. Its must_catch list is the table's Red when for R1; the repository's wrong-version runner removes each protection from the step's real source, and no variant copy, switch or environment value exists."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - remove the audit
+      - run the audit three-dot
+      - skip the audit after a clean merge
+  - name: test_r2_restore_mid_merge_is_caught_and_never_issued_by_the_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R2 (2026-09-07): a resolution that put the card back to 1 line is answered deletions_found on the continuation, and a recording git wrapper shows the step issued no restore or reset mid-merge. Must_catch is the table's Red when for R2."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - skip the audit on a continuation
+      - issue git restore mid-merge
+      - issue git reset mid-merge
+  - name: test_r3_stale_ref_and_committed_bad_merge_are_caught
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R3 (2026-09-07): narrowed fetch rule leaves origin/main stale, and a committed lossy merge is judged on the already-contained path; asserts the step answers from the ref it just fetched and answers deletions_found, not up_to_date. Must_catch is the table's Red when for R3."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - read a ref the call did not just update
+      - answer up_to_date on ancestry alone
+  - name: test_r4_four_ki_20260909_shapes_keep_every_line_of_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R4 (KI-BO-20260909): the four synthetic occurrence repositories; asserts merged and every gained file and line present. Must_catch is the table's Red when for R4."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_r5_narrowed_fetch_rule_does_not_leave_the_comparison_ref_stale
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R5 (KI-BO-20260909 finding): the narrowed-fetch fixture of BO-4500d-3-i; asserts the workspace origin/main ref equals the fetched tip after the call. Must_catch is the table's Red when for R5."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fetch origin main then compare against origin/main
+  - name: test_r6_a_check_that_could_not_look_is_never_reported_clean
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R6 (KI-CG-20260901 style): the four could-not-look cases of BO-4500d-1-i (outside the working tree, missing shared line, unreadable comparison, zero count with differing trees); asserts refused each time, never up_to_date or merged. Must_catch is the table's Red when for R6."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - report a could-not-look case as clean
+      - read a comparison failure as no differences
+  - name: test_r7_reader_never_defaults_an_unrecognised_reply_to_continue
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R7 (FIN-100h): refused and unrecognised replies are piped into the answer reader CLI; asserts none maps to continue. Must_catch is the table's Red when for R7."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - default an unrecognised reply to continue
+  - name: test_four_ki_20260909_histories_each_answer_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Four synthetic repositories shaped like the four occurrences (a script, its test and its record of 233 lines; two whole AC trees and an ADR; two whole AC trees plus 264 appended register lines that feature/x also edited elsewhere; a minutes-old merge changing run_hook.py and tests) are each caught up by the step; asserts merged for each."
+    proves_clause: "each answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_every_gained_file_and_line_of_main_survives_on_the_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: real_artifact
+    description: "After each of the four runs reads the branch tree back from the repository: every file and line origin main gained since the cut is present, and git diff --numstat of the branch against the fetched main shows zero deleted lines for main's content."
+    proves_clause: "afterwards every file and every line origin's main gained since feature/x was cut is present on feature/x, and a comparison of feature/x with the fetched main shows no line of main's removed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_finalize_behaviours_that_still_hold_are_reproved_against_the_step_and_reader
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Clean merge answers merged (FIN-100b-1) by running the step; a refused answer and an unrecognised reply are piped into the answer reader CLI and never map to continue (FIN-100h); no test reads finalize-feature.js."
+    proves_clause: "each behaviour that still holds is re-proved against the step and its answer reader: a clean merge answers merged, and a refused or unrecognised answer never maps to continue"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - default an unrecognised reply to continue
+      - map a refused answer to continue
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  THIS L2 IS THE BO-4500 STANDING RULE (coverage point 8), stated as criteria. It is a leaf: each
+  regression row points at the sibling record whose scenario IS the regression fixture, so the
+  tests are written once, under the behaviour they prove, and this record holds them to account.
+
+  HARDENED SOURCE (ADR-086 §4.2 comparison; line facts verified 2026-12-21 on this branch)
+  ---------------------------------------------------------------------------------------
+  Copies compared:
+    F  = finalize-feature.js Step 2 (:780-879)
+    PR = pull-request.md "Conflict Detection and Resolver Delegation" (:322-346)
+    FL = fast-lane-ship.js close step. VERIFIED: it has NO merge or catch-up logic. Phase 1 (:766)
+         cuts the worktree off origin/main; Phase 5 (:1767) commits; Phase 6 (:1847-1886) pushes
+         and opens the PR with no fetch, merge or audit in between. Nothing to take from it -- and
+         it is one of the paths KI-BO-20260909 names as pushing stale work.
+    CM = CLAUDE.md "Post-origin/main-merge diff audit", as amended in 2d9d43cf3.
+  Per behaviour -> source taken, and why the others were not:
+    1. Fetch before judging, including "up to date" -> CM's "fetch before you diff" principle PLUS
+       KI-BO-20260909's finding that the fetch must update the ref the comparison reads (CM's own
+       literal command, "git fetch origin main", can leave it stale). F checks ancestry (:800-804)
+       BEFORE fetching (:806-807) and uses the same stale-prone command; PR fetches (:328) only on a
+       push failure; FL never fetches. -> BO-4500d-3-i, -3-ii, -3-iii.
+    2. Merge kind -> the request (merge commit only, never squash or rebase) with F's no-fast-forward
+       (:810). F's merge is a throw-away test merge: --no-commit --no-ff, run by a general-purpose
+       agent (:823), never committed in Step 2 (:783-784, "no merge commit is written to the
+       feature branch"), and aborted by Step 3.5 sub-step A (:1209-1217). Neither the agent run
+       (ADR-084 §3.2: a deterministic step is never routed through an agent) nor the throw-away
+       shape is taken; the step records the merge commit itself with the checks running.
+       (Corrected per independent review S1, 2026-12-21: an earlier text said F defers the commit
+       to a later step; F never commits the merge.) -> BO-4500d-2, -2-iii, -2-iv.
+    3. Additive-only audit -> CM: two-dot against the freshly fetched shared line, correct before or
+       after the commit, never three-dot, every deletion explainable. F has no audit after a clean
+       merge (it relies on step-3 tests -- the 2026-07-23 failure); PR and FL have none. D1 makes
+       "explainable" mechanical (the branch's own ordinary commits). -> BO-4500d-3, -3-iv..-vi.
+    4. Conflict -> NONE of the copies. F aborts and halts (:817-819, :832-843); PR aborts (:329-330)
+       and then summons a resolver that finds nothing, with the wrong keys (:333-335). D2 (leave the
+       merge in progress, second call finishes) is derived from conflict-resolver.md's input contract
+       (:48-58) and Step 1 (:63-72). -> BO-4500d-4, -4-i..-iv.
+    5. Mid-merge safety -> CM ("never git restore while a merge is in progress"). -> BO-4500d-4-iv.
+    6. Protected line -> none of the four copies carries one. Taken from repo CLAUDE.md
+       "Protected-Branch AC Required" and the commit step's refusal (BO-4500a-4-i, itself from
+       quick-fix's BP-600f), with the default branch read from the remote. -> BO-4500d-2-i.
+    7. Dirty tree -> none of the four copies checks it; commit.md's bare stash is the counter-example
+       (KI-BO-20260925). New rule: refuse, never stash. -> BO-4500d-2-ii.
+    8. Reading the answer -> F's FIN-100h rule (:845-867: refused or unrecognised never reaches
+       success). F's fail-open default (:827-828: a malformed reply becomes already_up_to_date) is
+       the weaker half and is NOT taken. -> BO-4500d-1-ii.
+    9. Answer contract -> commit_changes.py / config/commit_step.json (BO-4500a-4): config-held
+       vocabulary, reason-code families, answer composed before stdout, --workspace. -> BO-4500d-1.
+
+  KI / INCIDENT REGRESSION (each row: the regression test that must run against the step, the
+  protection whose removal must turn it red, and the record that owns the fixture)
+  ---------------------------------------------------------------------------------------
+    R1. 2026-07-23 -- clean auto-merge dropped finalize-feature.js's deploy-parity guards (H-1, H-2),
+        all tests green. Test: BO-4500d-3 second scenario (an earlier merge on the branch dropped
+        main's lines; the next clean merge carries the loss) -> deletions_found, no merge commit.
+        Red when: the audit is removed, run three-dot, or skipped after a clean merge.
+    R2. 2026-09-07 -- git restore mid-merge reverted main's side of docs/agents/cards/ (43 -> 1
+        lines, 42 deleted). Tests: BO-4500d-4-iv first scenario (a resolution that reverted the file
+        is caught by the continuation) and second scenario (the step never restores, resets, stashes
+        or aborts while a merge is in progress). Red when: the continuation skips the audit; any
+        restore or reset is issued mid-merge.
+    R3. 2026-09-07 -- stale origin/main ref made the post-merge audit agree with the broken tree.
+        Tests: BO-4500d-3-i (fetch updates the ref the comparison reads, under a narrowed fetch rule)
+        and BO-4500d-3-iii first scenario (the committed bad merge is caught on the "up to date"
+        path). Red when: the comparison reads a ref the call did not just update; up_to_date is
+        answered on ancestry alone.
+    R4. KI-BO-20260909, all four occurrences (2026-09-09):
+          a. fix/ge-127a-1-ordinary-commit-gap -- TKT-016's AC, test and script, 233 lines;
+          b. ac-authoring/ge-127e-actionable-refusal -- whole ACS-1400 and BP-1500 trees, the
+             ACD-400 family, ADR-041;
+          c. fast-lane/ge-120g-1 -- whole ACD-2200 and ACD-2300 trees + 264 lines of known issues;
+          d. ac-authoring/guardrail-injection -- GE-127e-3-ii, the GE-120g tests and run_hook.py
+             changes merged earlier in the SAME session.
+        Test: this record's third scenario, one fixture per occurrence -> merged, nothing of main's
+        missing afterwards. Whole-file losses are also proved by BO-4500d-3-vi. Red when: the step
+        answers without merging the fetched tip; the audit ignores files absent on one side.
+    R5. KI-BO-20260909 finding -- "git fetch origin main updates FETCH_HEAD, not
+        refs/remotes/origin/main". Test: BO-4500d-3-i first scenario. Red when: the step fetches
+        with that command and compares against origin/main.
+    R6. KI-CG-20260901-style "a check that examined nothing read as a result" (also validate_ac_schema
+        "FAILED (0 inspected)" from the workspace parent). Test: BO-4500d-1-i (outside the working
+        tree, missing shared line, unreadable comparison, zero count with differing trees) -> refused,
+        never clean. Red when: any of the four is reported up_to_date or merged.
+    R7. FIN-100h (finalize) -- a refused or unrecognised merge-step status reached the success path
+        before the fix. Test: BO-4500d-1-ii second scenario. Red when: the reader defaults any
+        unrecognised reply to continue.
+  Superseded, not re-proved (fourth scenario): FIN-100b-2 "conflict runs merge --abort" -> superseded
+  by BO-4500d-4 (D2); FIN-100b-3 "merge-base --is-ancestor decides up to date" -> superseded by
+  BO-4500d-3-i and -3-iii.
+
+  OUT OF SCOPE, recorded so it is not absorbed (PO challenge 5): KI-BO-20260909's other half
+  (create-only rooting at LOCAL main) is the workspace maker's (BO-4300); serialising concurrent
+  commits is BO-1600a's. KI-BO-20260909's fix direction "rebase" is overridden (BO-4500d-2 notes);
+  record that on the KI when it is closed.
+
+  The first scenario's "reviewed" clause is a reviewer's check, as in BO-4500a-5; the other three are
+  automated.

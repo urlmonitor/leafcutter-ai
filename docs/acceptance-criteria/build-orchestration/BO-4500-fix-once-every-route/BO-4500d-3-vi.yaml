@@ -1,0 +1,127 @@
+id: BO-4500d-3-vi
+title: "A whole file of the shared line missing from the result stops the catch-up with its full line count; a file the branch itself deleted is listed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 added docs/adr/ADR-041.md with 120 lines,
+  And feature/x carries an earlier merge commit of M1 whose tree lacks docs/adr/ADR-041.md,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines.
+
+  Given feature/x's ordinary commit F1 deleted tools/old.sh (30 lines), which origin's main has not
+    changed since the merge base,
+  When the step merges cleanly,
+  Then the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted
+    lines.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Occurrence 2 would have deleted whole trees and ADR-041; occurrence 3 the whole ACD-2200 and ACD-2300 trees. Whole-file losses are the common shape, not an edge."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A path present in the shared tree and absent from the result is always compared. whole_file
+    true means exactly that the path is absent from the result; it says nothing about which list
+    owns the lines. The path's lines in the shared tree are attributed line by line under D1
+    (BO-4500d-3), and each list that receives any of them carries an entry for the path with
+    whole_file true and deleted_lines equal to that list's share, so the two shares add up to the
+    path's line count in the shared tree ("binary" for a binary file, in the one list D1 assigns
+    it to). The finalised contract replaces the BA's "whole file: N" string with whole_file true
+    plus an integer, so no consumer parses a count out of a string. Files present on only one side
+    are never skipped.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "whole_file true with an integer deleted_lines (the finalised form of the BA's \"whole file: N\")."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: '"Only files present in both trees are compared", the named wrong version, misses whole-file losses entirely.'
+  - clause: "deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines"
+    needs_test: true
+    reason: Whole files and whole AC trees were the common shape of KI-BO-20260909's losses, so the count and the flag must be right.
+  - clause: "the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted lines"
+    needs_test: true
+    reason: A branch's own file deletion must be listed with its full size and must not halt.
+test_spec:
+  - name: test_whole_file_missing_from_an_earlier_merge_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 adds docs/adr/ADR-041.md (120 lines); feature/x carries an earlier merge of M1 whose tree lacks it; origin moves to M2; runs the step as a subprocess; asserts deletions_found."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - compare only files present in both trees
+  - name: test_missing_file_is_listed_whole_with_its_line_count
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the entry for docs/adr/ADR-041.md has whole_file true and deleted_lines 120."
+    proves_clause: "deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - compare only files present in both trees
+      - report the count as zero for a missing file
+  - name: test_branch_own_file_deletion_is_listed_whole_and_merges
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Ordinary commit F1 deleted tools/old.sh (30 lines) that origin did not change; asserts merged and own_deletions has tools/old.sh with whole_file true and deleted_lines 30."
+    proves_clause: "the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  KI-BO-20260909's four occurrences were dominated by whole files and whole AC trees, not stray
+  hunks. A per-line audit that only inspects files present on both sides misses them entirely.
+  Named wrong version: "only files present in both trees are compared".
+
+  A file the branch deleted while the shared line modified it is a conflict (modify/delete), so it
+  lands in BO-4500d-4, not here. If that conflict is resolved by keeping the deletion, the lines the
+  shared line added to the file are shared loss, not the branch's own (BO-4500d-3-viii scenarios 2
+  and 3; independent review B2). The second scenario above stays own because the shared line never
+  changed tools/old.sh after the merge base.

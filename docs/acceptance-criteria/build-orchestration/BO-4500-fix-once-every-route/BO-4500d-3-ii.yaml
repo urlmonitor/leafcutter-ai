@@ -1,0 +1,149 @@
+id: BO-4500d-3-ii
+title: "A fetch that fails is refused -- the step never judges against the ref it already had"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a workspace on feature/x whose local origin/main ref points at M0, already contained in
+    feature/x,
+  And origin's URL points at a path that does not exist,
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating the fetch from origin failed and quoting the
+    error,
+  And status is not up_to_date and judged_against is null,
+  And the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is
+    in progress.
+
+  Given a workspace with no remote named origin,
+  When the step is called,
+  Then the answer is refused with a reason stating there is no remote named origin,
+  And status is not up_to_date.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 1: 'A failed fetch refuses; it never judges against the old ref.' PO challenge 4: 'no remote / fetch fails'."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A failed fetch, including one that runs out of time, is refused + step_fetch_failed, with
+    judged_against null and git's error text quoted in the reason (truncated to at most 4 KB). The
+    step makes no fallback to the existing remote-tracking ref, and no ref, HEAD or file is changed.
+  - >-
+    No remote named origin is refused + policy_no_origin_remote (IT PO family decision: a missing
+    remote is a workspace fault that retrying cannot fix, unlike a network failure). The remote name
+    origin is fixed and is not an option.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + step_fetch_failed / policy_no_origin_remote."
+test_intent:
+  - clause: "the answer is refused with a reason stating the fetch from origin failed and quoting the error"
+    needs_test: true
+    reason: The fixture makes the old ref say "already up to date", so a step that ignores the fetch failure is caught.
+  - clause: "status is not up_to_date and judged_against is null"
+    needs_test: true
+    reason: Falling back to the existing ref is finalize Step 2's weaker ordering and would report a false up_to_date.
+  - clause: "the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is in progress"
+    needs_test: true
+    reason: A partial fetch or a merge started after a failure would change state behind a refusal.
+  - clause: "the answer is refused with a reason stating there is no remote named origin"
+    needs_test: true
+    reason: A missing remote takes a different code path from a failed fetch, and it can crash instead of refusing.
+  - clause: "status is not up_to_date"
+    needs_test: true
+    reason: With no remote there is nothing to judge against, so any success status would be a clean report from nothing.
+test_spec:
+  - name: test_failed_fetch_is_refused_quoting_the_error
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Local origin/main is already contained in feature/x and origin's URL is set to a nonexistent path; runs the step as a subprocess; asserts refused with step_fetch_failed and a reason stating the fetch failed and quoting git's error."
+    proves_clause: "the answer is refused with a reason stating the fetch from origin failed and quoting the error"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - ignore the fetch failure
+      - fall back to the existing remote-tracking ref
+  - name: test_failed_fetch_is_never_up_to_date_and_judged_against_is_null
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same run; asserts status is not up_to_date and judged_against is null."
+    proves_clause: "status is not up_to_date and judged_against is null"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - fall back to the existing remote-tracking ref
+  - name: test_failed_fetch_leaves_ref_head_and_tree_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Compares the local origin/main ref, HEAD and a tree hash before and after, and asserts no MERGE_HEAD."
+    proves_clause: "the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_origin_remote_is_refused_naming_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Removes the origin remote; asserts refused with policy_no_origin_remote and a reason stating there is no remote named origin, without a crash."
+    proves_clause: "the answer is refused with a reason stating there is no remote named origin"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_origin_remote_is_never_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts status is neither up_to_date nor merged."
+    proves_clause: "status is not up_to_date"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The first scenario is built so that the OLD ref would say "already up to date": an implementation
+  that falls back to the local ref on a failed fetch answers up_to_date and fails the test. Named
+  wrong version: "fetch failure ignored, ancestry checked against the existing ref" (finalize
+  Step 2's ordering, and its fail-open default at :827-828).
+
+  Both are step_ failures (a caller may retry; a network blip is transient). No remote at all could
+  be argued policy_; the IT PO decides the family, the behaviour (refused, never up_to_date) is the
+  same.

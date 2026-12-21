@@ -1,0 +1,484 @@
+id: BO-4500d-1
+title: "Every call of the catch-up step ends in one machine-readable answer with one of six outcomes, readable by a graph node, a person at the command line or any other caller"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, config]
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given a workspace on branch feature/x whose origin is a local bare repository, and six
+    calls of the catch-up step that end, in turn, with origin's main already contained in
+    feature/x, with a clean merge, with a conflict on src/a.py, with a line of origin's main
+    missing from the result, with the workspace's commit checks refusing the merge commit,
+    and with the workspace on main instead of feature/x,
+  When each call finishes,
+  Then its whole standard output is exactly one JSON object and nothing else,
+  And status is respectively up_to_date, merged, conflict, deletions_found, hook_failed and
+    refused,
+  And all six answers carry the same set of keys, and a key that does not apply to an
+    outcome holds null or an empty list, never absent,
+  And judged_against holds the 40-character id of the commit of origin's main that the call
+    fetched and judged against, on every status except a refusal made before the fetch, where
+    it is null,
+  And every answer whose status is not up_to_date or merged carries a reason_code from the
+    published list and a reason in plain words, and up_to_date and merged carry null for both.
+
+  Given the published list of statuses, reason codes, answer keys and answer_version is held
+    in one configuration file beside the step,
+  When a reason code is added to that file,
+  Then the step accepts and emits that code with no change to the step's code,
+  And when that file is missing or does not match its schema, every call answers refused with
+    a reason naming the file, and no fetch or merge happens.
+
+  Given the step is started as a plain command by a test harness that is not a workflow
+    engine, with --workspace naming the workspace and no other input,
+  When it finishes,
+  Then its answer has the same keys and values as the answer a graph node receives when it
+    runs the same command as a subprocess with an argument list and no shell,
+  And no input of the step names or requires a workflow engine, an agent, the shell-runner
+    relay, or an environment variable set by one of them.
+
+  Given the step is called with an option it does not know, --rebase,
+  When it finishes,
+  Then the answer is refused with a reason naming --rebase,
+  And the branch, the working tree and origin's refs are exactly as they were before the call.
+
+  Given the step fails internally before its answer is composed,
+  When it exits,
+  Then standard output is either empty or one refused answer, never partial JSON and never a
+    traceback,
+  And diagnostics appear on standard error only.
+depends_on: [BO-4500d]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 7 (ONE ANSWER). Mirrors the commit step's contract."
+  - path: templates/scripts/commit_changes.py
+    relationship: related
+    status: exists
+    relevance: "The contract shape to mirror: config-held vocabulary and answer_version, status + reason_code families, answer composed before anything reaches stdout (_safe_run / main), --workspace."
+  - path: config/commit_step.json
+    relationship: related
+    status: exists
+    relevance: "Name.json + name.schema.json convention to copy for the catch-up step's own vocabulary file."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling contract (answer_version 1, policy_/step_ families, all keys always present, crash leaves stdout empty). Cite, do not restate."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: constrains
+    status: planned
+    relevance: "§3.1: a deterministic step is a Python node running the step as a subprocess with an argument list, no shell, one JSON answer; edges branch on typed fields. On branch feature/langgraph-base-runtime-adrs, not yet on this branch."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "§4.1: one Python script callable from a graph node and from a CLI; §7.1: no new E2-only mechanism (no _shared/ block, no shell-runner routing). On branch feature/langgraph-base-runtime-adrs, not yet on this branch."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Component page for the shared steps; the catch-up step's diagrams (BO-4500d-1-vi, -4-v, -4-vi) are linked from it."
+  - path: docs/reference/shared-commit-step.md
+    relationship: related
+    status: exists
+    relevance: "The commit step's reference page: the contract shape this step mirrors."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: planned
+    relevance: "The catch-up step's own reference page, written under BO-4500d-1-iv."
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+  - path: config/sync_step.json
+    state: to_be_created
+  - path: config/sync_step.schema.json
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+  - path: scripts/build.py
+    state: existing
+  - path: scripts/build_closure_guard.py
+    state: existing
+it_requirements:
+  - >-
+    ONE STEP, TWO DOORS (ADR-084 §3.1, ADR-086 §4.1 and §7.1). The step is one Python script,
+    templates/scripts/sync_with_main.py. The install deploys it to the consumer's scripts/ through
+    the existing phase that copies every top-level templates/scripts/*.py file, the same way
+    commit_changes.py is deployed, so the script itself needs no named registration. A graph node
+    runs it as a subprocess with an argument list and no shell, and a person runs the same command
+    at the CLI. No E2 workflow, _shared/ JS block, shell-runner relay or agent runs the step or its
+    git commands, and no input names one. It runs on the Python standard library alone, as the
+    commit step does, so an install needs no new dependency.
+  - >-
+    CONFIG PATH: config/sync_step.json, validated by config/sync_step.schema.json. This follows the
+    repo's name.json + name.schema.json convention and sits beside config/commit_step.json. It
+    holds answer_version (1), the six statuses, every answer key with its value when the key does
+    not apply, the reason_code enumeration split into families keyed to their status, the caller
+    action for each family, or for each code where one family's codes differ (which the reference
+    page and the answer reader both read, so they cannot disagree), and the check-source location
+    list (BO-4500d-1-iii). The actions, final: policy_ stop; step_ stop; conflict_unmerged_paths
+    hand off to the conflict resolver; conflict_markers_remain stop; deletions_of_shared_content
+    stop; check_failed hand off the check failure. No family's action is retry. Reason (review S9):
+    the reader maps every refused answer to stop (BO-4500d-1-ii), and an automatic retry of a fetch,
+    lock or audit failure would repeat it unseen, so a person decides when the cause is gone and
+    calls again. It is a separate file from
+    config/commit_step.json because the two contracts have different statuses and keys and each
+    needs its own answer_version: a change to one must not bump the other. The commit step also
+    validates its own file strictly when it starts, so adding a second section there would mean
+    changing the commit step's code and tests for no gain. The step's code holds no copy of the
+    vocabulary. The one exception is the refusal for a missing or schema-invalid file (refused +
+    step_config_unreadable, with a reason naming the file). That refusal is composed before any git
+    command runs.
+  - >-
+    DEPLOY REGISTRATION, the same as config/commit_step.json. Add "sync_step.json" to the
+    build_ac_store config deploy list in scripts/build_phases_ac_store.py, to both core-config
+    declaration tuples in scripts/build.py, and to the closure guard's file-to-phase map in
+    scripts/build_closure_guard.py ("sync_step.json": "build_ac_store"). The schema file is not
+    deployed, just as commit_step.schema.json is not: the step checks the structure by hand. Verify
+    it from a consumer layout made by build.py --target-dir <scratch consumer root>: there the
+    deployed step must find the deployed config. A run from the package tree cannot show the gap
+    (repo CLAUDE.md "New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest").
+  - >-
+    FINAL REASON_CODE VOCABULARY (answer_version 1; finalises the BA's proposal). refused + policy_
+    (stop, do not retry; fix the request or the workspace): policy_protected_branch,
+    policy_detached_head, policy_dirty_tree, policy_untracked_in_the_way,
+    policy_foreign_operation_in_progress, policy_unrelated_history, policy_outside_workspace,
+    policy_checks_not_installed, policy_unknown_option, policy_no_origin_remote. refused + step_
+    (the step could not finish; stop, and a person calls again once the cause is gone; neither the
+    step nor the reader retries):
+    step_fetch_failed, step_default_branch_unreadable, step_shared_line_missing,
+    step_audit_unreadable, step_audit_inspected_nothing, step_vcs_error, step_index_locked,
+    step_config_unreadable. conflict + conflict_unmerged_paths, conflict_markers_remain.
+    deletions_found + deletions_of_shared_content. hook_failed + check_failed. The two codes this
+    adds to the BA's list: policy_no_origin_remote, because a missing remote is a workspace fault
+    that a retry cannot fix (BO-4500d-3-ii left the family to the IT PO); and
+    step_audit_inspected_nothing, which keeps "the comparison could not be read" apart from "the
+    comparison read nothing" (BO-4500d-1-i, the KI-CG-20260901 distinction). A code outside its
+    status's family is a contract violation. A code may be added without breaking anything; renaming
+    a code, removing one or moving one between families is a breaking change and needs
+    answer_version to change in the same file.
+  - >-
+    EXIT STATUS: 0 iff status is up_to_date or merged, and 1 for every other answer the step
+    composes. If the step crashes before composing an answer, standard output is empty and the exit
+    is non-zero. Consumers branch on the JSON, never on the exit status alone.
+  - >-
+    OUTPUT DISCIPLINE. The whole answer is composed before anything is written to standard output,
+    and standard output carries that one JSON object and nothing else. Diagnostics, progress and
+    git's own output go to standard error. Errors are handled per the project error handling
+    policy. An unexpected exception becomes refused + step_vcs_error with the error quoted when an
+    answer can still be composed, and otherwise leaves standard output empty. Never partial JSON and
+    never a traceback on standard output.
+  - >-
+    GIT CALLS. Every git command runs from an argument list with no shell. It never waits for
+    interactive input (no credential prompt, no editor, no pager). A network call has a bounded
+    wait, and one that runs out answers step_fetch_failed. git's output is read in a way that does
+    not depend on the user's locale or git settings (colour, quotepath, pager), so a path with
+    spaces or non-ASCII characters is reported exactly as git stores it.
+  - >-
+    WORKSPACE RESOLUTION: --workspace, or the current directory when it is absent, must lie inside a
+    git working tree. The answer's workspace key is that working tree's absolute root. No other
+    input is required, and an unknown option is refused with policy_unknown_option before any git
+    command runs. That covers --rebase, a --no-verify, and an allow-unrelated-histories request.
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      ONE-ANSWER CONTRACT, answer_version 1, final names. Readers: the answer reader
+      (BO-4500d-1-ii), every sibling record and, later, the ADR-086 graph routes (finalize,
+      fast-lane / AC-driven build close step, quick-fix before push). Standard output is one JSON
+      object. Every key is always present: status (string: up_to_date | merged | conflict |
+      deletions_found | hook_failed | refused); reason_code (string from config/sync_step.json,
+      null iff status is up_to_date or merged); reason (string in plain words, null iff up_to_date
+      or merged); workspace (string, absolute working-tree root; null only on
+      policy_outside_workspace); shared_line (string "origin/<default branch>", e.g. "origin/main";
+      null on a refusal made before the default branch is known); judged_against (40-hex id of the
+      shared-line tip fetched in this call; null only on a refusal before or at the fetch);
+      head_before (40-hex id of HEAD at the start of the call; null when the call refused before
+      reading HEAD); merge_sha (40-hex iff status is merged and the call recorded a merge commit,
+      else null); merge_commits (list of 40-hex ids of every merge commit this call recorded,
+      oldest first; [] when none; two on a BO-4500d-4-iii continuation); merge_in_progress
+      (boolean: true iff the call ends with a merge in progress that the step itself started, that
+      is after conflict, hook_failed, a deletions_found on a call that started or continued a
+      merge, or a continuation refused for changes outside the merge; false otherwise, including a
+      deletions_found on the up_to_date path, where no merge is started (BO-4500d-3-iii), and a
+      merge in progress that the step did not start, BO-4500d-4-ii); conflicted_files (list of
+      repo-relative POSIX paths sorted by path, non-empty iff conflict, else []); base_branch
+      (string equal to shared_line iff conflict, else null); head_branch (string, the current
+      branch's short name iff conflict, else null); deleted_shared_content (list of {path: string,
+      deleted_lines: integer >= 1 or the string "binary", whole_file: boolean}, sorted by path,
+      non-empty iff deletions_found, else []); own_deletions (the same shape, filled on every
+      audited outcome, else []); audit (null when no audit ran, else {compared_against: 40-hex,
+      files_differing: integer >= 0, result_tree: 40-hex, shared_tree: 40-hex}); hook_name (string
+      iff hook_failed, else null); failing_files (list of paths iff hook_failed, else []);
+      hook_output (the failing check's output verbatim iff hook_failed, else null);
+      skip_request_ignored (list of check ids the caller asked to skip; [] when none);
+      check_sources_changed (list of repo-relative paths sorted by path, BO-4500d-1-iii; [] on
+      up_to_date and refused); answer_version (integer 1). The finalised "whole file: N" form: the
+      BA's string form is replaced by whole_file true plus an integer deleted_lines, so a consumer
+      never parses a count out of a string.
+  - agent: documentation-expert
+    contract: "The contract above, the reason_code families with their caller action, and every CLI option with its default, all read from config/sync_step.json and the step's --help, for the reference page (BO-4500d-1-iv) and the how-to (BO-4500d-1-v)."
+  - agent: architecture-diagram-author
+    contract: "The step, its configuration file (config/sync_step.json), its answer reader (templates/scripts/sync_with_main_answer.py) and its callers as built, for the component diagram BO-4500d-1-vi."
+expects_from: null
+test_intent:
+  - clause: "its whole standard output is exactly one JSON object and nothing else"
+    needs_test: true
+    reason: Every consumer parses standard output, so stray git or progress text on it would break all of them at once.
+  - clause: "status is respectively up_to_date, merged, conflict, deletions_found, hook_failed and refused"
+    needs_test: true
+    reason: Each status is computed from a different repository state, and a mis-ordered check would report the wrong one.
+  - clause: "all six answers carry the same set of keys, and a key that does not apply to an outcome holds null or an empty list, never absent"
+    needs_test: true
+    reason: A key dropped on one path is invisible until a consumer reads that path, so all six real answers must be compared.
+  - clause: "judged_against holds the 40-character id of the commit of origin's main that the call fetched and judged against, on every status except a refusal made before the fetch, where it is null"
+    needs_test: true
+    reason: A value read from the pre-fetch ref would look correct, so the test must tell the fetched tip from the old ref.
+  - clause: "every answer whose status is not up_to_date or merged carries a reason_code from the published list and a reason in plain words, and up_to_date and merged carry null for both"
+    needs_test: true
+    reason: Callers decide stop or hand off from the code's family, so a missing or wrongly-familied code misroutes them.
+  - clause: "the step accepts and emits that code with no change to the step's code"
+    needs_test: true
+    reason: A copy of the vocabulary hard-coded in the step would pass every other test and fail only this one.
+  - clause: "when that file is missing or does not match its schema, every call answers refused with a reason naming the file, and no fetch or merge happens"
+    needs_test: true
+    reason: A fallback to a built-in list would hide a broken install, and the deploy gap shows only in a consumer layout.
+  - clause: "its answer has the same keys and values as the answer a graph node receives when it runs the same command as a subprocess with an argument list and no shell"
+    needs_test: true
+    reason: This is the framework-neutrality promise of ADR-084, and only a run through both doors proves it.
+  - clause: "no input of the step names or requires a workflow engine, an agent, the shell-runner relay, or an environment variable set by one of them"
+    needs_test: true
+    reason: A hidden dependency on an engine-set variable would show only when a graph node or a person runs the step bare.
+  - clause: "the answer is refused with a reason naming --rebase"
+    needs_test: true
+    reason: An option parser that ignores unknown options would quietly merge when the caller asked for a rebase.
+  - clause: "the branch, the working tree and origin's refs are exactly as they were before the call"
+    needs_test: true
+    reason: A refusal that has already fetched or started a merge would leave state behind that the answer does not report.
+  - clause: "standard output is either empty or one refused answer, never partial JSON and never a traceback"
+    needs_test: true
+    reason: A crash after a partial write would hand consumers half an answer, which fail-open readers have treated as success before.
+  - clause: "diagnostics appear on standard error only"
+    needs_test: true
+    reason: git's own progress output goes to the step's streams unless it is redirected, so the stream split must be observed.
+test_spec:
+  - name: test_whole_stdout_is_one_json_object_in_all_six_states
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Builds six real repositories with a local bare origin (already contained, clean merge, conflict, lost line, refusing check, on main) and runs sync_with_main.py --workspace as a subprocess in each. Parses the whole stdout as exactly one JSON object and asserts stderr is the only place git progress appears."
+    proves_clause: "its whole standard output is exactly one JSON object and nothing else"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_six_states_give_the_six_statuses
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same six repositories; asserts status is up_to_date, merged, conflict, deletions_found, hook_failed and refused in turn."
+    proves_clause: "status is respectively up_to_date, merged, conflict, deletions_found, hook_failed and refused"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_all_six_answers_carry_the_same_keys
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Compares the key sets of the six real answers for equality, and checks every non-applicable key is null or an empty list, never absent."
+    proves_clause: "all six answers carry the same set of keys, and a key that does not apply to an outcome holds null or an empty list, never absent"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_judged_against_is_the_fetched_tip_not_the_prefetch_ref
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin main is advanced after the workspace's last fetch so the local origin/main ref is old; asserts judged_against equals the new tip on every status and is null on a refusal made before the fetch (the on-main refusal)."
+    proves_clause: "judged_against holds the 40-character id of the commit of origin's main that the call fetched and judged against, on every status except a refusal made before the fetch, where it is null"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - read judged_against from the pre-fetch origin/main ref
+      - drop the fetched condition
+      - report a non-null judged_against on a refusal before the fetch
+  - name: test_reason_and_reason_code_follow_the_status_family
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "For each non-success answer asserts reason_code is in the configured list under the right family and reason is non-empty words; for up_to_date and merged asserts both are null."
+    proves_clause: "every answer whose status is not up_to_date or merged carries a reason_code from the published list and a reason in plain words, and up_to_date and merged carry null for both"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_a_code_added_to_the_config_is_accepted_and_emitted
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Copies the step beside a modified sync_step.json that adds a new refused reason code and a trigger for it, runs the step, and asserts the new code is accepted and emitted with the step source unchanged."
+    proves_clause: "the step accepts and emits that code with no change to the step's code"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code the vocabulary in the step
+      - drop the configuration file condition
+  - name: test_missing_or_invalid_config_refuses_before_any_fetch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step once with sync_step.json deleted and once with a schema-invalid copy, against a repository whose origin has a newer main; asserts refused with step_config_unreadable naming the file, origin's access log or the local origin/main ref shows no fetch, and no merge started. A second run lays the step out as a consumer layout using a fixture copy, never build.py."
+    proves_clause: "when that file is missing or does not match its schema, every call answers refused with a reason naming the file, and no fetch or merge happens"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fall back to a built-in vocabulary when the file is missing
+      - drop the schema check condition
+      - the gate always allows
+  - name: test_plain_command_and_argument_list_subprocess_give_the_same_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Runs the same command once through a shell-free subprocess argument list and once as a plain command line from a harness with a minimal environment; asserts the two answers have identical keys and values."
+    proves_clause: "its answer has the same keys and values as the answer a graph node receives when it runs the same command as a subprocess with an argument list and no shell"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_step_runs_with_only_workspace_and_a_scrubbed_environment
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Runs with --workspace alone and an environment holding no engine, agent or relay variables; asserts the answer is merged. Also runs with an engine-style variable set to garbage and asserts the answer is unchanged."
+    proves_clause: "no input of the step names or requires a workflow engine, an agent, the shell-runner relay, or an environment variable set by one of them"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_rebase_option_is_refused_naming_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step with --rebase on a branch behind origin main; asserts refused with policy_unknown_option and a reason containing --rebase, rather than a merge."
+    proves_clause: "the answer is refused with a reason naming --rebase"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - ignore unknown options
+      - drop the unknown option condition
+      - the gate always allows
+  - name: test_unknown_option_leaves_branch_tree_and_origin_refs_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Snapshots HEAD, the working tree, the index and origin's refs before the --rebase call and compares byte for byte after; asserts the local origin/main ref also did not move because no fetch happened."
+    proves_clause: "the branch, the working tree and origin's refs are exactly as they were before the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_crash_before_answer_leaves_stdout_empty_or_one_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Forces an internal failure before the answer is composed using a git wrapper first on PATH that raises on one call; asserts stdout is empty or one refused JSON object, with no traceback text and no partial JSON, and the exit status is non-zero."
+    proves_clause: "standard output is either empty or one refused answer, never partial JSON and never a traceback"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_diagnostics_go_to_stderr_only
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "In the crash run and in a normal fetch-and-merge run asserts git progress text and the failure diagnostic appear on stderr and never on stdout."
+    proves_clause: "diagnostics appear on standard error only"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+file_findings:
+  - file: scripts/build.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the core-config declaration tuples (the commit_step.json entry at lines 530 and 808) that the deploy registration extends.
+    decision: null
+  - file: scripts/build_closure_guard.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the file-to-phase map whose commit_step.json entry (line 86) the sync_step.json registration copies.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the build_ac_store config deploy list (commit_step.json at line 485) that the new configuration file joins.
+    decision: null
+file_findings_opened_files:
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_ac_store.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [BO-4500d-1-i, BO-4500d-1-ii, BO-4500d-1-iii, BO-4500d-1-iv, BO-4500d-1-v, BO-4500d-1-vi]
+implemented_by: []
+notes: |
+  THIS L2 IS THE CONTRACT every other BO-4500d record answers through (the BO-4500a-4 role for
+  the commit step). It is listed first because every sibling's criteria are stated as values of
+  this answer.
+
+  SIX STATUSES, WHY NOT FOUR. The commit step has four. The catch-up step needs two more that are
+  not refusals and not successes: conflict (the merge is left in progress for the separate
+  conflict-resolver node, D2) and deletions_found (the additive-only audit stopped it, D1). Folding
+  either into refused would make a consumer read "hand this to the resolver" or "a person must look
+  at lost lines" as "the request was not allowed". hook_failed is kept separate from refused for the
+  reason BO-4500a gives: a refused check is not a step failure (PO challenge 3).
+
+  PROPOSED reason_code FAMILIES (IT PO finalises; held in config, not code):
+    refused + policy_ (stop, do not retry; fix the request or the workspace): policy_protected_branch,
+      policy_detached_head, policy_dirty_tree, policy_untracked_in_the_way,
+      policy_foreign_operation_in_progress, policy_unrelated_history, policy_outside_workspace,
+      policy_checks_not_installed, policy_unknown_option.
+    refused + step_ (the step could not finish; a caller may retry): step_fetch_failed,
+      step_default_branch_unreadable, step_shared_line_missing, step_audit_unreadable,
+      step_vcs_error, step_index_locked, step_config_unreadable.
+    conflict + conflict_: conflict_unmerged_paths, conflict_markers_remain.
+    deletions_found + deletions_of_shared_content.
+    hook_failed + check_failed.
+  A refused answer whose code is outside policy_/step_ is a contract violation (BO-4500d-1-ii).
+  Exit status (proposal): 0 on up_to_date and merged, non-zero otherwise; consumers branch on the
+  JSON, never on the exit status alone.
+
+  --rebase IS REFUSED, NOT IGNORED (PO challenge 1). The step never rebases, so a caller asking for
+  it gets a named refusal rather than a merge it did not ask for.
+
+  CONSUMERS (L1 notes, ADR-064): finalize graph, fast-lane / AC-driven build close step, quick-fix
+  before push, the pull-request agent's pre-push conflict path, the conflict-resolver node, a person
+  at the CLI. Adoption by each is OUT OF SCOPE (L1 ADOPTION SPLIT); this record only guarantees the
+  answer they will read.
+
+  ASSUMPTION: the step's own vocabulary file is separate from config/commit_step.json (different
+  statuses and keys); sharing one file would couple two contracts' answer_versions. Risk if wrong:
+  the IT PO may prefer one shared file with two sections; the criteria hold either way.

@@ -1,0 +1,103 @@
+id: BO-4500d-1-v
+title: "How-to: catch a branch up with the shared line from the command line, and what to do with each answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given a person in a workspace on a feature branch wants to bring it up to date with the shared
+    line before pushing,
+  When they follow the how-to,
+  Then it gives the one command to run, with --workspace,
+  And for each of the six statuses it says what happened and the next action: up_to_date and
+    merged -- push; conflict -- resolve the named files (or hand them to the conflict resolver),
+    stage them, run the same command again; deletions_found with a merge left in progress --
+    restore the named lines of the shared line in the merge, stage them and run again;
+    deletions_found with no merge in progress (the branch already contained the shared line) --
+    restore the named lines in an ordinary commit of the branch and run again; in either case, to
+    remove the lines on purpose, first restore them so the catch-up completes, then remove them in
+    an ordinary commit of the branch; hook_failed -- fix the named check failure by changing only
+    the branch's own or new files, stage the fix and run again; refused -- act on the reason,
+  And it says that when a check fails on the shared line's own content, fixing that content inside
+    the merge ends in deletions_found, so the person aborts the merge, lands the fix on the shared
+    line first, and runs the catch-up again,
+  And it shows how to give up a merge the step left in progress, stated as the person's own
+    decision and never as something the step does,
+  And it warns that running git restore on a path while a merge is in progress throws away the
+    shared line's side of that path.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' is the prose this how-to replaces for a person; once the step ships, that section should point here (follow-up, not this record)."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/catch-up-with-the-shared-line.md
+    state: to_be_created
+it_requirements:
+  - >-
+    Put the page at docs/how-to/catch-up-with-the-shared-line.md (name provisional, following
+    docs/how-to conventions) with the repo's doc frontmatter, registered in docs/INDEX.md through the
+    normal doc-index path. Show the command as an installed project runs it (scripts/sync_with_main.py
+    --workspace <path>).
+  - >-
+    Link to the reference page's anchors (BO-4500d-1-iv) for codes and keys rather than restating
+    them. Where the answer's check_sources_changed is not empty, point the reader to the workspace
+    maker (docs/how-to/get-a-workspace.md) to rebuild. Never say that the step rebuilds anything.
+  - >-
+    Show giving up a merge as the person's own git merge --abort, never as an option of the step.
+    The git restore warning cites the 2026-09-07 incident and names git checkout --ours / --theirs as
+    the safe way to drop one side of a path in the middle of a merge.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The CLI, its six outcomes and their reason codes."
+test_required: false
+test_rationale: >-
+  This record delivers only a how-to page for a person catching a branch up from the command line.
+  Its content, the one command, the next action for each status (the two deletions_found cases told
+  apart by whether a merge is in progress), the way out when a check fails on the shared line's own
+  content, giving up a merge as the person's own act and the git restore warning, is instructional
+  prose judged at documentation review. The answers it describes are proved by tests on BO-4500d-1
+  to -4, not by anything on this page.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-restore-paths-and-way-out
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger how-to ("a person running the catch-up from the
+  CLI"). Placement per docs/how-to conventions (documentation-expert decides).
+
+  CHANGED AFTER THE INDEPENDENT REVIEW (2026-12-21):
+  - Nit: "restore the named lines ... and run again" led to policy_dirty_tree on the up_to_date
+    path, where no merge is in progress and an uncommitted restore is just a dirty tree. The two
+    deletions_found cases are now separate: in the merge (stage and run again) and with no merge
+    in progress (an ordinary commit, as BO-4500d-3-iii says). Deliberate removal is restore first,
+    then remove in an ordinary commit (BO-4500d-3-v).
+  - S6: the way out when a check fails on the shared line's own content (abort, land the fix on the
+    shared line first, run again), and hook_failed fixes limited to branch-own or new files
+    (BO-4500d-2-iii second scenario, BO-4500d-4-iv fourth scenario).
+
+  FOLLOW-UP, NOT HERE: shrinking the CLAUDE.md "Post-origin/main-merge diff audit" section to a
+  pointer at this how-to once the step exists. That is a project-rules edit the user should decide
+  on when the step ships.

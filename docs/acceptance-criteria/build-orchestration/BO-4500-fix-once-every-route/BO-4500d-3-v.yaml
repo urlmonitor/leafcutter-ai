@@ -1,0 +1,140 @@
+id: BO-4500d-3-v
+title: "A deliberate removal of the shared line's content, made in an ordinary commit of the branch, is listed and does not stop the catch-up"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 added the 5-line function legacy_export() to src/export.py,
+  And feature/x merged M1 cleanly, and then its ordinary commit F3 removed legacy_export() from
+    src/export.py,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called,
+  Then the answer is merged,
+  And own_deletions lists src/export.py with 5 deleted lines,
+  And deleted_shared_content is empty.
+
+  Given the same history, except that legacy_export() was removed while resolving the earlier
+    merge of M1 rather than in an ordinary commit,
+  When the step is called,
+  Then the answer is deletions_found, and deleted_shared_content lists src/export.py with 5
+    deleted lines.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "D1 (gate-PO): a deletion halts unless the branch's own commits made it; the branch's own deletions are listed, not halting."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Attribution is decided by the kind of commit that made the removal, not by the final tree. The
+    same lines, file and final tree must give opposite verdicts depending on whether an ordinary
+    commit or a merge commit removed them (BO-4500d-3 D1 rule). The step must never count a removal
+    as the branch's own just because it is reachable from the branch tip.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "own_deletions vs deleted_shared_content."
+test_intent:
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: '"Every deletion halts", the named wrong version, would stop the person''s deliberate removal for ever.'
+  - clause: "own_deletions lists src/export.py with 5 deleted lines"
+    needs_test: true
+    reason: The deliberate removal must stay visible in the answer even though it does not halt.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: A removal by an ordinary commit counted as shared-line loss would raise a false halt.
+  - clause: "the answer is deletions_found, and deleted_shared_content lists src/export.py with 5 deleted lines"
+    needs_test: true
+    reason: '"Any deletion reachable from the branch tip counts as own", the second named wrong version, passes only here.'
+test_spec:
+  - name: test_deliberate_removal_in_an_ordinary_commit_does_not_halt
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 adds legacy_export() (5 lines); feature/x merges M1 cleanly then ordinary commit F3 removes it; origin moves to M2 changing src/d.py; runs the step as a subprocess; asserts merged."
+    proves_clause: "the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+  - name: test_deliberate_removal_stays_visible_in_own_deletions
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts own_deletions lists src/export.py with 5 deleted lines."
+    proves_clause: "own_deletions lists src/export.py with 5 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_ordinary_commit_removal_is_not_shared_content_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts deleted_shared_content is an empty list in the same run."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+      - drop the own ordinary commit condition
+  - name: test_same_removal_inside_a_merge_resolution_halts
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Identical final tree, but legacy_export() was removed while resolving the merge of M1 (a merge commit, not an ordinary commit); asserts deletions_found with src/export.py and 5 deleted lines in deleted_shared_content."
+    proves_clause: "the answer is deletions_found, and deleted_shared_content lists src/export.py with 5 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - count any deletion reachable from the branch tip as own
+      - drop the own ordinary commit condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  D1's discriminating pair. The same 5 lines, the same file, the same final tree on the branch: the
+  only difference is whether an ordinary commit or a merge removed them. The first scenario proves
+  D1 does not halt every real branch ("the literal reading would halt every real branch and train
+  callers to ignore the halt", L1 notes). The second proves the escape cannot be taken by accident
+  inside a merge (the 2026-07-23 / 2026-09-07 shapes).
+
+  This is also the only way out for a person who really does want the shared line's content gone:
+  make it an ordinary commit, which is visible in review. Without it, a single unwanted line from
+  the shared line would stop every later catch-up of that branch for ever.
+
+  Named wrong versions: "every deletion halts" (fails scenario 1); "any deletion reachable from the
+  branch tip counts as own" (fails scenario 2).

@@ -1,0 +1,158 @@
+id: BO-4500d-1-iii
+title: "When the catch-up brings in changed check sources, the answer names them so the caller knows the deployed checks are now stale -- the step itself rebuilds nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, config]
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given the configured list of check-source locations names templates/scripts/commit_guardian/
+    and .pre-commit-config.yaml,
+  And origin's main changed templates/scripts/commit_guardian/check_x.py and
+    .pre-commit-config.yaml since feature/x was cut, and nothing else,
+  When the catch-up step merges cleanly,
+  Then the answer is merged and check_sources_changed lists exactly
+    templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml,
+  And the step starts no build or install, and the workspace's deployed copies of the checks
+    (its .leafcutter/ install and its installed git hooks) are byte-identical before and after
+    the call.
+
+  Given origin's main changed only docs/readme.md since feature/x was cut,
+  When the step merges cleanly,
+  Then check_sources_changed is an empty list.
+
+  Given a location is added to the configured list of check-source locations,
+  When a merge brings in a change under that location,
+  Then that path appears in check_sources_changed with no change to the step's code.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-004.md
+    relationship: describes
+    status: exists
+    relevance: "A worktree's deployed hooks are frozen at build time, so after merging main the gates enforce the previous ruleset. This record makes that visible in the answer; rebuilding stays the caller's (or the workspace maker's)."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+  - path: config/sync_step.json
+    state: to_be_created
+it_requirements:
+  - >-
+    The location list is one key of config/sync_step.json (check_source_locations), read when the
+    step runs. An entry ending in "/" matches every path under that directory, and any other entry
+    matches that exact path. The package default is the package's own check sources:
+    templates/scripts/commit_guardian/, templates/hooks/ and .pre-commit-config.yaml. A consumer
+    project changes the list by editing the data, never the code.
+  - >-
+    check_sources_changed is worked out from the paths the merge brings in from the shared line
+    (the shared line's changes since the merge base), not from the branch's own changes. It is
+    sorted by path. It is filled on merged, and on conflict, deletions_found and hook_failed, where
+    it describes the merge in progress. It is [] on up_to_date and refused.
+  - >-
+    The step starts no build, install, hook installation or pre-commit update, and writes nothing
+    under the workspace's deployed install. Rebuilding stays with the caller or the workspace maker
+    (BO-4300, KI-BP-004).
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The check_sources_changed key of the one-answer contract, and the check_source_locations key of config/sync_step.json."
+test_intent:
+  - clause: "the answer is merged and check_sources_changed lists exactly templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml"
+    needs_test: true
+    reason: Both a directory-prefix match and an exact-path match must work, and either one could be wrong on its own.
+  - clause: "the step starts no build or install, and the workspace's deployed copies of the checks (its .leafcutter/ install and its installed git hooks) are byte-identical before and after the call"
+    needs_test: true
+    reason: A helpful rebuild inside the step would make it a second workspace maker, and only a before-and-after byte comparison shows that.
+  - clause: "check_sources_changed is an empty list"
+    needs_test: true
+    reason: A list built from every changed path would flag every merge and teach callers to ignore it.
+  - clause: "that path appears in check_sources_changed with no change to the step's code"
+    needs_test: true
+    reason: A location list hard-coded in the step passes the default case and fails only when the configuration is extended.
+test_spec:
+  - name: test_directory_prefix_and_exact_path_both_listed_on_clean_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Origin main changes templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml only; runs sync_with_main.py as a subprocess with the two configured locations; asserts merged and check_sources_changed equals exactly those two paths, sorted."
+    proves_clause: "the answer is merged and check_sources_changed lists exactly templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match directory locations only
+      - match exact paths only
+      - list every changed path
+  - name: test_step_rebuilds_nothing_and_deployed_checks_are_byte_identical
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Hashes the workspace's .leafcutter/ fixture tree and its installed .git/hooks files before and after the call, with a recording git wrapper and a stub build command on PATH; asserts the hashes are identical and neither a build nor an install was started. Never spawns build.py."
+    proves_clause: "the step starts no build or install, and the workspace's deployed copies of the checks (its .leafcutter/ install and its installed git hooks) are byte-identical before and after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rebuild the deployed checks after the merge
+      - the gate always allows
+  - name: test_docs_only_change_gives_empty_check_sources_changed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Origin main changes only docs/readme.md; asserts merged with check_sources_changed equal to an empty list, not null and not the changed path."
+    proves_clause: "check_sources_changed is an empty list"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - list every changed path
+  - name: test_location_added_to_the_config_appears_without_a_code_change
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Adds a new location to check_source_locations in a copy of sync_step.json, makes origin change a path under it, runs the unchanged step; asserts the path is listed."
+    proves_clause: "that path appears in check_sources_changed with no change to the step's code"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code the location list in the step
+      - drop the configuration file condition
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 6 -- CONFIRMED, NOT DROPPED. The merge commit's own checks run from the deployed
+  copies, which predate the merge (KI-BP-004). The step cannot fix that without rebuilding, which
+  would make it a second workspace maker (BO-4300 owns "one door"). Reporting the paths is cheap,
+  machine-readable, and lets a graph route decide to rebuild and re-check before pushing.
+
+  The location list is configuration (beside the step's vocabulary file), not code, so a consumer
+  project with different check locations edits data only. Default content is the IT PO's call;
+  the two locations in the criteria are the package's own.
+
+  Also reported on up_to_date? No: up_to_date brought nothing in, so the list is empty by
+  definition. On conflict / deletions_found / hook_failed the list describes the merge in progress.

@@ -1,0 +1,160 @@
+id: BO-4500d-4-iii
+title: "If the shared line moved between the conflict and the second call, the second call finishes the first merge and then catches up with the newer tip before answering"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given the step's previous call answered conflict while merging M1 into feature/x, and the
+    conflicted files have since been resolved and staged,
+  And origin's main has since moved on to M2, which changed only src/d.py,
+  When the catch-up step is called again,
+  Then feature/x gains the merge commit of M1 (parents F1 and M1) and then a merge commit of M2
+    whose first parent is the M1 merge commit,
+  And the answer is merged, with judged_against equal to M2 and merge_sha equal to the M2 merge
+    commit's id,
+  And the comparison that cleared the M2 merge was made against M2, not M1.
+
+  Given the same, except that M2 changed line 3 of src/a.py in a way that conflicts with the
+    resolved result,
+  When the step is called again,
+  Then the merge commit of M1 is on feature/x,
+  And the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2
+    in progress.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "'main receives merges continuously ... the window between cut and push is essentially always long enough for main to move.' A conflict resolution is exactly such a window."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The recorded merge is cleared by an audit against the commit it merges, the old tip. Then, when
+    the freshly fetched tip is not contained in the new HEAD, a second merge of the fresh tip
+    follows, with the full first-call safety: merge, conflict, audit against the fresh tip, checks.
+    That makes at most two merge commits per call, because the call fetches once.
+  - >-
+    merge_commits lists every merge commit the call recorded, oldest first, and merge_sha is the
+    last one. judged_against is always the fresh tip. When the second merge conflicts, the first
+    merge commit stays on the branch, merge_commits lists it, and the answer is conflict with
+    merge_sha null and the second merge in progress.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "judged_against always names the newest fetched tip; merge_commits lists both commits."
+test_intent:
+  - clause: "feature/x gains the merge commit of M1 (parents F1 and M1) and then a merge commit of M2 whose first parent is the M1 merge commit"
+    needs_test: true
+    reason: Stopping after the M1 merge would answer merged on a catch-up that is already stale, the KI-BO-20260909 failure.
+  - clause: "the answer is merged, with judged_against equal to M2 and merge_sha equal to the M2 merge commit's id"
+    needs_test: true
+    reason: Two merges in one call make it easy to report the first commit or the old tip.
+  - clause: "the comparison that cleared the M2 merge was made against M2, not M1"
+    needs_test: true
+    reason: Auditing against the old tip would miss M2's content, and auditing the M1 merge against M2 would raise false deletions.
+  - clause: "the merge commit of M1 is on feature/x"
+    needs_test: true
+    reason: The finished first merge must survive a conflict on the second, or the resolver's work is lost.
+  - clause: "the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2 in progress"
+    needs_test: true
+    reason: The second merge's conflict must hand the resolver the new merge, not report the old one.
+test_spec:
+  - name: test_moved_shared_line_gets_a_second_merge_after_the_first
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "After a conflict answer on M1 and a staged resolution, origin main moves to M2 (only src/d.py); runs the step as a subprocess; asserts a merge commit of M1 with parents F1 and M1 and then a merge commit of M2 whose first parent is the M1 merge commit."
+    proves_clause: "feature/x gains the merge commit of M1 (parents F1 and M1) and then a merge commit of M2 whose first parent is the M1 merge commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - stop after the first merge
+  - name: test_answer_names_m2_and_the_last_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts merged, judged_against equal to M2, merge_sha equal to the M2 merge commit and merge_commits listing both commits oldest first."
+    proves_clause: "the answer is merged, with judged_against equal to M2 and merge_sha equal to the M2 merge commit's id"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - report the first merge commit as merge_sha
+      - report the old tip as judged_against
+  - name: test_second_merge_is_audited_against_m2_not_m1
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the final audit has compared_against equal to M2 and that no false deletions_found is raised for the lines M2 added."
+    proves_clause: "the comparison that cleared the M2 merge was made against M2, not M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - audit the finished first merge against the new tip
+      - audit only against the old tip
+  - name: test_first_merge_survives_a_conflict_on_the_second
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "M2 changes line 3 of src/a.py against the resolved result; asserts the M1 merge commit is on feature/x after the call."
+    proves_clause: "the merge commit of M1 is on feature/x"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_second_merge_conflict_hands_off_the_new_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts conflict naming src/a.py, judged_against equal to M2, MERGE_HEAD equal to M2, merge_sha null and merge_commits listing the M1 merge commit."
+    proves_clause: "the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2 in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY THIS EDGE EXISTS. The continuation re-fetches (BO-4500d-4, coverage point 1). If it then
+  audited the finished M1 merge against M2, every line M2 added would look deleted and the call
+  would falsely answer deletions_found. If it audited against M1 only and answered merged, the
+  answer would claim a catch-up that is already stale -- the exact KI-BO-20260909 failure. So: the
+  first merge is cleared against the commit it merged, and the call does not answer merged until it
+  has caught up with, and cleared against, the tip it just fetched.
+
+  ASSUMPTION: two merge commits in one call is acceptable (each is a checked, recorded catch-up).
+  Risk if wrong: a caller expecting at most one new commit per call. Bounded: the call fetches once,
+  so it makes at most two.
+
+  How the first merge is cleared (against M1, inside the same call) is part of this record's
+  behaviour; the IT PO may choose to phrase it as a test on the M1 merge commit's audit figures.
