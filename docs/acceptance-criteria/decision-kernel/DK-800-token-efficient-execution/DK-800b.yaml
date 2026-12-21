@@ -1,0 +1,93 @@
+id: DK-800b
+title: "Routine steps run without the model; only real authoring and coding use it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Checks, test runs, saving, delivering and merge-watching cost no model usage.
+
+  The steps around the real work — checking that new tests fail first and pass
+  after, running tests, confirming the tests target the right version, saving,
+  delivering and watching for a merge — follow fixed rules and never ask a model.
+  Only writing tests and writing code use the model, and each such step starts
+  fresh with just what it needs, within a set allowance, rather than an ever
+  longer conversation, so waiting on a background job or a merge costs nothing.
+depends_on:
+  - DK-800
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Entities GraphRun and GraphNodeRun: gr-build-0301 ran 10 steps, of which
+      only write_failing_tests (nr-0301-2) and implement (nr-0301-4) called a
+      model, each within a 40,000-token allowance built from run state; red gate,
+      green gate, wrong-version check, commit, push and two merge-watch wake-ups
+      (nr-0301-9/10, triggered by background notifications) were code steps with
+      zero model usage. gr-build-0311 shows a failed red gate stopping the run
+      before any coding, commit or push. Baseline gr-baseline-0300: 107 wake-ups,
+      68 million of 72 million tokens.
+  - path: docs/architecture/adrs/ADR-054-process-representation-and-maturity-model.md
+    relationship: related
+    status: exists
+    relevance: >-
+      A known sequence is a workflow, not instructions a model re-reads.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The one-node wrapper this extends to a multi-step run; each model step here
+      should be that same specialist contract.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The single shared commit / deliver / setup step every route uses. The
+      commit and push steps here must be those shared steps, not new copies.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - sequence-diagram
+  - component-diagram
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  WHAT CHANGED FROM THE BRIEF. The brief said "orchestration as a graph, not a
+  session". That is the mechanism; the title now states the benefit a person can
+  check (which steps use the model and which do not). The graph remains the
+  intended mechanism and is named here for the BA and IT PO.
+
+  CHECKABLE BENEFIT (for the BA): in a completed build run, every non-authoring
+  step shows zero model usage; a wake-up on a background notification shows zero
+  model usage; each model step's starting context stays within its allowance and
+  is built from the run's recorded state (not from earlier conversation); a
+  failed first check stops the run before any coding or delivery step.
+
+  SCOPE. Build runs (test-first through merge watch) are the measured case.
+  Planning runs follow the same rule (gr-plan-0201: context assembly is a code
+  step, only the IT PO authoring step uses the model). The BA decides whether
+  planning orchestration is one L2 here or later work; the user asked for one
+  capability.
+
+  NOT DUPLICATED. DK-700f covers one node only. BO-4500 owns the shared delivery
+  steps this run calls. BO-2400c (fast-lane prompt-prefix reuse) makes each
+  model step cheaper and is complementary. BO-2400f's fast lane already gates
+  with scripts, but its orchestration still runs inside an orchestrating model
+  session that wakes on notifications; removing that cost is this L1's point.
+
+  Docs: a sequence diagram of one build run showing which steps call a model,
+  and a component diagram of the run, its code steps and its model steps.

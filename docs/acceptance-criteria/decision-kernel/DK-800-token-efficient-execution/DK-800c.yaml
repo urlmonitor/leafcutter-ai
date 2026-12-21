@@ -1,0 +1,90 @@
+id: DK-800c
+title: "See what every step of a run cost, next to how work was run before"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  A per-step usage breakdown for every live run, compared with the old way.
+
+  Once a run uses a real model, every step records how much it used — new input,
+  output, what was written to and read back from the reuse store — and which
+  model served it, so you can see where a run's cost went step by step and set
+  its total beside the measured cost of the earlier way of running the same work.
+  Practice runs with the offline stand-in show zero and are never counted as
+  real usage.
+depends_on:
+  - DK-800
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Entity NodeTokenUsage: one record per model step, e.g. nu-0301-2 and
+      nu-0301-4 (claude-opus-5-5, live, from the provider response) whose sum is
+      gr-build-0301's 70,100-token total; nu-0311-2 is the scripted stand-in
+      (model scripted-offline, all zero, not in live totals, run has no baseline
+      link). GraphRun.baseline_ref points live runs at gr-baseline-0300 (72
+      million tokens, 107 wake-ups, four fresh restarts).
+  - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Existing fast-lane telemetry (duration, input, output and cache-read tokens
+      per agent invocation). Partial overlap; reuse its record shape where fields
+      agree.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700d.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The four-arm evaluation already reports usage beside quality per arm and
+      keeps offline and live apart; this L1 applies the same honesty to every
+      step of a real run.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - reference-doc
+  - how-to
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  CHECKABLE BENEFIT (for the BA): for a live run, each model step has exactly one
+  usage record with the four counts and the model id; the run total equals the
+  sum of its live step records (code steps add zero); the run names the baseline
+  it is compared against; an offline scripted run reports zero, is marked as not
+  live, is excluded from live totals and is never compared against the baseline.
+
+  WHAT CHANGED FROM THE BRIEF. "Measure tokens per step" is the mechanism; the
+  title states what the person gets (a per-step cost breakdown and a before/after
+  comparison). "Cache write / cache read" is phrased as "written to and read back
+  from the reuse store" in the benefit text; the BA uses the exact field names.
+
+  OVERLAP. BO-2400d / BO-2400d-1 record duration, input, output and cache-read
+  tokens per fast-lane agent invocation and compare fast lane with the heavy
+  pipeline. This L1 differs in: cache-write tokens and model id; every step of
+  any graph run (planning as well as building); explicit exclusion of the
+  offline stand-in from live figures; comparison against the session-driven
+  baseline. Kept separate because the surface and the comparison differ; the BA
+  should not invent a second record format where BO-2400d's fits. DK-700d-2
+  (usage beside quality per evaluation arm) is evaluation, not live runs.
+
+  OPEN QUESTION FOR THE BA: how the baseline itself is captured for later
+  comparisons (gr-baseline-0300 was read back from a session transcript, a
+  one-off measurement) — a fixed recorded baseline or a repeatable measurement.
+
+  Docs: a reference doc for the per-step usage record and how live and offline
+  are kept apart, and a how-to for reading one run's breakdown against the
+  baseline.
