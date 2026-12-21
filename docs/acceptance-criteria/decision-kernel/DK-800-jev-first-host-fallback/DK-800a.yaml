@@ -1,0 +1,47 @@
+id: DK-800a
+title: "Every judgement step gets the same safety net, with no per-step rewiring"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One shared answer-then-fall-back behaviour for every judgement step.
+
+  Any step that asks Jev a question uses the same ready-made behaviour, so Jev
+  answers first and an unsure answer is handed on in exactly the same way
+  everywhere. Adding a new step gets the safety net automatically instead of
+  each step building its own.
+depends_on:
+  - DK-800
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - component-diagram
+  - reference-doc
+notes: |
+  The reusable "Jev first, host if unsure" template (ADR-084). Every kernel step
+  that asks Jev answers through it; no step wires its own fallback. ADR-053
+  on_uncertain becomes the template's single routing point rather than a per-step
+  choice. BA: the L2s should prove one template serves at least two different
+  steps unchanged.

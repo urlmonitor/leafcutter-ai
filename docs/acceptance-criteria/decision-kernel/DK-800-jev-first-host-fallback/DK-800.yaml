@@ -1,0 +1,114 @@
+id: DK-800
+title: "Use the fast built-in judge as much as possible without ever trading away a correct answer"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Fast answers where they are proven, a stronger second opinion everywhere else.
+
+  Every question the kernel puts to Jev, its fast built-in judge, is answered the
+  same dependable way: Jev answers first, and whenever it is unsure the same
+  question goes to your main AI assistant instead of a doubtful answer slipping
+  through. You can lean on Jev heavily, because it is trusted on its own only
+  where a fair side-by-side test has shown it matches your assistant, and every
+  answer says who gave it and why. Adding the safety net to a new step needs no
+  special wiring, and it keeps working as the way you run your assistant changes.
+depends_on: []
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+    relevance: >-
+      The standing decision this goal frames: one shared Jev-first, host-if-unsure
+      template, a per-step answerer setting (jev_then_host default, jev, host), a
+      pluggable host answerer, a recorded answering engine and fallback reason,
+      and the side-by-side eval gate before any step may default to Jev only.
+      Being written in parallel with this record.
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The escalation path every child inherits: an uncertain answer MUST NOT pass
+      silently, and a jev check declares where an uncertain answer goes
+      (on_uncertain). This goal makes that rule one reusable behaviour.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      §8 no new external reach; the DK-700 standalone runner is the future host
+      answerer this template plugs into.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800a
+  - DK-800b
+  - DK-800c
+  - DK-800d
+  - DK-800e
+  - DK-800f
+  - DK-800g
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  ORIGIN (2026-12-21, product-owner, stage 1 of a /plan-feature run, route
+  strategic; triage found no existing L1). Strategic L0/L1 framing only; L2/L3,
+  technical constraints, agent assignment and test design are BA / IT PO work.
+
+  USER DECISION (fixed, framed here as customer value): every kernel step that
+  asks Jev answers through one shared, reusable "Jev first, host if unsure"
+  template. Unsure = low confidence, refusal, malformed answer, budget or time
+  exhausted, or Jev unavailable; then the same question goes to the host LLM.
+  Per-step setting jev_then_host (default) | jev | host; "jev" disables only the
+  host fallback, never the step, and an unsure Jev answer still never passes
+  silently. Host answerer is pluggable (today the kernel's durable host wait,
+  later the DK-700 standalone adapter for Claude Code / Codex CLI); no new
+  external reach (ADR-083 §8). Every answer records the answering engine and why
+  the host was asked. No step may default to jev-only until Jev passes a
+  side-by-side eval against the host on held-out questions (paired runs,
+  repeats). First consumer: the retrieval-needs step (unmerged branch, Jev-only
+  today); the build waits for DK-700's live adapter (DK-700a-2-ii).
+
+  WHY. Retrieval-needs Jev scored 0/16 in tuning while the host scored 16/16. The
+  user wants to use Jev a lot; the value is that answers stay correct while Jev
+  is trusted only where it has proven itself, with no per-step rewiring.
+
+  WHY A NEW L0. Not covered by DK-100..DK-104 or DK-200..DK-700: those use Jev
+  inside specific checks (routing, bundling, criteria) but none owns a shared
+  fallback behaviour, a per-step answerer setting or an eval gate for Jev trust.
+  ADR-053 states the rule (uncertain never passes silently, on_uncertain); this
+  goal delivers it once, for every step.
+
+  WHAT I CHANGED FROM THE BRIEF. Split the decision into seven independently
+  testable outcomes: the shared template (a), what counts as unsure and the
+  hand-off (b), the per-step setting (c), the answer record (d), the trust gate
+  (e), the pluggable host (f) and the first consumer (g). The eval gate is its
+  own L1 because it has its own evidence (held-out set, paired runs, repeats) and
+  blocks a configuration choice, not a run. The first consumer is its own L1
+  because it is a concrete rollout with its own wait on DK-700a-2-ii.
+
+  ALTITUDE. The L0 title is generic (any judgement step, any assistant); the
+  names jev_then_host / jev / host, the retrieval-needs step and the DK-700
+  adapter live at L1.
+
+  DONE ONLY WITH EVIDENCE. Composite; done only when every direct child is done.
+
+  ROADMAP. phase_1; reliability of the kernel advances "reliable enough to use
+  across multiple repos". No vision or roadmap change needed.
+
+  IDENTIFIER. DK-800 pinned by the caller (checked free on main and every remote
+  branch).

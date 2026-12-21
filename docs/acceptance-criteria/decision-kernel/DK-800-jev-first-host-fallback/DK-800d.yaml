@@ -1,0 +1,42 @@
+id: DK-800d
+title: "See who answered every question and why your assistant was asked"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Every answer names who gave it and why, so the two can be compared.
+
+  Each answer carries a plain record of whether Jev or your assistant gave it and,
+  when your assistant was asked, the reason Jev handed over. Over time this shows
+  where Jev holds its own and where it still needs help.
+depends_on:
+  - DK-800
+  - DK-800b
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - reference-doc
+notes: |
+  Record fields (engine that answered, fallback reason from the DK-800b trigger
+  set, the setting in force) are BA / IT PO detail. This record is also the raw
+  material DK-800e compares; it must survive on the run's existing evidence and
+  trace surfaces rather than a new store.

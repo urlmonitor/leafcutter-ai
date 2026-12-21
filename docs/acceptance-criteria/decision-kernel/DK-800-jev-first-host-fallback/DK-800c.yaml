@@ -1,0 +1,46 @@
+id: DK-800c
+title: "Choose per step who answers: Jev first, Jev only, or your assistant only"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One setting per step; switching off the fallback never switches off the step.
+
+  Each step can be set to ask Jev first and fall back when unsure (the default),
+  to rely on Jev alone, or to go straight to your assistant. Choosing Jev alone
+  only removes the second opinion; the step still runs, and an unsure answer is
+  still flagged rather than accepted.
+depends_on:
+  - DK-800
+  - DK-800a
+  - DK-800b
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - reference-doc
+  - how-to
+notes: |
+  Setting values: jev_then_host (default) | jev | host. "jev" disables only the
+  host fallback, never the node; an unsure Jev answer under "jev" still never
+  passes silently (it ends in a typed unsure outcome per ADR-053). Choosing
+  "jev" as a step's DEFAULT is gated by DK-800e. Missing or unknown setting
+  values fall back to the default rather than to jev-only (BA to confirm).

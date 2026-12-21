@@ -1,0 +1,45 @@
+id: DK-800e
+title: "Trust Jev on its own only where it has proven itself on questions it never saw"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  A fair side-by-side test on unseen questions comes before any Jev-only default.
+
+  No step is set to rely on Jev alone by default until Jev has matched your
+  assistant in a side-by-side comparison on questions it was never tuned on,
+  repeated enough to rule out luck. Trust is earned with evidence, not assumed.
+depends_on:
+  - DK-800
+  - DK-800c
+  - DK-800d
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - how-to
+  - reference-doc
+notes: |
+  Fixed by the user: held-out questions never used in tuning, paired runs (same
+  question to both engines), repeats. Background: retrieval-needs Jev scored 0/16
+  in tuning while the host scored 16/16. The pass bar itself (match rate, number
+  of repeats, size of the held-out set) is for the BA / IT PO to make concrete;
+  the gate blocks only a jev-only DEFAULT, not experimentation.
