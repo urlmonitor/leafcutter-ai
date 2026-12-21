@@ -62,8 +62,10 @@ expects_from:
 test_required: false
 test_rationale: >-
   This record delivers one state diagram of the catch-up's in-progress and terminal states and the
-  events that move between them. The transitions are proved by the real-repository tests of
-  BO-4500d-2-iii, -3, -4 and -4-iii. A drawing has no executable behaviour of its own and is reviewed
+  events that move between them, including the lost-content stop with no merge in progress, the way
+  out of a check that fails on the shared line's own content, and what a refusal after the fetch
+  leaves moved. The transitions are proved by the real-repository tests of BO-4500d-2-iii, -2-iv,
+  -2-v, -3, -3-iii, -4 and -4-iii. A drawing has no executable behaviour of its own and is reviewed
   against the six statuses in config/sync_step.json.
 file_findings:
   - file: docs/architecture/components/build-orchestration.md

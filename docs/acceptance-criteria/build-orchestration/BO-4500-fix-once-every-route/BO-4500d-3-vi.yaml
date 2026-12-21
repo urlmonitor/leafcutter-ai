@@ -41,11 +41,15 @@ declared_files:
     state: to_be_created
 it_requirements:
   - >-
-    A path present in the shared tree and absent from the result is always compared. It is reported
-    with whole_file true and deleted_lines equal to its line count in the shared tree ("binary" for
-    a binary file). The finalised contract replaces the BA's "whole file: N" string with whole_file
-    true plus an integer, so no consumer parses a count out of a string. Files present on only one
-    side are never skipped.
+    A path present in the shared tree and absent from the result is always compared. whole_file
+    true means exactly that the path is absent from the result; it says nothing about which list
+    owns the lines. The path's lines in the shared tree are attributed line by line under D1
+    (BO-4500d-3), and each list that receives any of them carries an entry for the path with
+    whole_file true and deleted_lines equal to that list's share, so the two shares add up to the
+    path's line count in the shared tree ("binary" for a binary file, in the one list D1 assigns
+    it to). The finalised contract replaces the BA's "whole file: N" string with whole_file true
+    plus an integer, so no consumer parses a count out of a string. Files present on only one side
+    are never skipped.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1

@@ -98,10 +98,16 @@ delivers_to:
       runs the step again with the same --workspace. It never aborts the merge in between.
       RUNTIME CONSUMER: the conflict-resolver agent, whose existing input contract this answer
       conforms to unchanged. It receives {conflicted_files: list of repo-relative paths,
-      base_branch: string, head_branch: string} with git's merge still in progress, so its Step 1
-      (git diff --name-only --diff-filter=U, conflict-resolver.md :63-72) finds the same list. The
-      step expects it to edit and git add the conflicted files and stop (:191-192), with no commit,
-      no abort and no push. The step's second call finishes the merge and audits it. The resolver
+      base_branch: string, head_branch: string} with git's merge still in progress. The hand-off is
+      made ONLY for reason_code conflict_unmerged_paths: there git's unmerged list equals
+      conflicted_files, so the resolver's Step 1 (git diff --name-only --diff-filter=U,
+      conflict-resolver.md :63-72, which works from git's list and treats the caller's list as a
+      hint only) finds the same list. It does NOT hold for reason_code conflict_markers_remain
+      (BO-4500d-4-i): the files there are already staged, git's unmerged list is empty, and the
+      resolver would find nothing to do, so a graph that handed off would loop. The answer reader
+      maps conflict + conflict_markers_remain to stop for a person (BO-4500d-1-ii), never to
+      hand_off_resolver. The step expects the resolver to edit and git add the conflicted files and
+      stop (:191-192), with no commit, no abort and no push. The step's second call finishes the merge and audits it. The resolver
       template needs no change, so there is no conflict-resolver record to deliver to. The
       pull-request agent's adoption of this hand-off is the PR sibling slot's (gate-PO decision).
 expects_from:

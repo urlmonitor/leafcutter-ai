@@ -113,7 +113,16 @@ it_requirements:
     recreate the shape of each KI-BO-20260909 occurrence synthetically (file and line counts, whole
     trees, a register edited on both sides). They do not copy the historical files. The wrong
     versions each test must go red under are the "Red when" entries of the KI / INCIDENT REGRESSION
-    table, carried to the test design.
+    table, carried to the test design of the matching R test. That each test goes red when its
+    protection is removed is shown by the repository's existing wrong-version tooling applied to
+    the step's real source, never by a test that ships variant copies of the step or patches its
+    text, and never by a switch inside the step.
+  - >-
+    NO OFF SWITCH (review B3). The step has no option, input, configuration value or environment
+    value that turns off the fetch, the audit, the attribution of deletions or the commit checks,
+    and no such value exists for tests either. A test reaches a case only through real repository
+    state. This extends BO-4500d-2's rule that no option, input or environment value can switch a
+    check off to every protection R1-R7 names.
   - >-
     The existing finalize JS-body tests (unit_tests/workflows/test_finalize_pre_merge_safety_gate.py,
     unit_tests/workflows/test_fin_100h_refusal_not_success.py) stay unchanged. finalize-feature.js

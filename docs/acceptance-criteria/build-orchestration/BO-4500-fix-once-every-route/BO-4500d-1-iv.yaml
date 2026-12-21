@@ -60,6 +60,17 @@ it_requirements:
     Quote example answers from running the built step against fixtures, never typed by hand. The
     agreement test (page versus config/sync_step.json) is written by test-writer; documentation-expert
     writes only the page.
+  - >-
+    State on the page, beside the merged status, that merged does not mean every merged file was
+    checked: during a merge pre-commit hands an ordinary check only the conflicted files
+    (KI-CG-20261012), so on a clean merge only checks configured to run regardless of file names
+    (always_run) look at the result. Link the known-issue entry rather than restating it.
+  - >-
+    The caller action for each reason code is the one config/sync_step.json holds (BO-4500d-1 CONFIG
+    PATH): every refused code, step_ included, is stop, conflict_markers_remain is stop, and only
+    conflict_unmerged_paths and check_failed are hand-offs. The page gives retry as the action for
+    no code, because no family has it and the answer reader never decides a retry; for step_ codes
+    it says a person calls again once the cause is gone.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
@@ -80,6 +91,9 @@ test_intent:
   - clause: "it states that the step never pushes, never rebases, never squashes, never resolves a conflict and never stashes"
     needs_test: false
     reason: A statement of the step's limits is prose, and the limits themselves are proved by the step's own records.
+  - clause: "it states the way out when a check fails on the shared line's own content: fixing that content inside the merge ends in deletions_found and a skip request is ignored, so the person aborts the merge, the fix lands on the shared line first, and the catch-up is run again"
+    needs_test: false
+    reason: The way out is prose checked at documentation review, and the behaviour behind it (deletions_found, the ignored skip request) is proved by BO-4500d-2-iii and BO-4500d-3.
   - clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
     needs_test: true
     reason: Without a test reading both files, the page drifts from the configuration the first time a code is added.
@@ -105,7 +119,10 @@ file_findings:
     line_range: 1-20
     found_in: null
     reason: It is the commit step's own reference page that the new page must cross-link, and it holds none of the catch-up step's vocabulary the criteria cover.
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: The file is declared only for the cross-link back to the new page; a reference page is documentation-expert's surface, and it holds none of the catch-up vocabulary.
+      by: it-po
 file_findings_opened_files:
   - docs/reference/shared-commit-step.md
 origin_agent: business-analyst

@@ -126,8 +126,14 @@ it_requirements:
     repo's name.json + name.schema.json convention and sits beside config/commit_step.json. It
     holds answer_version (1), the six statuses, every answer key with its value when the key does
     not apply, the reason_code enumeration split into families keyed to their status, the caller
-    action for each family (stop, retry or hand off, which the reference page and the answer reader
-    both read), and the check-source location list (BO-4500d-1-iii). It is a separate file from
+    action for each family, or for each code where one family's codes differ (which the reference
+    page and the answer reader both read, so they cannot disagree), and the check-source location
+    list (BO-4500d-1-iii). The actions, final: policy_ stop; step_ stop; conflict_unmerged_paths
+    hand off to the conflict resolver; conflict_markers_remain stop; deletions_of_shared_content
+    stop; check_failed hand off the check failure. No family's action is retry. Reason (review S9):
+    the reader maps every refused answer to stop (BO-4500d-1-ii), and an automatic retry of a fetch,
+    lock or audit failure would repeat it unseen, so a person decides when the cause is gone and
+    calls again. It is a separate file from
     config/commit_step.json because the two contracts have different statuses and keys and each
     needs its own answer_version: a change to one must not bump the other. The commit step also
     validates its own file strictly when it starts, so adding a second section there would mean
@@ -150,7 +156,8 @@ it_requirements:
     policy_detached_head, policy_dirty_tree, policy_untracked_in_the_way,
     policy_foreign_operation_in_progress, policy_unrelated_history, policy_outside_workspace,
     policy_checks_not_installed, policy_unknown_option, policy_no_origin_remote. refused + step_
-    (the step could not finish, so a caller may retry; the step itself never retries):
+    (the step could not finish; stop, and a person calls again once the cause is gone; neither the
+    step nor the reader retries):
     step_fetch_failed, step_default_branch_unreadable, step_shared_line_missing,
     step_audit_unreadable, step_audit_inspected_nothing, step_vcs_error, step_index_locked,
     step_config_unreadable. conflict + conflict_unmerged_paths, conflict_markers_remain.
@@ -202,9 +209,10 @@ delivers_to:
       else null); merge_commits (list of 40-hex ids of every merge commit this call recorded,
       oldest first; [] when none; two on a BO-4500d-4-iii continuation); merge_in_progress
       (boolean: true iff the call ends with a merge in progress that the step itself started, that
-      is after conflict, deletions_found, hook_failed, or a continuation refused for changes
-      outside the merge; false otherwise, including when a merge the step did not start is in
-      progress, BO-4500d-4-ii); conflicted_files (list of
+      is after conflict, hook_failed, a deletions_found on a call that started or continued a
+      merge, or a continuation refused for changes outside the merge; false otherwise, including a
+      deletions_found on the up_to_date path, where no merge is started (BO-4500d-3-iii), and a
+      merge in progress that the step did not start, BO-4500d-4-ii); conflicted_files (list of
       repo-relative POSIX paths sorted by path, non-empty iff conflict, else []); base_branch
       (string equal to shared_line iff conflict, else null); head_branch (string, the current
       branch's short name iff conflict, else null); deleted_shared_content (list of {path: string,
@@ -239,7 +247,7 @@ test_intent:
     reason: A value read from the pre-fetch ref would look correct, so the test must tell the fetched tip from the old ref.
   - clause: "every answer whose status is not up_to_date or merged carries a reason_code from the published list and a reason in plain words, and up_to_date and merged carry null for both"
     needs_test: true
-    reason: Callers decide stop, retry or hand off from the code's family, so a missing or wrongly-familied code misroutes them.
+    reason: Callers decide stop or hand off from the code's family, so a missing or wrongly-familied code misroutes them.
   - clause: "the step accepts and emits that code with no change to the step's code"
     needs_test: true
     reason: A copy of the vocabulary hard-coded in the step would pass every other test and fail only this one.

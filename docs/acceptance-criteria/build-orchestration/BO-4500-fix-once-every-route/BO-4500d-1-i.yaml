@@ -69,7 +69,9 @@ it_requirements:
     Codes: outside a working tree -> refused + policy_outside_workspace, decided before any other
     git command, with the reason naming the absolute path that was given (or the current
     directory). A default branch that origin names but does not hold -> refused +
-    step_shared_line_missing. A comparison command that fails, or whose output cannot be parsed ->
+    step_shared_line_missing; a default branch that cannot be read from origin at all -> refused +
+    step_default_branch_unreadable (an empty bare origin gives the first on git that advertises an
+    unborn HEAD and the second otherwise; both are stop for the reader). A comparison command that fails, or whose output cannot be parsed ->
     refused + step_audit_unreadable. Zero differing files while the result tree id and the shared
     tree id differ -> refused + step_audit_inspected_nothing.
   - >-
@@ -95,12 +97,12 @@ test_intent:
   - clause: "the answer is the same refusal naming /tmp/ws-parent"
     needs_test: true
     reason: Falling back to the current directory is a separate code path that could resolve to the parent's own repository.
-  - clause: "the answer is refused with a reason naming the missing shared line"
+  - clause: "the answer is refused with reason_code step_shared_line_missing or step_default_branch_unreadable, whichever the installed git version leads to, and a reason naming the shared line as missing or unreadable"
     needs_test: true
-    reason: Treating a missing ref as "nothing to merge" would answer up_to_date, which the BA names as the wrong version.
-  - clause: "status is not up_to_date"
+    reason: Treating a missing or unreadable shared line as "nothing to merge" would answer up_to_date, which the BA names as the wrong version, and the code must be a step_ refusal on any git version.
+  - clause: "status is neither up_to_date nor merged"
     needs_test: true
-    reason: This is the exact false clean result the record exists to forbid.
+    reason: This is the exact false clean result the record exists to forbid, and a merge against nothing would be the same lie.
   - clause: "the answer is refused with a reason stating the comparison could not be read"
     needs_test: true
     reason: A comparison failure read as "no differences" is the named wrong version and passes every happy-path test.

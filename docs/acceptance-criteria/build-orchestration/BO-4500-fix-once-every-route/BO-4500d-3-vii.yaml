@@ -40,10 +40,38 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: S
 package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Attribution follows the D1 attribution rule of BO-4500d-3, line by line: a deletion of the
+    branch's ordinary commit can only explain the very line it removed, and a line the fetched tip
+    no longer has explains nothing. No per-file count arithmetic (lines missing minus lines the
+    branch deleted, or any other netting of counts) may decide an outcome or a list entry.
+  - >-
+    Whether a removal was made by an ordinary commit is read from the repository's own history
+    (single-parent commits reachable from HEAD and not from judged_against), never from a
+    caller-supplied list, a marker file or the merge commit's message.
+  - >-
+    Deterministic: two calls over the same repository state give byte-identical answers.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "deletions_found, deleted_shared_content, own_deletions, merge_in_progress."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: The count-subtraction implementation answers merged here and loses the shared line's "F" silently, so only this outcome tells the two apart.
+  - clause: "deleted_shared_content lists exactly docs/x.md with 1 deleted line and whole_file false"
+    needs_test: true
+    reason: The shared-loss entry is computed per line, and netting the branch's deletion against it would drop the entry to zero.
+  - clause: "own_deletions is empty, because the line \"B\" is not in M2's docs/x.md"
+    needs_test: true
+    reason: Listing "B" would show own_deletions is not limited to the two-dot deletions, which is the precondition the count rule exploits.
+  - clause: "no merge commit exists on feature/x after the call, and the merge of M2 is left in progress with merge_in_progress true"
+    needs_test: true
+    reason: Recording the merge commit or aborting would either keep the loss on the branch or hide it from the person who must restore it.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

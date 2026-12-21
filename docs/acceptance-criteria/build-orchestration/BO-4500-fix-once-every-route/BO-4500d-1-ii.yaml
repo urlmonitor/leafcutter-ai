@@ -61,20 +61,30 @@ it_requirements:
     _shared/ JS block (ADR-086 §7.1).
   - >-
     DECISION SHAPE: {decision: "continue" | "hand_off_resolver" | "hand_off_check" | "stop", reason:
-    string or null, reason_code: string or null, payload: object}. For hand_off_resolver the payload
-    is exactly {conflicted_files, base_branch, head_branch}, copied unchanged: the conflict-resolver
-    input contract (templates/agents/conflict-resolver.md :48-58). For hand_off_check it is exactly
-    {hook_name, failing_files, hook_output}. stop carries the answer's reason and reason_code, or
-    reason "unrecognised answer: <offending part>" with reason_code null.
+    string or null, reason_code: string or null, payload: object}. The decision is chosen by status
+    and, for conflict, by reason_code: conflict + conflict_unmerged_paths is hand_off_resolver;
+    conflict + conflict_markers_remain is stop, for a person, with payload {conflicted_files} and
+    the answer's reason and reason_code, and never hand_off_resolver (the resolver works from git's
+    unmerged list, which is empty for staged files, so a hand-off would loop). For
+    hand_off_resolver the payload is exactly {conflicted_files, base_branch, head_branch}, copied
+    unchanged: the conflict-resolver input contract (templates/agents/conflict-resolver.md :48-58).
+    For hand_off_check it is exactly {hook_name, failing_files, hook_output}. Every refused answer,
+    step_ codes included, is stop carrying the answer's reason and reason_code; the reader never
+    decides a retry (BO-4500d-1 CONFIG PATH). Otherwise stop carries reason "unrecognised answer:
+    <offending part>" with reason_code null.
   - >-
     FAIL CLOSED, no default branch to continue. Anything that is not exactly one JSON object of the
     configured answer_version, whose status is in the configured list, whose reason_code is
     allowed for that status's family, and which keeps the status invariants maps to stop as an
     unrecognised answer. The invariants: up_to_date and merged carry a 40-hex judged_against;
     merged carries a 40-hex merge_sha; conflict carries a non-empty conflicted_files and both branch
-    keys. The reason names the first offending part (the key, or "not JSON", "more than one object",
-    "empty"). The finalize fail-open default (finalize-feature.js :827-828) is the named wrong
-    version.
+    keys. CONTINUE INVARIANTS (review S3): up_to_date and merged map to continue only when, in
+    addition, audit is not null, audit.compared_against equals judged_against,
+    deleted_shared_content is an empty list, and either audit.files_differing is greater than 0 or
+    audit.result_tree equals audit.shared_tree; a status of up_to_date or merged that breaks any of
+    these is an unrecognised answer, never continue. The reason names the first offending part (the
+    key, or "not JSON", "more than one object", "empty"). The finalize fail-open default
+    (finalize-feature.js :827-828) is the named wrong version.
   - >-
     The reader and the step must not drift apart: the step's six real answers (BO-4500d-1), fed to
     the reader, map to their expected decisions. This rules out a reader that accepts only
@@ -96,9 +106,12 @@ test_intent:
   - clause: "up_to_date and merged map to continue"
     needs_test: true
     reason: These are the only two statuses that may let a route go on to push, so the mapping is the safety boundary.
-  - clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged"
+  - clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged, when its reason_code is conflict_unmerged_paths"
     needs_test: true
-    reason: Renamed keys are the pull-request agent's existing defect, so the payload keys must be checked exactly.
+    reason: Renamed keys are the pull-request agent's existing defect, so the payload keys must be checked exactly, and the hand-off is limited to the reason_code whose files are on git's unmerged list.
+  - clause: "conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying the reason and conflicted_files, and never to a hand-off to the conflict resolver"
+    needs_test: true
+    reason: A resolver handed already-staged files finds nothing on git's unmerged list, so a mapping by status alone would make a graph loop.
   - clause: "hook_failed maps to hand off the check failure, carrying hook_name, failing_files and hook_output unchanged"
     needs_test: true
     reason: A check failure folded into stop or continue would lose the information a fixer needs.

@@ -69,11 +69,14 @@ it_requirements:
     progress, so no state check can open a gap. The only commands that change state are fetch,
     merge (without committing) and commit.
   - >-
-    On a continuation, a change to a path outside the merge (a tracked file that the merge did not
-    touch, changed and unstaged) is refused + policy_dirty_tree, naming the path. The merge stays in
-    progress (merge_in_progress true), and the step does not tidy the change. A resolution that
-    reverted the shared line's side of a merged file is caught by the continuation's audit
-    (BO-4500d-3) before any merge commit.
+    On a continuation, every staged change is part of the resolution and goes into the merge
+    commit, whatever its path: a merged path, a branch-own path (one the shared line does not have)
+    or a new path (one neither side has). Only an unstaged working-tree change to a tracked path the
+    merge did not touch is a change outside the merge; it is refused + policy_dirty_tree, naming the
+    path. The merge stays in progress (merge_in_progress true), and the step does not tidy the
+    change. Every staged change is judged by the continuation's audit (BO-4500d-3) before any merge
+    commit, so a staged edit that reverted or rewrote the shared line's content is caught as
+    deletions_found, while a staged edit confined to branch-own or new paths is merged.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
@@ -94,6 +97,12 @@ test_intent:
   - clause: "README.md's content is unchanged, and the merge is still in progress"
     needs_test: true
     reason: The refusal must leave both the person's change and the merge exactly as they were.
+  - clause: "neither .allowlist nor tools/new.sh is refused as changed outside the merge"
+    needs_test: true
+    reason: Treating every path the merge did not bring in as dirt would refuse the only legitimate fix for a refused check, the staged edit to a branch-own file.
+  - clause: "the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh"
+    needs_test: true
+    reason: The staged branch-own and new paths must land in the merge commit, and a continuation that commits only the merged paths would drop them silently.
 test_spec:
   - name: test_resolution_that_reverted_the_card_is_caught_on_the_continuation
     target_dir: unit_tests/scripts/

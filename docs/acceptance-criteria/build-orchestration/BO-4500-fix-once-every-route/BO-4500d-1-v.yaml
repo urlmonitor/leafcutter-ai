@@ -68,9 +68,11 @@ expects_from:
 test_required: false
 test_rationale: >-
   This record delivers only a how-to page for a person catching a branch up from the command line.
-  Its content, the one command, the next action for each status, giving up a merge as the person's
-  own act and the git restore warning, is instructional prose judged at documentation review. The
-  answers it describes are proved by tests on BO-4500d-1 to -4, not by anything on this page.
+  Its content, the one command, the next action for each status (the two deletions_found cases told
+  apart by whether a merge is in progress), the way out when a check fails on the shared line's own
+  content, giving up a merge as the person's own act and the git restore warning, is instructional
+  prose judged at documentation review. The answers it describes are proved by tests on BO-4500d-1
+  to -4, not by anything on this page.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:

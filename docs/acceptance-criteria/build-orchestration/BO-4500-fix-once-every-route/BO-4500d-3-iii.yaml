@@ -75,9 +75,9 @@ test_intent:
   - clause: "the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal to M1"
     needs_test: true
     reason: The clean up-to-date case must still carry audit figures, proving the audit ran and was not skipped.
-  - clause: "own_deletions lists those removals, and HEAD is unchanged"
+  - clause: "own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty, and HEAD is unchanged"
     needs_test: true
-    reason: Without own-deletion attribution on this path, every branch with its own removals would halt.
+    reason: Without line-by-line attribution on this path, F3's removal of "L7" would either halt the branch as shared loss or vanish from own_deletions.
 test_spec:
   - name: test_committed_lossy_merge_is_not_blessed_as_up_to_date
     target_dir: unit_tests/scripts/

@@ -64,15 +64,35 @@ it_requirements:
     changes in the working tree and the index, merge_in_progress is true, and the step records its
     continuation record (BO-4500d-4), so the next call finishes this merge. One attempt only: no
     retry and no autofix loop inside the step (gate-BA decision). A fixing check's rewrites stay in
-    the working tree, and the next call audits them again.
+    the working tree, and the next call audits them again under D1 (BO-4500d-3): rewrites confined
+    to branch-own or new paths go through, but a rewrite of any line of a file the shared line has
+    is a two-dot deletion made inside the merge, so the next call answers deletions_found, never
+    merged. The step offers no way around that: the way out is the person aborting and the fix
+    landing on the shared line first (BO-4500d-1-iv, -1-v, -4-vi).
   - >-
     hook_name, failing_files and hook_output are taken from pre-commit's own output by reusing the
     commit step's existing reader of that output, so both steps name a failing check the same way
-    (see the display-name versus hook-id finding, BO-4500a-4-ix). Not a second parser.
+    (see the display-name versus hook-id finding, BO-4500a-4-ix). Not a second parser. failing_files
+    never depends on pre-commit passing file names to the check: it is the paths the merge in
+    progress changes against HEAD that the check's output names, which is how the commit step's
+    reader reads its own carried paths. A check that receives no file names (pass_filenames false)
+    therefore still yields failing_files [bad.txt] when its output names bad.txt.
   - >-
-    SKIP AND THE LIKE ARE DROPPED. The merge commit runs with any caller-supplied pre-commit skip
-    request removed from its environment. Every check id that the request named goes into
-    skip_request_ignored, and the step never passes a no-verify request to git.
+    The fixture check exists as a real pre-commit hook in the fixture repository's
+    .pre-commit-config.yaml with always_run true and pass_filenames false, because during a merge
+    pre-commit hands an ordinary check only the conflicted files (KI-CG-20261012) and a clean merge
+    has none; a check scoped to file names would never see bad.txt. The step itself does not
+    re-scope the checks.
+  - >-
+    SKIP AND THE LIKE ARE DROPPED (HARDENED SOURCE: templates/scripts/commit_changes.py
+    _scrub_environment, BO-4500a-3-i). The merge commit runs with the same set removed from its
+    environment as the commit step removes: SKIP; PRE_COMMIT_ALLOW_NO_CONFIG; and a core.hooksPath
+    injected through the environment, either through the numbered GIT_CONFIG_COUNT /
+    GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n set or through GIT_CONFIG_PARAMETERS. Each dropped request
+    is listed in skip_request_ignored: every check id SKIP named, "PRE_COMMIT_ALLOW_NO_CONFIG", and
+    "core.hooksPath". A core.hooksPath set in the repository's own git config is the project's
+    choice and is left alone. The step never passes a no-verify request to git. The step shares the
+    hardened set rather than keeping a second, narrower copy of it.
   - >-
     A check refusal is told apart from a git failure by whether a check reported failing, never by
     the exit status alone. A locked index is refused + step_index_locked, any other git failure
@@ -98,6 +118,12 @@ test_intent:
   - clause: "it continues the merge it left in progress and the answer is merged"
     needs_test: true
     reason: The continuation after hook_failed takes a different path from the one after conflict, so it needs its own proof.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: The continuation is audited again, and a fix that only edits a branch-own file must not be reported as shared loss.
+  - clause: "the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist with the added line"
+    needs_test: true
+    reason: The commit must carry the caller's staged fix and the shared line's file unchanged, and a continuation that re-reads the tree from the earlier attempt would drop the fix or alter bad.txt.
   - clause: "the fixture check still runs and the answer is still hook_failed"
     needs_test: true
     reason: A SKIP variable passed through from the caller's environment would switch the check off unnoticed.

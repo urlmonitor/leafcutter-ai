@@ -72,12 +72,21 @@ it_requirements:
     (three-dot), and never against a ref this call did not just update. audit.compared_against is
     judged_against.
   - >-
-    D1 ATTRIBUTION RULE (gate-PO). A line, or a whole file, of the shared tree that is missing from
-    the result counts as the branch's own deletion only when an ordinary (single-parent) commit of
-    the branch removed it. Such a commit is reachable from HEAD and not from judged_against. A
-    removal made inside any merge commit, inside the merge in progress or in its resolution never
-    counts as the branch's own. Counts are per file. A file with both kinds of removal shows up in
-    both lists with each count. A rename by an ordinary commit is the branch's own.
+    D1 ATTRIBUTION RULE (gate-PO), LINE BY LINE AND FAIL-CLOSED. Only the two-dot deletions are
+    judged: the lines (for a binary, the content) present in judged_against's tree and absent from
+    the result. Each such line counts as the branch's own deletion only when an ordinary
+    (single-parent) commit of the branch, reachable from HEAD and not from judged_against, removed
+    that same occurrence of that line. The match is made line by line, never by count: no file's
+    shared loss may be derived as lines missing minus lines the branch deleted, and equal line
+    text alone is not a match. A deletion that cannot be matched uniquely to such a removal counts
+    as shared loss. A removal made inside any merge commit, inside the merge in progress or in its
+    resolution never counts as the branch's own. own_deletions is a subset of the two-dot
+    deletions: a line the branch removed that judged_against no longer has is not listed. An
+    ordinary commit that deleted or renamed a file owns only the lines the file had at that
+    commit; lines the shared line added to the path afterwards are shared loss. A binary is the
+    branch's own only when an ordinary commit replaced or deleted exactly the content
+    judged_against has. Each list's deleted_lines for a file is the number of that file's
+    deletions attributed to that list, so a file can appear in both lists.
   - >-
     deletions_found leaves the fresh merge in progress (merge_in_progress true) with HEAD unchanged
     and no merge commit. The step never aborts (gate-BA decision). The audit runs on every outcome
@@ -126,6 +135,9 @@ test_intent:
   - clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
     needs_test: true
     reason: Splitting one file's removals between the branch and the shared line is the hardest attribution case, and a per-file yes or no gets it wrong.
+  - clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    needs_test: true
+    reason: The own count must come from matching the line F1 removed, and a count-subtraction rule gives the same figure while attributing the wrong lines.
 test_spec:
   - name: test_own_ordinary_deletion_does_not_stop_the_catch_up
     target_dir: unit_tests/scripts/

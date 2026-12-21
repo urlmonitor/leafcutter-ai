@@ -61,14 +61,26 @@ it_requirements:
     and the paths still holding markers. reason_code is conflict_markers_remain when any file holds
     markers, and conflict_unmerged_paths otherwise. Nothing is recorded, and the merge stays in
     progress.
+  - >-
+    The reader decision in the first scenario is the published reader's own (BO-4500d-1-ii,
+    templates/scripts/sync_with_main_answer.py) applied to the step's real answer; this record adds
+    no second mapping and does not change the reader.
 delivers_to: null
 expects_from:
-  ac_id: BO-4500d-1
-  contract: "conflict + conflict_markers_remain / conflict_unmerged_paths."
+  - ac_id: BO-4500d-1
+    contract: "conflict + conflict_markers_remain / conflict_unmerged_paths."
+  - ac_id: BO-4500d-1-ii
+    contract: "The reader's decision for conflict + conflict_markers_remain: {decision: \"stop\", reason: the answer's reason, reason_code: \"conflict_markers_remain\", payload: {conflicted_files}}, never hand_off_resolver."
 test_intent:
   - clause: "the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that conflict markers remain in it"
     needs_test: true
     reason: Staging clears git's unmerged flag, so "only git's unmerged list is checked", the named wrong version, misses a staged file with markers.
+  - clause: "reason_code is conflict_markers_remain"
+    needs_test: true
+    reason: The reader routes conflict by reason_code, so answering conflict_unmerged_paths here would send staged files to a resolver that finds nothing to do.
+  - clause: "the published answer reader decides stop for this answer, for a person, carrying the reason and src/a.py, and never decides a hand-off to the conflict resolver"
+    needs_test: true
+    reason: Only feeding the step's real answer to the reader proves the step and the reader agree, and a hand-off here makes a graph loop.
   - clause: "no merge commit exists after the call, and the merge is still in progress"
     needs_test: true
     reason: Committing a file with markers in it would ship broken content to the branch.
