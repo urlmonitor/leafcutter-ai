@@ -55,7 +55,7 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The shared reply check (shellStepReply) that already tells a decline from a result for shell-runner replies."
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
     relationship: related
     status: exists
     relevance: "Occurrence 2026-10-25 -- the decline reply quoted in the bug symptom, and fix direction 3."

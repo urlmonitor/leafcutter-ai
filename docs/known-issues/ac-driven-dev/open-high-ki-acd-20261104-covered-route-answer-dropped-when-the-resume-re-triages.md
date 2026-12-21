@@ -12,7 +12,7 @@ related_docs:
   - docs/known-issues/ac-driven-dev.md
   - docs/how-to/resume-a-paused-plan-feature-run.md
   - docs/architecture/adrs/ADR-024-interactive-pause-resume.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
 ---
 
 # KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages — resuming at covered-route-gate runs triage again, and an answer for a gate the new route never reaches is silently dropped
