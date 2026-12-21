@@ -48,13 +48,94 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Its it_requirements name the shared unit as _load_ac_yamls — an ENUMERATION path, not a per-record rule. Resolved by ACS-1100a-2's filter-free-enumeration reading, not by the denominator-vs-rule boundary. See notes."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: config/coverage_exemptions.json
+    relationship: creates
+    status: planned
+    relevance: "THE IMPLEMENTATION SURFACE. The declared exemption record itself, as data. It does not exist yet. Every other entry in this list is calibration material or a governing mandate, not an edit surface — deriving files_touched from them would point a coder at another AC's YAML."
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    relationship: related
+    status: exists
+    relevance: "The exempt surface named by the record's single current entry. Verified 2026-08-25: still two divergent copies (this one and templates/scripts/commit_guardian/hooks/check_ac_limits.py), which is why ACS-100h-7a is a hard prerequisite rather than background."
+  - path: scripts/build_phases.py
+    relationship: modifies
+    status: exists
+    relevance: "The build deploy manifest. If any DEPLOYED commit-guardian hook reads the exemption record, the record's path must be added here or the deployed hook cannot see it — the M2 failure that unit tests importing from the source tree cannot detect."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "IMPLEMENTATION SURFACE: the declared exemption record is DATA, in a new config file (config/coverage_exemptions.json unless the coder finds a better-established home). It must never be a hardcoded list inside a checker — a hardcoded copy is free to drift from the declared set and widening the exemption would then be a code change nobody reviews as a governance decision, which is exactly the widening this AC exists to prevent."
+  - "Each entry must carry both the SURFACE it exempts and the MANDATING AC id. An entry naming a surface with no mandate is not an exemption; it is an assertion, and must be rejected by whatever reads the record."
+  - "The record must have exactly ONE current entry when this AC lands: the AC-tree child-limit counter, mandated by ACS-100h-7a. A surface that already reuses one shared filter-free enumeration needs no entry, so an implementation that pre-populates the record with every store surface has misread the AC and has built a bypass list."
+  - "The exemption withholds the independent TOTAL only. Nothing read from this record may be used to justify a second implementation of a per-record rule. The check that consumes the record must be able to state which of the two it is granting."
+  - "DO NOT ADD A SECOND TRAVERSAL OF THE AC TREE. ACS-100h-7a forbids it and the whole point of the exemption is that the tree counter is excused from producing one. An implementation that satisfies this AC by writing the traversal has inverted it."
+  - "PREREQUISITE, NOT BACKGROUND: ACS-100h-7a is readiness: approved but work_status: todo, and the duplication it targets is still live — templates/scripts/commit_guardian/check_ac_limits.py and templates/scripts/commit_guardian/hooks/check_ac_limits.py are two divergent copies, verified 2026-08-25. The exemption record cannot name a single shared callable that does not exist. Build ACS-100h-7a first; depends_on already encodes this."
+  - "DEPLOYED-LAYOUT REACH: commit-guardian hooks run from scripts/commit_guardian/, not from templates/. If a deployed hook reads the exemption record, the record must be in the build deploy manifest (scripts/build_phases.py) or the deployed hook silently cannot find it. Acceptance must include running the deployed consumer after build.py, not only the source-tree unit tests (M2)."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts. A missing or unreadable exemption record must fail loudly — an unreachable exemption list that silently reads as empty would refuse the one legitimately exempt surface, and one that silently reads as universal would exempt everything."
+test_spec:
+  - name: test_the_tree_counter_entry_names_both_its_surface_and_its_mandating_ac
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Loading the shipped exemption record yields exactly one entry, and that entry names the AC-tree child-limit counter as the surface and ACS-100h-7a as the mandate — not one or the other."
+  - name: test_a_surface_absent_from_the_record_cannot_report_a_filtered_total
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Running the check against a surface that derives its total through its own result filter, with that surface absent from the exemption record, produces a refusal naming the surface and the filter it inherited."
+  - name: test_a_surface_reusing_one_filter_free_enumeration_needs_no_entry
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A surface whose total and results both come from one filter-free walk passes the check with no entry in the exemption record — proving the record is for surfaces that cannot enumerate independently, not for every surface that shares a traversal."
+  - name: test_an_entry_naming_no_mandate_is_rejected
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An exemption entry carrying a surface with no mandating AC id is refused when the record is read, so exemption by assertion is unavailable."
+  - name: test_an_exemption_does_not_licence_forking_the_per_record_rule
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A surface that IS in the exemption record but forks the rule applied per record is still refused, and the refusal distinguishes the withheld total from the forked rule."
+  - name: test_the_exempt_surface_is_entered_exactly_once_with_no_second_traversal
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing the tree-limit path with the enumeration entry point instrumented shows it entered exactly once, proving no second traversal of the AC tree was introduced to satisfy the independent-total rule."
+  - name: test_the_exempt_surface_set_is_read_from_the_record_not_hardcoded
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Pointing the consumer at a modified exemption record changes which surfaces are exempt — proving the set is data read at runtime rather than a copy compiled into the checker."
+  - name: test_a_missing_exemption_record_fails_loudly_rather_than_reading_as_empty_or_universal
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "With the exemption record absent, the consumer raises or exits non-zero naming the path it could not read, instead of degrading to an empty list (refusing the one legitimate exemption) or to a permissive default (exempting everything)."
+  - name: test_the_deployed_consumer_reads_the_record_after_build
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "After build.py deploys, the consumer running from the deployed layout resolves and reads the exemption record — proving the file is in the deploy manifest and the gate is not a templates-only edit that leaves the running check unchanged."
+test_rationale: "The exemption record is a governance bypass list, so the failure modes worth testing are all about it being read wrongly rather than written wrongly. Three descriptors exist purely to catch a passing no-op: the read-from-the-record descriptor catches a hardcoded copy in the checker (which would pass every other test), the deployed-consumer descriptor catches a templates-only edit that leaves the running gate blind to the file, and the missing-record descriptor catches the two silent defaults — empty (refuses the legitimate exemption) and universal (exempts everything). The single-traversal descriptor is here because the most likely wrong implementation of this AC is the one that satisfies the independent-total rule by writing exactly the second traversal ACS-100h-7a forbids."
+delivers_to:
+  - agent: python-coder
+    contract: "A machine-readable exemption record — a list of entries, each carrying the exempt surface and the id of the AC mandating the exemption — plus the predicate that reads it. ACS-1100a-2's checker consumes the predicate to decide whether a surface may report a total it did not derive independently; ACS-1100b-2 consumes the single entry as its statement of which surface must self-report instead."
+expects_from:
+  - ac_id: ACS-100h-7a
+    contract: "One shared child-counting callable for the AC tree, replacing the two divergent copies of check_ac_limits.py. The exemption record's single entry names that callable's surface, so there is nothing to name until it exists."
+declared_files:
+  - path: config/coverage_exemptions.json
+    state: to_be_created
+  - path: scripts/build_phases.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, nine test_spec entries, test_rationale, delivers_to, expects_from (ACS-100h-7a) and three doc_links (config/coverage_exemptions.json creates/planned, check_ac_limits.py, scripts/build_phases.py). Re-checked against main: config/coverage_exemptions.json does not exist, both check_ac_limits.py copies are still present and ACS-100h-7a is still todo. The 2026-08-25 declares_side_effect: true was NOT carried: check-ac-schema now derives false from this record's Then clause and refuses the disagreement. declared_files added from the creates/modifies links. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -103,3 +184,31 @@ notes: |
   675 and 637 lines, verified 2026-08-13). The exemption record cannot name a callable
   that has not been built, so ACS-100h-7a is a genuine depends_on prerequisite and has
   been promoted out of doc_links into depends_on.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25).
+  ==========================================================================
+  EDIT SURFACE. Before this pass every doc_link on this record pointed at another AC's
+  YAML file, so any derivation of files_touched would have landed on a requirements
+  record rather than on code. The exemption record itself is now named as a
+  creates/planned link (config/coverage_exemptions.json), and it is the thing being
+  built. The three AC links remain as governing mandates and calibration, not as edit
+  surfaces.
+
+  THE EXEMPTION RECORD IS A BYPASS LIST, AND THAT DECIDES ITS SHAPE. Its entire purpose
+  is to stop a future implementer claiming exemption by assertion, so the set of exempt
+  surfaces has to be readable, reviewable data — not a constant inside the checker that
+  reads it. A hardcoded copy would make widening the exemption a code change that reviews
+  as a refactor, which is the failure this AC was written against. The it_requirements
+  say this once and the test_spec proves it once, rather than restating it per clause.
+
+  PREREQUISITE RE-VERIFIED 2026-08-25: both copies of check_ac_limits.py are still
+  present. ACS-100h-7a has not landed. Nothing here is buildable until it does, and the
+  scanner will hold this record behind that dependency.
+
+  DEPLOYED-LAYOUT NOTE. Whether the exemption record needs a deploy-manifest entry
+  depends on whether a deployed commit-guardian hook ends up reading it, which in turn
+  depends on where ACS-100h-7a puts the shared callable. The constraint is recorded now
+  because the failure it prevents — a deployed hook that cannot see its own declaring
+  file — is invisible to unit tests that import from the source tree, and this repo has
+  hit it repeatedly (M2, KI-BP-003, KI-CG-002).

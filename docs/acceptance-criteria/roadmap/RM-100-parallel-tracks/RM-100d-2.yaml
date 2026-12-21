@@ -1,0 +1,60 @@
+id: RM-100d-2
+title: "DEFERRED — Areas roll up by the kind the roadmap already assigns them"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: low
+roadmap_phase: phase_1
+criteria: |
+  Given the product areas already carry a kind, and "roadmap" is of one kind while
+    "build_pipeline" is of another
+  And the work phase_2 names reaches both "roadmap" and "build_pipeline", while the work
+    phase_5 names reaches only "roadmap"
+  When a reader rolls the roadmap up by area kind rather than by individual area
+  Then phase_2 appears under both kinds, because the work it names touches an area of
+    each
+  And phase_5 appears under only the kind of "roadmap"
+  And each kind bucket names the kind and the areas it gathered, so a reader can move
+    from the coarse view to the individual areas
+  And the roll-up reads the kind already recorded against each area, and no kind is
+    declared on the phase itself
+  And the roll-up starts from the areas derived from each phase's named work, so it
+    changes when the named work changes and never when a per-phase area list is edited
+depends_on:
+  - RM-100d
+  - RM-100d-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100d-1
+  contract: "The phase-to-product-area grouping that the kind roll-up aggregates"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: marked DEFERRED in response to a review finding. Priority lowered from medium to low and the deferral stated in the title so it is visible in any listing. The criteria are unchanged and the AC is deliberately NOT superseded or deleted — the behaviour is still wanted, just not now."
+superseded_by: null
+covered_by:
+  - RM-100d-2-i
+implemented_by: []
+notes: >-
+  DEFERRED, not withdrawn. This is a roll-up by area KIND — a second-order view over
+  RM-100d-1's first-order roll-up by area — and no reader has asked to use it: nothing
+  in the L0, the L1 or any other AC in this tree consumes it, and RM-100d-1 already
+  answers "what is this phase about" on its own. Build RM-100d-1 first and defer this
+  until a reader with more areas than fit on a screen actually asks for the coarser
+  bucket; the shape of that ask may change the criteria. Deferring this AC alone does
+  not weaken the tree: its child RM-100d-2-i carries a structural invariant that is
+  independent of the kind roll-up — phases cannot contain phases, lanes cannot contain
+  lanes, and every grouping is exactly two levels deep — which remains in scope and
+  should be built with RM-100d-1. If RM-100d-2 is eventually withdrawn rather than
+  built, re-home that invariant before superseding this AC.

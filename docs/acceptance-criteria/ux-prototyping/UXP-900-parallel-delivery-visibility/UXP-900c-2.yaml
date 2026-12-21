@@ -1,0 +1,48 @@
+id: UXP-900c-2
+title: "Satisfied and unsatisfied prerequisites are told apart at a glance, and both stay visible"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a step that waits on one prerequisite which is complete and one prerequisite
+    which is not,
+  When the board renders that step,
+  Then both wait indicators are present — a satisfied prerequisite is not hidden once it
+    is met,
+  And the satisfied indicator and the unsatisfied indicator are rendered with
+    distinguishable treatments that differ by more than a colour hue alone,
+  And each indicator's accessible name states whether that prerequisite is satisfied,
+  And a reader can determine, from the step alone, how many of its prerequisites are
+    still outstanding.
+depends_on:
+  - UXP-900c
+  - UXP-900c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900f-3
+  contract: "A stand-in plan that contains at least one satisfied and one unsatisfied cross-lane wait, so both treatments can be exercised"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser once UXP-900f-3 has given the stand-in a satisfied wait:
+  assert both indicators are present on the step and that their accessible names differ
+  in the satisfied/unsatisfied wording. Today the stand-in contains no satisfied wait at
+  all, so this treatment is currently unexercisable — that gap is why UXP-900f-3 exists.

@@ -1,0 +1,58 @@
+id: ACS-1400b-4-i
+components:
+  - ac_store
+title: "A missing or unreadable posture setting falls back to reporting, never to silence and never to blocking"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the posture setting of the store-wide check is absent, empty, or holds a
+    value that is neither of its recognised postures,
+  And the store contains records classified as unrecorded drift,
+  When the store-wide check runs,
+  Then the check runs and its findings are reported,
+  And work is not prevented from merging on account of those findings,
+  And a warning names the setting that could not be read and states that the
+    reporting posture was assumed,
+  And the warning is reported separately from the findings,
+  And given the setting is then restored to the blocking posture over a store whose
+    only remaining findings are classified as deliberate exclusions,
+  When the check runs, Then the blocking posture is in force with no further action.
+depends_on:
+  - ACS-1400b-4
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Defines the two postures and the earned switch between them. This L3 defines what happens when the recorded posture cannot be read."
+assigned_agent: python-coder
+estimated_complexity: XS
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-4
+  contract: "The recorded posture setting whose absence this defines"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "Two failure modes are ruled out at once. Falling back to silence turns a deleted line of configuration into a disabled check. Falling back to blocking turns the same deleted line into a merge outage. Reporting keeps the finding visible and cannot take the repository down."
+  - "Coverage must execute the check with the setting absent and with an unrecognised value, and assert the reported-not-blocking outcome and the warning in both cases."
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM THE RULE A HALF OF ACS-1700d-7-i (business-analyst, 2026-12-17), per
+  the ACS-1700 / ACS-1400 split. ACS-1700d-7-i keeps the same fallback for Rule B's
+  own setting, which is independent of this posture.
+
+  ACS-1400b-4 names two postures, reporting and blocking, and no "off". This L3
+  therefore names no off state.

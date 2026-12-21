@@ -49,18 +49,100 @@ doc_links:
   - path: scripts/ac_store/validate_ac_schema.py
     relationship: related
     status: exists
-    relevance: "BINDING in-component grounding failure. Given a DIRECTORY it prints 'No YAML files to validate.' and exits 0 — a zero-covered answer with no declared exclusion and no total, which is exactly the shortfall this halt must catch."
+    relevance: "BINDING in-component grounding failure. Given a DIRECTORY it printed 'No YAML files to validate.' and exited 0 — a zero-covered answer with no declared exclusion and no total, which is exactly the shortfall this halt must catch. The argument-shape half was repaired on 2026-08-19 (KI-ACS-001); the reconciliation half this AC owns has never been built, so the same run still cannot distinguish a clean pass from a walk that dropped records."
   - path: scripts/retrospective/extract_epic_facts.py
     relationship: related
     status: exists
     relevance: "NON-BINDING illustration, out of this AC's component. Returns an empty event map for every epic, permanently and silently. Zero covered against a total of 31 with no declared exclusion is the same shape; fixing it is not a completion condition for this AC."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/ac_store/scan_ac_store.py
+    relationship: modifies
+    status: exists
+    relevance: "THE EDIT SURFACE. The store query whose answer this halt gates. The halt must sit on the return path in main() and on the --json emission in _print_json (since moved to scripts/ac_store/_scan_output.py, imported by scan_ac_store.py), so a caller reading either form is stopped by the same condition."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M5 — a validator that reports success having checked nothing. This halt is the direct countermeasure: a zero-covered answer with nothing declared can no longer exit as a pass."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "HALT MEANS THE RESULT DOES NOT LEAVE. A non-zero exit status while the partial payload is still written to stdout does not satisfy this AC — a caller piping the output gets the partial answer regardless of the status. The withheld path must emit no result payload at all, only the halt report."
+  - "THE HALT MUST BE ON EVERY RETURN PATH OF THE ANSWER. scripts/ac_store/scan_ac_store.py has two: the human print path and the --json path. Gating one leaves the other free to pass a partial answer, and --json is the one every downstream tool reads."
+  - "The halt report must name FOUR figures — the total, the covered count, the declared exclusion total, and the residue unaccounted for. A halt saying only that a gap exists is as opaque as the silent pass it replaces, and the criterion says so explicitly."
+  - "The arithmetic comes from ACS-1100b-1's method record (covered + declared exclusions == total) and must not be re-derived here. Re-deriving it creates a second definition of reconciliation that can disagree with the one ACS-1100c-2 mirrors — the two-halves-of-one-system divergence recorded three times over in KI-CG-006, KI-CG-013 and KI-ACS-006."
+  - "THIS HALT HAS EXACTLY ONE TRIGGER: the reconciliation arithmetic. Do not add a staleness trigger (ACS-1100b-1 owns declared age and it never halts) and do not add a missing-figure trigger (ACS-1100d-1 raises its own dropped-coverage halt). Both widenings have already been proposed and rejected in this tree, with the reasoning recorded on ACS-1100c and ACS-1100d-1."
+  - "KEEP THE HALT ORTHOGONAL TO THE FAIL-OPEN-ON-INTERNAL-ERROR CONVENTION. A crash, unreadable file or parse failure inside the coverage machinery degrades with a warning per ACS-1100c-1-i and the project error-handling policy. Collapsing the two turns every real gap into a warning and reinstates the defect this AC removes."
+  - "The scoped-caller pass case must be exercised against a real diff-scoped invocation before this is called done. All eight AC pre-commit hooks resolve their work set from git diff --cached; if the pass case is wrong, this halt fires on every commit in the repository and will be switched off within a day."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, YAML and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+test_spec:
+  - name: test_zero_covered_with_nothing_declared_halts_and_names_all_four_figures
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing an answer over a real on-disk store of 31 records that covers none and declares no exclusion produces a halt naming 31 unaccounted for, the total 31, covered 0 and declared exclusions 0 — with the total counted independently by the test."
+  - name: test_a_partial_shortfall_halts_naming_the_residue
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "148 covered plus 24 declared exclusions against a total of 180 halts and the report names 8 records unaccounted for, not merely that a gap exists."
+  - name: test_no_result_payload_is_emitted_on_the_halt_path
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "On a halting run the captured stdout contains no result records in any form — reduced, partial or best-effort — so a caller piping the output cannot act on the withheld answer even though a status code was also returned."
+  - name: test_a_warning_that_still_returns_the_result_fails_the_criterion
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A shortfall that emits a warning and still returns the records is refused by the covering assertion, pinning the halt-not-warn posture against the most likely weakening of it."
+  - name: test_both_the_human_and_json_return_paths_halt_on_the_same_condition
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The same unreconciled store halts whether the answer is requested in human form or with --json, proving the gate is on the answer rather than on one renderer."
+  - name: test_a_declared_scoped_answer_reconciles_and_is_returned
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A run over 3 staged records in a real store reconciles as 3 covered plus the remainder declared outside the requested scope, is returned rather than withheld, and reports both the scope total and the store total."
+  - name: test_a_scoped_answer_with_no_store_total_halts
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A narrowed run reporting only its scope figure, with the scope unnamed and no store total, halts — so scope cannot be used to hide a denominator."
+  - name: test_a_halt_that_names_no_residue_count_fails_the_criterion
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A halt report asserting a shortfall without stating how many records are unaccounted for is refused by the covering assertion, so an opaque halt cannot be substituted for an informative one."
+  - name: test_an_unreadable_record_warns_and_does_not_take_the_shortfall_halt_path
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A store containing one unparseable file produces the ACS-1100c-1-i degraded outcome with a warning, distinctly labelled from the shortfall halt — proving the fail-open-on-internal-error convention was not collapsed into this halt."
+  - name: test_a_real_diff_scoped_hook_invocation_does_not_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Driving the answer path the way a git diff --cached scoped caller drives it, against a real store, returns rather than halts — the highest-volume pass case in the system, and the one whose failure would make this halt fire on every commit."
+test_rationale: "The halt is only worth anything if the result genuinely does not reach the caller, so the descriptors assert on emitted output rather than on exit status: a non-zero status alongside a printed partial payload would satisfy a status-only test while leaving the defect intact. Two descriptors guard the boundaries this halt must not cross — the unreadable-record descriptor proves the fail-open-on-internal-error convention was not collapsed into it, and the diff-scoped descriptor proves the highest-volume pass case still passes, which is the difference between a gate that survives and one that is switched off in a day. The two-return-paths descriptor catches the likeliest partial implementation, where the human renderer is gated and the --json path every downstream tool reads is not."
+delivers_to:
+  - agent: python-coder
+    contract: "A halt verdict on the answer path: either the reconciled answer, or a withheld result plus a halt report naming the total, the covered count, the declared exclusion total and the residue unaccounted for, with no result payload emitted. ACS-1100c-2 mirrors the same arithmetic for the pass case; ACS-1100d-2 consumes a halted input as the condition under which no pass verdict may be emitted at all."
+expects_from:
+  - ac_id: ACS-1100b-1
+    contract: "The method record carrying the covered count and each declared exclusion as a count paired with a ground drawn from the published grounds list. This halt applies the arithmetic covered + declared exclusions == total to those figures; it does not compute the exclusions itself."
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
+  - path: scripts/ac_store/_scan_output.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, ten test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100b-1), scan_ac_store.py added as modifies, a false-green-mechanisms M5 link, and the validate_ac_schema doc_link corrected for the 2026-08-19 KI-ACS-001 repair. Re-checked against main: _print_json moved to _scan_output.py (noted in the edit-surface link). declared_files added. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by:
   - ACS-1100c-1-i
@@ -89,3 +171,27 @@ notes: |
   Reconciliation arithmetic comes from ACS-1100b-1: covered + declared exclusions must
   equal the total; the residue is the shortfall. The legitimate no-halt cases are in
   ACS-1100c-2; failures inside the coverage machinery itself are in ACS-1100c-1-i.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — WHAT "WITHHELD" HAS TO MEAN IN CODE.
+  ==========================================================================
+  The criterion says the result "is not returned in any reduced, partial, or
+  best-effort form, so no caller can act on it". In this codebase that has a concrete
+  consequence the criteria do not spell out: exiting non-zero is not enough. Every
+  consumer of scan_ac_store.py reads its stdout — ac_prioritizer parses the JSON, a
+  human reads the printed section — so a run that prints the partial payload and then
+  returns 1 has still handed over the answer. The halt path must emit no result
+  payload at all. The test_spec asserts on captured stdout for exactly this reason.
+
+  TWO RETURN PATHS, ONE GATE. scan_ac_store.py renders through _print_human and
+  _print_json. The obvious partial implementation gates the human path (where a
+  developer would notice) and leaves --json (which every tool reads) untouched. Naming
+  both is cheaper than discovering it later.
+
+  THE TRIGGER SET IS CLOSED, AND THAT IS A DECISION WITH HISTORY. Two widenings have
+  been proposed and rejected in this tree — staleness (ACS-1100b-1's ruling, which
+  routes it to b and never halts) and a missing coverage figure (ACS-1100d-1, which
+  raises its own dropped-coverage halt rather than reusing this one). A coder reading
+  only this record would find both omissions surprising and might "fix" them. The
+  it_requirements say so once, in place, so the closure is inherited rather than
+  rediscovered.

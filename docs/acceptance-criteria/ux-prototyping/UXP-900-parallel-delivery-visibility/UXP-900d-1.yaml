@@ -1,0 +1,48 @@
+id: UXP-900d-1
+title: "A step's delivery figures come only from the criteria subtrees that step has claimed"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Stable Portable MVP", which claims the criteria subtrees
+    "BP-100a" and "AR-100" and separately declares the product areas "build_pipeline"
+    and "agent_registry",
+  When the reader opens that step,
+  Then the delivery figures shown are the roll-up of the criteria beneath "BP-100a" and
+    "AR-100" only,
+  And the step names those claimed subtrees as the source of its figures,
+  And no product-area list sourced from the step's separate area declaration is shown
+    anywhere on the surface,
+  And when the step's area declaration is changed while its claimed subtrees are left
+    untouched, every figure and every listed identifier on the surface is unchanged.
+depends_on:
+  - UXP-900d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900d-1-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a two-render comparison: render the board from the stand-in plan, then
+  from the same plan with every step's legacy area declaration replaced by different
+  values, and assert the two rendered surfaces are identical. That comparison is what
+  makes "the legacy declaration is never read" a behavioural test rather than a source
+  grep. The loader currently discards the legacy field, so this AC is a regression fence.

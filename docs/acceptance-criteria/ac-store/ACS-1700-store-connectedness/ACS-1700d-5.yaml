@@ -1,0 +1,64 @@
+id: ACS-1700d-5
+title: "A how-to walks an operator through putting the unclaimed approvals on the plan"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given an operator is about to clear the backlog of approved feature records that
+    no plan phase claims,
+  When they follow the how-to guide,
+  Then it explains how to see the size and composition of that backlog before
+    starting,
+  And it gives the steps to run the plan sweep in batches, name the phase for a
+    batch, review a batch, and accept or reject it,
+  And it explains how to read the sweep's report and how to reconcile it against a
+    fresh run of the approval-claim check,
+  And it states that the plan-claim rule is promoted to blocking through its
+    enforcement setting only once that backlog is cleared, that a promotion
+    requested earlier is refused, and what the refusal says,
+  And it explains what to do with records the sweep reports as needing a human
+    decision.
+depends_on: [ACS-1700d, ACS-1700d-3, ACS-1700d-7]
+doc_links:
+  - path: docs/how-to/ac-traceability-store.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400c-5.yaml
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the how-to entry in the parent L1's documentation_triggers."
+  - "The promotion paragraph is load-bearing, not background: it is the only route by which the plan-claim rule ever blocks."
+  - "Coordinate with ACS-1400c-5, the guide for the record-side adjudicated pass. Link to it for the parent-link backlog; do not re-explain it here."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-3
+  contract: "The batch workflow and sweep report this guide describes"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Narrowed to the plan sweep per the ACS-1700 / ACS-1400 split; the
+      record-side guide is ACS-1400c-5. "Switch the blocking whole-store gate on
+      after the backlog is cleared" is replaced by Rule B's earned promotion and
+      its refusal (ACS-1700d-7), so depends_on gains ACS-1700d-7. Title, criteria
+      and it_requirements rewritten.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC produced for documentation_triggers: [how-to] on ACS-1700d.
+  Plan-side only since 2026-12-17.
+change_target: docs
+risk_surface: internal

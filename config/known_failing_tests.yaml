@@ -1,0 +1,5 @@
+# Known-failing-tests allowlist (TQ-100d-1), read by
+# scripts/ac_store/known_failing_tests.py. Each entry needs: test (exact pytest
+# node id), ticket_ref (the ticket tracking the fix) and expiry (ISO date).
+# An expired, incomplete, or now-passing entry fails the run.
+entries: []

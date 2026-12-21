@@ -1,0 +1,80 @@
+id: DK-700a-2
+title: "Run one specialist through the one versioned contract and return one typed result"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a valid assignment and a resolvable specialist,
+  When the runner invokes that single specialist through the one versioned
+  contract in an isolated session that cannot mutate shared run state,
+  Then exactly one typed result is returned whose invocation link, recorded
+  versions, usage and evidence belong to the selected provider,
+  And the result's status is one of the five lifecycle states
+  (completed / waiting / partial / blocked / failed),
+  And the usage reports a cost provenance that is never "unavailable" while a
+  cost is known.
+  And the run records the attempt, input fingerprint, elapsed time and evidence
+  origins without treating completion alone as an answered question.
+depends_on:
+  - DK-700a
+  - DK-700a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "invoke step — one typed result linked to the invocation, versions, usage and evidence."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "runSpecialist step — exactly one typed result with echoed versions and usage whose cost provenance is never falsely unavailable."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 1 (reuse the existing execution boundary with no scheduler), 2 (typed result) and 3 (isolated session)."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-3
+    contract: "The completed CapabilityResult naming the produced files."
+  - agent: python-coder
+    ac_id: DK-700c-1
+    contract: "The running invocation that reaches a point needing more context."
+  - agent: python-coder
+    ac_id: DK-700d-1
+    contract: "The run under each arm (curated / minimal)."
+  - agent: python-coder
+    ac_id: DK-700d-2
+    contract: "The agent-alone (curated) measurement."
+  - agent: workflow-architect
+    ac_id: DK-700e-1
+    contract: "The runner being packaged for deployment."
+  - agent: python-coder
+    ac_id: DK-700f-1
+    contract: "The direct run's validated result to compare against, on identical recorded input."
+expects_from:
+  - ac_id: DK-700a-1
+    contract: "One validated CapabilityInvocation."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700a-2-i
+  - DK-700a-2-ii
+  - DK-700a-2-iii
+  - DK-700a-2-iv
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/invoke, standalone-agent-wrapper/runSpecialist. Case A.
+  Reused for the root invoke step and the wrapper runSpecialist step (same behaviour).
+  Role permissions are enforced and never widened (carried from DK-700 / ADR-083 §3).

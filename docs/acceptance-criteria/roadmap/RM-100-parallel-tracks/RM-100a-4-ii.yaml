@@ -1,0 +1,37 @@
+id: RM-100a-4-ii
+title: "A prerequisite naming a phase that does not exist is rejected"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap whose phases are exactly phase_1, phase_2, phase_4 and phase_5
+  When phase_5 declares depends_on: ["phase_3"]
+  Then validation fails and the message names phase_5 as the declaring phase and
+    "phase_3" as the unknown prerequisite
+  And when phase_5 declares depends_on: ["phase_2", "phase_3"], the message still
+    reports the dangling "phase_3" and does not suppress it because a sibling
+    prerequisite resolved
+  And no dependency graph, ready set or blocked set is produced from the invalid roadmap
+depends_on:
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,73 @@
+id: ACS-1700a-6
+title: "One component diagram shows the single detection component, its three callers, and the single plan-to-gate claim arrow"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a.yaml"
+criteria: |
+  Given both connectedness rules are decided by one run, enforced from two
+    surfaces, and reused by the bulk remediation run,
+  When a reader opens the AC store component documentation,
+  Then one component diagram shows a single connectedness-detection component,
+  And it shows exactly three callers of that component — the commit-time gate, the
+    continuous-integration gate, and the bulk remediation run,
+  And it shows the AC store as the source of the records being judged,
+  And it shows the plan's phase declaration as the single source of the claim
+    mapping, with one arrow into that component and no arrow carrying phase
+    information from a record back into it, and no per-record phase store,
+  And it labels the boundary between what the plan owns and what the AC store owns,
+  And it shows the requirement-owner dispatch as the outbound path taken when
+    violations are found,
+  And no second, independent detection path and no second claim mapping appears
+    anywhere in the diagram.
+depends_on: [ACS-1700a, ACS-1700a-4, ACS-1700b-4]
+doc_links:
+  - path: docs/architecture/components/
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+it_requirements:
+  - "Satisfies the component-diagram entry in the documentation_triggers of BOTH ACS-1700a and ACS-1700b. ACS-1700b-7 was superseded into this AC — one gate gets one component diagram."
+  - "The 'one component, three callers' shape is the Rule A anti-duplication invariant made visible; the 'one inbound claim arrow, no return path' shape is the Rule B single-direction invariant made visible. Both are the same statement about the same drawing: if either cannot be drawn that way, the implementation has drifted."
+  - "One diagram, not two overlapping ones. Two diagrams of one gate drift apart and each becomes a partial truth — the documentation version of the duplication both invariants exist to prevent."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-4
+  contract: "The two-surface enforcement topology this diagram depicts"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split; re-minted inside ACS-1700 as
+      ACS-1700b-4-i. Kept: the plan-to-check claim arrow, the absent return path, the
+      ownership boundary and the dispatch path. Dropped: "one detection component,
+      three callers". ACS-1400's detector is drawn as an outside component.
+      criteria and title unchanged.
+superseded_by: ACS-1700b-4-i
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1700b-4-i. DO NOT BUILD.
+
+  Documentation AC produced for documentation_triggers: [component-diagram] on
+  ACS-1700a, and — since 2026-08-13 — on ACS-1700b as well.
+  MERGED 2026-08-13 during adversarial-review remediation. ACS-1700b-7 drew the same
+  anti-duplication invariant a second time for one gate; its distinctive content (the
+  single inbound claim arrow, the absent return path, the ownership boundary label)
+  has been folded into the criteria above and ACS-1700b-7 is now superseded_by this
+  AC. The merge also freed a child slot under ACS-1700b, which was over its L1->L2
+  cap of five.
+change_target: docs
+risk_surface: internal

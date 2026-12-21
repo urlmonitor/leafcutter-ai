@@ -1,0 +1,100 @@
+id: ACS-1700a
+title: "Every piece of detail traces back to the bigger picture it serves"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+child_limit_override: 7
+criteria: |
+  No detail without a parent — and the parent acknowledges it belongs.
+
+  Anything below the top level must sit under something that genuinely exists and
+  that names it back, so you can walk the store in either direction without hitting
+  a dead end. Top-level goals are the roots and are exempt. The whole store is
+  checked, not just the part you happened to touch, and work that would leave a
+  requirement stranded is stopped rather than merely reported.
+documentation_triggers: [component-diagram, reference-doc]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      Retired on the user's ruling of 2026-12-16: the store gets ONE specification
+      for "every parent lists every child / no orphans / bulk repair", and it is
+      ACS-1400. This L1 is the same rule written block-now. Successors:
+      ACS-1400a (at the moment work lands), ACS-1400b (whole store, report first and
+      block once earned) and ACS-1400c (the adjudicated repair, including the retired-
+      parent convention its ACS-1400c-4 reserves for a person). ACS-1400's posture
+      wins, so the clause "work that would leave a requirement stranded is stopped
+      rather than merely reported" is withdrawn. criteria, title and the 2026-08-13
+      notes below are left unchanged as the handover record (the ACS-1400d
+      precedent). covered_by is kept so the children are not orphaned. The
+      business analyst retires or re-mints each child per the hand-off list in
+      README.md. Until then they are live children of a retired parent and must
+      not be built.
+superseded_by: [ACS-1400a, ACS-1400b, ACS-1400c]
+covered_by:
+  - ACS-1700a-1
+  - ACS-1700a-2
+  - ACS-1700a-3
+  - ACS-1700a-4
+  - ACS-1700a-5
+  - ACS-1700a-6
+  - ACS-1700a-7
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-16 BY ACS-1400a / ACS-1400b / ACS-1400c. DO NOT BUILD ANYTHING
+  UNDER THIS L1. The "load-bearing constraints" below are the WITHDRAWN 2026-08-13
+  posture (block now, fail closed, whole store on both surfaces). They are kept only
+  so the hand-off stays readable. Where they contradict ACS-1400, ACS-1400 wins.
+  The per-child dispositions (superseded / folded into which ACS-1400 record / kept
+  in ACS-1700) are in README.md beside this file.
+
+  Rule A. Load-bearing constraints for the BA/IT-PO:
+    - Applies to L1/L2/L3. L0 records are roots and are EXEMPT.
+    - "Connected" is BIDIRECTIONAL: the parent must exist AND must back-link the
+      child. Parent-exists-but-omits-the-child is a violation, not a warning.
+    - Scope is WHOLE-STORE, not staged-files-only.
+    - Enforced at BOTH pre-commit and CI, and it BLOCKS.
+    - ANTI-DUPLICATION: an existing check already covers this ground partially —
+      it looks only at staged files and deliberately fails OPEN when the parent
+      file is absent. Extend or replace it; do NOT stand up a second independent
+      traversal beside it. The new rule must fail CLOSED on a missing parent.
+    - Depends on every record being classifiable — see ACS-1700e.
+  Scale at authoring time (context only, keep numbers out of criteria): 188 records
+  have no parent at all; 898 more have a parent that omits them from its back-links.
+
+  CHILD LIMIT OVERRIDE (BA, 2026-08-13) — child_limit_override: 7, waiving the
+  default L1->L2 cap of 5 for this parent only. Justification: the seven children
+  are one indivisible rule plus its two mandated documentation artefacts and its
+  observability. Five are the rule itself — the shared detection core (ACS-1700a-1),
+  the fail-closed verdict (-2), the whole-store scope (-3), the two-surface parity
+  (-4) and the run's telemetry entry (-7) — and splitting any of them into a sibling
+  L1 would put one half of a single enforcement decision under a different feature
+  benefit, which is precisely the fragmentation the cap exists to prevent in the
+  opposite direction. The remaining two (-5 reference doc, -6 component diagram) are
+  not discretionary: they are required by this L1's own documentation_triggers, so
+  the effective behavioural budget under a cap of 5 would be three. Reviewed against
+  the ac-tree-split skill: neither a horizontal split (the L0 would exceed its own
+  7-L1 cap once Rule A became two features) nor an intermediate split (there is no
+  coherent sub-benefit to name) improves the tree. Retire this override when
+  ACS-800e lands and child counting moves off id strings.
+  An earlier BA note in ACS-1700b wrongly recorded the L1->L2 cap as seven; the cap
+  enforced by check_ac_limits.py is FIVE (_MAX_L2_PER_L1), and seven is the L0->L1
+  cap. Both this L1 and ACS-1700b were over cap and would have hard-blocked the
+  commit that landed this tree.
+change_target: code
+risk_surface: contract_boundary

@@ -1,0 +1,47 @@
+id: UXP-900d-3
+title: "Claimed nothing and claimed-but-delivered-none are stated differently"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Consumer Migration & Legacy Removal", which has claimed no
+    criteria subtrees, and a step that has claimed a subtree in which no criterion is
+    delivered yet,
+  When the board renders both steps and the reader opens each,
+  Then the step that claimed nothing states that it has claimed no work and shows no
+    meter, no percentage and no counts,
+  And the step that claimed work but delivered none shows a meter, a total greater than
+    zero, a delivered count of zero and a percentage of zero,
+  And the two are never rendered with the same words or the same figures,
+  So "no signal" and "no progress yet" cannot be confused.
+depends_on:
+  - UXP-900d
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900f-3
+  contract: "A stand-in plan containing both a step that claims nothing and a step that claims work with nothing delivered"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 by extracting the rendered text of both
+  steps and asserting the two strings differ and that only the second exposes numeric
+  figures. Requires the stand-in to contain a zero-delivered claimed step — see
+  UXP-900f-3.

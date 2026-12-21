@@ -1,0 +1,46 @@
+id: DK-700a-2-iii
+title: "Block on a missing or denied prerequisite, naming it and starting no provider"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a required source reference is missing, denied by the caller grant, or
+  stale,
+  When admission checks the assignment before the specialist is invoked,
+  Then the result is blocked and names the specific reference and the reason it
+  was unmet,
+  And no specialist or provider session is started,
+  And the blocked disposition is distinct from a failure (it carries no retry
+  permission and is never re-dispatched as retryable).
+depends_on:
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "missingPrerequisite branch — identify the reference and reason, return blocked, start no provider."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — BLOCKED names a prerequisite; denial is not absence; only a FAILED result with retry permission may be retried."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/missingPrerequisite. Negative case; denial-not-absence.

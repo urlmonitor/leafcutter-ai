@@ -1,0 +1,12 @@
+{
+  "consumer": "unrelated repository with spaces in its path",
+  "checks": [
+    "Build from producer, then remove producer paths from the runtime environment.",
+    "Start the installed entry point with the scripted provider outside the source checkout.",
+    "Deny network access and credentials for the offline smoke.",
+    "Validate the two returned ACs against baseline.json.",
+    "Move and update the install. Expect user files, settings and a legacy workflow to survive.",
+    "Remove the packaged schema in a disposable copy. Expect a named failure without source-tree fallback."
+  ],
+  "oracle": "baseline.json"
+}

@@ -1,0 +1,59 @@
+id: DK-700b-3
+title: "Report the budget used and an explicit gap list, gathered only when all mandatory references resolved"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a completed resolution,
+  When preparation reports its result,
+  Then it names how much of the single shared read/token allowance was used and
+  an explicit list of any gaps,
+  And it reports status "gathered" only when every mandatory reference resolved
+  and the gap list is empty.
+depends_on:
+  - DK-700b
+  - DK-700b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "reportBudgetGaps step — names the budget used and an explicit gap list; gathered only when every mandatory reference resolved."
+  - path: docs/product-truth/schemas/standalone-budget.schema.json
+    relationship: related
+    status: exists
+    relevance: "The single shared read/token allowance the report names."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — report budget consumed and an explicit gap list."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700d-1
+    contract: "The prepared-context arm input."
+  - agent: python-coder
+    ac_id: DK-700d-2
+    contract: "The preparation-alone measurement."
+expects_from:
+  - ac_id: DK-700b-1
+    contract: "The resolved mandatory-reference set and reads consumed."
+  - ac_id: DK-700b-2
+    contract: "The optionally reordered permitted-evidence set."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-preparation/reportBudgetGaps, standalone-agent-execution/prepare. Case B.

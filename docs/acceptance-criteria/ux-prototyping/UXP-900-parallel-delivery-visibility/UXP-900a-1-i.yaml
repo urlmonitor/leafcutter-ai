@@ -1,0 +1,42 @@
+id: UXP-900a-1-i
+title: "An under-way lane with no under-way step still renders, marks nothing current, and is not counted in flight"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a plan in which a lane is declared under way but every one of its steps is
+    planned, complete or deferred — none under way,
+  When the board renders,
+  Then that lane's row is still present, showing its title and its under-way lane state,
+  And no step in that row is marked as current,
+  And that lane contributes nothing to the headline in-flight number,
+  And that lane is counted in the denominator of the effective-parallelism figure and
+    not in its numerator.
+depends_on:
+  - UXP-900a-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test that feeds the board a plan document derived from
+  the stand-in with one under-way lane's steps all set to planned, then asserts the row
+  count, the absence of a current marker in that row, and the two headline numbers.

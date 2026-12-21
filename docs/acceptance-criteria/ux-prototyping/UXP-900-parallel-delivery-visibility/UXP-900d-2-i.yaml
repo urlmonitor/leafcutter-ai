@@ -1,0 +1,44 @@
+id: UXP-900d-2-i
+title: "A claimed subtree the criteria store does not contain is reported, not silently dropped"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a step that claims two criteria subtrees, one of which no longer exists in the
+    criteria store,
+  When the reader opens that step,
+  Then the delivery figures are computed from the subtree that does exist,
+  And the step states that one of its claimed subtrees could not be found, naming the
+    identifier it claimed,
+  And the board renders every other step without failing,
+  So a step whose claim has gone stale cannot quietly report a smaller total as if it
+    were the whole of its work.
+depends_on:
+  - UXP-900d-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test on a plan document derived from the stand-in with one
+  step's claim list extended by a non-existent identifier; assert both the computed total
+  and the presence of the named unresolved-claim statement. Today an unresolved claim is
+  skipped in silence, so the total shrinks with no visible explanation.

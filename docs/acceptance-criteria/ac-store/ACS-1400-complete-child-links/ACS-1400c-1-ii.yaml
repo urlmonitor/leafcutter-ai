@@ -1,0 +1,83 @@
+id: ACS-1400c-1-ii
+components:
+  - ac_store
+title: "An adjudication may cover a portion: only what it covers changes, the rest is reported as awaiting, and a re-run is safe"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a store containing four parents that each already name real children and
+    each omit one child they have,
+  And an adjudication that states a disposition for two of those four gaps, one
+    repaired and one left as it is with a reason, and states nothing about the
+    other two,
+  When the adjudicated pass is run with the repair applied,
+  Then the gap dispositioned for repair is repaired, and its parent gains only the
+    entry needed to name the missing child,
+  And the parents of the other three gaps are byte-for-byte identical to their
+    content before the run,
+  And the two gaps the adjudication does not cover are reported as awaiting
+    adjudication, each named, and distinct from the gap left as it is,
+  And the pass completes successfully and is not refused on account of the gaps
+    the adjudication does not cover,
+  And given the pass is run again over the resulting store with the same
+    adjudication,
+  When it computes what remains, Then the repaired gap is no longer offered, the gap
+    left as it is and the two awaiting gaps are reported again, and the repaired
+    parent is not written a second time,
+  And it works this out from the store as it now stands, needing nothing left
+    behind by the earlier run.
+depends_on:
+  - ACS-1400c-1
+  - ACS-1400c-1-i
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400c.yaml
+    relationship: related
+    status: exists
+    relevance: "The L1 as widened 2026-12-16: the gaps are worked through 'in portions a person can review', and a portion is the set of records an adjudication covers. This L3 is that sentence as a behaviour."
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400c-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: "THE BOUNDARY WITH THE REFUSAL. ACS-1400c-1-i refuses a repair with no adjudication behind it. This L3 reads 'affected record' there as a record the request would write. A record the adjudication does not cover is not written, so it is reported as awaiting rather than causing a refusal. A request that would write a record the adjudication does not disposition is still refused."
+  - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400e-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Owns byte stability and its test shape: raw-byte comparison before and after, plus a repair that really happened in the same run. Byte stability means the file is not opened for writing."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400c-1
+  contract: "The per-record disposition report this extends with the awaiting-adjudication state"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "Derive what remains from the current store, not from a checkpoint file. A checkpoint can disagree with the store after a manual edit, and then the pass repairs the wrong records."
+  - "On a repaired parent, change only the coverage list entry the gap needs. Do not round-trip the file through a YAML load and dump."
+  - "Coverage must execute two passes over one on-disk fixture and assert, in each pass, both the repair (or its absence on re-run) and the byte stability of every unrepaired parent."
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM ACS-1700d-2, ACS-1700d-2-i AND ACS-1700d-4 (business-analyst,
+  2026-12-17), the record-side halves, per the ACS-1700 / ACS-1400 split.
+  ACS-1700d-2 contributed reviewable portions (here, the adjudication is the review
+  gate); ACS-1700d-2-i contributed safe resumption derived from the store;
+  ACS-1700d-4 contributed "only the targeted field changes" and record-side
+  idempotence. Byte stability of records the pass does not repair is already
+  ACS-1400c-3's; this L3 asserts it again only for the uncovered portion, in the
+  same run as a real repair.
+
+  FLAG FOR THE USER: ACS-1400c-1-i's criteria say a repair requested "without an
+  adjudication naming a disposition for each affected record" is refused. This L3
+  reads "affected" as "the request would write it". The c-1-i wording was not
+  changed; see the BA report.

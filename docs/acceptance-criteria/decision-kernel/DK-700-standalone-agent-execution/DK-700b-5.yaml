@@ -1,0 +1,44 @@
+id: DK-700b-5
+title: "Sequence diagram: resolve to optional rank to budget-and-gap report"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the standalone preparation path,
+  When the sequence diagram is produced,
+  Then it shows the ordered steps resolve-mandatory -> optional rank ->
+  budget-and-gap report,
+  And it marks the gathered-versus-gap decision and the optional ranking step.
+depends_on:
+  - DK-700b
+  - DK-700b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: related
+    status: exists
+    relevance: "The preparation path the diagram depicts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 shown on the diagram."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700b documentation_triggers: sequence-diagram.

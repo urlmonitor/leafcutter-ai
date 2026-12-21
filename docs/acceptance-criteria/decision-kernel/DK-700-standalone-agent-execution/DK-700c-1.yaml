@@ -1,0 +1,57 @@
+id: DK-700c-1
+title: "Request more authorized context mid-run and pause with resume state"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a running invocation, with or without prior preparation, that reaches a
+  point needing more authorized context,
+  When the specialist asks for it mid-run,
+  Then it issues exactly one complete permitted request,
+  And the result is "waiting" carrying that request and the continuation state
+  needed to resume the same run.
+depends_on:
+  - DK-700c
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "requestRetrieval step — one complete permitted request pauses the run with resume state."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "retrieve step and retrievalRequested branch — the run waits with a named request and resume state."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — on-demand retrieval within one invocation, with or without prior preparation."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700c-2
+    contract: "One waiting request to gather against."
+expects_from:
+  ac_id: DK-700a-2
+  contract: "The running invocation that reaches a point needing more context."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700c-1-i
+  - DK-700c-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-retrieval/requestRetrieval, standalone-agent-execution/retrieve, standalone-agent-execution/retrievalRequested. Cases C, D.
+  Reused for the root retrieve step, the retrievalRequested branch and the retrieval sub-flow's requestRetrieval step (same behaviour). Works after preparation or from a minimal start.

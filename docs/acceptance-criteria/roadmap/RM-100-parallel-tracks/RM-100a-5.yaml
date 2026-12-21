@@ -1,0 +1,47 @@
+id: RM-100a-5
+title: "A deadlock is detected over lane order and prerequisites combined"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1, phase_2 in array order and track "technical"
+    owns phase_4, phase_5 in array order
+  And phase_4 declares depends_on: ["phase_2"] and phase_2 declares
+    depends_on: ["phase_4"]
+  When the roadmap is validated
+  Then validation fails reporting a cycle
+  And the message lists every phase in the cycle in traversal order, ending back at
+    the phase it started from (phase_2 -> phase_4 -> phase_2)
+  And the graph searched is the union of two edge sources: an edge between each pair
+    of consecutive phases within a track (phase_1 -> phase_2, phase_4 -> phase_5) and
+    an edge for every declared cross-track prerequisite
+  And a roadmap whose combined graph has no cycle validates successfully
+depends_on:
+  - RM-100a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-4
+  contract: "The combined phase dependency graph (implicit lane-order edges plus declared prerequisite edges)"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100a-5-i
+implemented_by: []
+notes: >-
+  Part of the cross-track dependency capability that has no dedicated L1 parent —
+  attached to RM-100a as the closest parent.

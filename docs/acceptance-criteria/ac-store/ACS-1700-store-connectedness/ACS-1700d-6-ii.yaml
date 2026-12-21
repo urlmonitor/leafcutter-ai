@@ -1,0 +1,55 @@
+id: ACS-1700d-6-ii
+title: "Taking a record back out of approved is never the run's own idea"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-6.yaml"
+criteria: |
+  Given approved feature records that no plan phase claims, and an operator who has
+    named no target phase for them,
+  When the bulk remediation run proposes repairs,
+  Then it does not propose lowering any record's readiness out of approved,
+  And given the operator explicitly directs that a named set of records be taken
+    back out of approved instead of being claimed,
+  When the run proposes that batch,
+  Then each proposal is presented separately from the plan-side proposals and
+    labelled as reversing a decision that was already made,
+  And the proposal names every record it would affect,
+  And accepting it lowers the readiness of exactly those records and changes no
+    other field on them and nothing on the plan,
+  And rejecting it leaves those records approved and still reported as unclaimed.
+depends_on: [ACS-1700d-6]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "WHO DECIDES: the operator running the sweep chooses the remedy per batch; the run chooses nothing. Claiming on the plan is the default because it preserves an approval that a person already made. Un-approving is a reversal of a product decision and is destructive at scale — an automatic downgrade of 82 records would silently retract every approval nobody had scheduled yet."
+  - "Never mix the two remedies in one proposal. A reviewer accepting a batch of plan claims must not find readiness downgrades folded into it."
+  - "Coverage must execute the run twice against the same fixture — once with no operator direction (asserting no downgrade is proposed) and once with an explicit direction (asserting only the named records change and the plan is untouched)."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-6
+  contract: "The default plan-side remedy this one is the explicitly authorised alternative to"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13). The review found that
+  only two remedies exist for the unclaimed-approval backlog and neither was
+  specified: a plan edit (now ACS-1700d-6) or a mass downgrade (this AC). Leaving
+  the choice unstated invited an implementer to pick the one that needs no operator
+  input — the destructive one.
+change_target: code
+risk_surface: contract_boundary

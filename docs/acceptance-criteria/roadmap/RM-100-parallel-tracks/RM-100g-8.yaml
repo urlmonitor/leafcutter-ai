@@ -1,0 +1,71 @@
+id: RM-100g-8
+title: "Phase status and track status each have one closed, declared vocabulary"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap format description declares exactly one list of the statuses a
+    phase may hold — "active", "planned", "complete", "deferred" — and exactly one
+    list of the statuses a track may hold — "active", "paused", "complete"
+  When a phase carries the status "in_progress" and another phase carries
+    "not_started"
+  Then validation fails, and for each offending phase the message names the phase id,
+    the value it carried, and the four values a phase may hold
+  And when a track carries the status "running", validation fails naming the track id,
+    the value it carried, and the three values a track may hold
+  And when a phase carries "Active" or " active ", validation fails the same way —
+    the vocabulary is matched exactly, with no case-folding and no trimming, so a
+    near-miss is refused rather than silently accepted
+  And when a phase omits its status entirely, the roadmap is accepted, because phase
+    status is optional and its absence is not a vocabulary violation
+  And "blocked" is refused as a phase status with the same message as any other
+    unknown value, and the message additionally states that being blocked is worked
+    out on read from unmet prerequisites and is never stored
+  And every surface that reports, filters or groups by a status — the lane list, the
+    in-flight view, the readiness view, the blocked view, the roll-ups and the health
+    check — accepts exactly the values in these two lists and no others, so adding a
+    value to a list is the single edit that makes it acceptable everywhere and
+    removing one is the single edit that makes it refused everywhere
+depends_on:
+  - RM-100g
+doc_links:
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The two closed status vocabularies — the phase list and the track list — as the single definition every validator, view, filter and health finding reads"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100g-8-i
+implemented_by: []
+notes: >-
+  Authored 2026-08-13 to close a review finding: no AC anywhere pinned the phase status
+  enum, and three vocabularies were live at once. The roadmap format description already
+  declared active/planned/complete/deferred for phases; the AC tree's prose used
+  active/planned/complete; the already-built roadmap UI and docs/roadmap.tracks-mock.json
+  use in_progress/not_started (measured 2026-08-13: six phase status values in the mock
+  file, all of them in_progress or not_started). This AC makes the format description's
+  four values the one definition and makes the mock file's spellings a validation
+  failure, so the divergence is caught rather than absorbed. The track vocabulary
+  active/paused/complete is the one RM-100a's L1 states. RM-100e-6-i depends on this AC
+  for the list it requires the blocked-status rejection message to print.

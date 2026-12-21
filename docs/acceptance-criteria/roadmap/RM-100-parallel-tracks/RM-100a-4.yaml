@@ -1,0 +1,53 @@
+id: RM-100a-4
+title: "Cross-track prerequisites are the only declared gates between lanes"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1, phase_2 (in that array order) and track
+    "technical" owns phase_4, phase_5 (in that array order)
+  And phase_5 declares depends_on: ["phase_2"]
+  And phase_4 declares no depends_on key
+  When the roadmap is loaded
+  Then a prerequisite edge from phase_2 to phase_5 exists, crossing from the
+    "product" lane into the "technical" lane
+  And phase_4 is loaded with an empty prerequisite list and is gated by nothing
+  And the ordering of phase_4 before phase_5 is expressed only by their positions in
+    the phases array — no prerequisite edge is created between them
+  And a phase may declare more than one cross-track prerequisite, all of which are
+    retained as separate edges
+depends_on:
+  - RM-100a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The combined phase dependency graph consumed by gating, blocked derivation, cycle detection and the dependency queries"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100a-4-i
+  - RM-100a-4-ii
+  - RM-100a-4-iii
+implemented_by: []
+notes: >-
+  This AC and its children specify the cross-track DEPENDENCY capability, which
+  postdates the L0/L1 layer and has no dedicated L1 parent. Attached to RM-100a as
+  the closest parent; a new L1 (or L0) sibling is recommended — see the BA hand-off note.

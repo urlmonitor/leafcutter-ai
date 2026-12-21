@@ -1,0 +1,110 @@
+id: ACS-1700d
+title: "Give every already-agreed feature a place on the plan, in batches you review"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+child_limit_override: 6
+criteria: |
+  Schedule the agreed-but-unscheduled backlog as one reviewed job.
+
+  The store already holds agreed features that no part of the plan has claimed.
+  You work through them as one job, in batches you review. Each feature gets a
+  place on the plan in a phase you name, and a record of what changed is kept. The
+  job never picks a delivery phase for you and never quietly withdraws an
+  approval. Once this backlog is clear, and only then, approval can start being
+  enforced.
+documentation_triggers: [how-to]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      Reframed, not retired, on the user's ruling of 2026-12-16. The overlapping
+      half of this L1 (the record-side repair of missing parent links) moves to
+      ACS-1400c, the store's one specification for repairing child links. The
+      plan-side half is NOT covered anywhere in ACS-1400, which governs
+      parent-to-child links only, so it stays here. That half is: claiming
+      unscheduled approvals on the plan (ACS-1700d-6 family) and Rule B's earned
+      switch to blocking (Rule B half of ACS-1700d-7). Title and value statement
+      are narrowed to that half. The block-now framing ("having the new rule block
+      every one of them") is withdrawn in favour of ACS-1400's posture. roadmap is
+      added to components because the repair edits the plan. Children are
+      rewritten or retired by the business analyst per the hand-off list in
+      README.md. child_limit_override 7 is kept until that is done; with ACS-1700d-4
+      retired, six live L2s remain, so it can then drop to 6.
+superseded_by: null
+covered_by:
+  - ACS-1700d-1
+  - ACS-1700d-2
+  - ACS-1700d-3
+  - ACS-1700d-4
+  - ACS-1700d-5
+  - ACS-1700d-6
+  - ACS-1700d-7
+implemented_by: []
+notes: |
+  REFRAMED 2026-12-16 (product-owner): this L1 is now RULE B's adoption feature
+  only. It is the plan-side backlog of approved features no phase claims. The
+  parent-link backlog is ACS-1400c's (adjudicated, byte-stable, abstains out loud).
+  Do not rebuild a second record-side repair here. The notes below date from
+  2026-08-13, when this L1 served both rules under a block-now posture. Read every
+  "ACS-1700a", "record-side", "1,086 Rule A" or "unlandable" in them as
+  historical. Upstream for the plan's declared work list is RM-200 ("Every phase
+  states the work it contains", RM-200a/RM-200b), not RM-100d-3. RM-200 exists
+  (authored 2026-08-13, carried on the roadmap-tracks branch, not yet on main as of
+  2026-12-16).
+
+  Shared with BOTH ACS-1700a and ACS-1700b. This is the ADOPTION feature: without
+  it, turning on a whole-store blocking rule against a ~1,168-record backlog makes
+  every subsequent commit unlandable. Scale at authoring time (context only, keep
+  numbers out of criteria): 188 parentless + 898 missing-back-link + 82 approved
+  features with no roadmap home.
+  BA/IT-PO: the bulk run and the per-commit run must share ONE detection
+  implementation — a second, separate bulk scanner would drift from the gate and
+  produce "clean in bulk, blocked at commit". Batch size, ordering, and a
+  changed-record report are L2 concerns.
+  BA NOTE (2026-08-13): the adoption ordering is now explicit in the graph —
+  ACS-1700a-2, ACS-1700a-3 and ACS-1700b-1 all carry depends_on edges to this L1 and
+  to the enablement switch (ACS-1700d-7), so no blocking gate can be scheduled before
+  the sweep and none can be switched on while its own backlog is outstanding.
+
+  BA NOTE (2026-08-13, adversarial-review remediation): TWO L2s were added.
+  ACS-1700d-6 specifies the plan-side repair. Everything previously under this L1 was
+  written record-side, but the 82 unclaimed approvals are not repairable record-side
+  at all — the fix is an edit to the plan document, or a destructive downgrade of the
+  records. Neither was specified, so this L1 could not clear the Rule B backlog as
+  written, and ACS-1700a-3's ordering guarantee rested on a sweep that could not
+  finish. ACS-1700d-7 turns the adoption ordering from a comment into a mechanism.
+
+  OVERRIDE LOWERED 2026-12-17: ACS-1700d-4 is retired (superseded by ACS-1400c-3 and
+  ACS-1700d-6-i), leaving six live L2s, so child_limit_override is now 6. The
+  paragraph below is the original 2026-08-13 justification for seven.
+
+  CHILD LIMIT OVERRIDE — child_limit_override: 7, waiving the default L1->L2 cap of 5
+  for this parent only. Justification: the sweep is one operator-facing job and its
+  seven children are its inseparable stages — detect the same set the gate blocks on
+  (-1), work it in reviewable batches (-2), report what changed (-3), change nothing
+  else (-4), the how-to the L1's own documentation_triggers require (-5), repair the
+  plan side (-6), and switch enforcement on afterwards (-7). Splitting the record-side
+  repair from the plan-side repair would create two features that must be adopted in
+  lockstep and would let one ship without the other — the exact failure the review
+  found. Splitting the switch off would re-create the problem it solves: an adoption
+  control living apart from the adoption it controls. Retire this override when
+  ACS-800e lands and child counting moves off id strings.
+change_target: code
+risk_surface: internal

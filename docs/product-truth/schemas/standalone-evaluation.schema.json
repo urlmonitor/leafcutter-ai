@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed evaluation record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "arm",
+    "provider",
+    "valid_files",
+    "expected_files",
+    "covered_nodes",
+    "expected_nodes",
+    "parity",
+    "duration_ms",
+    "requests"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arm": {
+      "type": "string",
+      "enum": [
+        "curated",
+        "prepared",
+        "minimal+retrieval",
+        "prepared+retrieval"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "offline-scripted",
+        "live-claude-code",
+        "live-codex"
+      ]
+    },
+    "valid_files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expected_files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "covered_nodes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expected_nodes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parity": {
+      "type": "boolean"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "requests": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

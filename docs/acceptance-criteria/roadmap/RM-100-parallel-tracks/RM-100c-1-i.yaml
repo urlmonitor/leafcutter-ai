@@ -1,0 +1,38 @@
+id: RM-100c-1-i
+title: "A lane outcome never displaces the roadmap outcome, not even the primary lane's"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap-level outcome reads "Stable MVP that installs into any project"
+  And "product" is the primary track and carries outcome "Ship the parts browser"
+  When a reader asks for the roadmap's current outcome
+  Then it receives "Stable MVP that installs into any project" and never the primary
+    lane's outcome
+  And when every lane declares no outcome of its own, the roadmap-level outcome is
+    still reported unchanged
+  And when the roadmap-level outcome is absent, the reader is told it is absent and
+    no lane outcome is promoted to fill the gap
+depends_on:
+  - RM-100c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

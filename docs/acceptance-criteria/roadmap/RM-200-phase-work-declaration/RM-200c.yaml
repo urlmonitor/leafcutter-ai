@@ -1,0 +1,51 @@
+id: RM-200c
+title: "Work picked up from the plan knows which phase it belongs to"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Work drawn from the plan inherits its phase instead of a fixed guess.
+
+  When a unit of work is produced from a piece of the plan, it carries that piece's
+  phase — never a constant stamped onto everything, and never quietly assumed when the
+  piece names no phase at all. Where the piece of work and the plan disagree about
+  which phase owns it, the plan decides and says so out loud, so per-phase reporting
+  can be believed.
+documentation_triggers:
+  - sequence-diagram
+depends_on:
+  - RM-200
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by:
+  - action: child-added
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Port landed: RM-100d-5 -> RM-200c-1, RM-100d-5-i -> RM-200c-1-i. covered_by gains RM-200c-1; the note no longer describes the port as pending. Criteria and title unchanged."
+superseded_by: null
+covered_by:
+  - RM-200c-1
+implemented_by: []
+notes: >-
+  Ported here on 2026-12-16, originals superseded: RM-100d-5 (work generated from a
+  requirement claims that requirement's phase) as RM-200c-1, and RM-100d-5-i (when the
+  requirement and the plan disagree about the phase, the plan wins loudly) as
+  RM-200c-1-i. Origin of RM-100d-5: a plumbing defect — generated work
+  currently claims a hardcoded phase and a hardcoded advances-the-outcome flag, which
+  silently corrupts every per-phase listing.

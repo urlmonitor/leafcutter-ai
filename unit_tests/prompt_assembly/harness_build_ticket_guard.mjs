@@ -979,7 +979,10 @@ async function agent(prompt, opts = {}) {
     }
     const ticketPath = ticketFromPrompt(prompt);
     const cfg = (ticketPath && ticketConfigs[ticketPath]) || {};
+    // BO-100e-1-ii: depends_on comes from the real on-disk record, omitted when it names none.
+    const deps = (ticketPath && parseRecord(ticketPath).depends_on) || [];
     const usable = {
+      ...(deps.length ? { depends_on: deps } : {}),
       ticket_path: ticketPath,
       title: cfg.title || ticketPath,
       files_touched: cfg.files_touched || ["scripts/example.py"],

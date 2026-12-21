@@ -1,0 +1,41 @@
+id: UXP-900d-1-i
+title: "A step that claims nothing but declares product areas still shows no delivery signal"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Consumer Migration & Legacy Removal", which claims no criteria
+    subtrees at all yet declares the product area "build_orchestration",
+  When the reader looks at that step on the board and then opens it,
+  Then the step states that it has claimed no work and therefore has no delivery signal,
+  And it shows no delivery meter, no percentage and no counts,
+  And it shows no product areas derived from its area declaration,
+  So the legacy declaration cannot become a fallback source of a delivery signal.
+depends_on:
+  - UXP-900d-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1 — this exact step exists in the stand-in
+  specifically to exercise the no-signal state, and it is the one step that would expose
+  a legacy-area fallback if one were ever reintroduced.

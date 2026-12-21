@@ -1,0 +1,43 @@
+id: DK-700c-1-i
+title: "Record a request outside the grant as a named denied disposition carrying its rule"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a mid-run request for a reference outside the caller grant,
+  When authorization is checked,
+  Then the request is recorded as a named denied disposition that carries the
+  rule it breached,
+  And it is never represented as an absent or not-found fact.
+depends_on:
+  - DK-700c-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "deniedRetrieval branch — recorded as a named denied disposition carrying its rule, not an absent fact."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — denial is not absence."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-retrieval/deniedRetrieval. Negative case; distinct from not-found and budget-dropped.

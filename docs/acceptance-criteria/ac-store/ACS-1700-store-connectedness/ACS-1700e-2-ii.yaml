@@ -1,0 +1,59 @@
+id: ACS-1700e-2-ii
+title: "The quarantine list shrinking is demonstrable from the run history alone"
+component: ac-store
+components:
+  - ac_store
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e-2.yaml"
+criteria: |
+  Given three connectedness runs over a period during which some quarantined
+    records were classified and no new unclassified record entered the store,
+  When a reader inspects the entries those three runs left behind,
+  Then each entry states the size of the unclassified list at the time of that run,
+  And the three sizes are non-increasing, and strictly smaller where records were
+    classified between the runs,
+  And the reader can establish the direction of travel from those entries alone,
+    without re-reading the requirement store,
+  And a run that made no change to the list still contributes an entry, so a flat
+    stretch is distinguishable from a stretch with no runs.
+depends_on: [ACS-1700e-2, ACS-1700c-1-ii]
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "The quarantine in ACS-1700e-2 is justified as a CLOSING WINDOW rather than a permanent exemption. That justification is only checkable if the window can be seen closing — this AC is what makes the claim falsifiable."
+  - "Read the size out of the per-run entry required by ACS-1700c-1-ii; do not add a second counter or a stored history file. A stored history drifts from the store the moment anyone edits a record outside the gate (the same reasoning as ACS-1700e-3-i)."
+  - "Coverage must execute three runs over three successive on-disk store states and assert the recorded sizes, not assert on an in-memory counter."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-1-ii
+  contract: "The per-run telemetry entry carrying the unclassified count"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Re-pointed per the ACS-1700 / ACS-1400 split; criteria and title unchanged.
+      depends_on, expects_from and it_requirements move from the retired
+      ACS-1700a-7 to ACS-1700c-1-ii, which carries the unclassified-list size on
+      its per-run entry.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13) to close the
+  observability gap for the ratchet: ACS-1700e-3 prevents the list from growing and
+  ACS-1700e-3-i shows a single record leaving it, but nothing let an operator answer
+  "is the quarantine list actually shrinking over time".
+change_target: code
+risk_surface: internal

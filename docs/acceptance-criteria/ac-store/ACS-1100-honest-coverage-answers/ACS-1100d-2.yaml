@@ -48,9 +48,9 @@ doc_links:
     relationship: related
     status: exists
   - path: scripts/ac_store/validate_ac_schema.py
-    relationship: related
+    relationship: modifies
     status: exists
-    relevance: "BINDING in-component grounding failure: a directory argument yields 'No YAML files to validate.' and exit 0 — an unqualified all-clear over a covered count of zero, which this cap forbids."
+    relevance: "BINDING in-component grounding failure AND an edit surface. Its terminal verdict is an unqualified all-clear: 'OK: all N AC YAML files are valid.' carries a covered count and no population, no exclusions and no scope, so it is precisely the unqualified pass this cap forbids. The bare-directory exit-0 half was repaired on 2026-08-19 (KI-ACS-001); the verdict itself was not touched."
   - path: scripts/agent-health/generate_health_report.py
     relationship: related
     status: exists
@@ -59,13 +59,84 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Adjacent but distinct — TQ-100c-2-i flags one done AC with zero covering tests (per-AC integrity); this AC caps what a verdict may claim about the population it examined (per-query coverage)."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M8 — a check that measures a proxy and reports it as a verdict. This cap is the general form of the countermeasure: a check that cannot assess the whole population may not report a verdict that sounds like it did."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "AN UNQUALIFIED ALL-CLEAR IS DEFINED BY ABSENCE, and that is what makes it testable: it is a pass verdict carrying NO coverage figure. Every other pass is qualified. Implementing it as a boolean flag alongside a figure would let a caller read the flag and ignore the figure, which is the laundering hop this cap exists to close."
+  - "FOUR INDEPENDENT CONDITIONS must ALL hold for the unqualified form to be available — covered == total, zero declared exclusions, zero could-not-classify records, zero shortfall. They are not reducible to the arithmetic: an answer with declared exclusions reconciles perfectly under ACS-1100c-2 and is still not all-clear-eligible. Deriving eligibility from reconciliation alone is the single most likely wrong implementation and would let '0 covered, 180 declared excluded' print an unqualified pass."
+  - "THE CAP IS THE MINIMUM ACROSS ALL CONSUMED ANSWERS, not the answer the verifier considers most relevant. With several inputs the weakest figure governs, and the verdict names it."
+  - "A HALTED OR DROPPED-COVERAGE INPUT YIELDS NO PASS VERDICT AT ALL — not a pass qualified by a coverage figure of zero. Downgrading a halt to a qualified pass would buy the upstream halts nothing downstream, which is the loophole the criteria close explicitly."
+  - "BINDING GROUNDING SURFACE: scripts/ac_store/validate_ac_schema.py ends with 'OK: all N AC YAML files are valid.' — a pass verdict carrying a covered count and no population, no exclusions and no scope. It is an unqualified all-clear by this AC's definition and is the cheapest in-component instance to fix first. Note the argument-shape defect beside it was already repaired (KI-ACS-001, 2026-08-19); the verdict was not."
+  - "DO NOT RE-DERIVE THE INPUT FIGURES. The coverage figures this cap reads come from ACS-1100d-1's propagation. A verifier that recomputes coverage for itself creates a second measurement that can disagree with the one it inherited — the divergence shape recorded in KI-CG-006 and KI-CG-013."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must assert on the emitted VERDICT TEXT and on the presence or absence of a coverage figure in it, never on exit status. Every case in this AC — qualified pass, unqualified pass, no verdict — can legitimately exit 0 or non-zero depending on what the verifier found, so exit status carries no information about the property being tested."
+test_spec:
+  - name: test_the_verdict_is_capped_at_the_weakest_consumed_figure
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A verifier consuming one answer at 40 of 180 and one at 180 of 180, finding no violation, emits a verdict reading clear for 40 of 180 — the minimum, not the maximum and not an average."
+  - name: test_an_unqualified_all_clear_carries_no_coverage_figure
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The one case that unlocks the unqualified form — covered == total, no declared exclusions, no could-not-classify records, no shortfall — emits a pass with no coverage figure at all, establishing the shape by absence rather than by a flag."
+  - name: test_declared_exclusions_produce_a_qualified_verdict_despite_reconciling
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer of 148 covered plus 24 plus 8 declared exclusions against 180 passes ACS-1100c-2 without a halt and still yields a verdict reading clear for 148 of 180 carrying those grounds — proving eligibility is not derived from reconciliation."
+  - name: test_zero_covered_with_everything_declared_excluded_yields_clear_for_zero
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The limit case ACS-1100c-2 admits — 0 covered, 180 declared excluded — passes reconciliation and yields a verdict reading clear for 0 of 180, never an unqualified all-clear."
+  - name: test_a_nonzero_could_not_classify_count_blocks_the_unqualified_form_and_is_named
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "One could-not-classify record on any consumed answer removes the unqualified option whatever the counts reconcile to, and the verdict names that count alongside its coverage figure."
+  - name: test_a_halted_input_yields_no_pass_verdict_at_all
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A consumed answer that halted under ACS-1100c-1 produces no pass verdict — not a pass qualified as clear for 0 of 31 — closing the downgrade loophole."
+  - name: test_a_dropped_coverage_input_also_yields_no_pass_verdict
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The same holds for ACS-1100d-1's dropped-coverage halt, so neither upstream halt can be laundered into a qualified pass."
+  - name: test_the_schema_validators_terminal_verdict_is_no_longer_unqualified
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing validate_ac_schema.py over a real directory emits a verdict carrying its population and its declared exclusions rather than the bare 'OK: all N AC YAML files are valid.' — the in-component instance this cap was written against."
+  - name: test_the_cap_uses_inherited_figures_rather_than_recomputing_them
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Handing the verifier an answer whose declared figure differs from what a fresh measurement would produce makes the verdict report the INHERITED figure, proving the cap consumes ACS-1100d-1's propagated value rather than starting a second, divergent measurement."
+test_rationale: "Every case this AC distinguishes — qualified pass, unqualified pass, no verdict — can legitimately share an exit status, so exit status is uninformative and every descriptor asserts on the emitted verdict and on whether a coverage figure is present in it. The unqualified form is deliberately tested by ABSENCE of a figure rather than by presence of a flag, because a flag beside a figure would let a caller read the flag and ignore the figure, recreating the laundering hop. Two descriptors catch the most likely wrong implementations: the declared-exclusions descriptor catches eligibility derived from reconciliation (which would print an unqualified pass over an answer that examined nothing), and the inherited-figures descriptor catches a verifier that recomputes coverage for itself and so can silently disagree with what it consumed."
+delivers_to:
+  - agent: python-coder
+    contract: "A capped verdict: either no pass verdict at all (when any consumed answer halted or dropped its figure), or a pass carrying the minimum coverage figure across all consumed answers together with their exclusion grounds and any could-not-classify count, or — only when every consumed answer had covered == total with no exclusions, no unclassifiable records and no shortfall — an unqualified pass carrying no figure. ACS-1100d-5 consumes this verdict as the evidence whose scope is compared against a requirement's own claim."
+expects_from:
+  - ac_id: ACS-1100d-1
+    contract: "The inherited coverage figures propagated to this verifier — for each consumed answer, its total, covered count, method and upstream identifier — plus the dropped-coverage halt signal. This AC caps the verdict from those figures; it does not measure them."
+declared_files:
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, eight it_requirements, nine test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100d-1), validate_ac_schema.py promoted to modifies and a false-green-mechanisms M8 link. Re-checked against main: validate_ac_schema.py still ends with the unqualified 'OK: all N AC YAML files are valid.' declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -109,3 +180,25 @@ notes: |
   The halted-input clause closes the obvious loophole: if a halt could be downgraded to
   "pass, coverage 0 of 31", the halt of ACS-1100c-1 would buy nothing downstream. It now
   covers the ACS-1100d-1 dropped-coverage halt too.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — DEFINE THE UNQUALIFIED FORM BY ABSENCE.
+  ==========================================================================
+  The criteria already say an unqualified all-clear "carries no coverage figure at all",
+  and that phrasing is doing real work. The tempting implementation is a boolean —
+  is_unqualified: true — sitting beside the figure. It reads as equivalent and is not:
+  a downstream consumer can read the flag and never look at the figure, which is
+  precisely the laundering hop d-1's human-read clauses describe, reproduced in a
+  machine payload. Absence is unambiguous and cannot be partially consumed.
+
+  THE FOUR CONDITIONS ARE NOT THE ARITHMETIC. Worth restating because ACS-1100c-2 sits
+  right next to this record and passes several answers that this cap must still qualify.
+  Reconciliation asks whether the numbers add up. Eligibility asks whether the verifier
+  saw everything. An answer can add up perfectly and have seen nothing.
+
+  THE CHEAPEST FIRST INSTANCE IS IN THIS COMPONENT AND IS ONE LINE.
+  validate_ac_schema.py prints 'OK: all N AC YAML files are valid.' That is a pass
+  verdict with a covered count, no population, no exclusions and no scope — an
+  unqualified all-clear by this AC's own definition, in the store's own validator. Its
+  sibling defect (the bare-directory exit 0) was repaired on 2026-08-19; this half was
+  not, and it is the natural place to prove the cap works on something real.

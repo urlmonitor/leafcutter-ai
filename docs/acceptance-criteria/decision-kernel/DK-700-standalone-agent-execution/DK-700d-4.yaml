@@ -1,0 +1,46 @@
+id: DK-700d-4
+title: "How-to: run the four-arm comparison on a pinned case"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader with a pinned case and a frozen snapshot,
+  When they follow the how-to guide for the four-arm comparison,
+  Then the guide shows how to run the curated, prepared, minimal-plus-retrieval
+  and prepared-plus-retrieval arms and read the per-arm reports,
+  And it explains how to keep the offline default and a live run apart.
+depends_on:
+  - DK-700d
+  - DK-700d-1
+  - DK-700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The evaluate path the how-to documents."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 the how-to must stay consistent with."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700d documentation_triggers: how-to.

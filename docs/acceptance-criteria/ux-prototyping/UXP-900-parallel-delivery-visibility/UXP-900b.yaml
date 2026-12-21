@@ -1,0 +1,39 @@
+id: UXP-900b
+title: "Read one lane end to end without finished work crowding out live work"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  The order of the steps, where the lane is now, and what is already behind it.
+
+  A lane reads left to right in the order the work will happen, its live step stands
+  out, and steps already finished shrink out of the way — still present and still
+  reachable, but no longer taking space from what is happening now. Opening any step
+  reveals what it must achieve to be called finished and how much of its work is
+  delivered so far.
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900b-1
+  - UXP-900b-2
+  - UXP-900b-3
+  - UXP-900b-4
+  - UXP-900b-5
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers: []
+documentation_rationale: "Reading and expanding a lane is self-evident on-screen behaviour on an already-documented surface; the how-to for the board is covered by UXP-900a."

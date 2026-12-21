@@ -1,0 +1,44 @@
+id: ACS-1700c-1-i
+title: "A clean run dispatches nobody"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c-1.yaml"
+criteria: |
+  Given the connectedness gate finds no offending records and no unclassified
+    records,
+  When the run completes,
+  Then no requirement-owner dispatch is made,
+  And no offending-record payload is produced,
+  And the run reports a clean result and does not block.
+depends_on: [ACS-1700c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "A gate that dispatches an agent on every commit trains its users to ignore the dispatch, which destroys the value of ACS-1700c entirely."
+  - "Coverage must execute the gate against a fully clean fixture store and assert the absence of a dispatch."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-1
+  contract: "The dispatch behaviour whose trigger condition this bounds"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Note the trigger set: ACS-1700e-2 adds a non-empty unclassified list as a second
+  dispatch trigger, so 'clean' here means no violations AND no unclassified records.
+change_target: code
+risk_surface: internal

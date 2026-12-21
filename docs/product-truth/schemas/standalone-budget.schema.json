@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed budget record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "limit_reads",
+    "reads_used",
+    "limit_tokens",
+    "tokens_used"
+  ],
+  "properties": {
+    "limit_reads": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reads_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tokens_used": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

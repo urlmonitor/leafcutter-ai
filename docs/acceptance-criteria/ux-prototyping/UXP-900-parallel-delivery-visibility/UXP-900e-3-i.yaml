@@ -1,0 +1,44 @@
+id: UXP-900e-3-i
+title: "A lane whose state is outside the vocabulary is surfaced and excluded from the headline counts"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a plan in which one lane declares the state "archived", which is not in the agreed
+    lane vocabulary,
+  When the board renders,
+  Then that lane's row is still present with its title and its steps,
+  And its lane state is shown with an unrecognised-state treatment quoting "archived",
+  And it is not counted as an under-way lane in the headline in-flight number nor in
+    either side of the effective-parallelism figure,
+  And it is not silently treated as under way.
+depends_on:
+  - UXP-900e-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test on a plan document derived from the stand-in with one
+  lane's state replaced by "archived"; assert the row renders with the unrecognised marker
+  and that the two headline numbers are unchanged from the four-valid-lane baseline. Today
+  an unknown lane state falls through to the under-way treatment, which would inflate both
+  numbers — that is exactly what this criterion forbids.

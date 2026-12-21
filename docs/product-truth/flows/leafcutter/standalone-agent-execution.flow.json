@@ -1,0 +1,2808 @@
+{
+  "id": "leafcutter/standalone-agent-execution",
+  "component": "decision-kernel",
+  "name": "Run one specialist standalone in a consumer project",
+  "level": "journey",
+  "summary": "Run one specialist in an installed project, control context access and validate the resulting artifacts.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "tags": [
+    "standalone-runner",
+    "packaging",
+    "eval",
+    "target-design"
+  ],
+  "entities": [
+    "SpecialistInvocation",
+    "SpecialistResult",
+    "ContextPreparation",
+    "ContextReference",
+    "RetrievalRequest",
+    "RunnerEvalCase"
+  ],
+  "steps": [
+    {
+      "id": "install",
+      "label": "Install the runner",
+      "description": "The person installing Leafcutter in an unrelated project deploys the portable specialist runner and its assets so it can run later without the original source checkout.",
+      "agent": "leafcutter-build",
+      "actor_kind": "deterministic",
+      "order": 1,
+      "io_contracts": {
+        "not_applicable": "Installation copies the runner, its role instructions, schemas and optional context assets into the consumer with install-relative paths; it is a build-time file deployment with no serialized JSON handoff passed to the next step. The installed set and its closure coverage are packaging concerns, not a runtime envelope."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "assign",
+      "label": "Write the assignment",
+      "description": "The caller selects the BA role, the consumer workspace, permitted tools, the assignment and its required source references.",
+      "agent": "installer",
+      "actor_kind": "human",
+      "order": 2,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/requested_output_schema",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/initial_evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/context",
+                "types": [
+                  "object"
+                ],
+                "required": false
+              },
+              {
+                "path": "/constraints",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Assignment to decompose one approved L1 into L2/L3 (defaulted fields omitted remain in the contract)",
+            "value": {
+              "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Consumer fixture input",
+            "value": {
+              "id": "UXP-920",
+              "criteria": "Help shoppers choose a plant that can be delivered.",
+              "component": "ux-prototyping",
+              "title": "Shop for a deliverable plant",
+              "level": "L0",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "approved",
+              "readiness": "reviewed",
+              "created": "2026-12-20",
+              "origin_agent": "product-owner",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [],
+              "covered_by": [
+                "UXP-920a"
+              ],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Consumer fixture input",
+            "value": {
+              "id": "UXP-920a",
+              "criteria": "A shopper viewing a plant can see what to do next for its current availability.",
+              "component": "ux-prototyping",
+              "title": "Act on plant availability",
+              "level": "L1",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "approved",
+              "readiness": "reviewed",
+              "created": "2026-12-20",
+              "origin_agent": "product-owner",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [
+                "UXP-920"
+              ],
+              "covered_by": [],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "reads": [
+        "ContextReference"
+      ],
+      "writes": [
+        "SpecialistInvocation"
+      ],
+      "consumes": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)"
+      ],
+      "produces": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/requested_output_schema: string|null (optional; default null)",
+        "task_input/input_payload_schema: string|null (optional; default null)",
+        "task_input/input_payload: object|null (optional; default null)",
+        "task_input/initial_evidence: array (optional; default [])",
+        "task_input/context: object (optional)",
+        "task_input/constraints: array (optional; default [])",
+        "task_input/permissions: array (optional)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "prepare",
+      "label": "Prepare context (optional)",
+      "description": "If requested, resolve required references first, rank permitted extra material optionally with Jev, and report gaps and budget use.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Preparation reads the same assignment's goal and scope",
+            "value": {
+              "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              }
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Projection showing the parent L1 excerpt from prep-0001. All five mandatory sources resolved.",
+            "value": {
+              "original_goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "gathered",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 7,
+              "limitations": []
+            }
+          }
+        ]
+      },
+      "reads": [
+        "ContextReference"
+      ],
+      "writes": [
+        "ContextPreparation"
+      ],
+      "expands_to": [
+        "leafcutter/standalone-context-preparation"
+      ],
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "invoke",
+      "label": "Run one specialist",
+      "description": "The installed runner calls a single specialist via Claude Code or Codex CLI with the permitted inputs, recording versions and usage for that session.",
+      "agent": "standalone-runner",
+      "actor_kind": "llm",
+      "order": 4,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          },
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "First attempt invocation with explicit versions and fingerprint",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed result carrying a typed output and reported usage",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "cost_usd": 0.0731,
+                  "cost_provenance": "reported",
+                  "input_tokens": 8420,
+                  "output_tokens": 2160,
+                  "duration_ms": 14880
+                }
+              ],
+              "limitations": []
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation",
+        "ContextPreparation",
+        "ContextReference"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "expands_to": [
+        "leafcutter/standalone-agent-wrapper"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)",
+        "enriched_context/status: string (required)",
+        "enriched_context/evidence: array (optional; default [])"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "retrieve",
+      "label": "Retrieve in session (optional)",
+      "description": "During a run, with or without preparation, the specialist may gather additional authorized context, and the run resumes once the permitted material is in hand.",
+      "agent": "standalone-runner",
+      "actor_kind": "deterministic",
+      "order": 5,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A running invocation that needs more context",
+            "value": {
+              "work_item_id": "work-00000000000000e5",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:7f2a1b8c4d9e6035",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Waiting on an authorized retrieval request",
+            "value": {
+              "invocation_id": "inv-00000000000000e5",
+              "work_item_id": "work-00000000000000e5",
+              "status": "waiting",
+              "requests": [
+                {
+                  "kind": "evidence",
+                  "payload_schema": "leafcutter.retrieval_request.v1",
+                  "payload": {
+                    "need": {
+                      "id": "pattern-notify",
+                      "category": "existing_patterns",
+                      "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour"
+                    }
+                  },
+                  "requested_output_schema": "leafcutter.evidence_bundle.v1",
+                  "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour",
+                  "evidence_needs": [
+                    {
+                      "id": "pattern-notify",
+                      "category": "existing_patterns",
+                      "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour"
+                    }
+                  ]
+                }
+              ],
+              "continuation_state": {
+                "pending_ref": "ret-0004a"
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "cost_provenance": "unavailable"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "reads": [
+        "RetrievalRequest",
+        "ContextReference"
+      ],
+      "expands_to": [
+        "leafcutter/standalone-context-retrieval"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "validate",
+      "label": "Validate result and artifact",
+      "description": "Validate the proposed files, their links and the result before accepting any write to the consumer AC store.",
+      "agent": "artifact-validator",
+      "actor_kind": "deterministic",
+      "order": 6,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          },
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The completed result whose paired output and artifact are validated",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "cost_usd": 0.0731,
+                  "cost_provenance": "reported",
+                  "input_tokens": 8420,
+                  "output_tokens": 2160,
+                  "duration_ms": 14880
+                }
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Expected artifact projection for validation only. Keep out of the specialist input.",
+            "value": {
+              "id": "UXP-920a-1",
+              "criteria": "Given an in-stock plant,\nWhen a shopper opens its detail page,\nThen the shopper can add it to the cart.",
+              "component": "ux-prototyping",
+              "title": "Add an available plant to the cart",
+              "level": "L2",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "draft",
+              "readiness": "draft",
+              "created": "2026-12-20",
+              "origin_agent": "business-analyst",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [
+                "UXP-920a"
+              ],
+              "covered_by": [
+                "UXP-920a-1-i"
+              ],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ],
+              "assigned_agent": "frontend-coder",
+              "estimated_complexity": "S",
+              "test_intent": [
+                {
+                  "clause": "the shopper can add it to the cart.",
+                  "needs_test": true,
+                  "reason": "The availability action is visible to the shopper."
+                }
+              ],
+              "product_truth": [
+                {
+                  "flow": "fern-and-fig/customer-buys-a-plant",
+                  "node": "detail",
+                  "node_kind": "step",
+                  "flow_kind": "user",
+                  "screen": "plant-detail",
+                  "mock_data": "fern-and-fig/catalog",
+                  "entities": [
+                    "Plant"
+                  ],
+                  "source": "mock",
+                  "asof": "2026-12-20"
+                }
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Expected artifact projection for validation only. Keep out of the specialist input.",
+            "value": {
+              "id": "UXP-920a-1-i",
+              "criteria": "Given a plant with zero stock,\nWhen a shopper opens its detail page,\nThen Notify me replaces Add to cart.",
+              "component": "ux-prototyping",
+              "title": "Offer notification when stock is zero",
+              "level": "L3",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "draft",
+              "readiness": "draft",
+              "created": "2026-12-20",
+              "origin_agent": "business-analyst",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [
+                "UXP-920a-1"
+              ],
+              "covered_by": [],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ],
+              "assigned_agent": "frontend-coder",
+              "estimated_complexity": "S",
+              "test_intent": [
+                {
+                  "clause": "Notify me replaces Add to cart.",
+                  "needs_test": true,
+                  "reason": "The availability action is visible to the shopper."
+                }
+              ],
+              "product_truth": [
+                {
+                  "flow": "fern-and-fig/customer-buys-a-plant",
+                  "node": "notify",
+                  "node_kind": "branch",
+                  "flow_kind": "user",
+                  "screen": "notify-me",
+                  "mock_data": "fern-and-fig/catalog",
+                  "entities": [
+                    "Customer",
+                    "Plant"
+                  ],
+                  "source": "mock",
+                  "asof": "2026-12-20"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistResult",
+        "ContextReference"
+      ],
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/usage: array (optional; default [])",
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "evaluate",
+      "label": "Evaluate and compare arms",
+      "description": "A separate evaluation harness, not part of the production run, compares the four context arms on the same pinned cases against independent goldens and keeps offline and live runs apart.",
+      "agent": "eval-harness",
+      "actor_kind": "deterministic",
+      "order": 7,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          },
+          {
+            "contract": "arm_report",
+            "fields": [
+              {
+                "path": "/case_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/arm",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/valid_files",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/expected_files",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/covered_nodes",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/expected_nodes",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parity",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/duration_ms",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "One pinned case shared by every arm",
+            "value": {
+              "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "scope": {
+                "workspace_id": "eval-pinned-case",
+                "repository_root": "C:/work/frozen-snapshot"
+              }
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "One arm's result scored against an independent golden, with usage beside quality",
+            "value": {
+              "invocation_id": "inv-00000000000000b2",
+              "status": "completed",
+              "usage": [
+                {
+                  "provider": "native",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ],
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "work_item_id": "work-00000000000000b2"
+            }
+          },
+          {
+            "contract": "arm_report",
+            "mode": "full",
+            "origin": "illustrative",
+            "value": {
+              "case_id": "EVAL-D",
+              "arm": "curated",
+              "provider": "offline-scripted",
+              "valid_files": 2,
+              "expected_files": 2,
+              "covered_nodes": 2,
+              "expected_nodes": 2,
+              "parity": true,
+              "duration_ms": 210,
+              "requests": 0
+            },
+            "label": "Illustrative single arm with independent AC scoring and graph parity"
+          }
+        ]
+      },
+      "reads": [
+        "RunnerEvalCase",
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "RetrievalRequest"
+      ],
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/scope: object (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/usage: array (optional; default [])",
+        "arm_report/case_id: string (required)",
+        "arm_report/arm: string (required)",
+        "arm_report/provider: string (required)",
+        "arm_report/valid_files: integer (required)",
+        "arm_report/expected_files: integer (required)",
+        "arm_report/covered_nodes: integer (required)",
+        "arm_report/expected_nodes: integer (required)",
+        "arm_report/parity: boolean (required)",
+        "arm_report/duration_ms: integer (required)",
+        "arm_report/requests: integer (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "missingPrerequisite",
+      "from": "invoke",
+      "condition": "a mandatory input is missing, denied or stale",
+      "label": "Missing prerequisite",
+      "description": "The runner names the missing, denied or stale reference and blocks the dependent work before starting the specialist.",
+      "agent": "standalone-runner",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Assignment requiring a standing rule outside the caller grant",
+            "value": {
+              "work_item_id": "work-00000000000000c3",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog",
+                "required_rule": "SHOP-100"
+              },
+              "input_fingerprint": "sha256:0d4e8f12a6b7c390",
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Blocked result naming the unmet prerequisite, not an empty answer",
+            "value": {
+              "invocation_id": "inv-00000000000000c3",
+              "work_item_id": "work-00000000000000c3",
+              "status": "blocked",
+              "error": {
+                "code": "reference_denied",
+                "message": "Required standing rule SHOP-100 denied by caller grant (cref-ancestry-ac).",
+                "retryable": false
+              },
+              "limitations": [
+                "Required standing rule SHOP-100 denied by caller grant (cref-ancestry-ac)."
+              ]
+            }
+          }
+        ]
+      },
+      "reads": [
+        "ContextPreparation",
+        "ContextReference"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "offlineBackend",
+      "from": "invoke",
+      "condition": "the run is an offline check with no live model",
+      "label": "Offline scripted backend",
+      "description": "For an offline check the runner uses the scripted stand-in backend so a specialist completes from supplied context alone with no live model and no credentials.",
+      "agent": "scripted-specialist",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Same contract, driven offline",
+            "value": {
+              "work_item_id": "work-00000000000000d4",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:1e1e1e1e1e1e"
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed from supplied context by the scripted stand-in; cost stays unavailable offline",
+            "value": {
+              "invocation_id": "inv-00000000000000d4",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "native",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ],
+              "work_item_id": "work-00000000000000d4"
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/usage: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "retrievalRequested",
+      "from": "invoke",
+      "condition": "the specialist asks for more authorized context mid-run",
+      "label": "On-demand authorized retrieval",
+      "description": "Mid-run the specialist asks for more authorized context, the runner pauses, gathers only permitted and fresh material, then resumes, so a denied item is named rather than treated as absent.",
+      "agent": "standalone-runner",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A run that reaches a point needing more authorized context, with or without prior preparation",
+            "value": {
+              "work_item_id": "work-00000000000000e5",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              }
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Waiting result that names its request and the state needed to resume",
+            "value": {
+              "invocation_id": "inv-00000000000000e5",
+              "work_item_id": "work-00000000000000e5",
+              "status": "waiting",
+              "requests": [
+                {
+                  "kind": "evidence",
+                  "payload_schema": "leafcutter.retrieval_request.v1",
+                  "payload": {
+                    "need": {
+                      "id": "pattern-notify",
+                      "category": "existing_patterns",
+                      "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour"
+                    }
+                  },
+                  "requested_output_schema": "leafcutter.evidence_bundle.v1",
+                  "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour",
+                  "evidence_needs": [
+                    {
+                      "id": "pattern-notify",
+                      "category": "existing_patterns",
+                      "question": "store-wide pattern for an out-of-stock 'notify me' acceptance behaviour"
+                    }
+                  ]
+                }
+              ],
+              "continuation_state": {
+                "pending_ref": "ret-0004a"
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "cost_provenance": "unavailable"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation",
+        "ContextReference"
+      ],
+      "writes": [
+        "RetrievalRequest",
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "interruptedRetry",
+      "from": "invoke",
+      "condition": "a run is interrupted part-way through writing",
+      "label": "Safe retry after interruption",
+      "description": "After a run is interrupted part-way through writing, a retry reconciles the partial work idempotently rather than applying it a second time.",
+      "agent": "standalone-runner",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Second attempt carrying the same fingerprint and a retry continuation",
+            "value": {
+              "work_item_id": "work-00000000000000f6",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "attempt": 2,
+              "continuation": {
+                "capability_id": "ba.decompose-l1",
+                "capability_version": "1.4.0",
+                "resume_reason": "retry",
+                "state": {
+                  "staged": [
+                    "UXP-920a-1.yaml"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed on retry with the partial prior write reconciled, not duplicated",
+            "value": {
+              "invocation_id": "inv-00000000000000f6",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "work_item_id": "work-00000000000000f6"
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation",
+        "SpecialistResult"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "graphParity",
+      "from": "invoke",
+      "condition": "the assignment is driven through a thin graph node",
+      "label": "Graph-node parity",
+      "description": "The same assignment driven through a thin graph node returns the same validated result as a direct run, so neither surface holds a private contract.",
+      "agent": "langgraph-node",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Identical recorded input as the direct run",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1"
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Validated output matching the direct run exactly",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "work_item_id": "work-00000000000000a1"
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "directSuppliedInput",
+      "from": "assign",
+      "condition": "the caller supplies curated context and skips preparation",
+      "label": "Direct supplied-input bypass",
+      "description": "When the caller supplies curated context, the run goes straight to execution with no preparation and no in-session reads.",
+      "agent": "installer",
+      "actor_kind": "human",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Curated assignment that skips preparation",
+            "value": {
+              "goal": "Decompose the approved L1 from curated inputs with no preparation step.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The invocation built directly from the curated inputs",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "upgrade",
+      "from": "install",
+      "condition": "a supported update is applied over an existing install",
+      "label": "Supported upgrade",
+      "description": "A supported update refreshes the runner and its assets in place while preserving the consumer's own acceptance-criteria, product truth and settings.",
+      "agent": "leafcutter-build",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "not_applicable": "A supported update redeploys runner files with install-relative paths and leaves user-owned artifacts untouched; it is a build-time file deployment with no serialized JSON handoff."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "legacy",
+      "from": "install",
+      "condition": "an unrelated legacy workflow runs in the same install",
+      "label": "Legacy workflow preserved",
+      "description": "Shipping the runner leaves unrelated legacy workflows in the same install working exactly as before.",
+      "agent": "leafcutter-build",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "not_applicable": "Keeping legacy workflows usable is a packaging non-regression property of the install layout, not a runtime JSON handoff between these nodes."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "install",
+      "given": "an unrelated consumer project with no Leafcutter source checkout",
+      "when": "the installer deploys Leafcutter into it",
+      "then": "the installed offline case runs outside the checkout without credentials and uses only consumer inputs and deployed assets, including after relocation and update"
+    },
+    {
+      "for": "assign",
+      "given": "a consumer role definition, L0 and L1, standing rules, a flow with detail and notify nodes, and the linked catalog",
+      "when": "the installer writes the assignment naming the goal, caller and allowed reading area",
+      "then": "the assignment is accepted as one validated request and an unknown or malformed assignment is refused before any backend starts"
+    },
+    {
+      "for": "prepare",
+      "given": "an assignment whose mandatory references all resolve",
+      "when": "preparation is called on its own",
+      "then": "it reports gathered with the budget used and an empty gap list, and a missing mandatory reference instead produces a named gap rather than a silent hole"
+    },
+    {
+      "for": "invoke",
+      "given": "a valid assignment and a resolvable specialist",
+      "when": "the runner invokes the specialist through the one versioned contract",
+      "then": "one typed result links to the invocation, recorded versions, usage and evidence for the selected provider"
+    },
+    {
+      "for": "validate",
+      "given": "a completed BA result for the detail and notify nodes",
+      "when": "the runner checks the actual proposed YAML files",
+      "then": "the L2 allows adding an in-stock plant and the L3 offers Notify me at zero stock, both have valid links, and a missing or invalid file prevents publication"
+    },
+    {
+      "for": "evaluate",
+      "given": "one pinned case and a frozen repository snapshot",
+      "when": "the harness runs the curated, prepared, minimal-plus-retrieval and prepared-plus-retrieval arms",
+      "then": "each arm is scored against independent expected evidence rather than inter-arm agreement, usage is reported beside quality, and offline and live runs stay separate"
+    },
+    {
+      "for": "missingPrerequisite",
+      "given": "a required source is missing or denied by the caller grant",
+      "when": "admission checks the assignment",
+      "then": "the runner identifies the reference and reason, returns blocked and starts no provider"
+    },
+    {
+      "for": "offlineBackend",
+      "given": "an offline check with network and credentials unset",
+      "when": "the runner uses the scripted stand-in backend",
+      "then": "the specialist completes from supplied context alone and the offline pass is never reported as live-provider proof"
+    },
+    {
+      "for": "retrievalRequested",
+      "given": "a run that needs more authorized context, with or without prior preparation",
+      "when": "the specialist asks for it mid-run",
+      "then": "the run waits with a named request and resume state, gathers only permitted and fresh items, and represents a denied item as a named disposition rather than an absent fact"
+    },
+    {
+      "for": "interruptedRetry",
+      "given": "a run interrupted part-way through writing",
+      "when": "it is retried with the same fingerprint and a retry continuation",
+      "then": "the partial prior write is reconciled once and never applied twice"
+    },
+    {
+      "for": "graphParity",
+      "given": "the same recorded assignment input",
+      "when": "it is driven through a thin graph node instead of directly",
+      "then": "the validated result matches the direct run and the graph surface holds no private contract"
+    },
+    {
+      "for": "retrieve",
+      "given": "a run that needs more context, with or without preparation",
+      "when": "the specialist gathers authorized material in session",
+      "then": "only permitted and fresh items are gathered and the run resumes once they are in hand"
+    },
+    {
+      "for": "directSuppliedInput",
+      "given": "a caller with curated context",
+      "when": "the assignment is run",
+      "then": "execution starts directly with no preparation and no in-session reads"
+    },
+    {
+      "for": "upgrade",
+      "given": "an existing install and a supported update",
+      "when": "the update is applied",
+      "then": "the runner and its assets are refreshed in place and the consumer's own acceptance-criteria, product truth and settings are preserved"
+    },
+    {
+      "for": "legacy",
+      "given": "an install that also carries unrelated legacy workflows",
+      "when": "the runner is shipped",
+      "then": "the legacy workflows keep working exactly as before"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (supplemental plan-feature draft)",
+      "date": "2026-12-20",
+      "note": "CLI process proposed in ADR-083. Illustrative consumer-only fixture UXP-920 and UXP-920a with the Fern and Fig catalog. Kernel transports are real. The specialist payloads are proposed. The BA will map the process to requirements after source review."
+    }
+  ],
+  "contract_definitions": {
+    "task_input": {
+      "model": "task_input",
+      "authority": "runtime",
+      "note": "Illustrative Windows consumer path. Resolve the actual absolute root on the target operating system. Pass read_repo explicitly. Omitted fields follow the installed TaskInput contract."
+    },
+    "enriched_context": {
+      "model": "enriched_context",
+      "authority": "runtime",
+      "note": "Deterministic context-preparation result of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_invocation": {
+      "model": "capability_invocation",
+      "authority": "runtime",
+      "note": "Validated single-capability invocation of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_result": {
+      "model": "capability_result",
+      "authority": "runtime",
+      "note": "Normalised five-state capability result of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "ac": {
+      "schema": "config/ac_store_schema.json"
+    },
+    "ba_input": {
+      "schema": "docs/product-truth/schemas/standalone-ba-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload."
+    },
+    "ba_output": {
+      "schema": "docs/product-truth/schemas/standalone-ba-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload."
+    },
+    "arm_report": {
+      "schema": "docs/product-truth/schemas/standalone-evaluation.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed testable report fields. No live execution is claimed."
+    }
+  },
+  "shape_version": 2,
+  "mock_data_ref": "leafcutter/standalone-agent-runner",
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 15,
+    "total": 15,
+    "asof": "2026-12-20"
+  }
+}

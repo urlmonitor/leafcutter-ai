@@ -1,0 +1,40 @@
+id: RM-100e-2-i
+title: "Narrowing to an unknown lane names the lanes that do exist"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap declares exactly the lanes "product" and "technical"
+  When a reader narrows to the lane "produkt"
+  Then the request fails with a message naming the unknown value "produkt" and
+    listing the available lanes "product" and "technical"
+  And no partial or best-guess result is returned
+  When a reader narrows to "technical", a lane whose status is paused
+  Then its phases are returned normally — narrowing selects a lane by identity and
+    never filters by lane status
+  When a reader narrows to a lane that owns no phases
+  Then an empty result is returned together with the lane's own status and outcome,
+    and this is not reported as an error
+depends_on:
+  - RM-100e-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

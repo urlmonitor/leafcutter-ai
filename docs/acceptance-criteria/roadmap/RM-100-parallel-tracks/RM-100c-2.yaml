@@ -1,0 +1,50 @@
+id: RM-100c-2
+title: "A lane outcome is prose for humans and drives no machine behaviour"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap in which track "technical" carries outcome "Remove the legacy query
+    path", and the same roadmap with that outcome removed and nothing else changed
+  When the "technical" lane record is read from each and the roadmap health check is
+    run against each
+  Then the lane's membership, status, current phase and the phase it can move on are
+    the same in both, and the health check reports the same findings in both
+  And the only difference between the two readings is the outcome text itself
+  And no validation rule reads the lane outcome: replacing it with the empty string,
+    with a thousand characters of prose, or removing the key entirely each leaves the
+    roadmap valid and produces no error and no health finding
+  And no query takes the lane outcome as an argument, and no query filters, orders or
+    groups by it
+depends_on:
+  - RM-100c
+  - RM-100c-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: criteria narrowed in response to a review finding of over-specification. The AC previously required every lane view, work query, dependency query and health check to be run against two whole roadmaps and all results diffed — a whole-system golden-master test to prove one descriptive string is inert. It now compares the two surfaces that could plausibly consume the field (the lane record and the audit) and adds two direct negative statements: no validation rule reads it, and no query takes, filters, orders or groups by it. Same guarantee, testable without a system-wide diff."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Distinct from RM-100a-1, which specifies that a track declared without an outcome
+  loads with a null outcome. This AC specifies that the field influences no behaviour.
+  The narrowing kept the two consumers that a reasonable implementation might wire the
+  outcome into — the lane record itself and the audit — and replaced the exhaustive
+  diff with negative statements about validation and query arguments, which are
+  cheaper to assert and catch the same class of mistake.

@@ -1,0 +1,67 @@
+id: ACS-1700b-5
+title: "Every unclaimed approval is reported in one run, labelled by its rule, and the run never stops at the first"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given a store containing two approved feature records that no plan phase claims,
+  When the run that decides the plan-claim rule runs over that store,
+  Then a single run reports both records,
+  And each reported record is labelled with the rule it breaks, the plan claim,
+  And the run does not stop at the first record, so an author never fixes one and
+    meets the next only on a later run,
+  And given that same run also reports parent-link findings,
+  When it reports a store that holds both kinds,
+  Then every finding carries its rule label, parent link or plan claim, and both
+    kinds appear in that one run's report.
+depends_on: [ACS-1700b, ACS-1700b-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-1.yaml
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "ONE CLAIM SOURCE either way: the plan's declared work list (ACS-1700b-4). Whichever run decides Rule B, it must not grow a second claim mapping."
+  - "The run must not short-circuit on the first finding — an author who fixes one record and hits the next on the following run will disable the rule."
+  - "OPEN, NOT DECIDED HERE: whether Rule B rides ACS-1400b-1's store-wide run or runs on its own. The last three clauses only apply if it rides. Settle it before IT-PO enrichment."
+  - "Coverage must execute the deciding run over one fixture store containing at least two unclaimed approvals and assert both are reported, labelled, in one run."
+delivers_to:
+  agent: python-coder
+  contract: "One run's report in which every plan-claim finding carries its rule label, and every parent-link finding too when the run also carries them"
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The approval-claim finding this run reports in full"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Re-pointed per the ACS-1700 / ACS-1400 split. ACS-1700a-4 (two-surface parity)
+      is retired, so it is dropped from depends_on and expects_from, and the
+      commit-versus-CI parity clause is dropped. Title and criteria no longer say
+      "both connectedness rules are decided in one run": the parent-link rule is
+      ACS-1400's, and whether Rule B shares its run is open. The criteria now
+      require every unclaimed approval in one labelled run with no short-circuit,
+      and the combined labelling only if the run also carries parent-link
+      findings. expects_from now names ACS-1700b-1.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Until 2026-12-16 this record was the cross-L1 link that made Rule B inherit Rule
+  A's two-surface parity (ACS-1700a-4). That link is gone: ACS-1700a is retired,
+  and ACS-1400 keeps its commit-time and store-wide instruments apart on purpose.
+change_target: code
+risk_surface: contract_boundary

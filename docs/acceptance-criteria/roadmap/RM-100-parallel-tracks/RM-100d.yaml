@@ -1,0 +1,57 @@
+id: RM-100d
+title: "Tell apart what each roadmap item is about"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Tell what a part of the plan is about from the work it has taken on.
+
+  Each part of the plan is characterised by the product areas of the work it has
+  claimed, read straight off that work rather than from a side list somebody has
+  to keep up to date by hand (and optionally rolled up by the kind of area). You
+  can tell "what is this about" at a glance, and the answer cannot drift from what
+  the plan actually contains, because there is no separate tagging system to fall
+  out of step.
+documentation_triggers: []
+documentation_rationale: >-
+  Reuses the roadmap's existing product-area axis to differentiate items — no new
+  user-facing tagging surface is introduced; the resulting views are documented
+  under the reporting feature (RM-100e).
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by:
+  - "2026-08-13 [product-owner]: criteria reworded — product areas are derived from the work a phase claims, not read from a hand-maintained per-phase area list. Benefit (tell what an item is about at a glance, no separate tagging system) preserved."
+  - action: notes-updated
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Children RM-100d-3/-4/-5 (and their -i/-ii) superseded by their ports under RM-200a-c; the parking note now records the placement as resolved. Criteria, title and covered_by unchanged (superseded children stay listed)."
+superseded_by: null
+covered_by:
+  - RM-100d-1
+  - RM-100d-2
+  - RM-100d-3
+  - RM-100d-4
+  - RM-100d-5
+implemented_by: []
+notes: >-
+  PO note (2026-08-13): RM-100d-3/-4/-5 (a phase naming the work it contains, the
+  audit of that naming, and phase attribution of generated work) were parked under
+  this L1 but are NOT differentiation behaviours — differentiation only consumes
+  them. Resolved 2026-12-16 (BA): they now live under their own goal RM-200 —
+  RM-100d-3 as RM-200a-1, RM-100d-3-i/-3-ii as RM-200b-1/RM-200b-1-i, RM-100d-4/-4-i
+  as RM-200b-2/RM-200b-2-i, RM-100d-5/-5-i as RM-200c-1/RM-200c-1-i — and the
+  originals are superseded. They stay in covered_by only as retired records; the live
+  children of this L1 are RM-100d-1 and RM-100d-2. Do not let the differentiation
+  benefit text above be widened to cover the RM-200 behaviours.
