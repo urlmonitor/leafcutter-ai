@@ -1,0 +1,47 @@
+id: DK-800b-1-i
+title: "Waking up on a background notification costs zero model usage"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given build run gr-build-0301 has pushed branch ac/UXP-920a-1, opened its pull
+    request and is waiting on 6 required checks,
+  When a CI notification reports 4 of 6 required checks done, and a later
+    notification reports 6 of 6 green and the pull request merged,
+  Then each notification starts one merge-watch step that calls no model and has no
+    usage record,
+  And after the first notification the run is still "waiting", and after the second
+    it is "completed",
+  And neither notification causes the output of any earlier step to be read again.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphNodeRun nr-0301-9 (waiting) and nr-0301-10 (passed), trigger background-notification, zero tokens; contrast gr-baseline-0300's 107 wake-ups costing 68,000,000 tokens."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-800b-1
+  contract: "A build run whose merge-watch is a code step."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  This is the single largest cost in the baseline (68 of 72 million tokens came from
+  wake-ups), so it is pinned as its own edge case.

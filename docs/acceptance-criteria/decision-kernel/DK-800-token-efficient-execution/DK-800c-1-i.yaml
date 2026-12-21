@@ -1,0 +1,46 @@
+id: DK-800c-1-i
+title: "A live step whose provider response carries no usage counts is recorded as unknown, never as zero"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a live model step whose provider response, served by claude-opus-5-5,
+    contains no usage counts,
+  When the step's usage is recorded,
+  Then its usage record marks all four counts as unknown and names "provider
+    response carried no usage" as the reason,
+  And the run's total is marked incomplete, naming that step,
+  And the step is never recorded as, or summed as, 0 tokens.
+depends_on:
+  - DK-800c-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "source provider-response on every live usage record; the dataset has no missing-usage case, this AC defines it."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-1
+  contract: "The usage record of a live model step."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Zero is reserved for code steps and the offline stand-in; a live call recorded
+  as zero would understate cost (risk_surface cost). ASSUMPTION: the run still
+  completes; only its figures are marked incomplete.

@@ -1,0 +1,58 @@
+id: DK-800a-3
+title: "A continuation whose assignment changed since the pause is refused before any model use, naming what changed"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given pause record ckpt-0205 was saved from the assignment fingerprint
+    sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356,
+  And criterion UXP-920a-1-i was edited after the pause, so the assignment now
+    fingerprints to
+    sha256:c4a90e7b2d35f1806e9c2b4a7d013f5e8b6c2a9d0f4e7b13c5a8d2e6f9b0a417,
+  When the user answers handback-itpo-0205 and the run tries to continue,
+  Then a check step compares the two fingerprints before any model step runs and
+    refuses the continuation as stale,
+  And the result is "blocked" with a refusal reason that names both fingerprints and
+    the changed criterion UXP-920a-1-i,
+  And the check step records zero model tokens and no fresh run is started in place
+    of the paused one,
+  And ckpt-0205 becomes "refused-stale" with that reason and lists the refused
+    attempt "inv-graph-itpo-0206", and the run's status becomes "blocked".
+depends_on:
+  - DK-800a
+  - DK-800a-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "RunCheckpoint ckpt-0205 (refused-stale, refusal_reason), GraphNodeRun nr-0205-3 (resume-check code step, zero tokens), GraphRun gr-plan-0205 (blocked)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800a-3-i
+    contract: "A refused-stale pause record whose reason names the changed input."
+expects_from:
+  ac_id: DK-800a-1
+  contract: "An open pause record carrying the assignment fingerprint it was saved from."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800a-3-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  "Assignment changed" is decided by fingerprint comparison only (mock
+  invariant: refused attempt's input_fingerprint differs from the checkpoint's).
+  Naming the changed criterion is required so the person knows what changed
+  (PO open question, second half).

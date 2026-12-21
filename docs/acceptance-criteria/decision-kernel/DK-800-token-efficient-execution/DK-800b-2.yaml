@@ -1,0 +1,54 @@
+id: DK-800b-2
+title: "Each model step starts fresh from the run's recorded state, within its allowance"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given build run gr-build-0301 whose model steps each have an allowance of 40,000
+    tokens of starting context,
+  When the implement step starts after the red gate passed,
+  Then its starting context is built only from the run's recorded state: the
+    criterion text, the failing tests, the red-gate report and the target files,
+    and contains no part of the test writer's conversation,
+  And its starting context is 37,800 tokens, within the 40,000 allowance, and equals
+    its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400),
+  And the write-failing-tests step likewise starts from the criterion text, the flow,
+    the mock-data records and the target files only, at 21,000 tokens.
+depends_on:
+  - DK-800b
+  - DK-700f-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphNodeRun nr-0301-2 and nr-0301-4 (context_source graph-state, context_budget_tokens 40,000, state_keys_read); invariant: context_tokens <= budget and = input + cache write + cache read."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Each model step is the same specialist contract the one-node wrapper runs."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-700f-1
+  contract: "One specialist run inside a graph node returning the same validated result as a direct run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  BO-2400c (prompt-prefix reuse) is complementary: it lowers each model step's
+  cost; this AC bounds and freshens the context each model step starts from.

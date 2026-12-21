@@ -1,0 +1,49 @@
+id: DK-800a-4
+title: "Sequence diagram: pause on a question or handback, answer, then continue or refuse as stale"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the pause-and-continue behaviour of DK-800a-1, DK-800a-2 and DK-800a-3,
+  When the sequence diagram is produced,
+  Then it shows, in order, the model step pausing with a "waiting" result, the pause
+    record being saved, the person or calling workflow answering, the check step
+    comparing assignment fingerprints, and the two outcomes: the same run continuing
+    from the saved completed steps, or a "blocked" refusal naming what changed,
+  And it marks the check step and the refusal as making no model call,
+  And it shows the second-attempt refusal of DK-800a-2-i and the opt-in fresh start
+    of DK-800a-3-i as separate paths.
+depends_on:
+  - DK-800a
+  - DK-800a-2
+  - DK-800a-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "ckpt-0201 (continued), ckpt-0205 (refused stale) and their node runs are the two paths the diagram shows."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: related
+    status: exists
+    relevance: "Component doc the diagram is linked from."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-800a documentation_triggers: sequence-diagram.

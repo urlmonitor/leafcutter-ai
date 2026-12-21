@@ -1,0 +1,67 @@
+id: DK-800a-1
+title: "A question or handback pauses the run as 'waiting', with its pause kind, its open item and the work already done"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run gr-plan-0201 whose IT PO step has completed three steps
+    ("read the 4 supplied DK-700a L2/L3 criteria", "drafted files_touched for
+    DK-700a-1, DK-700a-2 and DK-700a-4", "drafted the test plan for DK-700a-1 and
+    DK-700a-2") and then hands back the question "Which schema file should
+    files_touched point at?",
+  When the step pauses,
+  Then the step's result is the same "waiting" result with continuation state that
+    a mid-run request for more context returns, carrying pause kind "handback" and
+    the handback id "handback-itpo-0201" among its pending requests,
+  And the run saves a pause record ckpt-0201 holding that continuation state
+    "cont-itpo-0201", the three completed steps, a plain-words summary of what it is
+    waiting for, and a fingerprint of the assignment the step was working from,
+  And the run's status is "waiting" and the pause record's status is "open".
+depends_on:
+  - DK-800a
+  - DK-700c-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "RunCheckpoint ckpt-0201 and GraphNodeRun nr-0201-2: the handback pause, its completed_steps, pause_kind, pause_ref and input_fingerprint."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-1.yaml
+    relationship: related
+    status: exists
+    relevance: "The existing 'waiting' result with continuation state. This AC adds the question and handback pause kinds to it; it does not define a second result format."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "The five-state result lifecycle the 'waiting' status belongs to."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800a-2
+    contract: "An open pause record (continuation state, completed steps, assignment fingerprint, pause kind, pause id) to continue from."
+expects_from:
+  ac_id: DK-700c-1
+  contract: "The 'waiting' result carrying pending requests and continuation state for the same run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800a-1-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  REUSE (PO hint, DK-700c-1): the pause is stated as two additional pause kinds
+  (question, handback) on DK-700c-1's existing "waiting" result; the pending
+  requests list carries the question/handback id instead of a retrieval request
+  id (mock invariant: "RunCheckpoint.pause_ref appears in the paused
+  SpecialistResult.requests"). No second result format.
+  Source records: ckpt-0201, nr-0201-2, gr-plan-0201.

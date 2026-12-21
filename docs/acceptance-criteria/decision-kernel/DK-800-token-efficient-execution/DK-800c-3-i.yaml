@@ -1,0 +1,41 @@
+id: DK-800c-3-i
+title: "A new baseline is a new record; earlier comparisons keep the baseline they named"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given live runs gr-plan-0201 and gr-build-0301 name baseline gr-baseline-0300,
+  When a second session-driven measurement over a different time window is recorded,
+  Then it is stored as a new baseline record with its own id and window, and
+    gr-baseline-0300's figures and window are unchanged,
+  And gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their
+    comparisons show its figures.
+depends_on:
+  - DK-800c-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "baseline_ref points each live run at one baseline record by id."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-3
+  contract: "Live runs that name a baseline record by id."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost

@@ -1,0 +1,47 @@
+id: DK-800a-1-i
+title: "An unanswered question keeps the run waiting and costs nothing while it waits"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given run gr-plan-0203 paused at 2026-12-21T10:15:30Z on the test designer's
+    question "question-td-0203" (pause kind "question", pause record ckpt-0203), and
+    nobody has answered it,
+  When the run is looked at again a day later, after a background notification for
+    the run has arrived in between,
+  Then the run is still "waiting" and ckpt-0203 is still "open" with no continuation
+    attempts listed,
+  And no step of the run has called a model since the pause and no fresh run has
+    been started in its place,
+  And the run's usage total is still 25,400 tokens.
+depends_on:
+  - DK-800a-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "RunCheckpoint ckpt-0203 (status open, resume_attempts []) and GraphRun gr-plan-0203 (status waiting, total 25,400)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800a-1
+  contract: "The open pause record of a waiting run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  L1 clause "a question nobody has answered yet simply keeps waiting". No timeout
+  and no automatic restart is specified; the dataset has none.

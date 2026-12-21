@@ -1,0 +1,50 @@
+id: DK-800a-3-i
+title: "A stale refusal offers a fresh start only as an explicit choice, never automatically"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the continuation of ckpt-0205 was refused as stale because UXP-920a-1-i
+    changed after the pause,
+  When the refusal is reported to the user,
+  Then the report names the changed criterion UXP-920a-1-i and offers exactly two
+    choices: start a fresh run on the current assignment, or leave the work stopped,
+  And no fresh run starts until the user picks the fresh-start choice,
+  And when the user picks it, a new run with its own run thread starts from the
+    current assignment, its model usage is recorded as that new run's own, and
+    ckpt-0205 stays "refused-stale" and can never be continued afterwards.
+depends_on:
+  - DK-800a-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "ckpt-0205 / gr-plan-0205: the refused-stale pause the restart choice follows."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800a-3
+  contract: "A refused-stale pause record whose reason names the changed input."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES PO OPEN QUESTION (DK-800a): "whether a refused-stale pause offers a clean
+  restart path and how the user is told what changed". Decision: yes, as an
+  explicit choice only; the refusal names what changed (DK-800a-3), the restart is
+  a new run with separately counted usage, and the stale pause is never reused.
+  Reason: the L1 forbids "quietly starting over"; an opt-in restart keeps that
+  promise while not stranding the work.

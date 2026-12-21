@@ -1,0 +1,62 @@
+id: DK-800c-3
+title: "A live run is shown beside the fixed, recorded baseline of the earlier session-driven way"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given baseline record gr-baseline-0300, recorded once from the orchestrating
+    session's transcript for 2026-12-20T00:00Z to 2026-12-21T08:00Z, with input
+    410,000, output 1,190,000, cache-write 3,400,000, cache-read 67,000,000 and total
+    72,000,000 tokens, 107 wake-ups costing 68,000,000 tokens and 4 fresh restarts,
+  And live run gr-build-0301 names gr-baseline-0300 as its baseline,
+  When the run's comparison is shown,
+  Then it shows the run's per-step breakdown and its 70,100-token total beside the
+    baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts,
+    naming the baseline id and its time window,
+  And the baseline's figures are shown exactly as recorded and are never recomputed
+    when shown,
+  And the baseline is labelled as measured from a session transcript, distinct from
+    the run's live per-step records.
+depends_on:
+  - DK-800c
+  - DK-800c-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphRun gr-baseline-0300 (session-driven-baseline, usage_kind session-transcript, baseline_observations) and baseline_ref on every live run."
+  - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-3.yaml
+    relationship: related
+    status: exists
+    relevance: "Existing fast lane vs heavy pipeline comparison report; this comparison is against the session-driven baseline instead."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-2
+  contract: "A run's per-step breakdown and total."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-3-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES PO OPEN QUESTION (DK-800c): "a fixed recorded baseline or a repeatable
+  measurement". Decision: a fixed recorded baseline, referenced by id. Reason: the
+  session-driven way is what this goal retires, so it cannot be re-run on demand
+  for every comparison; gr-baseline-0300 was a one-off transcript read-back; and a
+  comparison is only honest if the number it compares against does not move. A
+  new measurement is a new record (DK-800c-3-i). How a baseline is captured from a
+  transcript is not specified here.

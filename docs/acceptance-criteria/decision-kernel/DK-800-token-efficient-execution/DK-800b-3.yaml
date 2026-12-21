@@ -1,0 +1,65 @@
+id: DK-800b-3
+title: "A run commits and delivers through the one shared commit and delivery steps, not a copy of its own"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given build run gr-build-0301 whose wrong-version check passed with 2 changed files
+    on branch ac/UXP-920a-1,
+  When the run reaches its commit and push steps,
+  Then the commit step calls the shared commit step every other route uses, passing
+    exactly the 2 changed files and the commit message, and keeps that step's single
+    machine-readable answer unchanged in the run's record,
+  And the push step delivers the branch through the shared delivery step the other
+    routes use, and the run's record names the pushed branch and the opened pull
+    request,
+  And neither step calls a model,
+  And the run carries no commit or push procedure of its own besides those shared
+    steps.
+depends_on:
+  - DK-800b
+  - DK-800b-1
+  - BO-4500a-4
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: related
+    status: exists
+    relevance: "One shared commit/deliver/setup step for every route; this run must be one more route using it."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
+    relationship: related
+    status: exists
+    relevance: "The shared commit step's single machine-readable answer (committed | nothing_to_commit | refused | hook_failed) the run reads."
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphNodeRun nr-0301-7 (commit, 2 files) and nr-0301-8 (push, pull request opened), both code steps."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: BO-4500a-4
+  contract: "One machine-readable answer per shared-commit call, with status committed | nothing_to_commit | refused | hook_failed."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-3-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  REUSE (PO hint, BO-4500): the commit and push steps ARE the shared steps.
+  GAP FLAGGED: BO-4500 has an L1 for the shared commit step (BO-4500a) but none
+  yet for a shared push / open-PR step, although its L0 names "deliver". Until one
+  exists, "the shared delivery step the other routes use" has no AC to point at;
+  reported to the caller.

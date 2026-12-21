@@ -1,0 +1,48 @@
+id: DK-800c-2-i
+title: "An offline practice run shows zero, is marked not live, and is kept out of live figures and the comparison"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given offline run gr-build-0311 whose write-failing-tests step was served by the
+    scripted stand-in,
+  When its usage is recorded and shown,
+  Then its usage record has model id "scripted-offline", usage kind
+    "offline-scripted", source "scripted-fixture" and all four counts 0,
+  And the record is marked as not counted in live totals and the run's usage kind is
+    "offline-scripted",
+  And no live total, and no summary across live runs, includes it,
+  And the run names no baseline and shows no comparison against one.
+depends_on:
+  - DK-800c-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "NodeTokenUsage nu-0311-2 and GraphRun gr-build-0311 (offline-scripted, baseline_ref null); invariant: reported_in_live_totals iff usage_kind live iff provider not scripted."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700d-3.yaml
+    relationship: related
+    status: exists
+    relevance: "The same offline/live separation already required for evaluation runs."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-2
+  contract: "Run totals summed from usage records."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost

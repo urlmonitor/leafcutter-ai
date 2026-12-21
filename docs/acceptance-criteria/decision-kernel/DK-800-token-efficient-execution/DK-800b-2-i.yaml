@@ -1,0 +1,47 @@
+id: DK-800b-2-i
+title: "A model step whose starting context would exceed its allowance is stopped before the model is called"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an implement step with an allowance of 40,000 tokens whose starting context,
+    assembled from the run's recorded state, measures 46,200 tokens,
+  When the step is about to call the model,
+  Then the model is not called and the step has no usage record,
+  And the run ends "blocked" with a reason naming the step, its allowance of 40,000
+    tokens and the assembled size of 46,200 tokens,
+  And the starting context is never cut down to fit without saying so.
+depends_on:
+  - DK-800b-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "context_budget_tokens 40,000 on every model node; the dataset has no over-allowance case, this AC defines it."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800b-2
+  contract: "A model step with a stated allowance and a measured starting context."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ASSUMPTION (not in the dataset): over-allowance stops the run rather than trimming
+  context. Risk if wrong: a run that could have succeeded with a trimmed context
+  stops instead; the opposite choice risks a model step working from a silently
+  incomplete assignment. 46,200 is an illustrative value.

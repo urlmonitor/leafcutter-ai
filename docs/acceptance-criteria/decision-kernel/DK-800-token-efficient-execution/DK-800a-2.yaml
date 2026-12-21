@@ -1,0 +1,64 @@
+id: DK-800a-2
+title: "Answering the pause continues the same run from where it stopped, without redoing finished steps"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given pause record ckpt-0201 is "open" with three completed steps and
+    continuation state "cont-itpo-0201", and the assignment it was saved from is
+    unchanged,
+  When the user answers handback-itpo-0201 at 2026-12-21T09:41:37Z,
+  Then the run continues in the same run thread "thread-plan-0201" and the same
+    session as the paused step, carrying continuation state "cont-itpo-0201" and
+    the resume reason "handback answered",
+  And the continuing step reads only the saved completed steps, the saved draft and
+    the answer, and does not read the four source criteria again,
+  And it produces only the remaining enrichment for DK-700a-3 and none of the three
+    saved enrichments a second time,
+  And ckpt-0201 becomes "resumed", naming the continuing invocation
+    "inv-graph-itpo-0202" and the time of continuation, and lists that invocation
+    among its continuation attempts.
+depends_on:
+  - DK-800a
+  - DK-800a-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "RunCheckpoint ckpt-0201 (resumed by inv-graph-itpo-0202) and GraphNodeRun nr-0201-3 (trigger resume, state_keys_read checkpoint.completed_steps, checkpoint.draft, handback_answer)."
+  - path: docs/acceptance-criteria/decision-kernel/DK-200-context-enrichment/DK-200a-2.yaml
+    relationship: related
+    status: exists
+    relevance: "The same resume promise for kernel decision runs: keep the saved state, no second pass."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-3.yaml
+    relationship: related
+    status: exists
+    relevance: "Same-session continuation after an authorized retrieval; this AC is the question/handback counterpart."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-800a-1
+  contract: "An open pause record with continuation state, completed steps and assignment fingerprint."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800a-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Not a duplicate of DK-700c-3 (continuation after an authorized retrieval item)
+  or DK-200a-2 (kernel decision runs). The resume reason value matches the mock's
+  SpecialistInvocation.continuation.resume_reason 'handback_answered'.
+  Checkable through the continuing step's usage: nu-0201-3 output 1,800 tokens
+  against the paused step's 2,900, with 26,100 cache-read tokens.

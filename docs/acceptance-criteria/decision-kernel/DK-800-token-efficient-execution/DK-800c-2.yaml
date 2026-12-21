@@ -1,0 +1,52 @@
+id: DK-800c-2
+title: "A run's per-step breakdown lists every step, and its total is the sum of its live step records"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given live run gr-build-0301 with usage records nu-0301-2 (input 6,200, output
+    3,900, cache-write 14,800, cache-read 0) and nu-0301-4 (input 7,100, output 7,400,
+    cache-write 18,300, cache-read 12,400) and eight code steps,
+  When the run's per-step breakdown is shown,
+  Then it lists all ten steps in run order, each with its four counts, its total and
+    its model, and the eight code steps at 0,
+  And the run total is input 13,300, output 11,300, cache-write 33,100, cache-read
+    12,400 and total 70,100, the per-field sum of the two live records,
+  And for run gr-plan-0201, whose IT PO step paused and was continued, the paused
+    step (34,400) and the continuation (31,400) are listed as two rows and the total
+    is 65,800.
+depends_on:
+  - DK-800c
+  - DK-800c-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphRun.totals == per-field sum of its live NodeTokenUsage records; gr-build-0301 (70,100) and gr-plan-0201 (65,800)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-1
+  contract: "One usage record per live model step."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Code steps show 0 here regardless of whether DK-800b is built: a step with no
+  usage record contributes 0. The breakdown covers planning runs as well as build
+  runs (gr-plan-0201).

@@ -1,0 +1,72 @@
+id: DK-800c-1
+title: "Each live model step gets one usage record with its four token counts and the model that served it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the implement step nr-0301-4 of live run gr-build-0301 completes, and the
+    provider's response reports 7,100 new input, 7,400 output, 18,300 cache-write and
+    12,400 cache-read tokens served by model claude-opus-5-5,
+  When the step's usage is recorded,
+  Then exactly one usage record exists for that step, naming run gr-build-0301 and
+    step nr-0301-4,
+  And it carries input_tokens 7,100, output_tokens 7,400, cache_write_tokens 18,300,
+    cache_read_tokens 12,400 and total_tokens 45,200,
+  And it carries model id "claude-opus-5-5", provider "claude", usage kind "live"
+    and source "provider-response",
+  And input_tokens, output_tokens and cache_read_tokens carry the same names and
+    meanings as in the existing per-agent-invocation telemetry record, and the
+    record names the agent that ran the step ("python-coder") as that record does.
+depends_on:
+  - DK-800c
+  - BO-2400d-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "NodeTokenUsage nu-0301-4 and nu-0301-2; invariant: exactly one usage record per model node run, total = input + output + cache write + cache read."
+  - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Existing per-invocation telemetry record (duration, input, output, cache-read tokens) whose field names this record reuses."
+  - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-2.yaml
+    relationship: related
+    status: exists
+    relevance: "Agent identity tagging on each telemetry record, reused here."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800c-2
+    contract: "One usage record per live model step: run id, step id, agent, provider, model_id, usage_kind, source, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens."
+expects_from:
+  ac_id: BO-2400d-1
+  contract: "The per-invocation telemetry record field names input_tokens, output_tokens, cache_read_tokens."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-1-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  REUSE (PO hint, BO-2400d / BO-2400d-1 / BO-2400d-2): same field names where they
+  agree (input_tokens, output_tokens, cache_read_tokens, agent identity); added
+  fields: cache_write_tokens, model_id, provider, usage_kind, source, run and step
+  ids. The IT PO decides whether this extends the BO-2400d record or is a sibling
+  record with the shared fields; either way there is one field vocabulary.
+  The mock's NodeTokenUsage has no agent field; agent identity comes from the
+  step's specialist invocation.

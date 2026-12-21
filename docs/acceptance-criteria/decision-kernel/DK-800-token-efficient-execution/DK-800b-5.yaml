@@ -1,0 +1,51 @@
+id: DK-800b-5
+title: "Component diagram: the build run, its code steps, its model steps and the shared steps it calls"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the build run of DK-800b-1, DK-800b-2 and DK-800b-3,
+  When the component diagram is produced,
+  Then it shows the run with its code steps (assemble context, red gate, green gate,
+    wrong-version check, commit, push, merge watch) and its two model steps (write
+    failing tests, implement) as separate groups,
+  And it shows the recorded run state the model steps start from, the existing
+    scripted gates the gate steps call, and the shared commit and delivery steps the
+    commit and push steps call,
+  And it shows no orchestrating model session between the steps.
+depends_on:
+  - DK-800b
+  - DK-800b-1
+  - DK-800b-2
+  - DK-800b-3
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: related
+    status: exists
+    relevance: "Component doc the diagram is linked from."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "The single-specialist boundary each model step keeps."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-800b documentation_triggers: component-diagram.

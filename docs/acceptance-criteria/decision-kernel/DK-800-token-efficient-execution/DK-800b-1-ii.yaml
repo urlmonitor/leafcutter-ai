@@ -1,0 +1,45 @@
+id: DK-800b-1-ii
+title: "A failed red gate stops the run before any coding or delivery step"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given build run gr-build-0311 in which the test writer proposes 3 tests for
+    UXP-920a-1 and 1 of them already passes on the unchanged code,
+  When the red gate runs,
+  Then the red gate fails, naming the test that already passes,
+  And the implement, green gate, wrong-version check, commit, push and merge-watch
+    steps do not run,
+  And the run ends "failed" with exactly 3 step runs recorded.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphRun gr-build-0311 (failed, nodes nr-0311-1..3); invariant: a failed red gate stops the run before any code, commit or push node."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-800b-1
+  contract: "A build run whose red gate is a code step."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  The red-gate decision itself is the fast lane's existing one (BO-2400f /
+  BO-2400a-3); this AC pins only that the run stops on it.
