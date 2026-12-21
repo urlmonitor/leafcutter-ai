@@ -1,0 +1,52 @@
+id: BO-1400e-4
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "Reference: the review question set, written where the author of the next review will find it"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given the question set every review loads (BO-1400e-1) and the declaration every review
+    definition makes (BO-1400e-2)
+  When the reference page for the review question set is written
+  Then the page states every question in the set in the same words the reviews use
+  And the page lists every review definition with its declaration: whether it gives a
+    works-or-not verdict, and for those that do not, the stated reason
+  And the page states how a new review joins the population (by declaring it) and what the
+    commit-time check refuses
+  And the page is linked from the how-to that people follow when they add a new review
+    definition, so the author of the next review reaches it from where they already work
+depends_on:
+  - BO-1400e
+  - BO-1400e-1
+  - BO-1400e-2
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+    relationship: parent
+    status: exists
+  - path: docs/reference/review-question-set.md
+    relationship: describes
+    status: planned
+    relevance: "The single page; BO-1400b-4 and BO-1400d-5 own its switch-on and verdict sections."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-1400e-1
+  contract: "The question set this page documents."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal

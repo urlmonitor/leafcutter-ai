@@ -1,0 +1,57 @@
+id: BO-1400e-3
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "Every way into the pre-merge self-review asks the same questions; no route narrows them away"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given one change that adds the commit check "check-widget-names"
+  When that change is reviewed four times: as the review phase of a ticket build, as the
+    review step of the fast lane, as the pre-open step of opening a pull request, and by a
+    person asking for a review on demand
+  Then each of the four review outputs carries a switch-on record, a real-way-in record and
+    a seen-by record for "check-widget-names"
+  And the questions asked are the same in all four outputs, in the same words
+  And when a route passes the review its own instructions, those instructions do not remove
+    or replace any question from the question set
+depends_on:
+  - BO-1400e
+  - BO-1400e-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/workflows/pr-review.md
+    relationship: describes
+    status: exists
+    relevance: "The on-demand route."
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: BO-1400e-1
+  contract: "The question set every route's review loads."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  The four routes are separate dispatch sites; two of them (the fast lane and the ticket
+  build) write their own instruction text for the review. The IT PO may split this record
+  when the routes' instruction text lives with a different agent than the reviewer.

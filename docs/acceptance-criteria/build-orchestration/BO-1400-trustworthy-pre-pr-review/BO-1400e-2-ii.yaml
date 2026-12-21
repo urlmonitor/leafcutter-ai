@@ -1,0 +1,45 @@
+id: BO-1400e-2-ii
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "A review definition that declares neither, or declares no works verdict without a reason, is refused"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-2.yaml"
+criteria: |
+  Given a commit adds the review definition "style-pass-review"
+  When "style-pass-review" declares neither that it gives a works-or-not verdict nor that it
+    does not
+  Then the commit is refused with a message naming "style-pass-review" and stating that it
+    must declare one or the other
+  And when "style-pass-review" declares that it gives no works verdict with an empty reason,
+    the commit is refused with a message naming the missing reason
+  And when the stated reason is "will be added later", the commit is refused with a message
+    stating that a postponement is not a reason
+depends_on:
+  - BO-1400e-2
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-2.yaml"
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-1400e-2
+  contract: "The declaration the commit-time check reads; this case refuses a missing or empty one."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal

@@ -1,0 +1,67 @@
+id: BO-1400b-2
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "The review confirms the switch-on survives into a fresh install, not only the source tree"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+criteria: |
+  Given a change under pre-merge review whose switch-on record for the commit check
+    "check-widget-names" names an entry in the version-controlled list of commit checks
+  When the review verifies the change
+  Then the review produces a fresh install of the package from the change into a throwaway
+    location outside the working tree
+  And the review searches that fresh install for what switches "check-widget-names" on and
+    records the location and line it found there, with the search shown
+  And when the fresh install contains the check's file but nothing in it switches the check
+    on, the review raises a blocking finding naming "check-widget-names" and stating that the
+    switch-on present in the source does not reach a fresh install
+  And the fresh-install record is reported separately from the source switch-on record, so
+    a reader can tell which of the two was established
+depends_on:
+  - BO-1400b
+  - BO-1400b-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400a-2.yaml"
+    relationship: related
+    status: exists
+    relevance: >-
+      Sibling, not duplicate. BO-1400a-2 confirms the delivered FILE lands in the deployable
+      source; its delivers_to names a fresh-install reachability probe that answers
+      "delivered: bool" per path. This record asks whether the switch-on survives, which the
+      probe does not answer. Reuse the probe's fresh install where it exists.
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: "Detection question 2: does it survive into a consumer layout? Build one and look."
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "A deterministic fresh-install step: input = the working tree of the change; output = the path of a throwaway fresh install produced by the package's normal install, outside the working tree. The reviewer searches it; the step performs no judgment. Shares its install with BO-1400a-2's reachability probe where that exists."
+expects_from:
+  ac_id: BO-1400b-1
+  contract: "The source switch-on record this check carries into the fresh install."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-1400b-2-i
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary

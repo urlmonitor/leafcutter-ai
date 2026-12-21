@@ -1,0 +1,71 @@
+id: BO-1400d-1
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "A question the review could not answer is reported INCONCLUSIVE for that part, and the review is not a pass"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
+criteria: |
+  Given a change under pre-merge review that adds two runnable parts, "check-widget-names"
+    and "write-release-notes"
+  And the review established what switches "check-widget-names" on and saw it refuse through
+    an attempted commit
+  And the review's search of all five switch-on surfaces found nothing that switches
+    "write-release-notes" on, and the review could not start it the way the product does
+  When the review composes its verdict
+  Then the review reports "write-release-notes" as INCONCLUSIVE and names each question it
+    could not answer for it (what switches it on; set off through the real way in)
+  And the review reports "check-widget-names" with the answers it established
+  And the review's overall verdict is not a pass while any changed runnable part is INCONCLUSIVE
+  And the review uses the word INCONCLUSIVE for this outcome, the same word the review
+    already uses for a data claim it could not check (BO-1400a-1-i), and no other word
+depends_on:
+  - BO-1400d
+  - BO-1400b-1
+  - BO-1400c-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400a-1-i.yaml"
+    relationship: related
+    status: exists
+    relevance: "Owns the review's INCONCLUSIVE outcome (PASS / BLOCKER / INCONCLUSIVE). Reused, not re-minted."
+  - path: config/verification_flow.schema.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Its four recorded states (passing, failing, blocked, unverified) are NOT used here: this
+      record writes no recorded verification state, only the review's own outcome, so no
+      second vocabulary is created beside the schema's.
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-1400b-1
+  contract: "Switch-on records and (from BO-1400c-1) real-way-in records; a part missing either is INCONCLUSIVE."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-1400d-1-i
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  Vocabulary decision (the L1 offered two sources): the review keeps one outcome word set,
+  PASS / BLOCKER / INCONCLUSIVE, already approved in BO-1400a-1-i. The schema's recorded
+  states stay the words for recorded verification flows; this feature writes none.
+  What INCONCLUSIVE does to the merge is decided in BO-1400d-4, not here.

@@ -32,6 +32,10 @@ amended_by: []
 superseded_by: null
 covered_by:
   - BO-1400a
+  - BO-1400b
+  - BO-1400c
+  - BO-1400d
+  - BO-1400e
 implemented_by: []
 priority: high
 change_target: prompt

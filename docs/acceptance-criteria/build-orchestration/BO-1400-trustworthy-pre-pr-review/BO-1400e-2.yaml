@@ -1,0 +1,77 @@
+id: BO-1400e-2
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "A review that declares it gives a works-or-not verdict and does not load the question set is refused at commit"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given every review definition in the package declares either that it gives a verdict on
+    whether a change works, or that it does not, with a stated reason
+  And a commit adds a new review definition "release-readiness-review" that declares it gives
+    a verdict on whether a change works and does not load the question set
+  When the commit is attempted
+  Then the commit is refused with a message naming "release-readiness-review" and stating that
+    it gives a works-or-not verdict without loading the question set
+  And when "release-readiness-review" is changed to load the question set, the same commit is
+    accepted
+  And when a commit adds a review definition that declares it gives no such verdict, with the
+    reason "judges code structure only", the commit is accepted without the question set
+  And the population is read from what each review definition declares, so a review added
+    later is subject to this rule without anyone adding it to a list
+depends_on:
+  - BO-1400e
+  - BO-1400e-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+    relevance: "Already declares produces: review_verdict in its definition header; the declaration this rule reads may build on it."
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f-4.yaml"
+    relationship: related
+    status: exists
+    relevance: "Same shape for checks: membership read from where it is declared, so the next one inherits the rule by existing."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: BO-1400e-1
+  contract: "The question set as one loadable unit with a stable name a review definition declares it loads."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-1400e-2-i
+  - BO-1400e-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  POPULATION AS READ ON MAIN 2026-12-21 (the L1 asked for it to be read, not recited, and
+  for any review left out to be named with its reason):
+    IN  - pre-merge self-review (pr-reviewer), reached four ways: build-ticket review phase,
+          fast lane review step, pull-request pre-open step, on-demand /pr-review.
+    IN  - independent spot-check panel (BO-1300) -- specified, not built; it must declare
+          and load the set when it lands.
+    OUT - code-smell review (find-structural-smells, find-design-smells; CR-100): judges
+          structure, gives no works verdict.
+    OUT - on-demand deep code review (code-review-architect): writes a scored quality report
+          and gates nothing. Its "dead code" axis flags orphaned code as a removal candidate,
+          which is near this question but makes no verified claim. Flag for the user: if it
+          should carry the set, it declares a works verdict and the rule picks it up.
+    OUT - scope-integrity review (change-scope-reviewer): judges which files changed.
+    OUT - AC coverage gates (ac-validator, ac-fulfillment-gate) and documentation-verifier:
+          judge evidence mapping and doc presence, not whether a part runs.
+    --  - the adversarial review rounds KI-TQ-007 recorded have no packaged surface today.

@@ -1,0 +1,85 @@
+id: BO-1400d
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "A review cannot pass what it never saw run for real"
+component: build-orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  An unanswered question means not yet verified -- never a quiet pass.
+
+  When a review could not establish what runs the work, or could not see it work the
+  real way, it says so plainly and the work does not count as reviewed. Work that
+  genuinely has no way in of its own, because only other work uses it, is accepted
+  with a visible reason naming what reaches it -- neither waved through nor falsely
+  blamed.
+depends_on:
+  - BO-1400
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400a-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      PRECEDENT IN THIS SAME GOAL. BO-1400a-1-i already rules that a verification the
+      review could not run is reported INCONCLUSIVE, never PASS. Reuse that verdict
+      language rather than minting a second one.
+  - path: docs/acceptance-criteria/build-orchestration/BO-2900-runtime-reachability-guard/BO-2900d.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      PRECEDENT FOR THE EXEMPTION. BO-2900d allows work with no way in of its own,
+      with a stated, visible reason, so the guard does not cry wolf until it is
+      switched off. Same shape, applied to the review.
+  - path: config/verification_flow.schema.json
+    relationship: related
+    status: exists
+    relevance: >-
+      EXISTING VOCABULARY. If the BA lands on a recorded verification state, the
+      four states already defined here (passing, failing, blocked, unverified) and
+      its entry_point definition are the words to reuse. GE-120f forbids a synonym
+      set beside them.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-11-05
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-1400d-1
+  - BO-1400d-2
+  - BO-1400d-3
+  - BO-1400d-4
+  - BO-1400d-5
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  WHY THIS IS ITS OWN L1. BO-1400b and BO-1400c say what the review asks. Without
+  this record, a review that could not answer is free to say "looks good" anyway,
+  which is the six-round failure exactly: every individual verification was accurate
+  and none of them was the question. The verdict rule is the benefit.
+
+  THE EXEMPTION MUST NAME WHAT REACHES THE WORK. "It is a helper" without the thing
+  that calls it is not a reason. A postponement ("will be wired later") is not a
+  ground for exemption either; that is the unwired state this goal exists to catch.
+  "Nothing in this change runs at all" is a valid, first-class answer when true, and
+  is recorded as an answer rather than skipped.
+
+  ANTI-VACUITY. "No unanswered question was reported" is trivially true of a review
+  that asks nothing. Any L2 asserting an absence must be proven in the same run as a
+  case that genuinely is reported (the pairing rule GE-120f records for its tree).
+
+  OPEN DECISION FOR THE BA AND IT PO, NOT A DEFAULT. Whether "not yet verified" also
+  HOLDS the change from merging, or only marks the review incomplete, is an explicit
+  L2 decision. Do not let it fall out of an implementation choice.
+
+  Authored at the PO stage of /plan-feature; L1 only. BA decomposes to L2/L3.

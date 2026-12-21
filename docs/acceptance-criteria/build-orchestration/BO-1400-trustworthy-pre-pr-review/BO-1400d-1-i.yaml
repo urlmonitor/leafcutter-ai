@@ -1,0 +1,51 @@
+id: BO-1400d-1-i
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "A review that asked nothing about a changed runnable part cannot report that no question went unanswered"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d-1.yaml"
+criteria: |
+  Given a change under pre-merge review that adds the commit check "check-widget-names"
+  And the review output carries no switch-on record and no real-way-in record for
+    "check-widget-names"
+  When the review composes its verdict
+  Then the review reports "check-widget-names" as INCONCLUSIVE with the reason that the
+    questions were not asked
+  And the review output lists, for every changed runnable part, the questions it asked, so a
+    reader can count them
+  And in the same verification run, a second change whose runnable part has every question
+    answered is reported without INCONCLUSIVE, so the absence of INCONCLUSIVE is shown to
+    depend on answers rather than on the review asking nothing
+depends_on:
+  - BO-1400d-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d-1.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f.yaml"
+    relationship: related
+    status: exists
+    relevance: "The pairing rule: an asserted absence is proven in the same run as a case that is reported."
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-1400d-1
+  contract: "The INCONCLUSIVE verdict; this case closes the vacuous path where nothing was asked."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: internal

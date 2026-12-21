@@ -1,0 +1,68 @@
+id: BO-1400c-1
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "The review sets each changed runnable part off through the way in the product uses, and records which way in it used"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+criteria: |
+  Given a change under pre-merge review adds the commit check "check-widget-names", which
+    must refuse a staged file named "widgets/Bad Name.toml"
+  And the switch-on record (BO-1400b-1) names the commit-check list as what switches it on
+  When the review verifies that the check refuses that file
+  Then the review stages "widgets/Bad Name.toml" in a throwaway copy of the repository and
+    attempts a commit there, so the check is reached the way a person's commit reaches it
+  And the review output records the way in it used (an attempted commit), the input it used,
+    and the outcome it observed: whether the commit was stopped and the message shown
+  And a verification obtained by calling the check's own code directly, by importing it or by
+    running its script by hand, is not recorded as a verification through the real way in
+depends_on:
+  - BO-1400c
+  - BO-1400b-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+  - path: config/verification_flow.schema.json
+    relationship: describes
+    status: exists
+    relevance: >-
+      Defines entry_point as "the real production way in ... NOT an internal helper import".
+      Use that wording for the recorded way in; do not mint a second definition.
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: "Detection question 3. Rounds one to five verified by importing the module or running the script directly."
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to:
+  agent: llm-expert
+  contract: "One real-way-in record per changed runnable part: {part, way_in, input, observed: {stopped_or_effect, message}}. Consumed by BO-1400c-2 (who sees the result) and BO-1400d-1 (the verdict when no real-way-in record exists)."
+expects_from:
+  ac_id: BO-1400b-1
+  contract: "The switch-on record naming what switches the part on; the way in the review uses follows from it."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-1400c-1-i
+  - BO-1400c-1-ii
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  Boundary: BO-2900a requires the proof-of-done TEST to go in through the real way in.
+  This record requires the REVIEWER's own verification to. GE-120f-1 (done) does it for
+  protective checks at the store level; BO-1400c-1-ii decides when the review may cite that.

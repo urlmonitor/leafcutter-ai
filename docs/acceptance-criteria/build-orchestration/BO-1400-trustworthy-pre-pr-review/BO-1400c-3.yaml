@@ -1,0 +1,53 @@
+id: BO-1400c-3
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: draft
+priority: medium
+title: "Automation that never refuses anything is set off through its real way in and its intended outcome is observed"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+criteria: |
+  Given a change under pre-merge review adds a workflow step "write-release-notes" whose
+    intended outcome is a release-notes file written into the working tree of the run
+  And the step refuses nothing and has no known-bad input
+  When the review verifies the step
+  Then the review starts the workflow that contains "write-release-notes" in a throwaway
+    workspace, the same way the product starts it, rather than calling the step's own code
+  And the review records the way in it used and whether the release-notes file exists in
+    the throwaway workspace after the run, with its first line quoted
+  And when the workflow completes and no release-notes file exists, the review raises a
+    blocking finding naming "write-release-notes" and the missing file
+depends_on:
+  - BO-1400c
+  - BO-1400c-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f.yaml"
+    relationship: related
+    status: exists
+    relevance: >-
+      Covers protective checks only, and only "can it refuse". This record covers whatever
+      is under review that is not a guard: runners, workflow steps, generators.
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: BO-1400c-1
+  contract: "The real-way-in record format; here the observed outcome is a produced effect, not a refusal."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
