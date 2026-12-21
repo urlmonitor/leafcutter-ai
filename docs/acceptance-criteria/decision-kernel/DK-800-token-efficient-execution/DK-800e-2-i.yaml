@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -22,21 +22,49 @@ criteria: |
 depends_on:
 - DK-800e-2
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
-- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
-  relationship: related
-  status: exists
-  relevance: The durable log root that outlives a workspace.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: related
+    status: exists
+    relevance: The durable log root that outlives a workspace.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - 'Listing, reading and answering must not need the starting worktree: no stored absolute worktree path is dereferenced, and the run root is resolved through the ADR-069 location query from whichever checkout the command runs in.'
+  - Per-step usage is read through kernel/observability/run_usage.py's breakdown (DK-800c-2), never recomputed here.
+  - Answering goes through DK-800f-1's answer operation; this AC adds no answering code.
+test_intent:
+  - clause: gr-plan-0203 is listed as waiting for a person with question-td-0203
+    needs_test: true
+    reason: Listing from another checkout is the cross-worktree promise, and a per-worktree lookup would hide the run.
+  - clause: its status and its per-step usage can be read
+    needs_test: true
+    reason: Reading status and usage after the worktree is gone proves the records do not depend on it.
+  - clause: an answer to question-td-0203 from a person channel continues gr-plan-0203 as the same run
+    needs_test: true
+    reason: An answer that cannot continue a run whose worktree was removed would strand the person's work.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-2
   contract: Project-wide run list read from the runs' own records.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

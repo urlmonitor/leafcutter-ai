@@ -23,6 +23,7 @@ criteria: |
     "inv-graph-itpo-0202".
 depends_on:
   - DK-800a-2
+  - DK-800f-5
 doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
@@ -45,7 +46,7 @@ it_requirements:
   - If a new rejection code is needed it is added to the submission check without renaming any existing code (ADR-085 section 3.2).
   - Recording a refused attempt must only append to the pause's attempts list and never change its status or its continuing invocation.
   - Two continuation attempts racing on the same pause record must yield exactly one accepted continuation.
-  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
+  - 'Dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). That scheduler-independent interaction core is DK-800f-5 (kernel/interaction/core.py); this AC must not be built before DK-800f-5 and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the attempt is refused with a "blocked" result whose reason says the pause was already continued by "inv-graph-itpo-0202"
     needs_test: true
@@ -58,8 +59,10 @@ test_intent:
     reason: The attempts list must grow while status and continuing invocation stay fixed, which a careless update would overwrite.
 delivers_to: null
 expects_from:
-  ac_id: DK-800a-2
-  contract: "A resumed pause record naming its continuing invocation."
+  - ac_id: DK-800a-2
+    contract: A resumed pause record naming its continuing invocation.
+  - ac_id: DK-800f-5
+    contract: The first-write-wins refusal naming the first recorded answer for the waiting point.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -68,6 +71,10 @@ amended_by:
     by: it-po
     run_id: wf_799e0215-411
   - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -22,25 +22,50 @@ criteria: |
 depends_on:
 - DK-800e-1
 doc_links:
-- path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-2.yaml
-  relationship: related
-  status: exists
-  relevance: The direct one-specialist run, its single receipt and fixed outcome codes; kept unchanged.
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
-- path: templates/bin/leafcutter
-  relationship: related
-  status: exists
-  relevance: The one installed launcher the run commands extend (ADR-084 1.2); no second entry point.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-2.yaml
+    relationship: related
+    status: exists
+    relevance: The direct one-specialist run, its single receipt and fixed outcome codes; kept unchanged.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: templates/bin/leafcutter
+    relationship: related
+    status: exists
+    relevance: The one installed launcher the run commands extend (ADR-084 1.2); no second entry point.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - '''agent run'' keeps DK-700f-2''s single result receipt and fixed outcome codes unchanged; the new dispatch only adds the run-control command names and changes no ''agent run'' argument path.'
+  - The direct run must not import kernel.graphs or LangGraph and must not create anything under the run root.
+  - 'Extending the dispatch is a signature or routing change of cli.main: every existing caller and test of ''agent run'' must keep passing unchanged.'
+test_intent:
+  - clause: the call ends with exactly the single result receipt and the fixed outcome codes that DK-700f-2 defines, unchanged
+    needs_test: true
+    reason: A changed receipt or outcome code breaks DK-700f-2's consumers, and a byte comparison catches it.
+  - clause: the run list of the project shows no new run for that call
+    needs_test: true
+    reason: A run-root entry for a one-shot call would make the run list lie about what is waiting.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-1
   contract: The one launcher carrying the run commands.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -22,17 +22,45 @@ criteria: |
 depends_on:
 - DK-800e-1
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - Route resolution happens before any run-directory creation, provider lookup or LangGraph import; an unknown route creates nothing under the run root.
+  - The refusal carries a stable reason code, the requested name and the registered route names in a fixed order read from kernel/graphs/routes.py; no fuzzy match and no auto-correction.
+  - The starting channel never changes the verdict, the JSON or the exit code.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+test_intent:
+  - clause: the start is refused with a reason naming the unknown route "plan-feture" and listing the registered route names
+    needs_test: true
+    reason: The refusal must name the bad route and list the real ones, which a wrong lookup would get wrong.
+  - clause: no run record is created, no step runs and no model is called
+    needs_test: true
+    reason: Creating a run record or calling a model for an unknown route is a side effect a test can observe in the run root and the usage records.
+  - clause: the same refusal is returned whether the caller is an agent session, Atlas or a terminal
+    needs_test: true
+    reason: A caller-dependent refusal would break the one-agreement promise and shows up as differing output.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-1
   contract: Start through the one run command.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

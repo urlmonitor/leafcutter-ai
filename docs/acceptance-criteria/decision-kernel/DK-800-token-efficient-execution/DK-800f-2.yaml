@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -25,20 +25,59 @@ depends_on:
 - DK-800f
 - DK-800e-2
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - Liveness is decided by an exclusive run lock the run's worker holds for its whole life and the operating system releases when the process dies; never by a stored process id alone, a heartbeat age or a timeout.
+  - Status of a run whose record says running but whose lock is free reports process_alive false and can_continue true.
+  - Continue starts a new worker that takes the run lock first, loads the checkpoint (thread_id = run id) and resumes from the last saved step; it never creates a new run id or run directory.
+  - Continue carries no decision and needs no channel proof (ADR-085 section 5.1); the requesting channel is recorded as a run event.
+  - A step whose checkpoint was saved is never run again, and a saved model step's usage is never recorded twice.
+  - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 1 A1.5).
+  - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+test_intent:
+  - clause: it reports that the run's process is no longer alive and that the run can be continued
+    needs_test: true
+    reason: A dead process shown as running leaves the person waiting forever.
+  - clause: when an agent session or the person asks the run command to continue it, the run continues under the same run id and run thread from its fifth step
+    needs_test: true
+    reason: Continuing under the same id and thread from the fifth step is the resume-not-restart promise.
+  - clause: none of the first four steps runs again and no model step among them is called again
+    needs_test: true
+    reason: Re-running a saved step or model call repeats work and usage, which the step-run records show.
+  - clause: no new run is created
+    needs_test: true
+    reason: A new run id would split one run's history and costs in two.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800f-2-i
+    contract: The continue operation that takes the run lock before starting a worker.
 expects_from:
   ac_id: DK-800e-2
   contract: Run status read from the run's own records.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
 - DK-800f-2-i

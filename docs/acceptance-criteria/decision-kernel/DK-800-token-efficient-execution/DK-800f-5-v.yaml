@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -26,24 +26,50 @@ criteria: |
 depends_on:
 - DK-800f-5
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: describes
-  status: exists
-  relevance: 'Section 5.2-5.3: the run directory under the durable log root outlives the process and the
-    workspace; resume loads from the run''s own records.'
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-2.yaml
-  relationship: related
-  status: exists
-  relevance: Continuing a run whose process stopped; this AC is the case where it stopped between the
-    ledger write and the continue.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.2-5.3: the run directory under the durable log root outlives the process and the workspace; resume loads from the run''s own records.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-2.yaml
+    relationship: related
+    status: exists
+    relevance: Continuing a run whose process stopped; this AC is the case where it stopped between the ledger write and the continue.
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - When a run is loaded whose checkpoint is paused at an interrupt and that waiting point already has a ledger entry, the run resumes with the entry's value without presenting the question again.
+  - The lookup reads only the run's own files; no in-memory state of the stopped process is assumed.
+  - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 1 A1.5).
+test_intent:
+  - clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+    needs_test: true
+    reason: A lost ledger entry after a crash would make the person answer twice.
+  - clause: gr-plan-0203 continues past "test-design" once, with "offline stub test"
+    needs_test: true
+    reason: Continuing more than once past the gate would repeat the next steps.
+  - clause: question-td-0203 is not shown to the person again
+    needs_test: true
+    reason: Showing the answered question again is the re-ask the AC forbids.
+  - clause: an answer to question-td-0203 submitted after the restart is refused as already answered, naming the 10:20:00Z answer
+    needs_test: true
+    reason: A second answer after the restart must still be refused from the stored entry.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-5
   contract: The run's answer ledger stored with the run's files under the durable log root.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

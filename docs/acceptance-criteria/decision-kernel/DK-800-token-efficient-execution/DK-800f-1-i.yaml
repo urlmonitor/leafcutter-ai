@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -25,21 +25,46 @@ criteria: |
 depends_on:
 - DK-800f-1
 doc_links:
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
-  relationship: related
-  status: exists
-  relevance: Only the person answers; an answer not from the person is refused. Cited, not restated.
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
+    relationship: related
+    status: exists
+    relevance: Only the person answers; an answer not from the person is refused. Cited, not restated.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The refusal code is channel_unverified, decided before the answer is parsed.
+  - The refused attempt is appended to the run's events with the channel session, the interaction id and the time; it writes no ledger entry and changes no run state.
+  - Answers are checked and recorded only through the interaction core of DK-800f-5 (kernel/interaction/core.py); no check, ledger write or refusal code is re-implemented in graph or command code (ADR-084 section 4.2).
+test_intent:
+  - clause: the answer is refused with the reason that it did not come through a person channel, not that it could not be understood
+    needs_test: true
+    reason: Reporting the session answer as unreadable would hide that it was refused for provenance.
+  - clause: gr-plan-0203 stays waiting with question-td-0203 open and no answer recorded for it
+    needs_test: true
+    reason: A session answer that takes the ledger slot would lock the person out of their own question.
+  - clause: 'the refusal is recorded with the channel the answer came through: agent session'
+    needs_test: true
+    reason: The recorded channel is the visible trace of an agent trying to answer.
+  - clause: the same answer then given by the person through the terminal answer command is accepted
+    needs_test: true
+    reason: Accepting the person's answer afterwards proves the refusal took no slot.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-1
   contract: Answers recorded with their verified channel.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

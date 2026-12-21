@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,22 +28,47 @@ criteria: |
 depends_on:
 - DK-800f-5
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: describes
-  status: exists
-  relevance: 'Section 4.1: every resume value passes the submission check before the graph resumes.'
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2.yaml
-  relationship: related
-  status: exists
-  relevance: The planning run's gates the scenario uses; the approval's effect is DK-800d-2's.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 4.1: every resume value passes the submission check before the graph resumes.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2.yaml
+    relationship: related
+    status: exists
+    relevance: The planning run's gates the scenario uses; the approval's effect is DK-800d-2's.
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+it_requirements:
+  - The waiting point the run is at is read from the run's open interaction, never from the submission.
+  - Every refusal given while the run is waiting carries the waiting point it waits at (gate id), so the person can re-address the answer.
+  - 'Decision on the code (BA left it to the IT PO): a submission for a waiting point that already has a ledger entry gets the already-answered refusal of DK-800f-5-i, also naming the current gate; a submission for a gate with no ledger entry that the run is not waiting at gets the not-waiting-here refusal. Both write nothing and keep the run waiting.'
+test_intent:
+  - clause: 'each submission is refused with the reason that the run is not waiting at that gate, naming the gate it is waiting at: "business-analyst"'
+    needs_test: true
+    reason: Accepting an answer for a gate the run is not at would apply a decision to the wrong stage.
+  - clause: no ledger entry is written for either submission and the "product-owner" gate's recorded answer is unchanged
+    needs_test: true
+    reason: A ledger entry written by a refused submission would block or alter that gate's real answer.
+  - clause: wf_799e0215-411 stays waiting at the "business-analyst" gate with its drafted records unchanged
+    needs_test: true
+    reason: The drafted records and the waiting gate must be untouched, which a before-and-after comparison shows.
+  - clause: '"approve" addressed to the "business-analyst" gate through the same channel is then accepted'
+    needs_test: true
+    reason: Accepting the correctly addressed answer afterwards proves the refusals took no slot.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-5
   contract: The shared submission check with the run's current waiting point as an input.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -55,3 +80,5 @@ notes: |
   first-write-wins refusal of DK-800f-5-i is also acceptable, as long as nothing is written and
   the run keeps waiting. The IT PO picks which code applies; existing codes are not renamed
   (ADR-085 3.2).
+
+  IT PO (2026-12-21): the 'product-owner' case is refused as already answered (with the current gate named), which the BA notes allow; see the open question returned to the caller.

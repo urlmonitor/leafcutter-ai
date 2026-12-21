@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,26 +31,69 @@ depends_on:
 - DK-800e
 - DK-800e-2
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-1-i.yaml
-  relationship: related
-  status: exists
-  relevance: Waking on a background notification costs zero inside the run; this AC removes the polling
-    session outside it.
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2-i.yaml
-  relationship: related
-  status: exists
-  relevance: Waiting at a gate costs nothing inside the run.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: Waking on a background notification costs zero inside the run; this AC removes the polling session outside it.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: Waiting at a gate costs nothing inside the run.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - One blocking wait command (working name leafcutter wait <run-id>) ends only on a change into waiting for a person, waiting for a host node, completed, failed or cancelled; a finished step does not end it.
+  - The wait reads only the run-store files, through the same reader as DK-800e-2, with no model call and no network; it may use a file-change notification or a poll of at most 1 second, and must not busy-loop.
+  - 'No lost wake-up: the wait evaluates the current state after it starts watching, so a change made before or while it starts is reported at once (DK-800e-3-i).'
+  - 'The wake-up is one JSON object: run id, state, pending interaction id(s) with addressee, and the answer places; for a person question it names Atlas and the terminal answer command and carries no command or field a session could use to answer.'
+  - The wait holds no lock that delays the run's own writes and leaves no process or watcher behind after it returns.
+  - 'Companion constraint (ADR-085 section 5.3): the installed skill or agent text that tells a session to run the wait as one background call and to point the person to Atlas or the terminal answer command is a prompt surface for llm-expert, not this AC''s code; see the follow-up recommended in notes.'
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+test_intent:
+  - clause: the agent session is woken exactly once, at the pause
+    needs_test: true
+    reason: Waking more than once, or not at the pause, brings back the per-step wake-up cost the L1 removes.
+  - clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: Atlas or the terminal answer command'
+    needs_test: true
+    reason: The wake-up fields are what the session relays to the person as a pointer, so a missing field strands the question.
+  - clause: the agent session was not woken for the step that finished before the pause
+    needs_test: true
+    reason: A wake-up on a finished step is the polling cost this AC removes and is countable.
+  - clause: no model was called on the agent session's behalf between the start and the wake-up
+    needs_test: true
+    reason: Any model call between start and wake-up is a usage record a test can count.
+  - clause: the agent session tells the person where to answer and neither puts the question to the person itself nor takes an answer from them
+    needs_test: false
+    reason: What the session says to the person is prompt behaviour outside this AC's code; the code guarantee (no answer path in the wake-up, a session answer refused) is tested under the other clauses and DK-800f-1-i.
+  - clause: a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state
+    needs_test: true
+    reason: A terminal state must end the wait exactly once, or a session waits forever or is woken twice.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800e-3-i
+    contract: The blocking wait that checks the current state after it starts watching.
 expects_from:
   ac_id: DK-800e-2
   contract: Run state read from the run's own records.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
 - DK-800e-3-i
@@ -66,3 +109,5 @@ notes: |
   ADR-085 5.3: on waiting for a person the session points the person to Atlas or the terminal.
   NOT REUSED: BO-1000c-1b (a launcher session polls a progress journal and relays it into the
   chat) is the pattern this AC replaces for graph runs.
+
+  IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to Atlas or leafcutter answer, and lists no answer path (ADR-085 section 5.3).

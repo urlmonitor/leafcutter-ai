@@ -60,6 +60,8 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/pause.py
     state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
   - path: kernel/contracts/work.py
     state: existing
   - path: kernel/persistence/run_store.py
@@ -70,6 +72,7 @@ it_requirements:
   - 'Must add the question and handback pause kinds to DK-700c-1''s ''waiting'' result and its continuation state; no second result format and no second continuation type (mock invariant: the pause id appears in the paused result''s pending requests).'
   - The pause is a LangGraph interrupt() in a pause node the route graph reaches by branching on the 'waiting' status. The pause record (ckpt-*) is that interrupt's persisted interaction file plus the checkpoint, holding the continuation state, the completed steps, the plain-words summary and the assignment fingerprint; there is no separate pause file.
   - The assignment fingerprint is ADR-083 section 3's input_fingerprint, extended to keep a digest per assignment input (for example per criterion id) so the stale check of DK-800a-3 can name which input changed; it must be deterministic across processes and platforms, independent of line endings and key order.
+  - 'The pause record also stores the route name and the route fingerprint: a deterministic digest of the route graph''s topology (route name, node ids in canonical order, node kinds, edges) computed by kernel/graphs/routes.py, identical across processes and platforms and unchanged by a change that keeps nodes and edges as they were (user decision 2026-12-21, DK-800g-3-i).'
   - Saving a pause must call no model and add no usage to the run.
   - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
   - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
@@ -99,7 +102,7 @@ delivers_to:
     contract: An open pause record (interaction file status open, resume_attempts empty list) of a run whose run record status is waiting, with no step run after the pause.
   - agent: python-coder
     ac_id: DK-800a-3
-    contract: An open pause record carrying input_fingerprint (string, sha256:<hex>) and a digest per assignment input (mapping of input id to sha256 digest) it was saved from.
+    contract: An open pause record carrying input_fingerprint (string, sha256:<hex>), a digest per assignment input (mapping of input id to sha256 digest), route (string) and route_fingerprint (string, sha256:<hex>) it was saved from.
 expects_from:
   ac_id: DK-700c-1
   contract: "The 'waiting' result carrying pending requests and continuation state for the same run."
@@ -111,6 +114,10 @@ amended_by:
     by: it-po
     run_id: wf_799e0215-411
   - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

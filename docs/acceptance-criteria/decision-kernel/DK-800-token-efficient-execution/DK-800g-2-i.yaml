@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,14 +34,39 @@ doc_links:
     relationship: describes
     status: exists
     relevance: 'Section 8.2: a missing or unreachable Langfuse must not fail or block a run.'
-assigned_agent: workflow-architect
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - 'The tracer is chosen per ADR-084 section 8.2: a configured but unreachable Langfuse falls back without failing the run, sends no trace and leaves no tracing error on any step.'
+  - Configured-but-unreachable Neo4j and Langfuse together add at most 2 seconds to the run's wall-clock time compared with the same run with neither configured, and no step waits on a network timeout.
+  - A graph run never connects to Neo4j; only the derived-index status query does, and it reports 'unavailable' distinct from an empty result (ADR-084 Amendment 1 A1.4). No AC builds that query yet (open question returned to the caller).
+test_intent:
+  - clause: the run reaches "completed" with the same steps and the same result as with neither service configured
+    needs_test: true
+    reason: A down service changing the run's result would make optional services mandatory.
+  - clause: the run list and the run's status are read from the project's run location and show the run
+    needs_test: true
+    reason: The run list must come from the run root, not the index, which a down Neo4j proves.
+  - clause: asking the derived run index reports it as unavailable, not as an empty result
+    needs_test: true
+    reason: Reporting a down index as empty misleads the person into thinking no runs exist.
+  - clause: no trace is sent and the run carries no error caused by the tracing service
+    needs_test: true
+    reason: A tracing error on a step would make Langfuse a hidden dependency.
 delivers_to: null
 expects_from:
   ac_id: DK-800g-2
   contract: "The consumer-side run check this edge case repeats with unreachable services."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

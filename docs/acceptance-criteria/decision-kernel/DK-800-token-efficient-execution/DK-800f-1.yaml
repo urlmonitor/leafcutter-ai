@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -27,32 +27,98 @@ criteria: |
   And the same answer submitted from Atlas through the run command is recorded with the
     channel "atlas" and continues the run in the same way.
 depends_on:
-- DK-800f
-- DK-800e-2
+  - DK-800f
+  - DK-800e-2
+  - DK-800f-5
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
-  relationship: related
-  status: exists
-  relevance: Only the person answers; an answer not from the person is refused. Cited, not restated.
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-2.yaml
-  relationship: related
-  status: exists
-  relevance: 'What happens after the answer: the same run continues; cited, not restated.'
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c.yaml
-  relationship: related
-  status: exists
-  relevance: 'Standing rule: only the person answers an approval question.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
+    relationship: related
+    status: exists
+    relevance: Only the person answers; an answer not from the person is refused. Cited, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-2.yaml
+    relationship: related
+    status: exists
+    relevance: 'What happens after the answer: the same run continues; cited, not restated.'
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c.yaml
+    relationship: related
+    status: exists
+    relevance: 'Standing rule: only the person answers an approval question.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/interaction/channel_proof.py
+    state: to_be_created
+it_requirements:
+  - The terminal answer command (leafcutter answer, ADR-085 section 2.4) lists every pending person interaction across all run directories under the shared run root, prints the question text verbatim from the interaction file, reads the answer interactively and submits it through the answer operation of kernel/graphs/run_control.py; it works while Atlas is not running.
+  - 'Channel proof per ADR-085 sections 3.3-3.4: a per-install key of 32 random bytes at <user config dir>/leafcutter/answer.key, created on first use, readable only by the current user (mode 0600 on POSIX, an owner-only ACL on Windows), never under the repository, a workspace, the durable log root or the run root. Proof = HMAC-SHA256(key, run_id | interaction_id | expected_state_revision | channel | sha256(canonical response)). One module, kernel/interaction/channel_proof.py, computes and verifies it and documents the canonical form so Atlas''s server-side handler can produce identical proofs.'
+  - The answer operation verifies the proof and only then passes the verified channel (atlas or terminal) to the interaction core (DK-800f-5). Without a valid proof the channel is session when a host-CLI marker is present and unverified otherwise, and the core refuses either for a person gate.
+  - Atlas reaches the same answer operation through the run command with a fixed argument list and its proof (ADR-085 sections 1.4 and 2.2); Atlas never writes a ledger entry, checkpoint or run file. The Atlas server handler, pairing cookie and loopback binding (ADR-085 sections 3.5 and 4) are not part of this AC.
+  - After an accepted answer the run continues as DK-800a-2 defines, in its own worker process under the same run id and thread; the answering command does not host the run's steps.
+  - The key, the proof and the answer text must never be written to logs, traces or run events.
+  - Answers are checked and recorded only through the interaction core of DK-800f-5 (kernel/interaction/core.py); no check, ledger write or refusal code is re-implemented in graph or command code (ADR-084 section 4.2).
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-800g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j. Tests use a temporary user config directory for the key.
+test_intent:
+  - clause: it lists every question waiting for the person across the project's runs, including question-td-0203 with its run id gr-plan-0203
+    needs_test: true
+    reason: A question missing from the list cannot be answered while Atlas is down.
+  - clause: 'it shows the question text exactly as the run recorded it: "should the provider-unavailable case (exit 3) be covered by an offline stub test or only by a labelled live run?"'
+    needs_test: true
+    reason: Altered question text changes what the person decides on.
+  - clause: when the person types the answer "offline stub test", the answer is recorded once for question-td-0203 with the channel "terminal" and the person as the one who answered
+    needs_test: true
+    reason: The recorded channel and answerer are what makes the answer count as the person's.
+  - clause: gr-plan-0203 continues as the same run, as DK-800a-2 defines
+    needs_test: true
+    reason: The answer must continue the same run, not start a new one.
+  - clause: the same answer submitted from Atlas through the run command is recorded with the channel "atlas" and continues the run in the same way
+    needs_test: true
+    reason: The Atlas path must record its own channel through the same operation, or the two person channels diverge.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800f-1-i
+    contract: The answer operation that refuses a submission without a valid channel proof as channel_unverified and records the refusal with its channel.
+  - agent: python-coder
+    ac_id: DK-800f-1-ii
+    contract: The terminal answer command's interactive-terminal and host-CLI-marker check, run before any prompt.
+  - agent: python-coder
+    ac_id: DK-800f-1-iii
+    contract: One submission path for both person channels, rendering the first-write-wins refusal with channel and recorded_at.
+  - agent: python-coder
+    ac_id: DK-800f-1-iv
+    contract: The cancel operation as a person gate needing a verified channel.
 expects_from:
-  ac_id: DK-800e-2
-  contract: Pending questions read from the runs' own records.
+  - ac_id: DK-800e-2
+    contract: Pending person interactions across all runs read from the run-store files.
+  - ac_id: DK-800f-5
+    contract: Ledger entries carrying the verified channel, answerer and recorded_at; the verified channel is an input from the entry point.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
 - DK-800f-1-i

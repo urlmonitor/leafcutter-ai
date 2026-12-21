@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -33,51 +33,102 @@ criteria: |
 depends_on:
 - DK-800f
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: describes
-  status: exists
-  relevance: 'Section 4.1-4.2: every resume value passes the submission check and the first-write-wins
-    ledger first; check and ledger live in one module shared by the scheduler and the route graphs,
-    never copied. Section 5.2: the run directory under the durable log root. Section 7: no RunService,
-    no scheduler nodes, no Jev credential. Context table: where the check and the ledger live today.'
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: describes
-  status: exists
-  relevance: 'Section 2.2: one submission entry point. Section 3.1-3.2: person channels, recorded
-    channel per accepted answer, the channel_unverified refusal; existing refusal codes are not renamed.'
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
-  relationship: related
-  status: exists
-  relevance: Standing rule enforced by this core; cited, not restated.
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-1.yaml
-  relationship: related
-  status: exists
-  relevance: The person-facing ways in (terminal, Atlas) that submit through this core; their channel
-    rules are DK-800f-1's and are not restated here.
-- path: docs/architecture/components/decision-kernel.md
-  relationship: describes
-  status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 4.1-4.2: every resume value passes the submission check and the first-write-wins ledger first; check and ledger live in one module shared by the scheduler and the route graphs, never copied. Section 5.2: the run directory under the durable log root. Section 7: no RunService, no scheduler nodes, no Jev credential. Context table: where the check and the ledger live today.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.2: one submission entry point. Section 3.1-3.2: person channels, recorded channel per accepted answer, the channel_unverified refusal; existing refusal codes are not renamed.'
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
+    relationship: related
+    status: exists
+    relevance: Standing rule enforced by this core; cited, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-1.yaml
+    relationship: related
+    status: exists
+    relevance: The person-facing ways in (terminal, Atlas) that submit through this core; their channel rules are DK-800f-1's and are not restated here.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/interaction/ledger.py
+    state: existing
+  - path: kernel/interaction/submissions.py
+    state: existing
+  - path: kernel/contracts/interaction.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+it_requirements:
+  - One scheduler-independent interaction core, kernel/interaction/core.py, holds the submission check and the first-write-wins ledger write. kernel/interaction/ledger.py and kernel/interaction/submissions.py become thin adapters over it for the scheduler, and route graphs import the core directly; the check and the ledger exist exactly once (ADR-084 section 4.2).
+  - 'The core must import nothing from kernel.scheduler, kernel.capabilities, kernel.service or RunService and must not need a KernelRuntime or a Jev credential. Its inputs are explicit: the waiting point (interaction id, gate id, required actor kind, offered choices, state revision), the verified channel supplied by the calling entry point, and the run-store port.'
+  - The verified channel (atlas | terminal | host_node | session) is a parameter set by the entry point after it has checked the channel proof (DK-800f-1); actor.kind, relayed_by and any channel field inside the submitted payload are never read as evidence of a person (ADR-085 section 3.1).
+  - 'The refusal order is fixed: actor_mismatch, then channel_unverified, then already answered (a ledger entry exists for the waiting point), then not the current waiting point, then the full answer parse including the offered choices. Nothing is written on any refusal. Existing refusal codes are kept unchanged; channel_unverified and a not-waiting-here code are added only where no existing code fits (ADR-085 section 3.2).'
+  - Each accepted ledger entry records the answer, the verified channel, the answerer recorded as a person only for atlas or terminal (ADR-060 section 2), and recorded_at (UTC ISO-8601). The verified channel replaces the parked plan-feature gate-decision field answered_by; there is no second attribution field.
+  - 'The ledger write is atomic across processes: of two concurrent submissions for one waiting point exactly one entry is written, through an exclusive create or the run store''s file lock, never through an unlocked check-then-write (DK-800f-5-i).'
+  - Ledger entries live in the run's own directory in the existing layout (submissions/<id>.json under <operational_log_root>/runs/<run-id>/) through kernel/persistence/run_store.py; no second ledger file or store.
+  - The resume value handed to a graph is read back from the ledger entry, so a graph continues only with a value the ledger holds (ADR-084 section 4.1).
+  - The kernel decision scheduler keeps its behaviour through the adapters except where ADR-085 section 3.2 changes it; equal verdicts and codes for the same submissions in a kernel decision run and a route graph are the proof that the core is shared, not copied.
+  - The core and everything it imports must fall inside the graph-run deploy phase's closure (DK-800g-1) without pulling kernel.capabilities or the scheduler into the install.
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+test_intent:
+  - clause: the submission check accepts it, and the answer is written to the run's answer ledger as the one answer for that waiting point, with the channel "terminal", the person as the one who answered, and the time it was recorded
+    needs_test: true
+    reason: Accepting the answer and recording channel, answerer and time is the core contract every way in relies on.
+  - clause: the ledger entry is written before gr-plan-0203 continues, so the run continues only with an answer the ledger holds
+    needs_test: true
+    reason: Continuing before the ledger write would let a crash lose an answer the run already acted on.
+  - clause: the ledger entry is stored with gr-plan-0203's own run files under the durable log root, where a new process started later, from this or any other workspace of the project, reads the same entry
+    needs_test: true
+    reason: Storing the entry with the run's own files is what lets a later process from another workspace find it.
+  - clause: a kernel decision run waiting on a person's question, given the same four submissions (this accepted answer, a second answer to the same question, an answer from an agent session, and an answer for another gate), reaches the same verdict and the same refusal reason for each as gr-plan-0203 does
+    needs_test: true
+    reason: Equal verdicts and reasons in both callers is the outside proof that the check is shared rather than copied.
 delivers_to:
-- agent: python-coder
-  ac_id: DK-800a-2
-  contract: One submission entry point usable by a route graph without the scheduler or kernel service,
-    returning accepted (with the ledger entry) or refused (with a stable refusal code and reason) before
-    any resume.
-- agent: python-coder
-  ac_id: DK-800a-2-i
-  contract: The first-write-wins refusal naming the first recorded answer for the waiting point.
-- agent: python-coder
-  ac_id: DK-800d-2
-  contract: The same entry point for gate decisions, with the verified channel recorded on each accepted
-    entry.
-- agent: python-coder
-  ac_id: DK-800f-1
-  contract: Ledger entries carrying the verified channel that the terminal and Atlas ways in submit through.
+  - agent: python-coder
+    ac_id: DK-800a-2
+    contract: One submission entry point (kernel/interaction/core.py) usable by a route graph without the scheduler or kernel service, returning accepted (with the ledger entry) or refused (stable code and reason) before any resume.
+  - agent: python-coder
+    ac_id: DK-800a-2-i
+    contract: The first-write-wins refusal naming the first recorded answer (answer, channel, recorded_at) for the waiting point.
+  - agent: python-coder
+    ac_id: DK-800d-2
+    contract: The same entry point for gate decisions, with the verified channel recorded on each accepted entry.
+  - agent: python-coder
+    ac_id: DK-800f-1
+    contract: Ledger entries carrying the verified channel (atlas | terminal | host_node | session), the answerer and recorded_at; the verified channel is an input from the entry point.
+  - agent: python-coder
+    ac_id: DK-800f-5-i
+    contract: The atomic first-write-wins ledger write per waiting point.
+  - agent: python-coder
+    ac_id: DK-800f-5-ii
+    contract: The channel_unverified refusal decided from the verified-channel input before the full answer parse.
+  - agent: python-coder
+    ac_id: DK-800f-5-iii
+    contract: The not-the-current-waiting-point refusal naming the waiting point the run waits at.
+  - agent: python-coder
+    ac_id: DK-800f-5-iv
+    contract: The answer parse against the waiting point's offered choices, refusing without writing.
+  - agent: python-coder
+    ac_id: DK-800f-5-v
+    contract: Ledger entries stored in the run directory and readable by a later process.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
 - DK-800f-5-i
@@ -110,3 +161,5 @@ notes: |
 
   MOCK VALUES. gr-plan-0203 / question-td-0203 / "offline stub test" are the values DK-800f-1
   uses; gate "test-design" names the waiting point the question belongs to.
+
+  IT PO (2026-12-21): extraction target is kernel/interaction/core.py (new, as ADR-084 section 4.2 requires); ledger.py and submissions.py stay as the scheduler's adapters. OPEN QUESTION returned to the caller: the parity clause makes kernel decision runs refuse a session-relayed human answer, which is how the kernel skill answers today (ADR-085 section 5.3).

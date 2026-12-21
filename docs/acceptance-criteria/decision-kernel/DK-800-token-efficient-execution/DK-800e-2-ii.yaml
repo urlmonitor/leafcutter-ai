@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -23,23 +23,56 @@ criteria: |
 depends_on:
 - DK-800e-2
 doc_links:
-- path: kernel/persistence/run_store.py
-  relationship: related
-  status: exists
-  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
-    no second run record.
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-3-ii.yaml
-  relationship: related
-  status: exists
-  relevance: 'Same rule for pause records: unreadable is never reported as absent.'
+  - path: kernel/persistence/run_store.py
+    relationship: related
+    status: exists
+    relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads; no second run record.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-3-ii.yaml
+    relationship: related
+    status: exists
+    relevance: 'Same rule for pause records: unreadable is never reported as absent.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/persistence/run_store.py
+    state: existing
+it_requirements:
+  - A run directory whose run.json is empty, truncated or unparseable is listed with the marker 'unreadable', its run id (the directory name) and a reason naming the file relative to the run root; every other run is listed normally.
+  - Listing must never write, rename, repair, lock for writing or delete anything in an unreadable run's directory.
+  - '''unreadable'' is a list-entry marker, not a seventh run state; the DK-800e-4 reference states it.'
+  - The read failure is logged at WARNING per the project error handling policy and no exception escapes the list.
+test_intent:
+  - clause: gr-build-0301 is listed as completed
+    needs_test: true
+    reason: The readable run must still show its true state when a neighbour is broken.
+  - clause: gr-plan-0207 is listed as "unreadable" with a reason naming its run record
+    needs_test: true
+    reason: The unreadable marker with the named record is what tells the person which run to inspect.
+  - clause: the list as a whole neither fails nor leaves gr-plan-0207 out
+    needs_test: true
+    reason: Failing the whole list or dropping the run is the silent-absence defect ACD-2100c-3-ii forbids.
+  - clause: nothing is written to gr-plan-0207's record
+    needs_test: true
+    reason: Writing to a damaged record could destroy what is left of it, and a byte comparison catches any write.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-2
   contract: Project-wide run list.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

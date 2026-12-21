@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -39,7 +39,37 @@ doc_links:
     relationship: related
     status: exists
     relevance: The one run command whose start this refusal applies to.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+it_requirements:
+  - 'The pre-start check runs before any run directory, run record or checkpoint is created: it looks up langgraph and langgraph.checkpoint.sqlite without importing them, and checks that every run data file in the one declaration in kernel/graphs/routes.py exists at its install path. The build phase of DK-800g-1 carries the same declared files, so the lists cannot drift.'
+  - The refusal names the missing package and the install path of requirements-standalone-graph.txt with the install command, or the missing file's install path, and ends with a documented non-zero exit code.
+  - No fallback to the Leafcutter source tree, a developer environment or a built-in default.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+test_intent:
+  - clause: the start is refused before any run record or saved state is written
+    needs_test: true
+    reason: A run record written before the dependency check leaves a broken run in the list.
+  - clause: the refusal names the missing package and the shipped run requirements file to install it from, and the command ends with a non-zero exit
+    needs_test: true
+    reason: Naming the package and the requirements file is the fix instruction the person needs.
+  - clause: the run list is unchanged
+    needs_test: true
+    reason: A changed run list after a refused start is the stray run this AC forbids.
+  - clause: given instead a copy of the install in which one shipped run file (the run state vocabulary schema) was deleted, the same start is refused naming that file's install path, with the same non-zero exit and the run list unchanged
+    needs_test: true
+    reason: A missing data file must be named by its install path, or the person cannot restore it.
+  - clause: in neither case does the start fall back to the Leafcutter source tree, a developer environment or a narrower built-in default
+    needs_test: true
+    reason: A silent fallback to the source tree hides a broken install until it reaches an adopter.
 package_surface: false
 delivers_to:
   - agent: documentation-expert
@@ -48,7 +78,11 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

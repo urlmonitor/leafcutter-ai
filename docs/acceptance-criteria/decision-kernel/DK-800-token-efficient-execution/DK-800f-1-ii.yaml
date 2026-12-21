@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -21,17 +21,36 @@ criteria: |
 depends_on:
 - DK-800f-1
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - The command checks that stdin is an interactive terminal and that no known host-CLI environment marker (Claude Code, Codex) is set before it prompts or reads the key file; the marker list lives in one place and is quoted by the DK-800e-4 reference.
+  - Each refusal names its reason and ends with a non-zero documented exit code.
+  - 'ADR-085 section 3.7: this guards against honest mistakes and makes a breach visible; it is not a security boundary, and no requirement here claims otherwise.'
+test_intent:
+  - clause: in both cases it refuses before asking for an answer, naming the reason (input not from an interactive terminal; started inside an agent session)
+    needs_test: true
+    reason: Prompting from a pipe or inside an agent session is how an agent could feed an answer through the person's channel.
+  - clause: no answer is recorded and gr-plan-0203 stays waiting on question-td-0203
+    needs_test: true
+    reason: A refused start that still records an answer would defeat the check.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-1
   contract: Terminal answer command.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

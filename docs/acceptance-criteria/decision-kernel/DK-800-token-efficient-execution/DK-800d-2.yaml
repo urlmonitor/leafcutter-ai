@@ -31,6 +31,7 @@ depends_on:
   - DK-800d
   - DK-800d-1
   - DK-800b-3
+  - DK-800f-5
 doc_links:
   - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
     relationship: related
@@ -90,7 +91,7 @@ it_requirements:
   - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
   - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
-  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
+  - 'Dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). That scheduler-independent interaction core is DK-800f-5 (kernel/interaction/core.py); this AC must not be built before DK-800f-5 and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the 25 drafted records are saved through the shared commit step, as DK-800b-3 defines, before the IT PO step starts
     needs_test: true
@@ -121,12 +122,18 @@ delivers_to:
     ac_id: DK-800d-2-iii
     contract: 'The stage-save node''s stored answer: the shared commit step''s JSON object verbatim (status committed | nothing_to_commit | refused | hook_failed, hook_name, failing_files, reason) and the gate it returns to.'
 expects_from:
-  ac_id: DK-800d-1
-  contract: "Typed planning steps and their usage records."
+  - ac_id: DK-800d-1
+    contract: Typed planning steps and their usage records.
+  - ac_id: DK-800f-5
+    contract: The same entry point for gate decisions, with the verified channel recorded on each accepted entry.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

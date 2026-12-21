@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -23,6 +23,7 @@ criteria: |
   And the update itself completes; a waiting run never blocks or rolls back the update.
 depends_on:
   - DK-800g-3
+  - DK-800a-3
 doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-3.yaml
     relationship: related
@@ -35,14 +36,46 @@ doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-3.yaml
     relationship: related
     status: exists
-assigned_agent: workflow-architect
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+it_requirements:
+  - 'Uses the route fingerprint added to the pause record (DK-800a-1, DK-800a-3 amendment, user decision 2026-12-21): a deterministic digest of the route''s topology (route name, node ids in canonical order, node kinds, edges), identical across processes and platforms and unchanged by node-body changes that keep nodes and edges.'
+  - The stale check compares the stored and current route fingerprints before any model step and refuses with DK-800a-3's blocked result, naming the route, both route fingerprints and 'route changed'.
+  - The update never reads, rewrites or deletes runs; a waiting run cannot block or roll back the update.
+test_intent:
+  - clause: the continuation is refused before any model use with the stale refusal of DK-800a-3, naming the route change as what changed since the pause
+    needs_test: true
+    reason: Continuing a run whose steps were reordered would act on the wrong step.
+  - clause: run B stays in the run list with its run id, its saved state and its finished steps
+    needs_test: true
+    reason: Losing the refused run's saved state or steps would throw away the person's work.
+  - clause: no new run is started unless the person explicitly chooses a fresh start, as DK-800a-3-i describes
+    needs_test: true
+    reason: An automatic fresh start is the silent restart DK-800a-3-i forbids.
+  - clause: the update itself completes; a waiting run never blocks or rolls back the update
+    needs_test: true
+    reason: An update that waits on or reverts for a run would make updates depend on run state.
 delivers_to: null
 expects_from:
-  ac_id: DK-800g-3
-  contract: "An update over an install holding a waiting run."
+  - ac_id: DK-800g-3
+    contract: An update over an install holding a waiting run.
+  - ac_id: DK-800a-3
+    contract: The stale check comparing the stored and current route fingerprint before any model step.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

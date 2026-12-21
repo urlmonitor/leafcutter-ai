@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,27 +28,63 @@ depends_on:
 - DK-800e
 - DK-800e-2
 doc_links:
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-2.yaml
-  relationship: related
-  status: exists
-  relevance: Per-step breakdown; shown, not redefined.
-- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-3.yaml
-  relationship: related
-  status: exists
-  relevance: Baseline comparison; shown, not redefined.
-- path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
-  relationship: related
-  status: exists
-  relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed,
-    70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-2.yaml
+    relationship: related
+    status: exists
+    relevance: Per-step breakdown; shown, not redefined.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-3.yaml
+    relationship: related
+    status: exists
+    relevance: Baseline comparison; shown, not redefined.
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, 70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The result is read from the run-store files and step-run records; the per-step breakdown and baseline comparison come from kernel/observability/run_usage.py (DK-800c-2, DK-800c-3) unchanged, and run control adds no measurement and no figure of its own.
+  - Reading a result must not append a usage record, a step run or an event, must not open the checkpoint database and must not import LangGraph.
+  - A failed run's result names the failing step's node id and the reason that step recorded, verbatim.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-800g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+test_intent:
+  - clause: each receives the outcome "completed", the ten steps in run order with their outcomes, the per-step breakdown and run total of 70,100 tokens as DK-800c-2 defines, and the comparison with gr-baseline-0300 as DK-800c-3 defines
+    needs_test: true
+    reason: The result fields are assembled from several records, so a wrong join drops steps or misstates the total.
+  - clause: the figures are identical for all three callers
+    needs_test: true
+    reason: Different figures per caller is the disagreement the L1 removes.
+  - clause: reading the result calls no model and leaves the run's usage total at 70,100 tokens
+    needs_test: true
+    reason: A result read that adds usage would change the very total it reports.
+  - clause: the result of gr-build-0311 reads "failed", naming the red gate as the step that failed and the reason it recorded
+    needs_test: true
+    reason: Naming the failing step and its reason is what lets the person act on a failed run.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-2
   contract: Run records read by every caller.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

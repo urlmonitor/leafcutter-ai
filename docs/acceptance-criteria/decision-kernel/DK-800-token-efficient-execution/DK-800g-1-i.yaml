@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,14 +37,42 @@ doc_links:
     relationship: describes
     status: exists
     relevance: 'Section 6.2: every module and data file the graph modules read is covered by the closure guard.'
-assigned_agent: workflow-architect
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+  - path: scripts/build.py
+    state: existing
+it_requirements:
+  - The intra-package closure guard (BP-900g-8, scripts/build_referential_integrity.py) must cover the graph-run phase's entry modules, including non-code data files such as kernel/graphs/run_states.json, and fail the build naming the reading module, the missing file and the phase that would carry it.
+  - The guard in the build is the load-bearing gate; a unit test alone does not satisfy this AC.
+  - If the existing detection misses the read form the run packages use, the existing guard is extended rather than a second guard added, and declared_files is amended through a file finding.
+  - Proof from a mutated package copy built with its own build.py run, never the shared reference layout.
+test_intent:
+  - clause: the build fails before it reports success
+    needs_test: true
+    reason: Finishing a build that lacks a read file is the silent failure CLAUDE.md names.
+  - clause: the failure names the run package that reads each file and the file it reads but the install does not carry, once for the data file and once for the module
+    needs_test: true
+    reason: Naming the reader and the file, once each, is what lets a maintainer fix the deploy list.
+  - clause: the data file is reported even though leaving it out raises no import error
+    needs_test: true
+    reason: A data file raises no import error, so only an explicit check reports it.
+  - clause: after the two files are added to the carried set, the same build passes with no other change
+    needs_test: true
+    reason: Passing after the files are added proves the guard reacts to the declaration and nothing else.
 delivers_to: null
 expects_from:
   ac_id: DK-800g-1
   contract: "The run packages' build phase and its carried set."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -58,18 +58,73 @@ doc_links:
     relationship: related
     status: exists
     relevance: Where the run packages are classified.
-assigned_agent: workflow-architect
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+  - path: scripts/build.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: templates/bin/requirements-standalone-graph.txt
+    state: existing
+it_requirements:
+  - The graph-run deploy phase lives beside the standalone specialist's phase and reuses its copy and install-relative helpers from scripts/build_phases_standalone_agent.py by import; no copied helper (DK-700e-1). A new phase module is used so the standalone phase module stays unchanged.
+  - The carried set is the closure of the graph entry modules (kernel/graphs/, kernel/persistence/checkpointer.py and run_store.py, kernel/interaction/core.py and channel_proof.py, kernel/observability/run_usage.py and tracer.py, and every module and data file they import or read) as computed by the intra-package closure guard; no whole-package copy of kernel/ and nothing from kernel.scheduler, kernel.capabilities or kernel.service (ADR-084 sections 6.2 and 7).
+  - Each carried package is classified in config/package_boundary.json. The phase reads its run-package list from one declaration and fails, naming the first missing package, when a declared run package is absent from the source.
+  - templates/bin/requirements-standalone-graph.txt pins langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to requirements-dev.txt; it lists neither neo4j nor langfuse, and requirements-standalone-agent.txt gains neither graph pin (ADR-084 sections 6.1 and 8.2, Amendment 1 A1.4). Moving the checkpointer to 3.2.0 is a separate change to both files.
+  - No carried file may embed an absolute build-machine or source path (DK-700e-2).
+  - 'The phase must be idempotent: a second build over the same target produces byte-identical carried files.'
+  - Proof only from a clean consumer built with build.py --target-dir outside the package source tree. Tests that only read a deployed layout reuse the shared reference layout; tests that withhold a package before building make their own copy (CLAUDE.md test rules).
+  - 'package_surface is false: the change adds a build phase, package-boundary classifications and a requirements pin, and adds no entry to config/agent_registry.json, config/skill_registry.json, config/paths.json or templates/scripts/commit_guardian/commit_guardian.json.'
+test_intent:
+  - clause: the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path
+    needs_test: true
+    reason: A run package missing from the install is the failure this L1 exists to prevent and shows only in a consumer layout.
+  - clause: the install carries the run requirements file, which pins the run engine at 1.2.12 and the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with
+    needs_test: true
+    reason: The shipped pins must equal the tested ones, which a file comparison checks.
+  - clause: neither the Neo4j client nor the Langfuse client is listed in that run requirements file
+    needs_test: true
+    reason: neo4j or langfuse in the required file would make an optional service mandatory for adopters.
+  - clause: no copied file embeds an absolute path of the build machine or of the Leafcutter source tree
+    needs_test: true
+    reason: An embedded build-machine path breaks every install that is not on the build machine.
+  - clause: the run packages are classified in the package boundary and carried by their own build phase placed beside the standalone specialist's phase, which it reuses rather than copies
+    needs_test: true
+    reason: Classification and phase placement decide what ships, and a phase that copies instead of reusing drifts from the standalone phase.
+  - clause: a build without the run packages present in the source fails, naming the first missing run package, instead of finishing with an install that lacks it
+    needs_test: true
+    reason: A green build with a missing package is the silent gap that blocks adopters later.
+package_surface: false
 delivers_to:
-  - agent: workflow-architect
+  - agent: python-coder
     ac_id: DK-800g-2
-    contract: "An install in an unrelated project carrying the run packages and the run requirements file."
-  - agent: workflow-architect
+    contract: An install in an unrelated project carrying the run packages and templates/bin/requirements-standalone-graph.txt deployed install-relative.
+  - agent: python-coder
     ac_id: DK-800g-3
-    contract: "The run packages' build phase, which an update re-runs in place."
+    contract: The graph-run deploy phase (scripts/build_phases_graph_runs.py), which an update re-runs in place.
+  - agent: python-coder
+    ac_id: DK-800g-1-i
+    contract: The graph-run deploy phase registered with the intra-package closure guard, its entry modules and data files declared.
+  - agent: python-coder
+    ac_id: DK-800g-1-ii
+    contract: The shipped requirements file with both pins and the phase step that compares them with requirements-dev.txt.
+  - agent: python-coder
+    ac_id: DK-800g-2-iii
+    contract: An install that carries the run packages while the graph pins stay in the optional requirements file.
+  - agent: architecture-diagram-author
+    ac_id: DK-800g-5
+    contract: The graph-run deploy phase beside the standalone phase, its carried set, the closure check and the pin check.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800g-1-i
@@ -98,3 +153,5 @@ notes: |
 
   REUSED, NOT RESTATED. DK-700e-1 (install-relative shipping of the standalone runner and its
   assets), DK-700e-2 (no developer path embedded; proof from a clean consumer only).
+
+  IT PO (2026-12-21): REASSIGNED workflow-architect -> python-coder for DK-800g-1, -1-i, -1-ii, -2, -2-i, -2-iii, -3 and -3-i. workflow-architect is a supervisor with no ticket phase in config/agent_registry.json; the work is Python build code, run-package code and a consumer check. PACKAGE SURFACE: package_surface is false because no watched registry (agent_registry, skill_registry, paths.json, commit_guardian.json) gains an entry; if the builder finds the phase needs a paths.json entry, the flag must become true with the structured it_requirements object. PIN: langgraph-checkpoint-sqlite stays 3.1.1 to equal requirements-dev.txt, although 3.2.0 exists (2026-12-10); bumping it is a separate change. DOC GAP: kernel/graphs/ has no ADR of its own.

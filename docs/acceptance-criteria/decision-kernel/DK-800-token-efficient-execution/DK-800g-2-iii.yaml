@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,14 +35,35 @@ doc_links:
     relationship: related
     status: exists
     relevance: The standalone specialist's offline check reused as the second unaffected route.
-assigned_agent: workflow-architect
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - The legacy paths (the direct standalone run and the DK-700e-4 smoke case) import neither langgraph nor kernel.graphs; the run-control dispatch imports them lazily only for run-control commands.
+  - No warning about graph dependencies is printed outside the run-control commands.
+test_intent:
+  - clause: each finishes with the same outcome and the same output files as on an install built without the run packages
+    needs_test: true
+    reason: A legacy route that fails without the graph pins would break every adopter who has not installed them.
+  - clause: neither prints a message about the missing run dependencies
+    needs_test: true
+    reason: A warning on legacy routes would tell adopters something is wrong when it is not.
+  - clause: only starting a run reports the missing run dependency, as DK-800g-2-ii describes
+    needs_test: true
+    reason: Only the run command naming the missing dependency proves the check sits on the run path alone.
 delivers_to: null
 expects_from:
   ac_id: DK-800g-1
-  contract: "An install that carries the run packages while the run dependencies stay optional."
+  contract: An install that carries the run packages while the graph pins stay in the optional requirements file.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -24,19 +24,39 @@ criteria: |
 depends_on:
 - DK-800f-5
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: describes
-  status: exists
-  relevance: 'Section 3.2: the full answer parse runs after the provenance checks; existing refusal
-    codes are kept.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 3.2: the full answer parse runs after the provenance checks; existing refusal codes are kept.'
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+it_requirements:
+  - The offered choices are read from the waiting point's interrupt payload; the refusal lists them in their offered order.
+  - An answer that does not fit the question takes no ledger slot and changes no run state.
+test_intent:
+  - clause: the submission check refuses it with the reason that the answer does not fit the question, listing the offered choices "approve", "edit" and "cancel"
+    needs_test: true
+    reason: Accepting a choice the gate does not offer would resume the run with an undefined decision.
+  - clause: no ledger entry is written and wf_799e0215-411 stays waiting at the "business-analyst" gate
+    needs_test: true
+    reason: Writing the bad answer would take the one ledger slot and lock the person out.
+  - clause: because nothing was recorded, the person's next answer "approve" through the same channel is accepted as the first answer for that gate
+    needs_test: true
+    reason: Accepting the next valid answer as the first proves nothing was recorded.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-5
   contract: The shared submission check with the gate's offered choices as an input.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

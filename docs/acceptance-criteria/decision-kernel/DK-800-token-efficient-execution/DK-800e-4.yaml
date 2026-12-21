@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,23 +34,43 @@ depends_on:
 - DK-800e-5
 - DK-800f-2
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
-- path: kernel/persistence/run_store.py
-  relationship: related
-  status: exists
-  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
-    no second run record.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: kernel/persistence/run_store.py
+    relationship: related
+    status: exists
+    relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads; no second run record.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+  - path: docs/reference/graph-run-control.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - Run states and the status mapping must be taken from kernel/graphs/run_states.json, and every refusal reason code from the run-control and interaction-core code as built, so the page cannot invent a value.
+  - Must state that the parked planning status paused_awaiting_input is 'waiting for a person' and that the parked gate-decision field answered_by is replaced by the ledger's verified channel.
+  - Must state that 'unreadable' is a run-list marker and how a stale-refused ('blocked') run is shown.
+  - Must name the host-CLI environment markers the terminal answer command refuses on (ADR-085 Operational).
+  - Must follow the reference-doc convention, be listed in docs/INDEX.md and link ADR-084, ADR-085 and the DK-800f-3 how-to.
+test_required: false
+test_rationale: DK-800e-4 is the reference page for the run-control operations, run states, channels and refusal codes; it is a Markdown lookup table with no code path for a test to exercise.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

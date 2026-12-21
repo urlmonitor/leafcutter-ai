@@ -10,7 +10,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -25,22 +25,42 @@ criteria: |
 depends_on:
 - DK-800f-1
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: kernel/persistence/run_store.py
-  relationship: related
-  status: exists
-  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
-    no second run record.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: kernel/persistence/run_store.py
+    relationship: related
+    status: exists
+    relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads; no second run record.
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - Both person channels submit through the same answer operation and the same core; the second answer's refusal is rendered from the stored ledger entry (channel and recorded_at), never from local state.
+  - Answers are checked and recorded only through the interaction core of DK-800f-5 (kernel/interaction/core.py); no check, ledger write or refusal code is re-implemented in graph or command code (ADR-084 section 4.2).
+test_intent:
+  - clause: only the first answer is recorded for question-td-0203 and gr-plan-0203 continues once, with "offline stub test"
+    needs_test: true
+    reason: Recording both answers or continuing twice would run the next steps twice.
+  - clause: the second answer is refused with the reason that the question was already answered, naming the channel "atlas" and the time 2026-12-21T10:20:00Z
+    needs_test: true
+    reason: Naming the first channel and time is what tells the person their second answer did not count.
+  - clause: the recorded answer is unchanged by the second attempt
+    needs_test: true
+    reason: A changed recorded answer would alter a decision the run already acted on.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-1
   contract: One submission entry point for both person channels.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

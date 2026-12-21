@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,14 +35,39 @@ doc_links:
   - path: templates/bin/requirements-standalone-graph.txt
     relationship: related
     status: exists
-assigned_agent: workflow-architect
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+it_requirements:
+  - Pins are compared by normalised package name (PEP 503) and exact '==' version against requirements-dev.txt read from the package source at build time.
+  - A differing or missing pin fails the build before it reports success, naming the package and both versions (or the missing package).
+  - The check covers exactly the graph pins (langgraph, langgraph-checkpoint-sqlite) and fails if either is absent from requirements-dev.txt.
+test_intent:
+  - clause: the build fails before it reports success
+    needs_test: true
+    reason: A build that succeeds with a drifted pin ships an untested version.
+  - clause: the failure names the saved-state store package, the shipped version 3.0.0 and the developer version 3.1.1
+    needs_test: true
+    reason: Naming both versions is what tells a maintainer which file to change.
+  - clause: the same failure, naming its two versions, occurs when only the run engine pin differs
+    needs_test: true
+    reason: The engine pin drifting alone must fail the same way.
+  - clause: a shipped run requirements file that omits the saved-state store pin altogether fails the build, naming the missing package
+    needs_test: true
+    reason: An omitted pin would let pip pick any version, which is worse than a drift.
 delivers_to: null
 expects_from:
   ac_id: DK-800g-1
   contract: "The shipped run requirements file with both pins."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

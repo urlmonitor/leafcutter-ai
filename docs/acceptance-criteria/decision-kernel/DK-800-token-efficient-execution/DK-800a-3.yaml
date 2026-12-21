@@ -45,8 +45,11 @@ estimated_complexity: M
 declared_files:
   - path: kernel/graphs/pause.py
     state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
 it_requirements:
   - The stale check is a code node between the accepted answer and the model node; staleness is decided by comparing the stored and current input fingerprints only, and no model is asked whether the change matters.
+  - 'The stale check compares the stored and current route fingerprint as well as the assignment fingerprint: a changed route refuses with the same blocked result, naming the route, both route fingerprints and ''route changed'' as what changed; an unchanged route with an unchanged assignment continues (user decision 2026-12-21, DK-800g-3 and DK-800g-3-i).'
   - The refusal reason must name both fingerprints and every assignment input whose digest changed.
   - The step must decide before any provider call is made and must record no usage.
   - On refusal neither a continuation nor a fresh run may start; the refused-stale status and the blocked run status are written through the run store.
@@ -66,10 +69,13 @@ test_intent:
 delivers_to:
   - agent: python-coder
     ac_id: DK-800a-3-i
-    contract: "A refused-stale pause record whose reason names the changed input."
+    contract: A refused-stale pause record whose reason names the changed input or the changed route.
+  - agent: python-coder
+    ac_id: DK-800g-3-i
+    contract: The stale check comparing the stored and current route fingerprint before any model step, refusing with the blocked result naming the route and both route fingerprints.
 expects_from:
   ac_id: DK-800a-1
-  contract: "An open pause record carrying the assignment fingerprint it was saved from."
+  contract: An open pause record carrying the assignment fingerprint, the per-input digests, the route and the route fingerprint it was saved from.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -78,6 +84,10 @@ amended_by:
     by: it-po
     run_id: wf_799e0215-411
   - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411
@@ -92,3 +102,5 @@ notes: |
   invariant: refused attempt's input_fingerprint differs from the checkpoint's).
   Naming the changed criterion is required so the person knows what changed
   (PO open question, second half).
+
+  IT PO (2026-12-21, user decision): staleness also covers a changed route. The pause record carries a route fingerprint (DK-800a-1) and this check compares it, so a run waiting in a route an update changed is refused (DK-800g-3-i). The criteria text is unchanged; the route comparison is a technical extension of 'what the run was working on has changed' in DK-800a.

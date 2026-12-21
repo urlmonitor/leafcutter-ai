@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -19,17 +19,35 @@ criteria: |
 depends_on:
 - DK-800f-2
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - A continue that cannot take the run lock is refused with a stable code (run still running) before any worker is started.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+test_intent:
+  - clause: the request is refused with the reason that the run is still running
+    needs_test: true
+    reason: Continuing a live run must be refused, or two processes write one run.
+  - clause: no second process is started for the run and no step runs twice
+    needs_test: true
+    reason: A second process or a repeated step is the corruption this guard prevents.
 delivers_to: null
 expects_from:
   ac_id: DK-800f-2
   contract: Continue of a stopped run.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -39,13 +39,29 @@ doc_links:
     status: exists
     relevance: 'Section 6: what ships and how.'
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-graph-run-install-components.md
+    state: to_be_created
+  - path: docs/architecture/components/decision-kernel.md
+    state: existing
+it_requirements:
+  - The diagram id must be re-measured with scripts/next_diagram_seq.py just before publishing.
+  - The interaction core, checkpointer, run store and tracer must appear as reused kernel pieces carried by the graph-run phase, not as new components.
+  - The diagram must be linked from the decision-kernel component doc.
+test_required: false
+test_rationale: DK-800g-5 is a Markdown component diagram of what an install carries for runs and where each part comes from; a diagram has no behaviour for a test to run.
 delivers_to: null
 expects_from:
   ac_id: DK-800g-1
   contract: "The run packages' build phase and the carried set."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

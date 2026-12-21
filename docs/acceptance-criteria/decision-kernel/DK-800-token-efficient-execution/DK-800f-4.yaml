@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -30,18 +30,37 @@ depends_on:
 - DK-800f-1
 - DK-800f-1-i
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-graph-run-control-sequence.md
+    state: to_be_created
+  - path: docs/architecture/components/decision-kernel.md
+    state: existing
+it_requirements:
+  - The diagram id must be re-measured with scripts/next_diagram_seq.py just before publishing, not taken from this record.
+  - The interaction core and the channel-proof check must appear as kernel pieces between the run command and the ledger, and the run's worker as its own process.
+  - The diagram must be linked from the decision-kernel component doc.
+test_required: false
+test_rationale: DK-800f-4 is a Markdown sequence diagram of an agent and Atlas driving one run with the person's answer entering through a person channel; a diagram file has no behaviour for a test to run.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

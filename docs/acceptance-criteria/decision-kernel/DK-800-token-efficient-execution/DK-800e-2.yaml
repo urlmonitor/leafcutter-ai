@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,34 +34,96 @@ depends_on:
 - DK-800e
 - DK-800e-1
 doc_links:
-- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
-  relationship: related
-  status: exists
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
-- path: kernel/persistence/run_store.py
-  relationship: related
-  status: exists
-  relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads;
-    no second run record.
-- path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300d.yaml
-  relationship: related
-  status: exists
-  relevance: One place to see everything agents wait on; the run list is that place for graph runs.
-- path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
-  relationship: related
-  status: exists
-  relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed,
-    70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: kernel/persistence/run_store.py
+    relationship: related
+    status: exists
+    relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads; no second run record.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300d.yaml
+    relationship: related
+    status: exists
+    relevance: One place to see everything agents wait on; the run list is that place for graph runs.
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, 70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/run_states.json
+    state: to_be_created
+  - path: kernel/persistence/run_store.py
+    state: existing
+it_requirements:
+  - List, status, wait and result read only the run-store files of each run directory (run.json, interactions/, submissions/, step-run records, events) and never open checkpoints.sqlite, so Atlas can read the same files read-only (ADR-085 section 2.1, ADR-084 Amendment 1 A1.3); these reads must not import LangGraph.
+  - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-800e-4 reference: the kernel run-store statuses (with ''waiting'' split by the open interaction''s addressee into waiting for a person and waiting for a host node) and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
+  - A run the store records as 'blocked' (DK-800a-3 stale refusal) is shown as 'failed' with its refusal reason code, never as a seventh state (see the open question returned with this enrichment).
+  - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 1 A1.2).
+  - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the answer places atlas and the terminal answer command.
+  - 'Reading must tolerate a run being written at the same time: it never reports a half-written record as a valid state (an unparseable record is DK-800e-2-ii''s ''unreadable'').'
+  - List and status over 100 run directories must complete within 1 second on a typical developer machine.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 1 A1.2-A1.4, ADR-084 section 8.2).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-800g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+test_intent:
+  - clause: all three receive the same three runs, each with the same state
+    needs_test: true
+    reason: Three callers getting different runs or states is exactly the disagreement the L1 removes.
+  - clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled'
+    needs_test: true
+    reason: A state outside the six would leave Atlas and agents without a meaning for it.
+  - clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: Atlas or the terminal answer command'
+    needs_test: true
+    reason: Each named status field comes from a different record, so a wrong reader drops or alters one of them.
+  - clause: 'these answers are read from the runs'' own records: no run step starts and no model is called to produce them'
+    needs_test: true
+    reason: Starting a step or calling a model to answer a status query would cost tokens and is visible in the run's records.
+  - clause: the runs waiting for a person in this list are the one place to see what agents wait on for graph runs (ACD-1300d); no second waiting list exists for them
+    needs_test: true
+    reason: A waiting run missing from the list hides work agents wait on, which a test over several run directories catches.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800e-2-i
+    contract: The project-wide run list and status read from the run directories under the shared run root.
+  - agent: python-coder
+    ac_id: DK-800e-2-ii
+    contract: The run list reader that keeps going when one run record cannot be parsed.
+  - agent: python-coder
+    ac_id: DK-800e-3
+    contract: Run state (one of the six from kernel/graphs/run_states.json) and pending interactions read from the run-store files.
+  - agent: python-coder
+    ac_id: DK-800e-5
+    contract: Run record and step-run records read by run id from the run directory.
+  - agent: python-coder
+    ac_id: DK-800f-1
+    contract: 'Pending person interactions across all runs: run id, interaction id, gate id, addressee, text, offered choices, state revision.'
+  - agent: python-coder
+    ac_id: DK-800f-2
+    contract: Run status with process_alive (bool) and can_continue (bool) per run.
 expects_from:
   ac_id: DK-800e-1
   contract: One run record per run in the project's run location.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
 - DK-800e-2-i
@@ -80,3 +142,5 @@ notes: |
   status running / paused_awaiting_input / completed / cancelled / failed) are route state held
   inside that run, not a second run record; paused_awaiting_input is shown as "waiting for a
   person". DK-800e-4 records this mapping.
+
+  IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.

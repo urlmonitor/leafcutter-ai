@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -23,17 +23,41 @@ criteria: |
 depends_on:
 - DK-800e-3
 doc_links:
-- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
-  relationship: related
-  status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The wait checks the run's state on entry and returns at once when it is already in a state that ends a wait.
+  - After returning, the command's process exits and leaves no watcher, lock or child process behind.
+test_intent:
+  - clause: the wait on gr-build-0301 returns at once with the state "completed" and the run id
+    needs_test: true
+    reason: A wait on a finished run that never returns is the lost wake-up that would bring polling back.
+  - clause: the wait on gr-plan-0203 returns at once with the state "waiting for a person" and question-td-0203
+    needs_test: true
+    reason: Returning the waiting state with its question at once proves the entry check reads pending interactions.
+  - clause: neither wait stays open afterwards
+    needs_test: true
+    reason: A watcher left behind leaks a process per wait, which a test can observe.
 delivers_to: null
 expects_from:
   ac_id: DK-800e-3
   contract: The one blocking wait for a run's next state change.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

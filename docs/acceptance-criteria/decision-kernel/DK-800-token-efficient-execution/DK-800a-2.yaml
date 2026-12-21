@@ -28,6 +28,7 @@ criteria: |
 depends_on:
   - DK-800a
   - DK-800a-1
+  - DK-800f-5
 doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
@@ -74,7 +75,7 @@ it_requirements:
   - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
-  - 'Unmet dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). The scheduler-independent interaction core both graphs and the scheduler import is planned (ADR-084 section 4.2) and has no AC yet; this AC must not be built before that extraction lands, and must not copy the check or the ledger into graph code.'
+  - 'Dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). That scheduler-independent interaction core is DK-800f-5 (kernel/interaction/core.py); this AC must not be built before DK-800f-5 and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the run continues in the same run thread "thread-plan-0201" and the same session as the paused step, carrying continuation state "cont-itpo-0201" and the resume reason "handback answered"
     needs_test: true
@@ -93,8 +94,10 @@ delivers_to:
     ac_id: DK-800a-2-i
     contract: 'A resumed pause record: status ''resumed'', resumed_by (continuing invocation id, string), resumed_at (ISO-8601 string) and resume_attempts (list of attempt records, the accepted one included).'
 expects_from:
-  ac_id: DK-800a-1
-  contract: "An open pause record with continuation state, completed steps and assignment fingerprint."
+  - ac_id: DK-800a-1
+    contract: An open pause record with continuation state, completed steps and assignment fingerprint.
+  - ac_id: DK-800f-5
+    contract: One submission entry point usable without the scheduler, returning accepted (with the ledger entry) or refused (stable code and reason) before any resume.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -103,6 +106,10 @@ amended_by:
     by: it-po
     run_id: wf_799e0215-411
   - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411

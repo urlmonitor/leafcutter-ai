@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,17 +42,54 @@ doc_links:
     relationship: related
     status: exists
     relevance: Continuing a waiting run from where it stopped; cited, not restated.
-assigned_agent: workflow-architect
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - 'An update re-runs the graph-run phase in place: it replaces the files the phase owns and removes only carried files the phase itself shipped before and no longer ships; it never touches the durable log root, run directories, or the project''s own acceptance criteria, product truth and settings.'
+  - Checkpointed state and run records hold only run-directory-relative or repository-relative paths, so a project moved to another folder still lists, answers and continues its runs after the rebuild declares the new run-root location (ADR-069).
+  - A waiting run whose route fingerprint is unchanged by the update continues normally (DK-800a-3 route check).
+  - Proof from a clean consumer only, including the moved-folder case.
+test_intent:
+  - clause: the installed run packages and the run requirements file equal those of the update
+    needs_test: true
+    reason: Stale run packages after an update would run old code against new data.
+  - clause: the project's acceptance criteria, product truth, settings and unrelated files are byte-identical to before the update
+    needs_test: true
+    reason: Any change to the person's own files is the damage an update must never do.
+  - clause: the run list shows run A as "completed" and run B as "waiting for a person" with the same run ids, and run A's result and costs read the same as before
+    needs_test: true
+    reason: Losing saved runs or their figures in an update throws away the person's work.
+  - clause: after the person answers run B's question, run B continues from its waiting step and reaches "completed" without redoing a finished step
+    needs_test: true
+    reason: A waiting run that cannot continue after an unrelated update strands it.
+  - clause: the same holds after the project folder was moved to "C:/work/plant shop 2" before the update
+    needs_test: true
+    reason: Absolute paths in saved state break as soon as the project folder moves.
 delivers_to:
+  - agent: python-coder
+    ac_id: DK-800g-3-i
+    contract: An update over an install holding a waiting run whose route the update changes.
   - agent: documentation-expert
     ac_id: DK-800g-4
-    contract: "What an update changes and keeps, which the how-to states."
+    contract: What an update replaces and keeps, including saved runs.
 expects_from:
   ac_id: DK-800g-1
   contract: "The run packages' build phase, which an update re-runs in place."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800g-3-i
