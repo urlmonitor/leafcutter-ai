@@ -95,3 +95,130 @@ notes: |
   Source: ADR-084 §5 table and closing paragraph; L1 note "what happens when the host is also
   unable to answer (typed non-result, never a silent default)". The ADR calls its table the
   starting mapping; this AC names each node's outcome as ADR-084 §5 requires.
+test_spec:
+- name: test_assess_with_jev_unsure_and_no_host_answer_returns_a_combine_verdict
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised node runs with no usable host answer (host double answers nothing): decision.assess gives needs_synthesis, needs_human or needs_evidence.'
+  proves_clause: decision.assess returns its combine verdict needs_synthesis, needs_human or needs_evidence
+  code_file: kernel/capabilities/decision/assess.py
+- name: test_precedent_not_judged_with_limitation
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: decision.precedent returns not judged plus limitation.
+  proves_clause: decision.precedent returns the precedent not judged with a limitation
+  code_file: kernel/capabilities/decision/executor.py
+- name: test_plan_needs_returns_baseline_needs_with_limitation
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: research.plan_needs returns baseline_needs and a limitation.
+  proves_clause: research.plan_needs returns its baseline needs with a limitation
+  code_file: kernel/capabilities/research/planning.py
+- name: test_evaluate_keeps_need_partial_with_limitation
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: research.evaluate keeps the need partial and adds a limitation.
+  proves_clause: research.evaluate keeps the need partial with a limitation
+  code_file: kernel/capabilities/research/collect.py
+- name: test_rerank_returns_term_hit_ranking_with_limitation
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: retrieval.rerank returns the term-hit ranking (as for data-policy withholding) with a limitation.
+  proves_clause: retrieval.rerank returns the term-hit ranking with a limitation
+  code_file: kernel/capabilities/retrieval/rerank.py
+- name: test_interpret_needs_returns_partial_unresolved_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: research.interpret_needs returns its partial unresolved result (needs.unresolved).
+  proves_clause: research.interpret_needs returns its partial "unresolved" result
+  code_file: kernel/capabilities/research/needs.py
+- name: test_provider_failure_outcome_stays_failed_or_blocked_when_host_also_fails
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: For nodes whose provider-failure outcome is failed or blocked, a failing host leaves that result (provider_unavailable / budget_exhausted).
+  proves_clause: a node whose existing outcome for a provider failure is failed or blocked keeps that outcome when the host also fails
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_all_six_fallback_outcomes_through_their_real_executors
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: Each node run through its real executor ends with the listed outcome.
+  proves_clause: decision.assess returns its combine verdict needs_synthesis, needs_human or needs_evidence
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/executor.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/research/needs.py
+- kernel/capabilities/research/planning.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/decision/assess.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the decision.assess Jev batch and calls ask_jev, the call the template takes over for that node.
+  decision: null
+- file: kernel/capabilities/decision/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the precedent judgement through ask_jev, converts StopCapability to results and wires the assess and synthesis steps the template hands off around.
+  decision: null
+- file: kernel/capabilities/research/planning.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the research.plan_needs Jev batch and the baseline_needs fallback outcome.
+  decision: null
+- file: kernel/capabilities/research/collect.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the research.evaluate batch through ask_jev and apply_answers, where a not-answered need downgrades to partial.
+  decision: null
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the durable host wait (_host and _wait with continuation_state) and the unresolved outcome that the retrieval-needs node and the host answerer port follow.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/executor.py
+- kernel/capabilities/research/planning.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/research/needs.py

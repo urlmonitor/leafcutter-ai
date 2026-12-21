@@ -54,3 +54,69 @@ test_intent:
   reason: An earlier answer changing the result would be a silent wrong answer.
 notes: |
   Source: ADR-084 §4 item 1 ("consume exactly the one current host answer").
+test_spec:
+- name: test_only_current_wait_child_is_consumed
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Resume invocation with two child outcomes for the host schema: an earlier one (ChildOutcome.current_wait False) holding answer A and the current one (current_wait True) holding answer B, both stored via support.child. Assert the node''s result reflects B only. Catches a template that takes the first or last completed child regardless of current_wait.'
+  proves_clause: only the answer to the later, current request is consumed
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+  must_catch:
+  - drop the current_wait condition
+  - the gate always allows
+- name: test_earlier_answer_does_not_change_the_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Run twice with the same current answer B and two different earlier answers; the results are equal. With only an earlier child present (no current one) the node refuses instead of consuming it.
+  proves_clause: the answer to the earlier request does not change the node's result
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_current_wait_rule_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: through ResearchExecutor().ainvoke on the resume.'
+  proves_clause: only the answer to the later, current request is consumed
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

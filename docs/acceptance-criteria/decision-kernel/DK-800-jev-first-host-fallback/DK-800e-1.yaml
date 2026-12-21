@@ -76,3 +76,80 @@ notes: |
 
   IT PO 2026-12-21: user decision 2026-12-21, no per-node pass-bar requirement now; it is written
   when a node is proposed for a jev-only default.
+test_spec:
+- name: test_shipped_jev_default_without_passing_eval_is_refused
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Copy config/kernel_config.default.json to tmp, set jev_fallback.nodes[''research.interpret_needs''].engine = ''jev'', use an empty eval-results directory. The check refuses and its message names ''research.interpret_needs'' and the missing eval result. Extra discriminating cases in the same test: a stored result for ANOTHER node and a stored result that is not passing both still refuse. Catches: the gate that always allows, one that drops the missing-eval condition, one that ignores the node id.'
+  proves_clause: the check refuses the configuration, naming the node id and the missing eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+  must_catch:
+  - drop the engine jev condition
+  - drop the missing paired eval result condition
+  - the gate always allows
+- name: test_shipped_jev_default_with_passing_eval_is_accepted
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same temp config; write a passing eval result file for research.interpret_needs in the format paired_run.py writes (a fixture built by running the real eval on a small recorded set, not a hand-typed pass flag). The check accepts. Removing the file refuses again.
+  proves_clause: with a passing paired eval result for that node the same configuration is accepted
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_jev_then_host_and_host_defaults_need_no_eval_result
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised over engine ''jev_then_host'', ''host'' and the missing setting on temp copies of the shipped file with an empty results directory: all accepted. Also run against the real committed config/kernel_config.default.json (CI-style): accepted.'
+  proves_clause: a shipped default of jev_then_host or host needs no eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_shipped_defaults_check_runs_on_real_committed_config
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability and real artifact: the check''s public entry is called on the real committed config/kernel_config.default.json and the repository''s real eval-results location, exactly as CI will; it must accept today and name any future jev default lacking a result.'
+  proves_clause: a shipped default of jev_then_host or host needs no eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

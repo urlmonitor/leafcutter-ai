@@ -101,3 +101,67 @@ notes: |
   batches, kernel/capabilities/retrieval/rerank.py) are deliberately different answer kinds.
   The "further test node" clause is the falsifiable form of "a new step gets the safety net
   automatically".
+test_spec:
+- name: test_assess_and_rerank_get_answers_only_through_the_template
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Runs decision.assess (NoulAnswer batch) and retrieval.rerank (ScoreAnswer batches) with ScriptedJev answers at confidence 0.30 against 0.60. Both hand-offs must arrive at the one recording host-answerer double (new tests/kernel/capabilities/jev_fallback_support.py) with the template's provenance keys; neither node may produce a host request, engine switch or fallback outside it. Reuses support.script_decision, the RerankCase repository rig and ScriptedJev; the host double answers with values different from Jev's so an echo cannot pass.
+  proves_clause: both obtain their answers through the same shared template, with no fallback, host request or engine switch of their own
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_both_nodes_send_the_whole_batch_with_host_reason_low_confidence
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The host request of each node holds every question id of the Jev batch (compared with ScriptedJev.batches[0]), host_reason equals low_confidence and the request fingerprint equals the Jev batch input_fingerprint().
+  proves_clause: both send their whole question batch to the host answerer with host reason low_confidence
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_a_synthetic_node_gets_jev_first_host_if_unsure_with_only_node_id_batch_and_outcome
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A test-only node supplies nothing but its node id, a JevBatch and its own uncertain outcome. An unsure ScriptedJev answer yields one host request, a sure one yields the decided answers; both carry engine, engine_setting and provenance. The build must expose the node-id registry the template reads, so the test node registers through the same seam as the six real ids (flagged as anomaly).
+  proves_clause: a further test node that supplies only its node id, its question batch and its existing uncertain outcome receives the same Jev-first, host-if-unsure behaviour, engine setting and provenance without any other fallback code
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_decision_executor_reaches_the_template_from_its_real_entry_point
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke with an unsure Jev assessment returns a WAITING CapabilityResult whose RequestProposal comes from the template, proving the production entry point is wired to it.
+  proves_clause: both obtain their answers through the same shared template, with no fallback, host request or engine switch of their own
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/assess.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the decision.assess Jev batch and calls ask_jev, the call the template takes over for that node.
+  decision: null
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/retrieval/rerank.py

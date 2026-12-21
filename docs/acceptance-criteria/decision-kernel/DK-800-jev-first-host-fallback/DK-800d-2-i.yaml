@@ -83,3 +83,76 @@ notes: |
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons field,
   ADR-084 §6 staged amendment). host_skipped values engine_setting_jev, host_disabled and
   host_budget_refused kept as the BA named them.
+test_spec:
+- name: test_each_skip_branch_records_its_host_skipped_value
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised over three setups on decision.assess with a ScriptedJev answering one noul question with confidence 0.30 (unsure): (a) config jev_fallback.nodes.decision.assess.engine = ''jev''; (b) host.enabled = False via KernelConfig.model_copy; (c) a BudgetPort double (subclass of UnlimitedBudget from kernel/capabilities/base.py) whose reserve(''host'') returns False. Assert engine ''jev'', host_reason None and host_skipped == ''engine_setting_jev'' / ''host_disabled'' / ''host_budget_refused'' respectively, and no RequestProposal in the result. Each branch is its own parameter so a shared constant fails.'
+  proves_clause: the provenance carries engine jev, host_reason null and host_skipped engine_setting_jev, host_disabled or host_budget_refused respectively
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_skipped_host_still_lists_why_jev_was_unsure
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same three setups. Assert unsure_reasons == ['low_confidence'] in each, and a fourth case where ScriptedJev.fail_next(JevUnavailable('down')) gives ['jev_unavailable']. The fake answers from its own script, not from the expected reason, so a template that copies host_skipped into unsure_reasons fails.
+  proves_clause: its unsure_reasons list holds the reason codes that made the Jev answer unsure, for example low_confidence, in each of the three cases
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_skipped_host_keeps_unsure_jev_answer_in_trace
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same setups. Assert the trace span provenance carries the scripted Jev answer (probability and confidence 0.30) for the unsure question, equal to what ScriptedJev returned.
+  proves_clause: it carries the Jev answer, so the unsure answer stays visible in the trace
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_skip_branches_reachable_through_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: drive DecisionExecutor().ainvoke with the jev engine override loaded through load_kernel_config(path, env={}) from a temp JSON override file (the production config path) and assert provenance host_skipped == ''engine_setting_jev''.'
+  proves_clause: the provenance carries engine jev, host_reason null and host_skipped engine_setting_jev, host_disabled or host_budget_refused respectively
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

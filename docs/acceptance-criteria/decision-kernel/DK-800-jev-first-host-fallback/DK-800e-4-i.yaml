@@ -54,3 +54,66 @@ test_intent:
   reason: No credit for agreement is the rule a lazy consensus scorer would break.
 notes: |
   Source: ADR-084 §7 fourth bullet ("never by agreement between the engines").
+test_spec:
+- name: test_agreeing_wrong_answers_are_both_incorrect
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Expected ''required'' (from the expected-answer file), Jev and host both ''not needed'': each engine''s correct count is 0.'
+  proves_clause: both answers are scored incorrect
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_agreement_adds_nothing_and_one_engine_never_changes_the_other
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Over all 9 combinations of Jev and host answers from {''required'',''not needed'',''unknown''} against expected ''required'': Jev''s score depends only on Jev''s answer, host''s only on host''s; swapping the other engine''s answer never changes an engine''s score.'
+  proves_clause: the agreement between the engines adds nothing to either engine's score
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_scoring_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public eval entry with an expected-answer file on disk, result file read back.'
+  proves_clause: both answers are scored incorrect
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

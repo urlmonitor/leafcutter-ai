@@ -65,3 +65,60 @@ notes: |
   Source: ADR-084 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
   kernel/providers/jev_errors.py) and §4 (host answers the whole batch, never a mix; user
   confirmation 2026-12-21).
+test_spec:
+- name: test_budget_short_before_first_call_or_after_first_of_three_is_jev_budget_exhausted
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Budget with 2 calls left for a 3-call batch (refused up front) and a budget that refuses the second reserve after one call: both yield [jev_budget_exhausted]. Uses a counting budget double like _NoBudget in test_decision_graph.py.'
+  proves_clause: the attempt is unsure with reason code jev_budget_exhausted
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_host_gets_the_whole_batch_not_only_unanswered_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Part-completed batch: the host proposal lists all three question ids, not the two Jev left unanswered.'
+  proves_clause: the host answerer receives the whole batch, not only the questions Jev left unanswered
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_no_jev_answer_from_the_part_completed_batch_reaches_the_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host answers differ from the first Jev answer; the node result and provenance hold only host values, and the usage of the finished call is still reported.
+  proves_clause: no Jev answer from the part-completed batch appears in the node's result
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_budget_exhaustion_hand_off_runs_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke for research.evaluate under a tight budget returns WAITING with a host proposal.
+  proves_clause: the attempt is unsure with reason code jev_budget_exhausted
+  code_file: kernel/capabilities/research/collect.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/collect.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/jev_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines ask_jev with its budget reservation, cancellation and error-to-stop mapping that the template reuses for the Jev call.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/jev_support.py

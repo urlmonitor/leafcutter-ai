@@ -61,3 +61,12 @@ test_rationale: Delivered is a component diagram of the decision kernel showing 
 notes: |
   Documentation AC for DK-800a documentation_triggers: component-diagram. Source: ADR-084 §1,
   §4 (port, two implementations).
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page the new diagrams must be linked from, and its related_docs already name ADR-084.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

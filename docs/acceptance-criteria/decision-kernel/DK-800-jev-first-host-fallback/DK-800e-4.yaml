@@ -68,3 +68,66 @@ test_intent:
 notes: |
   Source: ADR-084 §7 fourth bullet ("Scored against expected answers written outside both
   engines (as ADR-083 §6 requires for its evals), never by agreement between the engines").
+test_spec:
+- name: test_answer_is_correct_only_when_it_matches_expected_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Expected-answer file (author/source named) outside both engines. Cases: engine matches -> correct; engine differs from expected but equals the other engine -> incorrect; an expected-answer file with no author or source is refused.'
+  proves_clause: each engine's answer counts as correct only when it matches the expected answer
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_question_without_expected_answer_is_excluded_and_listed
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'One question has no expected answer: it is absent from both engines'' scores and listed by id as unscored; the other scores are unchanged.'
+  proves_clause: a question without an expected answer is excluded from scoring and listed
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_expected_answer_scoring_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public eval entry reading expected answers from the held-out set''s own files.'
+  proves_clause: each engine's answer counts as correct only when it matches the expected answer
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

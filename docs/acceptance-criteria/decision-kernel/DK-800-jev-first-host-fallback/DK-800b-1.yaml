@@ -102,3 +102,91 @@ notes: |
   routing.min_confidence and intent.min_confidence. The template's thresholds live under
   jev_fallback.nodes.<node id> in the kernel configuration, and nodes with an existing threshold
   (decision.assess three-way cut, research.interpret_needs on routing.*) reuse it.
+test_spec:
+- name: test_plan_needs_confidence_040_under_minimum_060_is_low_confidence
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'script_research with one need.* answer at confidence 0.40 (others decided) and research.plan_needs minimum confidence 0.60: the unsure check returns [low_confidence].'
+  proves_clause: the answer is classed unsure with reason code low_confidence
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_host_double_receives_the_plan_needs_question_batch
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: ResearchExecutor().ainvoke returns WAITING; the RequestProposal holds exactly the need.<category> question ids that ScriptedJev.batches[0] held.
+  proves_clause: the host answerer receives the question batch
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_unsure_jev_answer_is_not_passed_on_as_a_decided_need
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Jev answers need.prior_decisions 0.9 at low confidence; the host answers 0.1. The plan follows the host value. With the host unavailable the baseline needs appear, never Jev's 0.9.
+  proves_clause: the Jev answer is not passed to the node as a decided answer
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_default_config_gains_plan_needs_min_confidence_and_schema_matches_models
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Loads the committed config/kernel_config.default.json and config/kernel_config.schema.json from disk; the schema equals render_config_schema() and validates the default; the new research.plan_needs minimum-confidence key is present (extends test_committed_schema_matches_model_and_validates_default).
+  proves_clause: the answer is classed unsure with reason code low_confidence
+  code_file: kernel/config.py
+- name: test_plan_needs_unsure_hand_off_is_reachable_from_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke(goal) with low-confidence Jev answers returns WAITING with a host proposal.
+  proves_clause: the host answerer receives the question batch
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/research/planning.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the research.plan_needs Jev batch and the baseline_needs fallback outcome.
+  decision: null
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+- file: config/kernel_config.default.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the single source of default configuration values (host.enabled, routing and decision thresholds) that the new settings extend.
+  decision: null
+- file: config/kernel_config.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the committed schema generated from the Pydantic models that must be regenerated to include the new settings.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/config.py
+- config/kernel_config.default.json
+- config/kernel_config.schema.json

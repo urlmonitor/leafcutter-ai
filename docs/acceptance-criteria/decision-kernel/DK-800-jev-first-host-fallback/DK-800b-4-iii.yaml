@@ -62,3 +62,48 @@ notes: |
   Source: ADR-084 §4 ("A host answer ... that is itself unsure under §3, MUST become the node's
   existing uncertain or insufficient outcome"), §5 (decision.precedent row), §8 / ADR-053 §6 (a
   host answer is a model answer, not verification).
+test_spec:
+- name: test_host_answer_with_confidence_030_under_060_is_unsure_low_confidence
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Precedent batch to the host double; the host answers at confidence 0.30 against 0.60: reason [low_confidence] through the same unsure check as Jev answers.'
+  proves_clause: the host answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_unsure_host_answer_leaves_precedent_not_judged_with_a_limitation
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The DecisionExecutor result carries a limitation saying the precedent was not judged and records no reuse question.
+  proves_clause: the precedent is not judged and the node's result carries a limitation saying so
+  code_file: kernel/capabilities/decision/executor.py
+- name: test_precedent_host_hand_off_reached_through_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke with a seeded precedent store reaches the precedent host wait.
+  proves_clause: the host answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the precedent judgement through ask_jev, converts StopCapability to results and wires the assess and synthesis steps the template hands off around.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/executor.py

@@ -69,3 +69,76 @@ test_intent:
 notes: |
   Source: ADR-084 §4 item 1 ("On resume, the template MUST check that the fingerprint is
   unchanged ..., consume exactly the one current host answer, and MUST NOT call Jev again").
+test_spec:
+- name: test_resume_confirms_fingerprint_before_applying_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Resume with unchanged evidence: the host answer is applied. Then edit the recorded fingerprint in continuation_state to a different value while the batch is unchanged: the answer is refused. A template that never checks, or checks only the presence of a fingerprint, fails the second half.'
+  proves_clause: the template confirms that the batch fingerprint is still F
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_resume_consumes_exactly_one_current_host_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Zero current host children -> refused; two completed current children -> refused; exactly one -> consumed (the node's _child rule of kernel/capabilities/research/needs.py).
+  proves_clause: it consumes exactly that one current host answer
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_resume_makes_no_jev_call
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Resume in a context whose ScriptedJev has no scripted rules (any call raises) and UnlimitedBudget: after resume ScriptedJev.call_count == 0 and budget.reserved[''jev''] == 0, while the host answer was used.'
+  proves_clause: it makes no Jev call during the resume
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_resume_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: ResearchExecutor().ainvoke resume entry.'
+  proves_clause: it consumes exactly that one current host answer
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

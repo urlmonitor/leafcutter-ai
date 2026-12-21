@@ -56,3 +56,70 @@ test_intent:
 notes: |
   Source: ADR-084 §7 first bullet. Matching by input fingerprint as well as id prevents a renamed
   tuning question from passing as held out.
+test_spec:
+- name: test_overlap_by_id_and_by_fingerprint_is_refused_naming_both
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Tuning record JSON (20 questions) and an eval set of 20: q-07 shares its id with the tuning record; q-13 has a new id but a JevBatch with identical state and questions (identical input_fingerprint()). Run refuses with an error naming exactly q-07 and q-13 and no other id; ScriptedJev.call_count == 0 and no host call. Catches: id-only check, fingerprint-only check, always-allow gate.'
+  proves_clause: the run is refused, naming the 2 overlapping questions
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+  must_catch:
+  - drop the question id overlap condition
+  - drop the input fingerprint overlap condition
+  - the gate always allows
+- name: test_refused_set_produces_no_passing_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Same refused run with an output directory: no result file exists afterwards, and the shipped-defaults check on that directory still reports no passing result for the node.'
+  proves_clause: no passing result is produced from that set
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_overlap_refusal_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: through the module''s public run function with real tuning and eval-set files on disk (no CLI is declared for kernel/jev_eval, so the public function is the production entry).'
+  proves_clause: the run is refused, naming the 2 overlapping questions
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

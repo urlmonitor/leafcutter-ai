@@ -69,3 +69,57 @@ notes: |
   IT PO 2026-12-21: no declared_files on purpose. The record changes no file; it pins today's
   routing and intake behaviour so the template build cannot widen into them. The test-designer
   grounds it on kernel/scheduler/routing.py (_assess_chunk) and kernel/intent/classify.py.
+test_spec:
+- name: test_routing_low_confidence_is_still_insufficient_context_and_issues_no_host_request
+  target_dir: tests/kernel/scheduler/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Existing Rig from tests/kernel/scheduler/support.py: ScriptedJev answers the routing choice at confidence below routing.min_confidence; the outcome is insufficient_context exactly as before and the run holds no host proposal.'
+  proves_clause: each returns its existing insufficient_context outcome, unchanged by this feature
+  code_file: kernel/scheduler/routing.py
+- name: test_intake_classification_low_confidence_is_still_insufficient_context
+  target_dir: tests/kernel/intent/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: assess_intent over ScriptedJev with a below-minimum confidence returns the existing insufficient_context outcome (same assertions as test_classify TestThresholds); a config carrying a jev_fallback section does not alter it.
+  proves_clause: each returns its existing insufficient_context outcome, unchanged by this feature
+  code_file: kernel/intent/classify.py
+- name: test_routing_and_intake_provider_error_is_still_unavailable
+  target_dir: tests/kernel/scheduler/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: 'JevUnavailable via ScriptedJev.fail_next for routing (provider_unavailable outcome, no gap) and for intake (unavailable assessment, default contract kept): both outcomes unchanged.'
+  proves_clause: a Jev provider error still returns each step's existing unavailable outcome
+  code_file: kernel/scheduler/routing.py
+- name: test_routing_and_intake_ignore_the_per_node_engine_setting
+  target_dir: tests/kernel/scheduler/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Config with every jev_fallback node set to host: routing and intake still call Jev once and never open a host request or read the setting. Regression guard for ADR-084 section 1 (these steps stay outside the template).'
+  proves_clause: neither step issues a host request nor reads a per-node engine setting
+  code_file: kernel/intent/classify.py
+- name: test_routing_and_intake_are_reached_through_the_compiled_graph
+  target_dir: tests/kernel/scheduler/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: Rig.start() drives the real graph, so routing and intake execute from the production entry point and still return their outcomes.
+  proves_clause: each returns its existing insufficient_context outcome, unchanged by this feature
+  code_file: kernel/scheduler/routing.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/intent/classify.py
+- kernel/providers/fakes.py
+- kernel/scheduler/routing.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/intent/test_classify.py
+- tests/kernel/scheduler/test_routing.py
+file_findings: []
+file_findings_opened_files: []

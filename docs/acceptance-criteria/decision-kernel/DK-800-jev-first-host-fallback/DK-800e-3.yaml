@@ -77,3 +77,86 @@ test_intent:
 notes: |
   Source: ADR-084 §7 second and third bullets (paired runs matched by input_fingerprint; repeats
   so the spread is measured). Uses the DK-800d provenance fingerprint for pairing.
+test_spec:
+- name: test_each_question_runs_five_times_per_engine_with_identical_inputs
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 20 questions, repeat count 5. ScriptedJev.batches has 100 batches and the host port double 100 calls; for each question all five Jev batches and five host requests share one input_fingerprint() (computed from the recorded batches).
+  proves_clause: each question is answered 5 times by Jev and 5 times by the host with identical inputs
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_jev_answers_pair_with_host_answers_by_fingerprint
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Host double returns answers in shuffled order and, for one question, an answer tagged with a different fingerprint (different input). Assert pairing is by fingerprint: the shuffled ones pair correctly, the mismatched one is not paired and is listed.'
+  proves_clause: each Jev answer is paired with the host answers that share its input fingerprint
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_result_reports_correct_out_of_five_per_question_per_engine
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Scripted rotating answers independent of the expected-answer file: q-01 Jev correct 3 of 5 and host 5 of 5, q-02 Jev 0 of 5 and host 2 of 5. Expected answers in a separate file written by the test. Assert exact counts per question and engine (3/5, 5/5, 0/5, 2/5) plus a total. An echoing fake would return the expected answer every time and could not produce 3/5.'
+  proves_clause: the result reports, per question and per engine, the number correct out of 5, not only one total score
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_eval_result_file_is_written_and_byte_identical_on_rerun
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: 'Real artifact: run the eval writing to a real tmp results directory, read the JSON result back from disk and check the per-question counts, then run again with the same recorded answers and assert the two result files are byte-identical.'
+  proves_clause: the result reports, per question and per engine, the number correct out of 5, not only one total score
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_paired_repeated_run_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public paired-run entry; both engines reached through the template''s Jev path (ask_jev) and the host answerer port, not through a private eval-only client.'
+  proves_clause: each question is answered 5 times by Jev and 5 times by the host with identical inputs
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

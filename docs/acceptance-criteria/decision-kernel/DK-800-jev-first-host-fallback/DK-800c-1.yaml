@@ -84,3 +84,84 @@ notes: |
   Source: ADR-084 §2 ("A missing setting MUST mean jev_then_host"; setting recorded in the trace
   of every call). Confirms the PO's open assumption (DK-800c notes): a missing setting resolves
   to jev_then_host, never to jev-only. The unknown-value half is DK-800c-1-i.
+test_spec:
+- name: test_rerank_with_no_engine_setting_runs_as_jev_then_host_and_trace_says_so
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'RerankCase with the default config: an unsure Jev answer leads to a host proposal; ctx.tracer (RecordingTracer) holds the template call span with engine_setting jev_then_host.'
+  proves_clause: the node runs as jev_then_host and the call's trace records engine setting jev_then_host
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_no_jev_fallback_section_runs_all_six_nodes_as_jev_then_host
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Config without jev_fallback.nodes: the resolved setting of all six ids is jev_then_host; the shipped default.json sets none to jev (reads the real file).'
+  proves_clause: a configuration with no per-node engine section at all runs all six listed nodes as jev_then_host
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_explicit_jev_then_host_behaves_like_no_setting
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Two runs (setting absent vs explicit jev_then_host) produce equal results and provenance.
+  proves_clause: a node whose setting is explicitly jev_then_host behaves identically to the node with no setting
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_committed_schema_matches_models_with_jev_fallback
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Reads config/kernel_config.schema.json and default.json from disk and compares them with render_config_schema().
+  proves_clause: a configuration with no per-node engine section at all runs all six listed nodes as jev_then_host
+  code_file: kernel/config.py
+- name: test_default_engine_resolved_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke on the real default config.
+  proves_clause: the node runs as jev_then_host and the call's trace records engine setting jev_then_host
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+- file: config/kernel_config.default.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the single source of default configuration values (host.enabled, routing and decision thresholds) that the new settings extend.
+  decision: null
+- file: config/kernel_config.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the committed schema generated from the Pydantic models that must be regenerated to include the new settings.
+  decision: null
+file_findings_opened_files:
+- kernel/config.py
+- config/kernel_config.default.json
+- config/kernel_config.schema.json

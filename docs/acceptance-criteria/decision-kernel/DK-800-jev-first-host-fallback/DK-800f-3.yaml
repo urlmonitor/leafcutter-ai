@@ -88,3 +88,66 @@ notes: |
   specialist through Claude Code CLI or Codex CLI under one versioned contract and returns one
   CapabilityResult, naming provider and reason when a CLI is missing or cannot start. When DK-700a-2-ii
   is enriched, its delivers_to and this expects_from should be written as a pair.
+test_spec:
+- name: test_live_adapter_and_durable_wait_give_same_contract_and_provenance_fields
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised over the two port bindings for the same node (research.evaluate), batch and unsure ScriptedJev: durable wait (simulated host child via support.child) and live adapter (a real subprocess stub CLI that prints a valid host answer JSON). Assert both results validate under the same answer contract and expose the identical provenance key set with engine ''host_llm''.'
+  proves_clause: the node receives one result under the same answer contract and with the same provenance fields as with the durable host wait
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_rebinding_to_durable_wait_keeps_result_shape
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'In one process bind live, run, bind durable, run: status set, diagnostics keys and provenance keys of the two results are identical to a baseline durable-only run.'
+  proves_clause: binding the port back to the durable host wait changes no node's result shape
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_binding_swap_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: both runs through ResearchExecutor().ainvoke without importing the template or node internals in the test.'
+  proves_clause: the node receives one result under the same answer contract and with the same provenance fields as with the durable host wait
+  code_file: kernel/capabilities/jev_fallback/live_host.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

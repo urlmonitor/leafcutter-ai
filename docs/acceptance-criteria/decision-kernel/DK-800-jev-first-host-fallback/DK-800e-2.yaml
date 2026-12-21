@@ -69,3 +69,66 @@ notes: |
   Source: ADR-084 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
   0/16, host 16/16) had no held-out set (ADR-084 Context). The size 20 is an example value, not
   the pass bar.
+test_spec:
+- name: test_disjoint_held_out_set_runs
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 20 eval questions disjoint from a tuning record of 20 whose ids are prefixes/near-names (q-1 vs q-10, q-2 vs q-20) so a substring comparison would wrongly refuse. Assert the engines are called (ScriptedJev.call_count > 0) and a result is written.
+  proves_clause: the run proceeds
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_result_names_held_out_set_and_tuning_record
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Read the result file back: it carries the held-out set path/id and the tuning record path/id plus sha256 of each file''s bytes, compared with hashlib computed in the test on the same files.'
+  proves_clause: the eval result names the held-out set it ran on and the tuning record it was checked against
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_held_out_check_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public run function with files on disk; the result file appears in the real results directory.'
+  proves_clause: the run proceeds
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

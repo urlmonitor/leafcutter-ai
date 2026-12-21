@@ -62,3 +62,43 @@ test_intent:
 notes: |
   Source: ADR-084 §3 invalid_response (JevInvalidResponse -> invalid_provider_response; checks in
   JevResult.noul / .choice and normalize_needs). The L1 "unusable answer" maps here.
+test_spec:
+- name: test_answers_for_wrong_ids_unoffered_choice_or_bad_distribution_are_invalid_response
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Three scenarios built from real JevResult.noul/.choice inputs: answers for q1 and q4 only, a choice not offered, a distribution summing to 0.7. Each yields [invalid_response]; the messages match the provider contract (no second validator).'
+  proves_clause: the attempt is unsure with reason code invalid_response
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_host_receives_the_original_q1_q2_q3_batch_after_invalid_response
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host proposal holds q1, q2, q3 in order with the original state, not the Jev subset.
+  proves_clause: the host answerer receives the original q1, q2 and q3 batch
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_invalid_jev_response_reaches_the_host_from_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke with ScriptedJev.fail_next(JevInvalidResponse(...)) returns WAITING, not failed invalid_provider_response.
+  proves_clause: the attempt is unsure with reason code invalid_response
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

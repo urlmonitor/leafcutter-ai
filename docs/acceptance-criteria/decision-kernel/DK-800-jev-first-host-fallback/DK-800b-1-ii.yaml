@@ -66,3 +66,44 @@ notes: |
   Source: ADR-084 §3 undecided_band (combine._outcome three-way band,
   kernel/capabilities/decision/combine.py; retrieval-needs _noul / _choice; routing
   min_selected_probability).
+test_spec:
+- name: test_probability_055_with_cut_080_is_undecided_band
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Noul answers at 0.55, 0.20, 0.80, 0.19 and 0.81 with confidence 0.90 against cut 0.80: 0.55 is [undecided_band]; the edges follow combine._outcome. The test changes config.decision''s cut and checks the unsure check moves with it, proving the cut is reused, not copied.'
+  proves_clause: the answer is unsure with reason code undecided_band
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_choice_pick_045_below_min_selected_probability_060_is_undecided_band
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: ChoiceAnswer whose chosen option is at 0.45 against node minimum selected probability 0.60 yields [undecided_band]; at 0.70 it is not unsure.
+  proves_clause: a choice answer whose chosen option has probability 0.45 against a node minimum selected probability of 0.60 is also unsure with reason code undecided_band
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_decision_executor_undecided_band_answer_reaches_host_handoff
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke with script_decision satisfies probability 0.55 returns a WAITING result with a host proposal.
+  proves_clause: the answer is unsure with reason code undecided_band
+  code_file: kernel/capabilities/decision/combine.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/combine.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

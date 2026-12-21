@@ -56,3 +56,67 @@ test_intent:
 notes: |
   Source: ADR-084 §2 (default jev_then_host) and §7; DK-800g L1 note (may not default to jev until
   it passes DK-800e).
+test_spec:
+- name: test_shipped_default_for_interpret_needs_is_jev_then_host
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'load_kernel_config(env={}) on the real shipped file: the per-node resolution for ''research.interpret_needs'' is ''jev_then_host'' whether the key is written in config/kernel_config.default.json or left to the missing-setting default; the committed schema still validates the default file.'
+  proves_clause: it is jev_then_host
+  code_file: config/kernel_config.default.json
+- name: test_shipping_jev_for_interpret_needs_is_refused_without_eval
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Temp copy of the shipped file with jev_fallback.nodes[''research.interpret_needs''].engine = ''jev'' and an empty eval-results directory: the DK-800e-1 shipped-defaults check refuses and names research.interpret_needs.'
+  proves_clause: changing the shipped default to jev is refused by the shipped-defaults check until a passing paired eval exists for that node
+  code_file: config/kernel_config.default.json
+- name: test_default_config_runs_interpret_needs_jev_first
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: PublicNeedsHarness with the shipped config; start_run through the public service shows Jev was asked before any host packet (ScriptedJev.call_count >= 1 when the first host interaction is opened).'
+  proves_clause: it is jev_then_host
+  code_file: config/kernel_config.default.json
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: config/kernel_config.default.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the shipped kernel configuration and has no jev_fallback section yet, so it is where the shipped engine default is written or left to the missing-setting default.
+  decision: null
+file_findings_opened_files:
+- config/kernel_config.default.json

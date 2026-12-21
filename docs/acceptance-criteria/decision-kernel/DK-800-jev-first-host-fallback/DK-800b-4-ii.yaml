@@ -62,3 +62,48 @@ notes: |
   Source: ADR-084 §4 (host answer validated deterministically against the same answer contract
   and the node's submission_violations check, kernel/capabilities/host/base.py; invalid -> §5
   outcome) and §5 (research.evaluate: need stays partial with a limitation).
+test_spec:
+- name: test_host_answer_for_e1_only_or_wrong_kind_or_unoffered_choice_or_bad_distribution_is_refused
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: research.evaluate waiting on e1, e2; resume with each defective host answer (one subTest each) and with a submission the node's submission_violations check refuses; all give [invalid_response].
+  proves_clause: the host answer is refused with reason invalid_response
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_refused_host_answer_leaves_need_partial_with_limitation_naming_it
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Coverage for the need stays PARTIAL and the limitation text names the refused host answer.
+  proves_clause: 'the node returns its existing outcome: the need stays partial with a limitation naming the refused host answer'
+  code_file: kernel/capabilities/research/collect.py
+- name: test_refused_host_answer_flows_through_research_executor_resume
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke, resume through support.resume/child, final bundle.
+  proves_clause: the host answer is refused with reason invalid_response
+  code_file: kernel/capabilities/research/collect.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/collect.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/research/collect.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the research.evaluate batch through ask_jev and apply_answers, where a not-answered need downgrades to partial.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/collect.py

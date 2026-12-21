@@ -66,3 +66,74 @@ test_intent:
 notes: |
   Source: ADR-084 §6 last sentence (kernel/contracts/retrieval_needs.py engine field; "MUST be
   compatible with it, not a second field with a different meaning").
+test_spec:
+- name: test_needs_output_engine_equals_provenance_engine
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'PublicNeedsHarness (tests/knowledge/public_retrieval_needs_support.py): case A Jev confident (script via choice_answer and noul answers) -> output.engine ''jev'' and provenance engine ''jev''; case B Jev unsure and host answers via controlled_needs -> output.engine ''host_llm'' and provenance ''host_llm''. Read the checkpoint values with harness.checkpoint_values and the trace provenance; assert equality per call. The fake Jev answers from a script, not from the expected engine.'
+  proves_clause: the output's engine field equals the provenance engine value, jev or host_llm, for that call
+  code_file: kernel/capabilities/research/needs.py
+- name: test_needs_output_has_one_engine_field_and_saved_host_llm_output_still_validates
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Introspect RetrievalNeedsOutput.model_json_schema(): exactly one property named engine with enum [''host_llm'',''jev''] and no other property whose name contains ''engine'' (such as engine_setting); validate the saved controlled_response dict of tests/kernel/retrieval/test_retrieval_needs_llm.py (engine ''host_llm'') with RetrievalNeedsOutput.model_validate.'
+  proves_clause: no second field with a different meaning of "engine" appears on the output
+  code_file: kernel/contracts/retrieval_needs.py
+- name: test_needs_engine_agreement_reachable_through_public_start_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: harness.service().start_run(harness.question(...)) then resume_run, the public entry, asserting the final needs engine and provenance engine agree.'
+  proves_clause: the output's engine field equals the provenance engine value, jev or host_llm, for that call
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/contracts/retrieval_needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The output contract defines the engine field (Literal host_llm) that must carry the same jev or host_llm values as the provenance.
+  decision: null
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The retrieval-needs node builds the host wait and consumes the output, so the engine value reaches the output through it.
+  decision: null
+file_findings_opened_files:
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/needs.py

@@ -80,3 +80,60 @@ notes: |
   input_fingerprint(), no rewording, whole set, never a merge); user confirmation 2026-12-21
   (whole batch, never mixed). L1 note: "The SAME question (not a reworded one) goes to the
   host".
+test_spec:
+- name: test_host_request_carries_identical_state_questions_and_fingerprint
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Five relevance questions r1..r5, Jev r5 at confidence 0.30; the host request equals ScriptedJev.batches[0] field by field (state, ids, kinds, choices, criteria, template id and version) and its fingerprint equals batch.input_fingerprint().
+  proves_clause: the host request carries the identical state, the identical five question ids, kinds, offered choices, criteria, template ids and versions, and the batch input fingerprint
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_no_question_is_reworded_added_dropped_or_given_extra_evidence
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Asserts equality of the question list and the absence of added evidence keys in state, compared with the batch Jev received.
+  proves_clause: no question is reworded, added, dropped or given additional evidence
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_result_uses_host_answers_for_all_five_and_none_of_jev_r1_to_r4
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The host rates r1..r4 at 0.1 while Jev gave 0.9; the ranking follows the host values for all five (a mixed Jev + host merge fails).
+  proves_clause: the node's result uses the host's answers for all five questions and none of Jev's answers to r1 to r4
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_rerank_whole_batch_hand_off_reached_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke returns WAITING with the whole-batch proposal.
+  proves_clause: the host request carries the identical state, the identical five question ids, kinds, offered choices, criteria, template ids and versions, and the batch input fingerprint
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/retrieval/rerank.py

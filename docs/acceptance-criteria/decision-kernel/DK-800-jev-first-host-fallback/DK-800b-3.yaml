@@ -79,3 +79,52 @@ notes: |
   evidence changed); user confirmation 2026-12-21 (a decided answer below a two-way cut is not
   unsure and keeps the ADR-053 research path). Two-way cuts today: sufficiency check,
   plan_needs, collect.apply_answers, rerank relevance_threshold.
+test_spec:
+- name: test_confident_evidence_not_sufficient_is_not_unsure_and_sends_nothing_to_host
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'script_decision sufficient=0.10 at confidence 0.90: no host proposal, combine verdict needs_evidence.'
+  proves_clause: the answer is not unsure and no host request is issued
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_needs_evidence_routes_to_research_and_asks_jev_again_only_after_evidence_changed
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Follows TestNeedsEvidence in test_decision_graph.py: the first run returns the research child request; resuming with unchanged evidence does not re-ask Jev, new evidence does.'
+  proves_clause: the node routes to needs_evidence, then to retrieval or research, and asks Jev again only after the evidence has changed, as it does today
+  code_file: kernel/capabilities/decision/assess.py
+- name: test_confident_not_relevant_drops_candidate_and_not_answered_downgrades_need_without_host
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: RerankCase with relevant.* at 0.05 / confidence 0.9 drops the candidate; script_research answers.* at 0.05 leaves the need partial; zero host proposals in both.
+  proves_clause: a confident "not relevant" rerank answer drops its candidate and a confident "not answered" evaluate answer downgrades its need to partial, each without a host request
+  code_file: kernel/capabilities/retrieval/rerank.py
+- name: test_not_unsure_path_leaves_two_way_routing_untouched_through_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke routes to needs_evidence exactly as before the template, with no WAITING host result.
+  proves_clause: the answer is not unsure and no host request is issued
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/executor.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings: []
+file_findings_opened_files: []

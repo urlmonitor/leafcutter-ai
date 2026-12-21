@@ -61,3 +61,12 @@ test_rationale: 'Delivered is a component diagram of the host answerer port: the
   to ADR-084 §4 and ADR-083 §8 is judged by a reviewer, as a diagram has no behaviour to execute.'
 notes: |
   Documentation AC for DK-800f documentation_triggers: component-diagram. Source: ADR-084 §4.
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page that lists the kernel diagrams and must link the new host answerer port diagram.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

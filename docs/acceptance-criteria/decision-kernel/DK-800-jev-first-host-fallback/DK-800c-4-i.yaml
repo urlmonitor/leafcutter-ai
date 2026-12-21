@@ -58,3 +58,51 @@ notes: |
   Source: ADR-084 §2 last paragraph ("A host node with the host disabled MUST return its existing
   uncertain or insufficient outcome with that limitation; it MUST NOT silently fall back to
   Jev"); §5 research.plan_needs row.
+test_spec:
+- name: test_host_node_with_host_disabled_makes_no_call_and_returns_baseline_needs
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'host.enabled false plus plan_needs on host: zero Jev calls, zero host proposals, baseline_needs with a limitation that the host is unavailable. Guards a silent fall back to Jev.'
+  proves_clause: no Jev call and no host request is made
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+  must_catch:
+  - drop the host_enabled condition
+  - the gate always allows
+- name: test_limitation_states_host_is_unavailable
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The limitation text names the host as unavailable.
+  proves_clause: the node returns its baseline needs with a limitation stating that the host is unavailable
+  code_file: kernel/capabilities/research/planning.py
+- name: test_disabled_host_reached_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke with config override host.enabled=false.
+  proves_clause: no Jev call and no host request is made
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/research/planning.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the research.plan_needs Jev batch and the baseline_needs fallback outcome.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/planning.py

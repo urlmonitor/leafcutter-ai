@@ -66,3 +66,56 @@ test_intent:
 notes: |
   Source: ADR-084 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
   engines") and §8 (no re-ask of Jev with unchanged inputs after the host answers; ADR-053 §3).
+test_spec:
+- name: test_host_is_asked_exactly_once_when_its_answer_is_unsure_invalid_or_missing
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Three resumes of the WAITING result (host low-confidence answer, malformed answer, no child payload): in each, the host proposal count over the whole run is 1.'
+  proves_clause: the host was asked exactly once for that Jev attempt
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+  must_catch:
+  - drop the host_not_yet_asked condition
+  - the gate always allows
+- name: test_jev_is_not_asked_again_after_the_host_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: ScriptedJev.call_count stays at its value after the first attempt across the resume.
+  proves_clause: Jev is not asked again with the unchanged inputs
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_node_returns_existing_uncertain_outcome_with_no_further_engine_call
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After an unusable host answer the result is the node's existing outcome (needs_synthesis / needs_human, or partial with limitation) and neither engine is called again.
+  proves_clause: the node returns its existing uncertain or insufficient outcome without a further engine call
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_host_once_rule_holds_through_the_real_executor_resume
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke, then ainvoke on the resumed invocation (support.resume), end to end.
+  proves_clause: the host was asked exactly once for that Jev attempt
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

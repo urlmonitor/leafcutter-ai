@@ -67,3 +67,43 @@ test_intent:
 notes: |
   Source: ADR-084 §3 technical_unresolved (retrieval-needs normalize_needs / _accepted; uncertain.*
   and catalog_coverage_uncertain), on the unmerged docs/retrieval-interpretation-truth worktree.
+test_spec:
+- name: test_catalog_coverage_uncertain_is_technical_unresolved_and_host_gets_the_batch
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'The needs normaliser classifies a Jev answer unresolved for catalog_coverage_uncertain: reason code is technical_unresolved and the recording host double receives the batch. The category is taken from the normaliser''s returned classification, not from answer text. Jev answers come from a ScriptedJev callback computed from the batch, never an echo of the expected result (retrieval-needs fixtures only for the request shape).'
+  proves_clause: the answer is unsure with reason code technical_unresolved and the host answerer receives the batch
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_semantic_not_needed_answer_is_not_unsure_and_is_the_decided_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A normaliser result 'not needed' (semantic) is not unsure, no host proposal is produced and the node uses the answer.
+  proves_clause: an answer the normaliser classifies as a semantic "not needed" is not unsure and is used as the node's decided answer
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_needs_interpretation_reaches_the_template_through_the_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke on a question needing interpretation, with an uncertain Jev answer, returns WAITING with one host proposal (needs.py _wait path).
+  proves_clause: the answer is unsure with reason code technical_unresolved and the host answerer receives the batch
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/needs.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

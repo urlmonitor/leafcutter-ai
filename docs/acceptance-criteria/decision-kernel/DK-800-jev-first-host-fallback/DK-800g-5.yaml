@@ -59,3 +59,12 @@ test_rationale: 'Delivered is a sequence diagram of retrieval-needs interpretati
 notes: |
   Documentation AC for DK-800g documentation_triggers: sequence-diagram. Source: ADR-084 §4 and the
   Context flowchart.
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page that lists the kernel diagrams and must link the new retrieval-needs sequence diagram.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

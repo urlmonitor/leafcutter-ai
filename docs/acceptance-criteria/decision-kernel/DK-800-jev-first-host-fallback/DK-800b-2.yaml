@@ -86,3 +86,84 @@ notes: |
   IT PO 2026-12-21 (caveat): the retrieval capability (rerank) has no continuation or waiting
   support today, unlike decision and research. Serving retrieval.rerank through the durable host
   wait adds that support to kernel/capabilities/retrieval/executor.py.
+test_spec:
+- name: test_connection_refused_credentials_rejected_and_timeout_are_jev_unavailable
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: RerankCase with ScriptedJev.fail_next(JevUnavailable(...)) for refused, rejected-credentials and timeout reasons; each yields [jev_unavailable].
+  proves_clause: the attempt is unsure with reason code jev_unavailable
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_host_receives_the_batch_jev_would_have_received
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host proposal's question ids and state equal ScriptedJev.batches[0] (the failed call is recorded before it raises).
+  proves_clause: the host answerer receives the batch Jev would have received
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_rerank_is_not_failed_provider_unavailable_while_a_host_answer_is_possible
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'RepositoryRetrievalExecutor().ainvoke with Jev unavailable: jev_then_host returns WAITING (not FAILED provider_unavailable); engine jev keeps the old failed result; the host also failing keeps it failed.'
+  proves_clause: the invocation is not stopped as failed provider_unavailable while a host answer is still possible
+  code_file: kernel/capabilities/retrieval/executor.py
+  must_catch:
+  - drop the engine_setting condition
+  - drop the host_enabled condition
+  - the gate always allows
+- name: test_rerank_waiting_result_resumes_from_continuation_state_without_calling_jev
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: Takes the WAITING result's continuation_state, builds a new invocation as a restarted process would (support.resume, fresh executor), delivers the host child outcome and asserts a completed ranking with ScriptedJev.call_count unchanged (retrieval gains the needs.py _wait style continuation).
+  proves_clause: the invocation is not stopped as failed provider_unavailable while a host answer is still possible
+  code_file: kernel/capabilities/retrieval/executor.py
+- name: test_rerank_hand_off_is_reachable_through_the_retrieve_repository_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke through a throwaway repository (RerankCase) reaches the template when Jev fails.
+  proves_clause: the attempt is unsure with reason code jev_unavailable
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/decision/jev_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines ask_jev with its budget reservation, cancellation and error-to-stop mapping that the template reuses for the Jev call.
+  decision: null
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+- file: kernel/capabilities/retrieval/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It calls rerank and turns StopCapability into the retrieval result, and it has no wait or resume support today, which the criteria add.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/retrieval/executor.py

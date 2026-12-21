@@ -61,3 +61,5 @@ notes: |
   Documentation AC for DK-800e documentation_triggers: how-to and reference-doc (one specialist,
   one record). Source: ADR-084 §7 and Operational consequences (held-out set and expected-answer
   set do not exist today).
+file_findings: []
+file_findings_opened_files: []

@@ -64,3 +64,44 @@ notes: |
   Source: ADR-084 §3 low_confidence ("Where a node requires a confidence (as the retrieval-needs
   _choice gate does), a missing confidence also counts"). The negative half guards against
   treating every missing confidence as unsure.
+test_spec:
+- name: test_missing_confidence_on_a_node_requiring_it_is_low_confidence
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Unsure check called with a ChoiceAnswer without confidence for research.interpret_needs (requires_confidence true in configuration): reason codes equal [low_confidence]. Built with the real answer models from kernel.providers.base (choice_answer with confidence=None) so the result is computed, not echoed.'
+  proves_clause: the answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_node_not_requiring_confidence_treats_probability_092_over_cut_080_as_sure
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'decision.assess noul answer probability 0.92 with no confidence, cut 0.80 read from config.decision: not unsure; flipping requires_confidence in the configuration for that node flips the result, so the flag is configuration and not a node-name list.'
+  proves_clause: for decision.assess, which does not require a confidence, an answer with probability 0.92 against a cut of 0.80 and no confidence value is not unsure
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_confidence_requirement_comes_from_node_configuration_in_a_real_executor_run
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke with a ScriptedJev answer lacking confidence reaches the unsure check and the host hand-off for the node that requires confidence.
+  proves_clause: the answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

@@ -60,3 +60,43 @@ test_intent:
 notes: |
   Source: ADR-084 §3 payload_too_large (JevPayloadTooLarge; jev.max_state_chars) and §4 host
   input limit (host.max_input_chars).
+test_spec:
+- name: test_state_of_120000_chars_against_max_100000_makes_no_jev_call
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Config jev.max_state_chars=100000; states of 120000, 100000 and 100001 chars. At 120000: ScriptedJev.call_count 0, no budget reserved, reason [payload_too_large]; 100000 goes to Jev.'
+  proves_clause: no Jev call is made and the attempt is unsure with reason code payload_too_large
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_host_gets_same_state_and_question_set_subject_to_host_max_input_chars
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host proposal carries the identical state and question ids; with host.max_input_chars set below the state size the request is refused with a limitation (the DK-800f-4-iii limit).
+  proves_clause: the host answerer receives the same state and question set, subject to the host input limit of DK-800f-4-iii
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_oversize_plan_needs_state_reaches_the_host_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke with a goal long enough to exceed the state limit returns WAITING, not failed payload_too_large.
+  proves_clause: no Jev call is made and the attempt is unsure with reason code payload_too_large
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

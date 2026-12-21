@@ -76,3 +76,73 @@ notes: |
   assessment questions first) and Consequences/Negative ("The ACs must keep the two from asking
   the host the same thing twice"); user confirmation 2026-12-21 (template before
   host.synthesize, keep both).
+test_spec:
+- name: test_conflicting_host_assessment_answers_still_trigger_host_synthesize_once
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Jev unsure, the host answers so that combine finds a conflict (conflict probability 0.9): result needs_synthesis with one synthesis_request, as TestConflict does today.'
+  proves_clause: host synthesis still runs once on the combined result, as it does today
+  code_file: kernel/capabilities/decision/combine.py
+- name: test_synthesis_request_asks_synthesis_question_not_the_assessment_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The synthesis RequestProposal payload carries the synthesis question and none of the satisfies.* / sufficient.* ids the host already answered.
+  proves_clause: the synthesis request asks the synthesis question, not a repeat of the assessment questions the host already answered
+  code_file: kernel/capabilities/decision/assess.py
+- name: test_consistent_host_assessment_does_not_invoke_synthesis
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Host answers decided and consistent: the result resolves with no synthesis request. Guards a template that always chains host.synthesize.'
+  proves_clause: when the host's assessment answers are decided and consistent, host synthesis is not invoked
+  code_file: kernel/capabilities/decision/executor.py
+  must_catch:
+  - drop the combine uncertain condition
+  - the gate always allows
+- name: test_decision_host_then_synthesis_sequence_reached_from_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke, wait for host assess, resume, optional synthesis wait.
+  proves_clause: host synthesis still runs once on the combined result, as it does today
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/combine.py
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/assess.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the decision.assess Jev batch and calls ask_jev, the call the template takes over for that node.
+  decision: null
+- file: kernel/capabilities/decision/combine.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds combine._outcome, the three-way pass, fail or uncertain band the unsure check must reuse.
+  decision: null
+- file: kernel/capabilities/decision/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the precedent judgement through ask_jev, converts StopCapability to results and wires the assess and synthesis steps the template hands off around.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/combine.py
+- kernel/capabilities/decision/executor.py

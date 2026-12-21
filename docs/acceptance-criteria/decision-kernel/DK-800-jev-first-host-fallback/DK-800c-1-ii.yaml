@@ -69,3 +69,58 @@ notes: |
   key"). User decision 2026-12-21 (Gate 2 question "Config typos": refuse both an unknown engine
   value and an unknown node id). Sibling of DK-800c-1-i, which covers the unknown value. Added by
   the IT PO at stage 3 of the /plan-feature run because the decision came after the BA stage.
+test_spec:
+- name: test_unknown_node_key_decision_asess_is_refused_naming_the_key
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Override with jev_fallback.nodes.decision.asess.engine=jev: ConfigError names decision.asess.'
+  proves_clause: loading is refused with an error naming the key "decision.asess"
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_no_run_starts_with_a_misspelled_node_key
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: 'As for the engine value: the load raises before any run_root exists, so the real decision.assess never runs on the default setting.'
+  proves_clause: no run starts with that configuration, so the real node decision.assess never runs on the default setting while the typo goes unnoticed
+  code_file: kernel/config.py
+- name: test_all_six_listed_node_ids_load
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Override listing the six ids (read from the shared constant in kernel/config_jev_fallback.py that the template also uses) loads.
+  proves_clause: a configuration whose keys under jev_fallback.nodes all name listed nodes loads
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_misspelled_node_key_reached_through_load_kernel_config
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: load_kernel_config with the env override raises ConfigError.
+  proves_clause: loading is refused with an error naming the key "decision.asess"
+  code_file: kernel/config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+file_findings_opened_files:
+- kernel/config.py

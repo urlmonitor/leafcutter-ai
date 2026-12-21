@@ -56,3 +56,5 @@ test_rationale: 'Delivered is the opening section of the template reference page
   observes; a reviewer checks it against ADR-084 §1 and §3.'
 notes: |
   Documentation AC for DK-800a documentation_triggers: reference-doc. Source: ADR-084 §1, §3.
+file_findings: []
+file_findings_opened_files: []

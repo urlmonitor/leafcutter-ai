@@ -57,3 +57,66 @@ test_intent:
 notes: |
   Source: ADR-084 §7 second bullet (paired runs). Whether an unpaired question blocks a pass is
   the node's pass bar (ADR-084 §7 last sentence).
+test_spec:
+- name: test_question_without_host_answer_is_excluded_from_both_scores_and_listed
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 20 recorded questions; the host answerer port double (recorded-answer double implementing the port of host_port.py) fails for q-09 only. Jev answers q-09 correctly on purpose. Assert q-09 appears in the unpaired list and in neither engine's per-question scores, and that Jev's totals equal the hand-computed value over the other 19 (a scorer that keeps Jev's q-09 point is one higher).
+  proves_clause: that question is excluded from both engines' scores and listed as unpaired
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_result_states_it_scored_19_paired_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Same run: the result''s paired count equals 19 and unpaired == [''q-09''].'
+  proves_clause: the result states that it scored 19 paired questions
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_unpaired_exclusion_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public paired-run entry with files on disk.'
+  proves_clause: that question is excluded from both engines' scores and listed as unpaired
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

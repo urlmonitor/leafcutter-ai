@@ -61,3 +61,44 @@ notes: |
   Source: ADR-084 §3 abstain ("Jev's answer contract has no such field today; if a provider
   version adds one, it counts here"). The second clause prevents a refusal being inferred from
   other fields. The L1 says "refuses"; ADR-084 maps refusal to abstain.
+test_spec:
+- name: test_explicit_abstain_marker_makes_the_whole_batch_of_three_unsure
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'A JevResult answer carrying the abstain marker for one of q1..q3 (the test builds it with a contract version that has the field): reason codes [abstain] and the host double receives all three questions.'
+  proves_clause: the batch is unsure with reason code abstain and the host answerer receives all three questions
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_current_answer_contract_has_no_abstain_marker_so_no_answer_is_abstain
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Over every answer kind of the current kernel.providers.base models (null, low-probability and low-confidence answers included) the reason code abstain is never produced; abstain is not inferred from other fields.
+  proves_clause: under today's answer contract, which has no abstain marker, no answer is classed abstain
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_abstain_batch_reaches_host_through_the_real_node_entry_point
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke with a provider double whose contract carries abstain returns WAITING with all three questions in the proposal.
+  proves_clause: the batch is unsure with reason code abstain and the host answerer receives all three questions
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

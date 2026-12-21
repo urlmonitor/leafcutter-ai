@@ -66,3 +66,62 @@ test_intent:
 notes: |
   Source: ADR-084 §2 last paragraph (host.enabled: false; jev_then_host behaves as jev plus a
   limitation).
+test_spec:
+- name: test_host_disabled_rerank_returns_term_hit_ranking_without_host_request
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'host.enabled false, Jev confidence 0.30 vs 0.60: no WAITING result, term-hit ranking plus limitation.'
+  proves_clause: no host request is issued and the node returns its term-hit ranking with a limitation
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+  must_catch:
+  - drop the host_enabled condition
+  - the gate always allows
+- name: test_result_carries_host_fallback_unavailable_limitation
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'A second limitation: host fallback unavailable.'
+  proves_clause: the result carries an additional limitation stating that the host fallback was unavailable
+  code_file: kernel/capabilities/retrieval/rerank.py
+- name: test_provenance_records_host_skipped_host_disabled
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'Span and diagnostics: host_skipped host_disabled and unsure_reasons low_confidence.'
+  proves_clause: the provenance records host_skipped host_disabled
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_host_disabled_rerank_reached_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke with config override.
+  proves_clause: no host request is issued and the node returns its term-hit ranking with a limitation
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/retrieval/rerank.py

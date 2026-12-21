@@ -72,3 +72,77 @@ notes: |
   Source: ADR-084 Context (Jev-only node returns "unresolved" where a host answer was available;
   tuning Jev 0/16, host 16/16) and Consequences/Positive; §3, §6 (engine compatibility,
   DK-800d-4). The confidence gate is the retrieval-needs _choice gate (routing.min_confidence).
+test_spec:
+- name: test_low_confidence_jev_choice_gets_host_interpretation_not_unresolved
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'PublicNeedsHarness: Jev choice answer with confidence 0.30 (routing.min_confidence 0.5 read from config) whose choices point at KM-500c-1; the host answer (controlled_needs) selects target KM-500c-2 and field criteria. Assert the final needs/plan carry the host''s selections and the retrieval reads KM-500c-2, never an unresolved result. Distinct targets make an echo or a swallowed host answer fail. Catches reverting to the unresolved path and dropping the low-confidence test.'
+  proves_clause: the node returns the host's interpretation as its retrieval needs instead of a partial "unresolved" result
+  code_file: kernel/capabilities/research/needs.py
+  must_catch:
+  - revert the fix
+  - drop the low_confidence condition
+- name: test_host_interpretation_reports_engine_host_llm_and_reason_low_confidence
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised confidence 0.49, 0.50 around routing.min_confidence (read from load_kernel_config): below -> host asked, engine ''host_llm'', host_reason == [''low_confidence'']; at the bound -> no host request, engine ''jev''.'
+  proves_clause: the output's engine field reads host_llm and the provenance host_reason reads low_confidence
+  code_file: kernel/contracts/retrieval_needs.py
+- name: test_low_confidence_fallback_reachable_through_public_start_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: harness.service().start_run then resume_run, the public entry.'
+  proves_clause: the node returns the host's interpretation as its retrieval needs instead of a partial "unresolved" result
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the host interpretation path and the unresolved result that the host answer must replace for an unsure Jev answer.
+  decision: null
+- file: kernel/contracts/retrieval_needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the engine field of the output that must read host_llm when the host answered.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
