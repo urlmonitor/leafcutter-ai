@@ -185,6 +185,60 @@ def _get_ac_cache() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def _self_downgrade_source(item: pytest.Item, call: pytest.CallInfo, report: pytest.TestReport) -> str | None:
+    """Name the in-test downgrade behind a skipped report, or None when there is none.
+
+    Only the test's own declarations count: an ``xfail`` marker, an in-test
+    ``pytest.xfail()`` call, or an unconditional ``skip`` marker. A conditional
+    ``skipif`` or an in-test ``pytest.skip()`` is an environment skip and stays
+    allowed; the known-failing allowlist's xfail comes from neither and is left
+    alone.
+    """
+    if not report.skipped:
+        return None
+    if call.excinfo is not None and call.excinfo.errisinstance(pytest.xfail.Exception):
+        return "pytest.xfail() call"
+    if hasattr(report, "wasxfail") and item.get_closest_marker("xfail") is not None:
+        return "xfail marker"
+    if report.when == "setup" and item.get_closest_marker("skip") is not None:
+        return "skip marker"
+    return None
+
+
+def _refuse_self_downgrade(item: pytest.Item, call: pytest.CallInfo, report: pytest.TestReport) -> None:
+    """Report a done-AC test's xfail or unconditional skip as a failure (TQ-100c-2).
+
+    The enforced/informational decision comes from the covering AC's
+    work_status, never from a marker the test sets on itself; the only way to
+    accept a failing done-AC test is the tracked allowlist (TQ-100d).
+
+    Args:
+        item: The pytest test item being reported on.
+        call: The phase's call info (carries an in-test ``pytest.xfail()``).
+        report: The phase's report; rewritten in place to ``failed``.
+    """
+    source = _self_downgrade_source(item, call, report)
+    if source is None:
+        return
+    try:
+        enforcement = _get_enforcement()
+    except ImportError as exc:
+        print(f"WARNING: pytest_ac_enforcement: cannot import test_enforcement: {exc}", file=sys.stderr)
+        return
+    ac_id = enforcement.extract_covers_tag(item)
+    if ac_id is None or _get_ac_cache().get(ac_id) != "done":
+        return
+    message = (
+        f"AC-ENFORCEMENT: {item.nodeid} covers done AC {ac_id}; its {source} cannot make it "
+        f"informational. Fix the test, or add it to the known-failing allowlist (TQ-100d)."
+    )
+    report.outcome = "failed"
+    if hasattr(report, "wasxfail"):
+        del report.wasxfail
+    report.longrepr = message
+    _emit_terminal_line(item.config, message)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(
     item: pytest.Item,
@@ -208,6 +262,7 @@ def pytest_runtest_makereport(
     """
     outcome = yield
     report: pytest.TestReport = outcome.get_result()
+    _refuse_self_downgrade(item, call, report)
 
     # Only intercept actual test-call failures (not setup/teardown).
     if report.when != "call" or report.outcome != "failed":
