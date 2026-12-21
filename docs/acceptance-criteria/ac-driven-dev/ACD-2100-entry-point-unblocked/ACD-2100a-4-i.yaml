@@ -1,0 +1,100 @@
+id: ACD-2100a-4-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: high
+title: "The pause store's script comes from the run's own install while its records stay with the repository"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given two complete installs of the route's support files exist on the machine --
+    one in an untracked parent directory that is not itself a repository, and one
+    inside the repository the run will operate on,
+  And the run's own definition is loaded from the install in the untracked parent
+    directory,
+  And the two copies of the pause-store support script differ in an externally
+    observable way, so which one ran can be told from the run's output alone,
+  And the process working directory is a git worktree of that repository,
+  When the run records that it is waiting for a person's answer,
+  Then the pause-store script that executes is the one belonging to the install the
+    run's own definition came from,
+  And the pause record is written to the repository's own store -- the location a run
+    started from the repository root reads from,
+  And no pause record exists anywhere underneath the install that supplied the script,
+  And a second run started from the repository root finds that record and reports the
+    run as waiting.
+depends_on: [ACD-2100a-4, ACD-2100a-1-i]
+doc_links:
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "Its Suggested fix states the split this record makes testable -- the pause store must stay repository-anchored because that is KI-ACD-009 cause 1, so separate where the scripts live from where the data lives."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: implements
+    status: exists
+    relevance: "Canonical source. The pause-store command is where the two locations are currently derived from one another; this record is what forces them apart. The deployed copy is build output and is not the place to fix it."
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+    relevance: "The pause and resume contract the record location has to keep: a later process resumes the run and must find the record without knowing which install wrote it."
+  - path: docs/architecture/components/interactive-pause-resume-substrate.md
+    relationship: describes
+    status: exists
+    relevance: "Component doc for the pause store whose two locations this record separates."
+  - path: docs/reference/plan-feature-layout-and-startup-checks.md
+    relationship: describes
+    status: exists
+    relevance: "The page that states where a run's files come from and where its data lands. ACD-2100d-4-i owns stating the split -- cross-link rather than restate."
+assigned_agent: python-coder
+delivers_to:
+  - agent: documentation-expert
+    ac_id: ACD-2100d-4-i
+    contract: "The established split for the pause store -- executable resolved from the run's own install, record located by the repository being operated on -- which the reference page states rather than re-derives."
+expects_from:
+  - ac_id: ACD-2100a-1-i
+    contract: "A resolution for executable support files that names the install the run's own definition came from. The pause store consumes it for its script location only."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+declares_side_effect: true
+notes: |
+  THIS IS THE RECORD THAT KEEPS THE FIX FROM BREAKING ACD-2100a-4. Today one resolution
+  supplies both the pause-store script location and the store directory, so moving that
+  resolution from the repository to the running install -- which is what ACD-2100a-1-i
+  requires -- silently moves the pause records with it. The records would then land beside
+  whichever install the run came from, and a resume started from a different install would
+  not find them. That is KI-ACD-009 cause 1 returning by the back door, and ACD-2100a-4 is
+  already `done` against the repository-anchored behaviour. Splitting the two is therefore
+  not an extra nicety; it is the condition under which a-1-i can land at all.
+
+  THE THIRD THEN CLAUSE IS THE ONE THAT CAN FAIL. A fixture in which both locations happen
+  to coincide -- a single install, or a run started from the repository's own install --
+  passes every other clause against an implementation that never separated them. The Given
+  places the definition's origin in the untracked parent precisely so that the script
+  location and the store location are two different directories, and the absence assertion
+  is what detects a store that followed the script.
+
+  THE LAST CLAUSE IS ACD-2100a-4's OWN ANTI-PHANTOM SHAPE, KEPT ON PURPOSE. Writing and
+  reading through the same resolution passes even when both resolve somewhere nobody will
+  look. A second process started from the repository root is the only reader that proves
+  the record is where the resume will look for it.
+
+  WHY THIS IS NOT A CLAUSE ON ACD-2100a-4. That record is `work_status: done` and its
+  criteria are correct as written -- the store location is a function of the repository. It
+  says nothing about where the SCRIPT comes from, because when it was authored there was
+  only one answer. The new fact is the separation, and it belongs in a record that can be
+  built and tested without reopening an approved one.
+
+  NOT A LICENCE TO MOVE THE STORE. If an implementation finds the split awkward, the
+  correct resolution is to keep the store where it is and change the script location. The
+  store's home is settled by ACD-2100a-4 and by KI-ACD-009 cause 1; this record does not
+  reopen it.
