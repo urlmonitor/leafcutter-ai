@@ -337,7 +337,10 @@ amended_by:
 superseded_by: null
 covered_by:
   - BO-2500f-1-i
-implemented_by: []
+implemented_by:
+  - "scripts/ac_store/_verification_record.py"
+  - "config/ac_store_schema.json"
+  - "scripts/build_phases_ac_store.py"
 change_target:
   - schema
   - code

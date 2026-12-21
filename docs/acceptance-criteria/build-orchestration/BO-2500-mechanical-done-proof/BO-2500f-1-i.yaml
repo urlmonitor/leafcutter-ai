@@ -189,7 +189,8 @@ amended_by:
   note: work_status in_progress; PR 1 scope noted (kernel run run-abe72d9d3c9e4e47).
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - "scripts/ac_store/_verification_record.py"
 change_target: code
 risk_surface: contract_boundary
 declares_side_effect: false
