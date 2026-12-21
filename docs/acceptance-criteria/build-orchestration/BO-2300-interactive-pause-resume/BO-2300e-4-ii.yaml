@@ -74,6 +74,75 @@ delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
   contract: "The read-only listing subcommand of scripts/pause_store.py over every *.json file under the store (sub-directories included), whose JSON output carries an `unreadable` list of { run_id: string, path: string, reason: string }."
+test_spec:
+  - name: test_valid_record_listed_next_to_broken_files
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Store with run-0001 (valid, plan-feature), run-0003 (invalid JSON), run-0004 (empty); the plan-feature listing
+      has run-0001 in records. Name the broken files so they sort BEFORE the valid one in at least one variant, so an
+      early stop would lose run-0001.
+    proves_clause: >-
+      the answer lists "run-0001" as attributed to "plan-feature"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_empty_and_invalid_json_files_are_reported_unreadable
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      unreadable holds run-0003 and run-0004 with run_id from the file name, an absolute path and a non-empty
+      reason that differs for empty file and invalid JSON; a file holding a JSON list is also unreadable; stderr has a
+      WARNING per file.
+    proves_clause: >-
+      the answer reports "run-0003" and "run-0004" separately as unreadable, each identified by the run id taken from its file name and each with the reason it could not be read
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_listing_completes_with_exit_0_despite_unreadable_files
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs the listing subcommand as a subprocess over the three-file store; exit 0, stdout parses as exactly one JSON
+      object. Catches an uncaught JSONDecodeError traceback.
+    proves_clause: >-
+      the request completes and returns its answer instead of failing on the first unreadable file
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_unreadable_files_are_left_untouched
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      All three files are byte-identical after the listing and none is renamed, moved or deleted.
+    proves_clause: >-
+      all three record files are unchanged
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pause store CLI whose listing must survive unreadable record files.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

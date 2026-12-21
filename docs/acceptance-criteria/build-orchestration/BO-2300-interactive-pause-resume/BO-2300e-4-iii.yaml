@@ -70,6 +70,61 @@ delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
   contract: "The read-only listing subcommand of scripts/pause_store.py, whose `records` entries carry attribution (\"recorded\" | \"classified by gate id\") and disagreement (null | { recorded: string, table: string, gate_id: string })."
+test_spec:
+  - name: test_recorded_workflow_outranks_gate_table
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      run-0005 with workflow finalize and gate_id gate-ba; the finalize listing has it in records with attribution
+      recorded. Catches a table-first implementation.
+    proves_clause: >-
+      "run-0005" is listed under "finalize" with its workflow stated as "recorded"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_record_is_listed_under_one_workflow_only
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      The plan-feature listing has run-0005 neither in records nor re-attributed; across both listings it is in
+      records exactly once.
+    proves_clause: >-
+      "run-0005" is not listed under "plan-feature"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_disagreement_is_reported_as_data_with_exit_0
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs the listing subcommand as a subprocess for finalize; exit 0 and run-0005 carries disagreement equal to
+      recorded finalize, table plan-feature, gate_id gate-ba. A record whose table agrees has disagreement null.
+    proves_clause: >-
+      the answer for "finalize" flags "run-0005" as a disagreement between its recorded workflow "finalize" and the table's "plan-feature" for gate "gate-ba"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pause store CLI whose listing decides attribution precedence.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

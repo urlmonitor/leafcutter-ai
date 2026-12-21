@@ -73,6 +73,77 @@ delivers_to: null
 expects_from:
   ac_id: BO-2300e-2
   contract: "Pause records in .leafcutter/paused_runs/<run_id>.json carrying a top-level \"workflow\" string (plan-feature | finalize) at first write, stamped by scripts/pause_store.py write from its required workflow argument."
+test_spec:
+  - name: test_workflow_survives_overwrite_at_new_gate_and_same_gate_replay
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Real tmp store. Writes run-0001 at gate-ba with workflow plan-feature, then writes the same run at final-gate
+      (overwrite path) and replays the same gate (idempotent path); after each the file on disk still holds
+      workflow plan-feature, and the replay leaves the file byte-identical (created_at included). Also feeds the
+      "completed" and "cancelled" status values through whatever update path the store has; if the store has none,
+      asserts a record carrying status completed keeps its workflow when written through write.
+    proves_clause: >-
+      after every one of those rewrites the record that is written to the paused-runs store for "run-0001" still carries "workflow": "plan-feature"
+    code_file: scripts/pause_store.py
+  - name: test_rewrite_with_other_or_blank_workflow_is_refused
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: >-
+      Stored record names plan-feature. A write for the same run id with workflow finalize, with a value outside the
+      closed set, with an empty string and with a record JSON whose own workflow key disagrees with the argument is
+      refused each time: non-zero exit, one JSON error object on stdout naming both workflow values, a WARNING on
+      stderr, stored file byte-identical.
+    proves_clause: >-
+      no rewrite drops the field, sets it to null or an empty string, or replaces it with a different workflow name
+    code_file: scripts/pause_store.py
+    must_catch:
+      - drop the stored workflow matches the incoming workflow condition
+      - drop the workflow is in the closed set condition
+      - drop the workflow is non-empty condition
+      - the gate always allows
+  - name: test_finalize_record_keeps_finalize_workflow_through_rewrites
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Repeats the overwrite and replay sequence with workflow finalize at the two finalize gate ids; the field stays
+      finalize each time and a plan-feature rewrite of that run id is refused. Catches a store hard-wired to
+      plan-feature.
+    proves_clause: >-
+      the same holds for a finalize record carrying "workflow": "finalize"
+    code_file: scripts/pause_store.py
+  - name: test_pause_store_cli_rewrite_keeps_workflow_end_to_end
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs scripts/pause_store.py write as a subprocess three times against a tmp store (first pause, new gate,
+      replay) and reads the stored file after each; workflow is still plan-feature.
+    proves_clause: >-
+      after every one of those rewrites the record that is written to the paused-runs store for "run-0001" still carries "workflow": "plan-feature"
+    code_file: scripts/pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: write_record is the only code that writes or rewrites a record file, which is where the field must be preserved.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

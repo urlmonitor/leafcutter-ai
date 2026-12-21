@@ -138,6 +138,90 @@ expects_from:
     contract: "Plan-feature pause records carry top-level \"workflow\": \"plan-feature\" (string)."
   - ac_id: BO-2300e-3
     contract: "Finalize pause records carry top-level \"workflow\": \"finalize\" (string)."
+test_spec:
+  - name: test_listing_plan_feature_names_exactly_run_0001_and_run_0002
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Real tmp store with the four records of the criteria (finalize merge-gate id is step-4-merge-gate); the listing
+      for plan-feature has records run_id set exactly run-0001 and run-0002. Catches a filter that keeps only recorded
+      records, drops the table fallback, or adds the finalize records.
+    proves_clause: >-
+      the answer lists exactly the run ids "run-0001" and "run-0002"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_listing_states_recorded_or_classified_by_gate_id
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Same store; attribution is recorded for run-0001 and classified by gate id for run-0002 (exact strings). Catches
+      a listing that labels every record the same way.
+    proves_clause: >-
+      each listed run id states how its workflow was established: "recorded" for "run-0001" and "classified by gate id" for "run-0002"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_listing_finalize_finds_records_in_subdirectories
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      The finalize listing names finalize-ac/x (recorded) and finalize-ac/y (classified by gate id) with the slash in
+      the run_id, from files under <store>/finalize-ac/. Catches a flat, non-recursive scan.
+    proves_clause: >-
+      asking for workflow "finalize" lists exactly "finalize-ac/x" (recorded) and "finalize-ac/y" (classified by gate id)
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_listing_leaves_every_record_file_byte_identical
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Hashes every file and lists every path (and mtime) in the store before and after both listings; nothing
+      changes, and a missing store directory yields empty lists and creates no directory. Catches a listing that
+      stamps, tags or rewrites records.
+    proves_clause: >-
+      the store's record files are unchanged by either request
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_listing_subcommand_runs_from_the_real_cli
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs scripts/pause_store.py with the new listing subcommand as a subprocess against a tmp --store-dir; exit 0,
+      stdout is one JSON object with workflow, records, unclassified and unreadable, output sorted by run_id and
+      byte-identical across two runs. The subcommand name is whatever the coder adds; read it from the parser help.
+    proves_clause: >-
+      the answer lists exactly the run ids "run-0001" and "run-0002"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pause store CLI that gains the read-only listing, and it has no listing subcommand yet.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

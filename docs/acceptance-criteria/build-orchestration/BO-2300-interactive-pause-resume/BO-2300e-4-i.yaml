@@ -73,6 +73,87 @@ delivers_to: null
 expects_from:
   ac_id: BO-2300e-4
   contract: "The read-only listing subcommand of scripts/pause_store.py, whose JSON output carries an `unclassified` list of { run_id: string, gate_id: string|null, reason: string } next to `records` and `unreadable`, with the fixed gate-id table constant as the only fallback for records without a `workflow` key."
+test_spec:
+  - name: test_unknown_gate_record_is_in_no_workflows_records
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      run-0009 without workflow and with gate_id retired-gate-x; neither the plan-feature nor the finalize listing has
+      it in records. Catches a fallback that defaults unknown gates to one workflow.
+    proves_clause: >-
+      "run-0009" appears in neither answer
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_unknown_gate_record_is_unclassified_in_both_listings
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Both listings carry run-0009 in unclassified with gate_id retired-gate-x and a reason containing that gate id.
+      Also covers a record with no gate_id and a record whose workflow value is not plan-feature or finalize (empty,
+      non-string): each is unclassified on both listings, none omitted.
+    proves_clause: >-
+      both answers report "run-0009" separately as unclassified, naming its gate_id "retired-gate-x" as the reason it could not be attributed
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_prefix_and_context_route_do_not_attribute_a_record
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Record named finalize-run-0009 whose context.route is plan-feature, gate retired-gate-x, no workflow: still
+      unclassified on both listings. Catches attribution by run id prefix, by context.route or by a default.
+    proves_clause: >-
+      "run-0009" is not attributed to any workflow by a default, by its run id prefix, or by its context.route value
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_unclassified_record_file_is_byte_identical_after_listing
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Compares the bytes of run-0009.json before and after both listings.
+    proves_clause: >-
+      the record file for "run-0009" is unchanged
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_unclassified_reported_by_the_real_listing_cli
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs the listing subcommand of scripts/pause_store.py as a subprocess for plan-feature and for finalize and
+      reads unclassified from the JSON on stdout; exit 0.
+    proves_clause: >-
+      both answers report "run-0009" separately as unclassified, naming its gate_id "retired-gate-x" as the reason it could not be attributed
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pause store CLI that gains the listing and its gate-id fallback.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
