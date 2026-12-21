@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature request (Request) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Request.fields (v2). The feature request a person gives /plan-feature when it runs as a decision-kernel LangGraph flow. No kernel entry point, payload model or runtime validation exists for it yet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "text",
+    "component",
+    "submitted_by",
+    "submitted_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^req-[0-9]{8}-[0-9]+$",
+      "description": "string — req-<yyyymmdd>-<n>"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "string — the feature request as the human typed it"
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "string — kebab component the request targets"
+    },
+    "submitted_by": {
+      "type": "string",
+      "pattern": "^human(:.+)?$",
+      "description": "string — human:<name>"
+    },
+    "submitted_at": {
+      "type": "string",
+      "description": "string — ISO-8601 timestamp"
+    }
+  }
+}

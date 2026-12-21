@@ -1331,6 +1331,44 @@
       ]
     },
     {
+      "id": "leafcutter/plan-a-feature-langgraph",
+      "type": "flow",
+      "title": "Plan a feature as a kernel LangGraph flow",
+      "summary": "Plan a feature as a kernel LangGraph flow: Jev scopes the planning, a person answers each gate, one shared step commits.",
+      "kind": "user",
+      "source": "real",
+      "component": "ac-driven-dev",
+      "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "Request",
+        "PlanningRun",
+        "PlanningStage",
+        "GateDecision",
+        "Commit"
+      ],
+      "mock_data_ref": "leafcutter/plan-feature-runs",
+      "tags": [
+        "ac-driven-dev",
+        "plan-feature",
+        "langgraph",
+        "decision-kernel",
+        "jev",
+        "gates",
+        "surgical-commit",
+        "planning"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 24,
+        "total": 24,
+        "asof": "2026-10-25"
+      }
+    },
+    {
       "id": "leafcutter/atlas-flows",
       "type": "mock_data",
       "title": "Atlas flows view, canonical flow URLs and the flow finder",
@@ -1445,7 +1483,8 @@
   "by_component": {
     "ac-driven-dev": {
       "flows": [
-        "leafcutter/ac-lifecycle"
+        "leafcutter/ac-lifecycle",
+        "leafcutter/plan-a-feature-langgraph"
       ],
       "mock_data": [
         "leafcutter/plan-feature-runs"
@@ -1568,6 +1607,9 @@
         "ac-driven-dev": "leafcutter/plan-feature-runs"
       },
       "flows": {
+        "ac-driven-dev": [
+          "leafcutter/plan-a-feature-langgraph"
+        ],
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
         ]
@@ -1709,7 +1751,11 @@
       "canonical_mock_data": {
         "ac-driven-dev": "leafcutter/plan-feature-runs"
       },
-      "flows": {}
+      "flows": {
+        "ac-driven-dev": [
+          "leafcutter/plan-a-feature-langgraph"
+        ]
+      }
     },
     "GuardrailFinding": {
       "canonical_mock_data": {
@@ -1769,13 +1815,21 @@
       "canonical_mock_data": {
         "ac-driven-dev": "leafcutter/plan-feature-runs"
       },
-      "flows": {}
+      "flows": {
+        "ac-driven-dev": [
+          "leafcutter/plan-a-feature-langgraph"
+        ]
+      }
     },
     "PlanningStage": {
       "canonical_mock_data": {
         "ac-driven-dev": "leafcutter/plan-feature-runs"
       },
-      "flows": {}
+      "flows": {
+        "ac-driven-dev": [
+          "leafcutter/plan-a-feature-langgraph"
+        ]
+      }
     },
     "Plant": {
       "canonical_mock_data": {
@@ -1793,7 +1847,8 @@
       },
       "flows": {
         "ac-driven-dev": [
-          "leafcutter/ac-lifecycle"
+          "leafcutter/ac-lifecycle",
+          "leafcutter/plan-a-feature-langgraph"
         ],
         "ux-prototyping": [
           "leafcutter/author-product-truth"
@@ -2237,6 +2292,29 @@
           "step": "build"
         }
       ]
+    },
+    "leafcutter/plan-a-feature-langgraph": {
+      "component": "ac-driven-dev",
+      "level": "pipeline",
+      "entities": [
+        "Request",
+        "PlanningRun",
+        "PlanningStage",
+        "GateDecision",
+        "Commit"
+      ],
+      "mock_data_ref": "leafcutter/plan-feature-runs",
+      "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 24,
+        "total": 24,
+        "asof": "2026-10-25"
+      },
+      "expands": [],
+      "parents": []
     },
     "leafcutter/product-truth-architecture": {
       "component": "ux-prototyping",

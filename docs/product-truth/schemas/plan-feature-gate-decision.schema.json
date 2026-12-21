@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature gate answer (GateDecision) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision.fields (v2). A person's answer at one gate of a plan_feature LangGraph run: approve, edit (with feedback), cancel (with a reason) or defer. No kernel interrupt payload or runtime validation exists yet; the last answer at a gate is the effective one per the dataset's invariants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_id",
+    "stage_id",
+    "gate_id",
+    "action",
+    "answered_by",
+    "feedback",
+    "priority",
+    "answered_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string — <run id>/g<n>"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "stage_id": {
+      "type": "string"
+    },
+    "gate_id": {
+      "type": "string",
+      "description": "string — gate node name"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "approve",
+        "edit",
+        "cancel",
+        "defer"
+      ]
+    },
+    "answered_by": {
+      "type": "string",
+      "pattern": "^human(:.+)?$",
+      "description": "string — human:<name>; never an agent"
+    },
+    "feedback": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "answered_at": {
+      "type": "string"
+    }
+  }
+}

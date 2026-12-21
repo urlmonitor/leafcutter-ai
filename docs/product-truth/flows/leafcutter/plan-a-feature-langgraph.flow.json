@@ -1,0 +1,4301 @@
+{
+  "id": "leafcutter/plan-a-feature-langgraph",
+  "component": "ac-driven-dev",
+  "product": "Leafcutter",
+  "name": "Plan a feature as a kernel LangGraph flow",
+  "level": "pipeline",
+  "summary": "Plan a feature as a kernel LangGraph flow: Jev scopes the planning, a person answers each gate, one shared step commits.",
+  "kind": "user",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "ac-driven-dev",
+    "plan-feature",
+    "langgraph",
+    "decision-kernel",
+    "jev",
+    "gates",
+    "surgical-commit",
+    "planning"
+  ],
+  "entities": [
+    "Request",
+    "PlanningRun",
+    "PlanningStage",
+    "GateDecision",
+    "Commit"
+  ],
+  "mock_data_ref": "leafcutter/plan-feature-runs",
+  "steps": [
+    {
+      "id": "request",
+      "label": "Ask to plan a feature",
+      "description": "A person tells the plan-feature command in plain language what feature they want planned and which component it belongs to.",
+      "agent": "human (through the plan-feature command)",
+      "actor_kind": "human",
+      "order": 1,
+      "writes": [
+        "Request"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "planning_request",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/submitted_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/submitted_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_request",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the request this migration was planned from; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/Request/records/0"
+            },
+            "value": {
+              "id": "req-20261025-1",
+              "text": "Turn the /plan-feature workflow into a LangGraph flow run by the decision kernel, with Jev deciding what needs planning, which concerns apply and what evidence to seek.",
+              "component": "ac-driven-dev",
+              "submitted_by": "human:BrainCandy",
+              "submitted_at": "2026-10-25T09:12:04Z"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "planning_request/id: string (required)",
+        "planning_request/text: string (required)",
+        "planning_request/component: string (required)",
+        "planning_request/submitted_by: string (required)",
+        "planning_request/submitted_at: string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "startRun",
+      "label": "Start a planning run",
+      "description": "The decision kernel starts a planning run for the request on its own saved checkpoint thread, so the run can pause and resume where it stopped.",
+      "agent": "decision kernel (plan-feature graph)",
+      "actor_kind": "deterministic",
+      "order": 2,
+      "reads": [
+        "Request"
+      ],
+      "writes": [
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_request",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/request_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/graph",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/graph_version",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/thread_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/started_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ended_at",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_request",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the request the run is started for; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/Request/records/0"
+            },
+            "value": {
+              "id": "req-20261025-1",
+              "text": "Turn the /plan-feature workflow into a LangGraph flow run by the decision kernel, with Jev deciding what needs planning, which concerns apply and what evidence to seek.",
+              "component": "ac-driven-dev"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "reconstructed",
+            "label": "Output: run pf-20261025-7c1e as it stood when it started, reconstructed from its stored record (which shows the finished run); not a live kernel run",
+            "value": {
+              "id": "pf-20261025-7c1e",
+              "request_id": "req-20261025-1",
+              "graph": "plan_feature",
+              "graph_version": 1,
+              "thread_id": "plan-feature:pf-20261025-7c1e",
+              "status": "running",
+              "started_at": "2026-10-25T09:12:09Z",
+              "ended_at": null
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Kernel entry for starting a planning run",
+            "direction": "consumes",
+            "reason": "The design names a plan-feature graph run on its own checkpoint thread, but no kernel command, task input or run envelope for starting or naming that graph is defined yet.",
+            "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "planning_request/id: string (required)",
+        "planning_request/text: string (required)",
+        "planning_request/component: string (required)"
+      ],
+      "produces": [
+        "planning_run/id: string (required)",
+        "planning_run/request_id: string (required)",
+        "planning_run/graph: string (required)",
+        "planning_run/graph_version: integer (required)",
+        "planning_run/thread_id: string (required)",
+        "planning_run/status: string (required)",
+        "planning_run/started_at: string (required)",
+        "planning_run/ended_at: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "triage",
+      "label": "Triage the request",
+      "description": "An AI agent classifies the request as strategic, behavioral, technical or already covered, and lists any existing criteria it overlaps.",
+      "agent": "ac-triage",
+      "actor_kind": "llm",
+      "order": 3,
+      "reads": [
+        "Request",
+        "Ac"
+      ],
+      "writes": [
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_request",
+            "fields": [
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac_triage",
+            "fields": [
+              {
+                "path": "/route",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/existing_acs",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parent_l1_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/rationale",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/anomalies",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_request",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the request text and component; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/Request/records/0"
+            },
+            "value": {
+              "text": "Turn the /plan-feature workflow into a LangGraph flow run by the decision kernel, with Jev deciding what needs planning, which concerns apply and what evidence to seek.",
+              "component": "ac-driven-dev"
+            }
+          },
+          {
+            "contract": "ac_triage",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Output: illustrative triage answer for that request; not an execution receipt",
+            "value": {
+              "route": "strategic",
+              "existing_acs": [],
+              "parent_l1_id": null,
+              "rationale": "No existing criterion covers running plan-feature as a kernel LangGraph flow, so a new top-level requirement is needed.",
+              "anomalies": []
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the triage stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/0"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s1",
+              "run_id": "pf-20261025-7c1e",
+              "order": 1,
+              "node": "triage-request",
+              "selection": "llm",
+              "capability": "ac-triage",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "route=strategic"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_request/text: string (required)",
+        "planning_request/component: string (required)"
+      ],
+      "produces": [
+        "ac_triage/route: string (required)",
+        "ac_triage/existing_acs: array (required)",
+        "ac_triage/parent_l1_id: null|string (required)",
+        "ac_triage/rationale: string (required)",
+        "ac_triage/anomalies: array (required)",
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "decideScope",
+      "label": "Jev decides what needs planning",
+      "description": "Jev decides whether the request needs planning at all, which concerns apply to it and what evidence the authoring stages must seek.",
+      "agent": "Jev",
+      "actor_kind": "jev",
+      "order": 4,
+      "reads": [
+        "Request",
+        "PlanningRun",
+        "Ac"
+      ],
+      "writes": [
+        "PlanningRun",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_request",
+            "fields": [
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "ac_triage",
+            "fields": [
+              {
+                "path": "/route",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/existing_acs",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/route",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/planning_needed",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/concerns",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/evidence_sought",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/covering_ac_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac_triage",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative triage route and overlaps; not an execution receipt",
+            "value": {
+              "route": "strategic",
+              "existing_acs": []
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: Jev's planning-scope decision for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/0"
+            },
+            "value": {
+              "route": "strategic",
+              "planning_needed": true,
+              "concerns": [
+                "Jev owns planning-scope decisions, not a hand-written decision tree (ADR-064 s5)",
+                "human authority at every approve/edit/cancel gate (ADR-053)",
+                "shared commit step stays framework-neutral (BO-4500)",
+                "resume continues from the LangGraph checkpoint without re-running approved stages"
+              ],
+              "evidence_sought": [
+                "gate sequence in templates/workflows-js/plan-feature.js",
+                "ADR-064 section 5 and ADR-054",
+                "consumer-role interviews with the PO and BA personas",
+                "existing ACD-2100c resume ACs"
+              ],
+              "covering_ac_ids": []
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the planning-scope stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/1"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s2",
+              "run_id": "pf-20261025-7c1e",
+              "order": 2,
+              "node": "decide-planning-scope",
+              "selection": "jev",
+              "capability": "jev.planning-scope",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "planning_needed=true; 4 concerns; 4 evidence targets"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Jev planning-scope request and result",
+            "direction": "both",
+            "reason": "The design gives Jev the planning-scope decision, but no Jev capability, batch item or result shape for deciding planning need, concerns and evidence is defined yet.",
+            "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "planning_request/text: string (required)",
+        "ac_triage/route: string (required)",
+        "ac_triage/existing_acs: array (required)"
+      ],
+      "produces": [
+        "planning_run/route: string (required)",
+        "planning_run/planning_needed: boolean (required)",
+        "planning_run/concerns: array (required)",
+        "planning_run/evidence_sought: array (required)",
+        "planning_run/covering_ac_ids: array (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "classifyPt",
+      "label": "Classify the product-truth drafts",
+      "description": "An AI agent decides which product-truth drafts the request needs, from none up to mock data, mockups and a flow.",
+      "agent": "pt-classifier",
+      "actor_kind": "llm",
+      "order": 5,
+      "reads": [
+        "Request",
+        "PlanningRun"
+      ],
+      "writes": [
+        "PlanningRun",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_request",
+            "fields": [
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/concerns",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "classifier",
+            "fields": [
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/entities",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/decision",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/extends",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/dispatch",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/pt_outcome",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the concerns Jev decided apply; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/2"
+            },
+            "value": {
+              "concerns": [
+                "filter state round-trips through the URL",
+                "shared links stay valid when a flow is renamed"
+              ]
+            }
+          },
+          {
+            "contract": "classifier",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative full-set classification; not an execution receipt",
+            "value": {
+              "outcome": "full-set",
+              "component": "ac-driven-dev",
+              "entities": [
+                "Request",
+                "PlanningRun",
+                "PlanningStage",
+                "GateDecision",
+                "Commit"
+              ],
+              "decision": "create",
+              "extends": null,
+              "dispatch": [
+                "mock-data-author",
+                "mockup-author",
+                "flow-author"
+              ]
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the classification stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/2"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s3",
+              "run_id": "pf-20261025-7c1e",
+              "order": 3,
+              "node": "classify-product-truth",
+              "selection": "llm",
+              "capability": "pt-classifier",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "outcome=full-set"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_request/text: string (required)",
+        "planning_request/component: string (required)",
+        "planning_run/concerns: array (required)"
+      ],
+      "produces": [
+        "classifier/outcome: string (required)",
+        "classifier/component: string (required)",
+        "classifier/entities: array (required)",
+        "classifier/decision: string (required)",
+        "classifier/extends: null|string (optional)",
+        "classifier/dispatch: array (required)",
+        "planning_run/pt_outcome: null|string (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "draftPt",
+      "label": "Draft the next product-truth artifact",
+      "description": "An AI authoring agent drafts the next product-truth artifact in fixed order: the mock data first, then the mockups, then the flow.",
+      "agent": "mock-data-author, then mockup-author, then flow-author",
+      "actor_kind": "llm",
+      "order": 6,
+      "reads": [
+        "PlanningRun",
+        "MockData",
+        "Mockup"
+      ],
+      "writes": [
+        "MockData",
+        "Mockup",
+        "Flow",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "classifier",
+            "fields": [
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/dispatch",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "classifier",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative full-set outcome and its authoring order; not an execution receipt",
+            "value": {
+              "outcome": "full-set",
+              "dispatch": [
+                "mock-data-author",
+                "mockup-author",
+                "flow-author"
+              ]
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the mock-data drafting stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/3"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s4",
+              "run_id": "pf-20261025-7c1e",
+              "order": 4,
+              "node": "author-mockdata",
+              "selection": "llm",
+              "capability": "mock-data-author",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "classifier/outcome: string (required)",
+        "classifier/dispatch: array (required)"
+      ],
+      "produces": [
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "ptGate",
+      "label": "Approve, edit or cancel the draft",
+      "description": "The person reviews the product-truth draft at its own gate and approves it, sends it back with edits, or cancels the run with a reason.",
+      "agent": "human (at the product-truth gate)",
+      "actor_kind": "human",
+      "order": 7,
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage",
+        "MockData",
+        "Mockup",
+        "Flow"
+      ],
+      "writes": [
+        "GateDecision"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the drafted mock data awaiting review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/3"
+            },
+            "value": {
+              "node": "author-mockdata",
+              "status": "done",
+              "output_ref": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the approval at the mock-data gate of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/0"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/g1",
+              "run_id": "pf-20261025-7c1e",
+              "stage_id": "pf-20261025-7c1e/s5",
+              "gate_id": "pt-gate-mockdata",
+              "action": "approve",
+              "answered_by": "human:BrainCandy",
+              "feedback": null,
+              "priority": null,
+              "answered_at": "2026-10-25T09:19:51Z"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Gate question shown to the person",
+            "direction": "consumes",
+            "reason": "The design pauses the graph at a human gate, but no serialized gate question carrying the draft, the allowed answers and the stage it belongs to is defined yet.",
+            "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "produces": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "commitStage",
+      "label": "Commit only that stage's files",
+      "description": "After each approved gate or passed automatic check, the shared commit step commits exactly the files that stage wrote and nothing else.",
+      "agent": "shared commit step (the same one the existing workflow uses)",
+      "actor_kind": "deterministic",
+      "order": 8,
+      "reads": [
+        "GateDecision",
+        "PlanningStage"
+      ],
+      "writes": [
+        "Commit"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "stage_commit",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/after_stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/step",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/label",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/message",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/paths",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ac_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "gate_decision",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the approval that releases the commit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/0"
+            },
+            "value": {
+              "stage_id": "pf-20261025-7c1e/s5",
+              "action": "approve"
+            }
+          },
+          {
+            "contract": "stage_commit",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the product-truth commit after the mock-data gate; stored design sample from leafcutter/plan-feature-runs v2, not a real commit",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/Commit/records/0"
+            },
+            "value": {
+              "id": "4f2a91c",
+              "run_id": "pf-20261025-7c1e",
+              "after_stage_id": "pf-20261025-7c1e/s5",
+              "step": "shared-commit-step",
+              "label": "commit-stage-output-product-truth",
+              "message": "docs(product-truth): add leafcutter/plan-feature-runs mock data",
+              "paths": [
+                "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+                "docs/product-truth/index.json"
+              ],
+              "ac_ids": []
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Framework-neutral commit request",
+            "direction": "consumes",
+            "reason": "Both the existing workflow and this flow must call one shared commit step, but its serialized request naming the stage, its exact paths and its commit label is not defined; today the workflow passes those as in-process arguments.",
+            "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/action: string (required)"
+      ],
+      "produces": [
+        "stage_commit/id: string (required)",
+        "stage_commit/run_id: string (required)",
+        "stage_commit/after_stage_id: string (required)",
+        "stage_commit/step: string (required)",
+        "stage_commit/label: string (required)",
+        "stage_commit/message: string (required)",
+        "stage_commit/paths: array (required)",
+        "stage_commit/ac_ids: array (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "authorPo",
+      "label": "Product owner writes the top requirement",
+      "description": "The product owner agent writes the top-level acceptance criterion, shaped by the concerns and evidence Jev chose.",
+      "agent": "product-owner",
+      "actor_kind": "llm",
+      "order": 9,
+      "reads": [
+        "PlanningRun",
+        "Flow"
+      ],
+      "writes": [
+        "Ac",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/route",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/concerns",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/evidence_sought",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: route, concerns and evidence for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/0"
+            },
+            "value": {
+              "route": "strategic",
+              "concerns": [
+                "Jev owns planning-scope decisions, not a hand-written decision tree (ADR-064 s5)",
+                "human authority at every approve/edit/cancel gate (ADR-053)",
+                "shared commit step stays framework-neutral (BO-4500)",
+                "resume continues from the LangGraph checkpoint without re-running approved stages"
+              ],
+              "evidence_sought": [
+                "gate sequence in templates/workflows-js/plan-feature.js",
+                "ADR-064 section 5 and ADR-054",
+                "consumer-role interviews with the PO and BA personas",
+                "existing ACD-2100c resume ACs"
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative top-level criterion; not an execution receipt and not an existing store record",
+            "value": {
+              "id": "ACD-3200",
+              "component": "ac-driven-dev",
+              "criteria": "Given a feature request, When plan-feature runs, Then the decision kernel runs it as a LangGraph flow in which Jev decides the planning scope and a person answers every gate."
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the product-owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/9"
+            },
+            "value": {
+              "node": "author-po",
+              "capability": "product-owner",
+              "status": "done",
+              "output_ref": "docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_run/route: string (required)",
+        "planning_run/concerns: array (required)",
+        "planning_run/evidence_sought: array (required)"
+      ],
+      "produces": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "gatePo",
+      "label": "Approve the product owner stage",
+      "description": "The person approves, edits or cancels the product owner's requirement before the business analyst starts.",
+      "agent": "human (at the product owner gate)",
+      "actor_kind": "human",
+      "order": 10,
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage",
+        "Ac"
+      ],
+      "writes": [
+        "GateDecision"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the product-owner stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/9"
+            },
+            "value": {
+              "node": "author-po",
+              "output_ref": "docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml"
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the approval at the product-owner gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/3"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/g4",
+              "run_id": "pf-20261025-7c1e",
+              "stage_id": "pf-20261025-7c1e/s11",
+              "gate_id": "gate-po",
+              "action": "approve",
+              "answered_by": "human:BrainCandy",
+              "feedback": null,
+              "priority": null,
+              "answered_at": "2026-10-25T09:42:12Z"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "produces": [
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "authorBa",
+      "label": "Business analyst writes the behaviours",
+      "description": "The business analyst agent writes the behaviour criteria beneath the approved requirement, one per behaviour the person will see.",
+      "agent": "business-analyst",
+      "actor_kind": "llm",
+      "order": 11,
+      "reads": [
+        "Ac",
+        "Flow",
+        "PlanningRun"
+      ],
+      "writes": [
+        "Ac",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative approved top-level criterion; not an existing store record",
+            "value": {
+              "id": "ACD-3200",
+              "criteria": "Given a feature request, When plan-feature runs, Then the decision kernel runs it as a LangGraph flow in which Jev decides the planning scope and a person answers every gate."
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative behaviour criterion; not an existing store record",
+            "value": {
+              "id": "ACD-3200a",
+              "component": "ac-driven-dev",
+              "criteria": "Given a run paused at a gate, When the person answers later, Then the run resumes on the same checkpoint thread without re-running stages already approved."
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the business-analyst stage of run pf-20261025-7c1e, re-run once after an edit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/11"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s12",
+              "run_id": "pf-20261025-7c1e",
+              "order": 12,
+              "node": "author-ba",
+              "selection": "llm",
+              "capability": "business-analyst",
+              "status": "done",
+              "attempts": 2,
+              "output_ref": "ACD-3200a, ACD-3200b"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)"
+      ],
+      "produces": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "gateBa",
+      "label": "Approve the business analyst stage",
+      "description": "The person approves, edits or cancels the business analyst's behaviour criteria before the IT product owner starts.",
+      "agent": "human (at the business analyst gate)",
+      "actor_kind": "human",
+      "order": 12,
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage",
+        "Ac"
+      ],
+      "writes": [
+        "GateDecision"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the business-analyst stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/11"
+            },
+            "value": {
+              "node": "author-ba",
+              "attempts": 2,
+              "output_ref": "ACD-3200a, ACD-3200b"
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the final approval at the business-analyst gate after one edit round; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/5"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/g6",
+              "run_id": "pf-20261025-7c1e",
+              "stage_id": "pf-20261025-7c1e/s13",
+              "gate_id": "gate-ba",
+              "action": "approve",
+              "answered_by": "human:BrainCandy",
+              "feedback": null,
+              "priority": null,
+              "answered_at": "2026-10-25T10:03:05Z"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "produces": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "authorItpo",
+      "label": "IT product owner adds the technical constraints",
+      "description": "The IT product owner agent adds the technical constraints, routing and what each outcome must prove beneath the approved behaviours.",
+      "agent": "it-po",
+      "actor_kind": "llm",
+      "order": 13,
+      "reads": [
+        "Ac"
+      ],
+      "writes": [
+        "Ac",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative approved behaviour criterion; not an existing store record",
+            "value": {
+              "id": "ACD-3200a",
+              "criteria": "Given a run paused at a gate, When the person answers later, Then the run resumes on the same checkpoint thread without re-running stages already approved."
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative technical constraint; not an existing store record",
+            "value": {
+              "id": "ACD-3200a-1",
+              "component": "ac-driven-dev",
+              "criteria": "Given the kernel flow and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the IT product owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/13"
+            },
+            "value": {
+              "node": "author-itpo",
+              "capability": "it-po",
+              "status": "done",
+              "output_ref": "ACD-3200a-1"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)"
+      ],
+      "produces": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "ruleCheck",
+      "label": "Rule-check the IT product owner stage",
+      "description": "A rule check reads the IT product owner's criteria and passes the stage on its own when nothing is left open, standing in for a human gate.",
+      "agent": "requirement rule check",
+      "actor_kind": "deterministic",
+      "order": 14,
+      "reads": [
+        "Ac"
+      ],
+      "writes": [
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative technical constraint to check; not an existing store record",
+            "value": {
+              "id": "ACD-3200a-1",
+              "criteria": "Given the kernel flow and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the passed rule-check stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/14"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s15",
+              "run_id": "pf-20261025-7c1e",
+              "order": 15,
+              "node": "rule-check-itpo",
+              "selection": "deterministic",
+              "capability": "rule-check",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "passed: 4 records, 0 findings"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)"
+      ],
+      "produces": [
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "designTests",
+      "label": "Design the tests",
+      "description": "The test designer agent writes how each criterion will be proved, so every approved criterion arrives with a test design.",
+      "agent": "test-designer",
+      "actor_kind": "llm",
+      "order": 15,
+      "reads": [
+        "Ac"
+      ],
+      "writes": [
+        "Ac",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative criterion to design a test for; not an existing store record",
+            "value": {
+              "id": "ACD-3200a",
+              "criteria": "Given a run paused at a gate, When the person answers later, Then the run resumes on the same checkpoint thread without re-running stages already approved."
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the test-design stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/15"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s16",
+              "run_id": "pf-20261025-7c1e",
+              "order": 16,
+              "node": "design-tests",
+              "selection": "llm",
+              "capability": "test-designer",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "test_spec on 4 records"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)"
+      ],
+      "produces": [
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "finalGate",
+      "label": "Final gate: set priority and approve",
+      "description": "The person sets one priority for the batch and approves the criteria, or cancels the run before anything is approved.",
+      "agent": "human (at the final gate)",
+      "actor_kind": "human",
+      "order": 16,
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage",
+        "Ac"
+      ],
+      "writes": [
+        "GateDecision",
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the test-design stage before the final gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/15"
+            },
+            "value": {
+              "node": "design-tests",
+              "output_ref": "test_spec on 4 records"
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the final-gate approval at priority high; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/6"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/g7",
+              "run_id": "pf-20261025-7c1e",
+              "stage_id": "pf-20261025-7c1e/s17",
+              "gate_id": "final-gate",
+              "action": "approve",
+              "answered_by": "human:BrainCandy",
+              "feedback": null,
+              "priority": "high",
+              "answered_at": "2026-10-25T10:30:58Z"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the priority recorded on run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/0"
+            },
+            "value": {
+              "priority": "high"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "produces": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)",
+        "planning_run/priority: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "approveAcs",
+      "label": "Approve and commit the batch",
+      "description": "The approval step marks the batch approved at the chosen priority, the batch is committed, and the run completes.",
+      "agent": "approve-acs step",
+      "actor_kind": "deterministic",
+      "order": 17,
+      "reads": [
+        "GateDecision"
+      ],
+      "writes": [
+        "Ac",
+        "PlanningRun",
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ac_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ended_at",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "gate_decision",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the final-gate answer; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/6"
+            },
+            "value": {
+              "action": "approve",
+              "priority": "high"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: run pf-20261025-7c1e completed with its committed criteria; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/0"
+            },
+            "value": {
+              "status": "completed",
+              "ac_ids": [
+                "ACD-3200",
+                "ACD-3200a",
+                "ACD-3200b",
+                "ACD-3200a-1"
+              ],
+              "ended_at": "2026-10-25T10:31:47Z"
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the approval stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/17"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s18",
+              "run_id": "pf-20261025-7c1e",
+              "order": 18,
+              "node": "approve-acs",
+              "selection": "deterministic",
+              "capability": "approve-acs",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "approved: 4, held: 0"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "gate_decision/action: string (required)",
+        "gate_decision/priority: null|string (required)"
+      ],
+      "produces": [
+        "planning_run/status: string (required)",
+        "planning_run/ac_ids: array (required)",
+        "planning_run/ended_at: null|string (required)",
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "coveredRoute",
+      "from": "decideScope",
+      "condition": "Jev decides no planning is needed because existing criteria already cover the request",
+      "label": "Already covered: confirm and stop",
+      "description": "The person confirms the existing criteria that cover the request, and the run completes without authoring or committing anything.",
+      "agent": "human (at the covered-route gate)",
+      "actor_kind": "human",
+      "outcome_kind": "alternative",
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningRun",
+        "Ac"
+      ],
+      "writes": [
+        "GateDecision",
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/route",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/planning_needed",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/covering_ac_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: Jev's no-planning decision for run pf-20261025-31d8; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/3"
+            },
+            "value": {
+              "route": "covered",
+              "planning_needed": false,
+              "covering_ac_ids": [
+                "ACD-2100c-3"
+              ]
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the confirmation at the covered-route gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/8"
+            },
+            "value": {
+              "id": "pf-20261025-31d8/g1",
+              "run_id": "pf-20261025-31d8",
+              "stage_id": "pf-20261025-31d8/s3",
+              "gate_id": "covered-route-gate",
+              "action": "approve",
+              "answered_by": "human:BrainCandy",
+              "feedback": null,
+              "priority": null,
+              "answered_at": "2026-10-25T13:28:59Z"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_run/route: string (required)",
+        "planning_run/planning_needed: boolean (required)",
+        "planning_run/covering_ac_ids: array (required)"
+      ],
+      "produces": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "noProductTruth",
+      "from": "classifyPt",
+      "condition": "The request needs no product-truth drafts",
+      "label": "No drafts: go straight to the criteria",
+      "description": "The kernel skips the product-truth drafting and gates and moves straight to the first acceptance-criteria author for the triaged route.",
+      "agent": "decision kernel (plan-feature graph)",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "PlanningRun"
+      ],
+      "writes": [
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "classifier",
+            "fields": [
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "classifier",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative outcome of none; not an execution receipt",
+            "value": {
+              "outcome": "none"
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: behavioural run pf-20261025-b402 goes straight to the business analyst; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/21"
+            },
+            "value": {
+              "id": "pf-20261025-b402/s4",
+              "run_id": "pf-20261025-b402",
+              "order": 4,
+              "node": "author-ba",
+              "selection": "llm",
+              "capability": "business-analyst",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "ACD-3210a"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "classifier/outcome: string (required)"
+      ],
+      "produces": [
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "nextPtArtifact",
+      "from": "commitStage",
+      "condition": "A product-truth draft was just committed and the outcome still calls for a later artifact",
+      "label": "Draft the next artifact",
+      "description": "The kernel returns to drafting for the next product-truth artifact in order, so mockups follow mock data and the flow follows mockups.",
+      "agent": "decision kernel (plan-feature graph)",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "PlanningRun",
+        "PlanningStage"
+      ],
+      "writes": [
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/pt_outcome",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/order",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the full-set outcome of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/0"
+            },
+            "value": {
+              "pt_outcome": "full-set"
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the mockup drafting stage that follows the mock-data commit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/5"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/s6",
+              "run_id": "pf-20261025-7c1e",
+              "order": 6,
+              "node": "author-mockup",
+              "selection": "llm",
+              "capability": "mockup-author",
+              "status": "done",
+              "attempts": 1,
+              "output_ref": "docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_run/pt_outcome: null|string (required)"
+      ],
+      "produces": [
+        "planning_stage/id: string (required)",
+        "planning_stage/run_id: string (required)",
+        "planning_stage/order: integer (required)",
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/capability: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/attempts: integer (required)",
+        "planning_stage/output_ref: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "gateEdit",
+      "from": "gateBa",
+      "condition": "The person answers a gate with edit and feedback",
+      "label": "Edit: re-draft and ask again",
+      "description": "The kernel sends the person's feedback back to that stage's author, which drafts again, and the same gate is asked again.",
+      "agent": "decision kernel (plan-feature graph)",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "GateDecision"
+      ],
+      "writes": [
+        "PlanningStage"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/attempts",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Input: the edit answer at the business-analyst gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/4"
+            },
+            "value": {
+              "id": "pf-20261025-7c1e/g5",
+              "run_id": "pf-20261025-7c1e",
+              "stage_id": "pf-20261025-7c1e/s13",
+              "gate_id": "gate-ba",
+              "action": "edit",
+              "answered_by": "human:BrainCandy",
+              "feedback": "Add a scenario for resuming at gate-ba after the checkpoint was written but before the answer was applied.",
+              "priority": null,
+              "answered_at": "2026-10-25T09:54:40Z"
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the business-analyst author ran a second time; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/11"
+            },
+            "value": {
+              "node": "author-ba",
+              "attempts": 2
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)"
+      ],
+      "produces": [
+        "planning_stage/node: string (required)",
+        "planning_stage/attempts: integer (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "gateCancel",
+      "from": "ptGate",
+      "condition": "The person answers a gate with cancel and a reason",
+      "label": "Cancel: end the run",
+      "description": "The person cancels the run at a gate with a reason, the run ends cancelled, and the output of that stage is never committed.",
+      "agent": "human (at any gate)",
+      "actor_kind": "human",
+      "outcome_kind": "exit",
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage"
+      ],
+      "writes": [
+        "GateDecision",
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "gate_decision",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stage_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/priority",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/cancelled_at",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ended_at",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the mock-data gate of run pf-20261025-e9a3; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/27"
+            },
+            "value": {
+              "node": "pt-gate-mockdata"
+            }
+          },
+          {
+            "contract": "gate_decision",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Output: the cancel answer with its reason; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/GateDecision/records/7"
+            },
+            "value": {
+              "id": "pf-20261025-e9a3/g1",
+              "run_id": "pf-20261025-e9a3",
+              "stage_id": "pf-20261025-e9a3/s5",
+              "gate_id": "pt-gate-mockdata",
+              "action": "cancel",
+              "answered_by": "human:BrainCandy",
+              "feedback": "Share links belong to the Atlas site work, not this planning run; I will raise it there.",
+              "priority": null,
+              "answered_at": "2026-10-25T11:19:36Z"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: run pf-20261025-e9a3 ended cancelled; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/2"
+            },
+            "value": {
+              "status": "cancelled",
+              "cancelled_at": "pt-gate-mockdata",
+              "ended_at": "2026-10-25T11:19:40Z"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)"
+      ],
+      "produces": [
+        "gate_decision/id: string (required)",
+        "gate_decision/run_id: string (required)",
+        "gate_decision/stage_id: string (required)",
+        "gate_decision/gate_id: string (required)",
+        "gate_decision/action: string (required)",
+        "gate_decision/answered_by: string (required)",
+        "gate_decision/feedback: null|string (required)",
+        "gate_decision/priority: null|string (required)",
+        "gate_decision/answered_at: string (required)",
+        "planning_run/status: string (required)",
+        "planning_run/cancelled_at: null|string (required)",
+        "planning_run/ended_at: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "pauseResume",
+      "from": "gateBa",
+      "condition": "A gate is reached and the person has not answered yet",
+      "label": "Pause, then resume where it stopped",
+      "description": "The kernel saves the run at the waiting gate, and when the person answers later the run continues on the same thread without re-running approved stages.",
+      "agent": "decision kernel (plan-feature graph)",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "PlanningStage"
+      ],
+      "writes": [
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/thread_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/paused_at_gate",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ended_at",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the business-analyst gate still waiting in run pf-20261025-b402; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningStage/records/22"
+            },
+            "value": {
+              "node": "gate-ba",
+              "status": "awaiting_human"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: run pf-20261025-b402 paused on its checkpoint thread; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
+              "pointer": "/entities/PlanningRun/records/1"
+            },
+            "value": {
+              "thread_id": "plan-feature:pf-20261025-b402",
+              "status": "paused_awaiting_input",
+              "paused_at_gate": "gate-ba",
+              "ended_at": null
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Gate answer delivered on resume",
+            "direction": "consumes",
+            "reason": "The design resumes the saved run when the person answers, but no serialized resume request carrying the run, the waiting gate and the answer to the kernel is defined yet.",
+            "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "planning_stage/node: string (required)",
+        "planning_stage/status: string (required)"
+      ],
+      "produces": [
+        "planning_run/thread_id: string (required)",
+        "planning_run/status: string (required)",
+        "planning_run/paused_at_gate: null|string (required)",
+        "planning_run/ended_at: null|string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "ruleCheckFails",
+      "from": "ruleCheck",
+      "condition": "The rule check leaves at least one finding open",
+      "label": "Rule check fails: stop the run",
+      "description": "The rule check fails the IT product owner stage, nothing from it is committed, and the run stops before the tests are designed.",
+      "agent": "requirement rule check",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "Ac"
+      ],
+      "writes": [
+        "PlanningStage",
+        "PlanningRun"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "planning_stage",
+            "fields": [
+              {
+                "path": "/node",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/selection",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_ref",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "planning_run",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ac",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: illustrative criterion under check; not an existing store record",
+            "value": {
+              "id": "ACD-3200a-1"
+            }
+          },
+          {
+            "contract": "planning_stage",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative failed rule-check stage; no stored sample exists for this path",
+            "value": {
+              "node": "rule-check-itpo",
+              "selection": "deterministic",
+              "status": "failed",
+              "output_ref": "failed: 1 open finding"
+            }
+          },
+          {
+            "contract": "planning_run",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative failed run status; no stored sample exists for this path",
+            "value": {
+              "status": "failed"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac/id: string (required)"
+      ],
+      "produces": [
+        "planning_stage/node: string (required)",
+        "planning_stage/selection: string (required)",
+        "planning_stage/status: string (required)",
+        "planning_stage/output_ref: null|string (required)",
+        "planning_run/status: string (required)"
+      ],
+      "impl_asof": "2026-10-25",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "request",
+      "given": "a person with a feature idea",
+      "when": "they ask plan-feature to plan it in plain language",
+      "then": "the request is recorded with its text, component, who asked and when"
+    },
+    {
+      "for": "startRun",
+      "given": "a recorded feature request",
+      "when": "planning starts",
+      "then": "the decision kernel starts one planning run for it as a LangGraph graph on its own checkpoint thread, rather than the JavaScript workflow running it"
+    },
+    {
+      "for": "triage",
+      "given": "a new planning run",
+      "when": "the request is triaged",
+      "then": "the run records one route of strategic, behavioral, technical or covered and lists any overlapping existing criteria"
+    },
+    {
+      "for": "decideScope",
+      "given": "a triaged request",
+      "when": "the planning scope is decided",
+      "then": "Jev, not a hand-written decision tree, records whether planning is needed, which concerns apply and what evidence to seek, before any authoring stage runs"
+    },
+    {
+      "for": "classifyPt",
+      "given": "a request Jev decided needs planning",
+      "when": "the product-truth needs are classified",
+      "then": "the run records one outcome of full-set, mockup and data, mockup only, mock data only or none"
+    },
+    {
+      "for": "draftPt",
+      "given": "an outcome that calls for product-truth drafts",
+      "when": "drafting starts",
+      "then": "only the artifacts the outcome calls for are drafted, in the order mock data, then mockups, then flow"
+    },
+    {
+      "for": "ptGate",
+      "given": "a drafted product-truth artifact",
+      "when": "the run reaches its gate",
+      "then": "the person is asked to approve, edit or cancel that one artifact, and the next draft does not start until it is approved"
+    },
+    {
+      "for": "commitStage",
+      "given": "an approved gate or a passed automatic check",
+      "when": "the stage is committed",
+      "then": "the same shared commit step the existing workflow uses commits exactly that stage's files and nothing else"
+    },
+    {
+      "for": "authorPo",
+      "given": "a strategic request whose drafts are approved",
+      "when": "the product owner stage runs",
+      "then": "a top-level criterion is written that addresses the concerns Jev chose"
+    },
+    {
+      "for": "gatePo",
+      "given": "a written top-level criterion",
+      "when": "the person answers the product owner gate",
+      "then": "the business analyst runs only after an approval"
+    },
+    {
+      "for": "authorBa",
+      "given": "an approved top-level criterion",
+      "when": "the business analyst stage runs",
+      "then": "behaviour criteria are written beneath it"
+    },
+    {
+      "for": "gateBa",
+      "given": "written behaviour criteria",
+      "when": "the person answers the business analyst gate",
+      "then": "the IT product owner runs only after an approval"
+    },
+    {
+      "for": "authorItpo",
+      "given": "approved behaviour criteria",
+      "when": "the IT product owner stage runs",
+      "then": "technical constraints are written beneath the behaviours"
+    },
+    {
+      "for": "ruleCheck",
+      "given": "the IT product owner's criteria",
+      "when": "the rule check finds nothing left open",
+      "then": "the stage passes without a human gate and is committed"
+    },
+    {
+      "for": "designTests",
+      "given": "rule-checked criteria",
+      "when": "test design runs",
+      "then": "every criterion in the batch carries a test design before the final gate"
+    },
+    {
+      "for": "finalGate",
+      "given": "a batch with test designs",
+      "when": "the person answers the final gate",
+      "then": "approving requires exactly one priority for the whole batch, and only a person can give that answer"
+    },
+    {
+      "for": "approveAcs",
+      "given": "a final-gate approval with a priority",
+      "when": "the approval step runs",
+      "then": "the batch is approved at that priority, committed, and the run is recorded as completed with its criteria"
+    },
+    {
+      "for": "coveredRoute",
+      "given": "Jev decided existing criteria already cover the request",
+      "when": "the person confirms at the covered-route gate",
+      "then": "the run completes with the covering criteria listed, no new criteria and no commits"
+    },
+    {
+      "for": "noProductTruth",
+      "given": "a product-truth outcome of none",
+      "when": "classification finishes",
+      "then": "no drafting stage or product-truth gate runs and the run moves to the first criteria author for its route"
+    },
+    {
+      "for": "nextPtArtifact",
+      "given": "a committed product-truth draft with a later artifact still called for",
+      "when": "the commit finishes",
+      "then": "the next artifact is drafted and gets its own gate"
+    },
+    {
+      "for": "gateEdit",
+      "given": "a gate answered with edit and feedback",
+      "when": "the run continues",
+      "then": "the same stage's author drafts again with that feedback, its attempt count rises by one, and the same gate is asked again"
+    },
+    {
+      "for": "gateCancel",
+      "given": "a gate answered with cancel and a reason",
+      "when": "the run continues",
+      "then": "the run ends cancelled at that gate with the reason kept, and nothing from that stage is committed"
+    },
+    {
+      "for": "pauseResume",
+      "given": "a run waiting at a gate with no answer",
+      "when": "the person answers in a later session",
+      "then": "the run resumes on the same checkpoint thread at that gate and no stage already approved runs again"
+    },
+    {
+      "for": "ruleCheckFails",
+      "given": "the IT product owner's criteria with an open rule-check finding",
+      "when": "the rule check runs",
+      "then": "the stage fails, nothing from it is committed, and the run stops as failed before test design"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (plan-feature product-truth phase)",
+      "date": "2026-10-25",
+      "note": "Created: no existing flow covers running plan-feature as a decision-kernel LangGraph flow. ac-lifecycle describes the built AC data path and define-a-feature the product-truth drafting loop; this spec flow is the proposed orchestration (ADR-064 section 5, ADR-054, ADR-052, ADR-053, BO-4500). Wired to screen plan-feature-gate-review and dataset leafcutter/plan-feature-runs v2. Product-truth drafting and its gate are one looped step pair because the three authors and their gates repeat one pattern. The it-po hand-back rounds, orphaned-draft recovery and authoring-branch delivery of the current workflow are not modelled here. Run, stage, gate answer, commit and request shapes are illustrative_design schemas transcribed from the dataset; undefined kernel entry, Jev scope, gate question, shared commit request and resume interfaces are explicit missing bindings. implements left empty for the business-analyst."
+    }
+  ],
+  "contract_definitions": {
+    "planning_request": {
+      "schema": "docs/product-truth/schemas/plan-feature-request.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: request shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Request (v2). No kernel entry point or runtime validation exists."
+    },
+    "planning_run": {
+      "schema": "docs/product-truth/schemas/plan-feature-run.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: run shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun (v2). No plan_feature kernel graph, state model or runtime validation exists; cross-field rules live in the dataset's invariants."
+    },
+    "planning_stage": {
+      "schema": "docs/product-truth/schemas/plan-feature-stage.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: node-execution shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningStage (v2). No kernel node record or runtime validation exists."
+    },
+    "gate_decision": {
+      "schema": "docs/product-truth/schemas/plan-feature-gate-decision.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: gate-answer shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision (v2). No kernel interrupt payload or runtime validation exists."
+    },
+    "stage_commit": {
+      "schema": "docs/product-truth/schemas/plan-feature-commit.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: commit record transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Commit (v2). The shared commit step has no serialized request or result model; the JS workflow's commit helpers take in-process arguments."
+    },
+    "ac_triage": {
+      "schema": "docs/product-truth/schemas/ac-triage-output.schema.json",
+      "authority": "source_reviewed",
+      "note": "Source-reviewed templates/agents/ac-triage.md Step 3 prompt contract; no runtime registration or automatic prompt/schema parity."
+    },
+    "classifier": {
+      "schema": "docs/product-truth/schemas/pt-classifier-output.schema.json",
+      "authority": "source_reviewed",
+      "note": "Source-reviewed templates/agents/pt-classifier.md S4 prompt contract; no runtime registration or automatic prompt/schema parity."
+    },
+    "ac": {
+      "schema": "config/ac_store_schema.json"
+    }
+  },
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 24,
+    "total": 24,
+    "asof": "2026-10-25"
+  }
+}
