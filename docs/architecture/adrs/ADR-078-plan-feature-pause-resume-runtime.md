@@ -98,7 +98,7 @@ that call `scripts/pause_store.py`. Four open known issues come from this design
   (high): a resumed run offers its own reviewed drafts back as crash orphans.
 - [KI-ACD-20260927-po-origin-agent-defeats-partial-run-recovery](../../known-issues/ac-driven-dev/open-low-ki-acd-20260927-po-origin-agent-defeats-partial-run-recovery.md)
   (low): crash recovery depends on `origin_agent` values that the PO template does not write.
-- [KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back](../../known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md)
+- [KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back](../../known-issues/build-orchestration/resolved/resolved-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md)
   (high): the read-back check rejects a written pause record because an agent wrapped it in an
   envelope.
 

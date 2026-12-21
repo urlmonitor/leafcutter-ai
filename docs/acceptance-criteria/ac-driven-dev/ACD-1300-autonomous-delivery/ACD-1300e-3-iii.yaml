@@ -38,7 +38,7 @@ doc_links:
     relationship: modifies
     status: exists
     relevance: "The pause-persist write that passes --record as a single-quoted JSON.stringify() argument, and the mid-gate context that carries the rule-check summary."
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
     relationship: related
     status: exists
     relevance: "Candidate path 3 and fix direction 2 (pass the record through a file or stdin, not a single-quoted argument)."
