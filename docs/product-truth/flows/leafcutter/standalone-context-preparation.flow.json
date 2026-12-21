@@ -1,0 +1,1444 @@
+{
+  "id": "leafcutter/standalone-context-preparation",
+  "component": "decision-kernel",
+  "name": "Standalone context preparation",
+  "level": "pipeline",
+  "summary": "Resolve mandatory evidence before optional ranking and report budget use and gaps.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "context-preparation",
+    "budget",
+    "gaps",
+    "jev",
+    "adr-083"
+  ],
+  "entities": [
+    "ContextPreparation",
+    "ContextReference"
+  ],
+  "mock_data_ref": "leafcutter/standalone-agent-runner",
+  "contract_definitions": {
+    "task_input": {
+      "model": "task_input",
+      "authority": "runtime",
+      "note": "External task-input boundary of the decision kernel; projections remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "enriched_context": {
+      "model": "enriched_context",
+      "authority": "runtime",
+      "note": "Deterministic context-preparation result of the decision kernel; projections remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "prep_budget": {
+      "schema": "docs/product-truth/schemas/standalone-budget.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed testable report fields. No live execution is claimed."
+    }
+  },
+  "steps": [
+    {
+      "id": "resolveMandatory",
+      "label": "Resolve mandatory references",
+      "description": "Preparation resolves every mandatory reference for the goal by identity, reading only inside the permitted scope.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "order": 1,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The goal and scope preparation resolves references for",
+            "value": {
+              "goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Every mandatory reference resolved",
+            "value": {
+              "original_goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "gathered",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 5,
+              "limitations": []
+            }
+          }
+        ]
+      },
+      "reads": [
+        "ContextReference"
+      ],
+      "writes": [
+        "ContextPreparation"
+      ],
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "rankOptional",
+      "label": "Optionally rank evidence",
+      "description": "When ranking is enabled, Jev orders the permitted evidence by relevance, and ranking can never add or remove a mandatory reference.",
+      "agent": "context-preparation",
+      "actor_kind": "jev",
+      "order": 2,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The resolved set before ranking",
+            "value": {
+              "original_goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "gathered",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 5,
+              "limitations": []
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The same set after an optional relevance ranking",
+            "value": {
+              "original_goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "gathered",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 5,
+              "limitations": []
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "reportBudgetGaps",
+      "label": "Report budget and gaps",
+      "description": "Preparation reports the read and token budget it used and an explicit list of any gaps, reporting gathered only when every mandatory reference resolved.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          },
+          {
+            "contract": "prep_budget",
+            "fields": [
+              {
+                "path": "/limit_reads",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/reads_used",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/limit_tokens",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/tokens_used",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A gathered report with budget used and no gaps",
+            "value": {
+              "original_goal": "Derive L2 and L3 criteria for the detail and notify nodes of the plant shop flow from fixture L1 UXP-920a.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "gathered",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+                "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 5,
+              "limitations": []
+            }
+          },
+          {
+            "contract": "prep_budget",
+            "mode": "full",
+            "origin": "illustrative",
+            "value": {
+              "limit_reads": 25,
+              "reads_used": 5,
+              "limit_tokens": 40000,
+              "tokens_used": 9120
+            },
+            "label": "Debit from the shared session allowance"
+          }
+        ]
+      },
+      "consumes": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)",
+        "prep_budget/limit_reads: integer (required)",
+        "prep_budget/reads_used: integer (required)",
+        "prep_budget/limit_tokens: integer (required)",
+        "prep_budget/tokens_used: integer (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "missingMandatory",
+      "from": "resolveMandatory",
+      "condition": "an enabled preparation cannot resolve a mandatory reference",
+      "label": "Missing mandatory reference",
+      "description": "An enabled preparation that cannot resolve a mandatory reference reports partial or unavailable and names the gap rather than reporting gathered with a hole.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A goal citing a reference outside the caller grant",
+            "value": {
+              "goal": "Prepare context for decomposing L1 that cites an ancestry standing AC outside the caller grant.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Partial, with the denied mandatory reference named",
+            "value": {
+              "original_goal": "Prepare context for decomposing L1 that cites an ancestry standing AC outside the caller grant.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "partial",
+              "evidence": [
+                {
+                  "source_id": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+                  "locator": "UXP-920a.yaml",
+                  "excerpt": "A shopper viewing a plant can see what to do next for its current availability.",
+                  "content_hash": "c27e127052faafba2abd91f155f8f6673e452b805f68cc149bef771cf3d001aa",
+                  "truncated": false
+                }
+              ],
+              "sources_consulted": [
+                "docs/acceptance-criteria/index.yaml"
+              ],
+              "files_scanned": 5,
+              "limitations": [
+                "Required standing rule SHOP-100 denied by caller grant (cref-ancestry-ac)."
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "disabledPrep",
+      "from": "resolveMandatory",
+      "condition": "preparation is disabled by configuration",
+      "label": "Preparation disabled",
+      "description": "A disabled preparation performs no reads at all, which is reported distinctly from an unavailable backend; explicit inputs are still required at admission.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A run with preparation switched off",
+            "value": {
+              "goal": "Run the explicit-input baseline with preparation disabled.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Disabled, performing no reads",
+            "value": {
+              "original_goal": "Run the explicit-input baseline with preparation disabled.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "disabled",
+              "limitations": [
+                "Context preparation disabled by configuration. Explicit inputs are still required at admission."
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "backendUnavailable",
+      "from": "resolveMandatory",
+      "condition": "an enabled reference backend cannot answer",
+      "label": "Backend unavailable",
+      "description": "An enabled backend that cannot serve a mandatory reference reports unavailable and names it, kept distinct from a disabled preparation and from no evidence.",
+      "agent": "context-preparation",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "task_input",
+            "fields": [
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/caller",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/permissions",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "enriched_context",
+            "fields": [
+              {
+                "path": "/original_goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/repository_root",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/registered_capabilities",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/sources_consulted",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/files_scanned",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 0
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/truncated",
+                "types": [
+                  "boolean"
+                ],
+                "required": false,
+                "default": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "task_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A goal whose index backend is down",
+            "value": {
+              "goal": "Prepare context when the AC-store index backend cannot answer.",
+              "caller": {
+                "id": "business-analyst",
+                "kind": "service"
+              },
+              "scope": {
+                "workspace_id": "consumer-smoke",
+                "repository_root": "C:/work/consumer-project",
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth"
+                ]
+              },
+              "permissions": [
+                "read_repo"
+              ]
+            }
+          },
+          {
+            "contract": "enriched_context",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Unavailable, with the failing backend named",
+            "value": {
+              "original_goal": "Prepare context when the AC-store index backend cannot answer.",
+              "workspace_id": "consumer-smoke",
+              "repository_root": "C:/work/consumer-project",
+              "status": "unavailable",
+              "limitations": [
+                "Mandatory reference 'cref-index-yaml' is unavailable — the enabled index backend timed out (distinct from disabled and from no_evidence)."
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "task_input/goal: string (required)",
+        "task_input/caller: object (required)",
+        "task_input/scope: object (required)",
+        "task_input/permissions: array (optional)"
+      ],
+      "produces": [
+        "enriched_context/original_goal: string (required)",
+        "enriched_context/workspace_id: string (required)",
+        "enriched_context/repository_root: string (required)",
+        "enriched_context/status: string (required)",
+        "enriched_context/registered_capabilities: array (optional; default [])",
+        "enriched_context/evidence: array (optional; default [])",
+        "enriched_context/sources_consulted: array (optional; default [])",
+        "enriched_context/files_scanned: integer (optional; default 0)",
+        "enriched_context/limitations: array (optional; default [])",
+        "enriched_context/truncated: boolean (optional; default false)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "resolveMandatory",
+      "given": "a goal with a defined mandatory-reference set",
+      "when": "preparation runs on its own",
+      "then": "every mandatory reference is resolved by identity using only permitted reads"
+    },
+    {
+      "for": "rankOptional",
+      "given": "a resolved permitted evidence set and ranking enabled",
+      "when": "Jev ranks it by relevance",
+      "then": "the order changes but no mandatory reference is added or removed"
+    },
+    {
+      "for": "reportBudgetGaps",
+      "given": "a completed resolution",
+      "when": "preparation reports its result",
+      "then": "it names the budget used and an explicit gap list and reports gathered only when every mandatory reference resolved"
+    },
+    {
+      "for": "missingMandatory",
+      "given": "an enabled preparation and an unresolvable mandatory reference",
+      "when": "resolution runs",
+      "then": "it reports partial or unavailable and names the gap instead of gathered-with-a-hole"
+    },
+    {
+      "for": "disabledPrep",
+      "given": "preparation disabled by configuration",
+      "when": "the step is reached",
+      "then": "no reads are performed and the disabled status is reported distinctly from unavailable"
+    },
+    {
+      "for": "backendUnavailable",
+      "given": "an enabled reference backend that cannot answer",
+      "when": "resolution runs",
+      "then": "the status is unavailable and the failing backend is named, distinct from disabled and no_evidence"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (plan-feature edit-after-review, ADR-083)",
+      "date": "2026-12-20",
+      "note": "Independent child process flow drilled out of leafcutter/standalone-agent-execution via expands_to. Reuses the parent runtime-model io_contracts and the standalone-agent-runner mock dataset; Proposed payload fields use illustrative design schemas. implements links left for the business-analyst after approval."
+    }
+  ],
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 6,
+    "total": 6,
+    "asof": "2026-12-20"
+  }
+}

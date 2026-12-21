@@ -1,0 +1,49 @@
+id: DK-700a-1-i
+title: "Refuse an unknown or malformed assignment before any backend starts"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an assignment whose payload fails its declared input schema (an unknown
+  field, a missing required field, or a wrong type),
+  When the runner validates it,
+  Then the run is refused with a validation error that names the offending
+  field,
+  And no specialist, provider or backend session is started.
+depends_on:
+  - DK-700a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-wrapper.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "unknownSchema branch — refuse with a validation error before any backend starts."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "assign step — an unknown or malformed assignment is refused before any backend starts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 2 — validated at every edge."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-wrapper/unknownSchema, standalone-agent-execution/assign (refusal clause).
+  Negative case: a refusal is a named validation error, never a started-but-empty run.

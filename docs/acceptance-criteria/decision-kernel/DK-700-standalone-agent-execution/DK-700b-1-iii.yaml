@@ -1,0 +1,42 @@
+id: DK-700b-1-iii
+title: "Report an enabled-but-unreachable backend as unavailable and name it"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an enabled reference backend that cannot answer,
+  When resolution runs,
+  Then the status is reported as "unavailable" and the failing backend is named,
+  And "unavailable" is distinct from "disabled" and from "no_evidence".
+depends_on:
+  - DK-700b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "backendUnavailable branch — status unavailable, failing source named, distinct from disabled and no_evidence."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 / Operational — unavailable records an enabled source that cannot serve; no_evidence requires a successful search."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-preparation/backendUnavailable. Negative case.

@@ -1,0 +1,43 @@
+id: DK-700b-1-ii
+title: "Report disabled preparation distinctly and never block the curated baseline"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given preparation is switched off by configuration,
+  When the preparation step is reached,
+  Then no reads are performed and the status is reported as "disabled",
+  And "disabled" is distinct from "unavailable",
+  And the curated-input baseline run still proceeds without preparation.
+depends_on:
+  - DK-700b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "disabledPrep branch — no reads performed, disabled reported distinctly from unavailable."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — preparation must not block the curated baseline when deliberately disabled."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-preparation/disabledPrep. Four distinct dispositions: disabled vs unavailable vs no_evidence vs a named gap.

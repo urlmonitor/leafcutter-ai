@@ -1,0 +1,45 @@
+id: DK-700c-4
+title: "Sequence diagram: request to pause to authorize-and-gather to resume"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the in-session retrieval path,
+  When the sequence diagram is produced,
+  Then it shows the ordered interaction request -> pause -> authorize-and-gather
+  -> resume within one session,
+  And it marks the scope/permission/freshness/budget check and the single resume.
+depends_on:
+  - DK-700c
+  - DK-700c-1
+  - DK-700c-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: related
+    status: exists
+    relevance: "The retrieval path the diagram depicts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 shown on the diagram."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700c documentation_triggers: sequence-diagram.

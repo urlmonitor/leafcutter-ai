@@ -1,0 +1,163 @@
+"""
+MODULE: kernel.standalone_agent.ba.claude_host
+GOAL: Run one tool-free Claude Code turn with explicit evidence and return measured usage,
+    keeping live execution evidence separate from the offline scripted suite.
+BUSINESS CONTEXT: DK-700a-2-ii completes the specialist under the same versioned contract,
+    input, tool-request and artifact boundaries as the offline run. Each provider is checked
+    independently — a missing or failing Claude Code CLI names 'claude' and the reason, and
+    never silently falls back to the scripted provider.
+ARCHITECTURE: Launch the native 'claude' executable without a shell, in an empty temporary
+    directory with only the role instructions on disk, and send the assignment evidence over
+    stdin. No tool is offered ('--tools ''); one turn only; never retried on failure.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from time import monotonic
+from typing import Any
+
+from kernel.contracts.capability import Usage
+from kernel.standalone_agent.errors import fail_output_rejected, fail_provider_unavailable
+
+
+def find_claude() -> str:
+    """Resolve the native Claude Code CLI, including npm's Windows install, without cmd.exe.
+
+    Returns:
+        str: The resolved executable path.
+
+    Raises:
+        ProviderUnavailableError: If no 'claude' executable is found on PATH, naming
+            'claude' and the reason — codex and scripted selections never reach this check.
+    """
+    for entry in os.get_exec_path():
+        directory = Path(entry)
+        if not directory.is_absolute() or directory.resolve() == Path.cwd().resolve():
+            continue
+        if os.name == "nt":
+            for exe in (
+                directory / "claude.exe",
+                directory / "node_modules/@anthropic-ai/claude-code/bin/claude.exe",
+            ):
+                if exe.is_file():
+                    return str(exe)
+        else:
+            exe_path = shutil.which("claude", path=entry)
+            if exe_path:
+                return exe_path
+    fail_provider_unavailable("Claude Code executable is unavailable on PATH")
+
+
+def _tokens(raw: dict[str, Any], key: str, *, optional: bool = False) -> int:
+    """Narrow one reported token count, or block the provider naming the missing field."""
+    count = raw.get(key, 0 if optional else None)
+    if type(count) is not int or count < 0:
+        fail_provider_unavailable(f"Claude did not report valid {key}")
+    return count
+
+
+def _usage(reply: dict[str, Any], limit: int, elapsed: int) -> Usage:
+    """Build the measured Usage record and reject a result that exceeds the token budget."""
+    raw = reply.get("usage")
+    if not isinstance(raw, dict):
+        fail_provider_unavailable("Claude did not report token usage")
+    inputs = (
+        _tokens(raw, "input_tokens")
+        + _tokens(raw, "cache_read_input_tokens", optional=True)
+        + _tokens(raw, "cache_creation_input_tokens", optional=True)
+    )
+    outputs = _tokens(raw, "output_tokens")
+    if inputs + outputs > limit:
+        fail_output_rejected("Claude exceeded the assignment token budget")
+    cost = reply.get("total_cost_usd")
+    if cost is not None and (type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0):
+        fail_provider_unavailable("Claude returned invalid cost data")
+    models = reply.get("modelUsage")
+    model = next(iter(models)) if isinstance(models, dict) and len(models) == 1 else None
+    return Usage(
+        provider="host", model_id=model, calls=1, input_tokens=inputs, output_tokens=outputs,
+        duration_ms=elapsed, cost_usd=cost, cost_provenance="reported" if cost is not None else "unavailable",
+    )
+
+
+def _result(stdout: str) -> dict[str, Any]:
+    """Parse and self-check Claude's one JSON CLI envelope before its payload is trusted."""
+    try:
+        payload = json.loads(stdout)
+    except ValueError:
+        fail_provider_unavailable("Claude returned an unreadable CLI response")
+    if (not isinstance(payload, dict) or payload.get("type") != "result"
+            or payload.get("is_error") is not False or payload.get("subtype") != "success"):
+        fail_provider_unavailable("Claude did not complete successfully. Check CLI authentication and availability.")
+    turns = payload.get("num_turns")
+    if payload.get("permission_denials") or type(turns) is not int or turns != 1:
+        fail_provider_unavailable("Claude requested tools or exceeded one turn")
+    if not isinstance(payload.get("result"), str):
+        fail_output_rejected("Claude returned no BA response")
+    return payload
+
+
+def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int) -> tuple[str, Usage]:
+    """Run exactly one tool-free Claude Code turn. Only an explicit live selection reaches here.
+
+    Args:
+        instructions: The installed role's own instructions (frontmatter already stripped).
+        evidence: The admitted, curated JSON evidence to send over stdin — never the scripted
+            acceptance scenarios or an answer key.
+        seconds: The remaining assignment time budget for this one call.
+        tokens: The assignment's token budget, used both as a pre-flight size check and to
+            reject an over-budget reported usage.
+
+    Returns:
+        tuple[str, Usage]: Claude's raw BA response text and the measured usage.
+
+    Raises:
+        ProviderUnavailableError: If the CLI is missing, fails to start, times out, exits
+            non-zero, requests a tool, or returns an unreadable or unsuccessful response.
+        OutputRejectedError: If the budget is insufficient before the call, or the reported
+            usage exceeds the assignment's token budget.
+    """
+    exe = find_claude()
+    if seconds <= 0 or len(instructions.encode()) + len(evidence.encode()) > 4 * tokens:
+        fail_output_rejected("Insufficient assignment budget for the Claude request")
+    start = monotonic()
+    try:
+        with TemporaryDirectory(prefix="leafcutter-ba-") as cwd:
+            prompt = Path(cwd) / "role.md"
+            prompt.write_text(instructions, encoding="utf-8")
+            cmd = [
+                exe, "-p", "--output-format", "json", "--system-prompt-file", str(prompt),
+                "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+                "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "1",
+                "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
+            ]
+            ran = subprocess.run(
+                cmd, input=evidence, capture_output=True, encoding="utf-8",
+                cwd=cwd, timeout=seconds, check=False,
+            )
+    except subprocess.TimeoutExpired:
+        fail_provider_unavailable("Claude exceeded the assignment time limit")
+    except (OSError, UnicodeError) as exc:
+        fail_provider_unavailable(f"Could not run Claude Code ({type(exc).__name__})")
+    if ran.returncode:
+        fail_provider_unavailable(f"Claude exited with code {ran.returncode}. Check CLI setup and authentication.")
+    reply = _result(ran.stdout)
+    usage = _usage(reply, tokens, round((monotonic() - start) * 1000))
+    return reply["result"], usage
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder] New module. Isolates the live Claude Code process
+#   boundary from the consumer workspace and from the offline scripted suite;
+#   the host runs tool-free in a throwaway temp directory and is never retried
+#   on failure. (#DK-700a-2-ii)
+# ====================================================================

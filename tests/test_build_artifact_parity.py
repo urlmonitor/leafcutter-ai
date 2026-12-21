@@ -79,6 +79,7 @@ _INTERNAL_CATEGORIES = [
 # rather than restored.
 _MANIFEST_DERIVED_CATEGORIES = [
     ("rules", ".leafcutter/.agents/rules", None),
+    ("bin", ".leafcutter/bin", None),
 ]
 
 

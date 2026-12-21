@@ -1,0 +1,70 @@
+id: DK-700d-1
+title: "Compare the four context arms on one pinned case and frozen snapshot"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given one pinned case and a frozen repository snapshot,
+  When the harness runs the curated, prepared, minimal-plus-retrieval and
+  prepared-plus-retrieval arms,
+  Then all four arms receive the identical pinned goal and the same frozen
+  snapshot,
+  And each arm produces its own scored arm report.
+  And each arm starts a fresh session with the same role, prompt, provider, model
+  and finite limits. A missing limit prevents scoring. JEV on and off are compared
+  separately. No specialist can access the expected results or scoring metadata.
+depends_on:
+  - DK-700d
+  - DK-700a-2
+  - DK-700b-3
+  - DK-700c-3
+  - DK-700d-2
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "evaluate step — the curated / prepared / minimal+retrieval / prepared+retrieval comparison."
+  - path: docs/product-truth/schemas/standalone-evaluation.schema.json
+    relationship: related
+    status: exists
+    relevance: "The per-arm report (one score per comparison arm)."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — four things measured on the same pinned cases against a frozen snapshot."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-2
+    contract: "The run under each arm (curated / minimal)."
+  - ac_id: DK-700b-3
+    contract: "The prepared-context arm input."
+  - ac_id: DK-700c-3
+    contract: "The in-run retrieval arm input."
+  - ac_id: DK-700d-2
+    contract: "The agent-alone, prep-alone and retrieval-alone measurements the four-arm comparison builds on."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700d-1-i
+  - DK-700d-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/evaluate; prerequisites controlled comparison runs A/B/C/D. Case D.

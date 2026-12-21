@@ -11,6 +11,7 @@ last_updated: 2026-10-10
 components:
   - decision_kernel
 related_docs:
+  - docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
   - docs/analysis/2026-10-03-kernel-entity-context-concept.md
   - docs/architecture/adrs/ADR-064-persona-discovery-before-feature-planning.md
   - docs/analysis/2026-09-30-decision-kernel-design.md

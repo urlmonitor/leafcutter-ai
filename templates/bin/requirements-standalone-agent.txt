@@ -1,0 +1,6 @@
+# Python 3.11+ in an activated virtual environment.
+# python -m pip install -r .leafcutter/requirements-standalone-agent.txt
+pydantic==2.13.5
+typing-extensions>=4.12
+jsonschema>=4.18
+PyYAML>=6.0

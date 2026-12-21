@@ -1,0 +1,10 @@
+{
+  "interrupt_after_staging": 1,
+  "retry_attempt": 2,
+  "expected_files": [
+    "ac/UXP-920a-1.yaml",
+    "ac/UXP-920a-1-i.yaml"
+  ],
+  "compare": "Same validated contents as a clean two-file run. Reject duplicated changes, new effects and missing files.",
+  "changed_fingerprint": "reject_resume"
+}

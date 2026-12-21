@@ -1,0 +1,51 @@
+{
+  "eval_date": "2026-12-20",
+  "method": "Read-only Claude CLI probes of the four installed roles, using independent requests and no tools. The IT PO received a deliberately coupled plan. These are sample outputs, not a live workflow test.",
+  "rerun": "Build into an isolated consumer, invoke claude -p --agent ROLE --tools \"\" from that folder with prefix and request. Inspect new outputs for the same decisions. The BA answer below is decoded from its JSON code block.",
+  "prefix": "Offline, read-only evaluation of your role. No tools, no files or side effects. Work from this complete hypothetical situation only. Respond with the requested fragment, not a workflow run. ",
+  "flow-author": {
+    "request": "One user wants to run an installed invoice validator on an invoice JSON supplied in full. An optional later feature imports supplier history from a remote service. In 90 words, give just the proposed journey and acceptance examples, with enough detail to hand to the product owner.",
+    "answer": "**Proposed journey**\n1. User submits a complete invoice JSON to the installed validator (deterministic). 2. Validator returns a pass/fail verdict with any rule violations. Branch: malformed or incomplete invoice → validator returns a structured rejection. Optional later step: import supplier history from a remote service (spec, parent integration proposed).\n\n**Acceptance examples**\n- Valid invoice in → verdict \"pass\", empty violations.\n- Rule-breaking invoice in → verdict \"fail\" listing each violated rule.\n- Malformed JSON in → structured rejection naming the defect, no verdict emitted."
+  },
+  "product-owner": {
+    "request": "A user hands an installed specialist one complete invoice and wants an immediate validation result. A future option is remote supplier history enrichment. How do you slice the product plan? Give your first delivery and subsequent outcome with actual prerequisites, in 90 words.",
+    "answer": "**First delivery (standalone):** Hand in one complete invoice, get an immediate validation verdict. Prerequisites: a single fully-populated invoice and the validation rules. Result you can inspect: pass/fail plus the specific reasons, proving it works on its own — no network, no history, no external supplier data.\n\n**Subsequent outcome:** Sharper validation enriched by a supplier's past behavior. Prerequisites: the first delivery shipped and trusted, plus access to remote supplier history. Deferred until requested — it extends the verdict, it isn't needed to prove the core value today."
+  },
+  "business-analyst": {
+    "request": "Plan two child criteria for INV-410a. A local validation command needs the versioned schema delivered by INV-410d-1. It operates on one complete supplied invoice. An optional enhanced validation variant also uses history from INV-410b-1. A graph workflow will later orchestrate both. Propose only the two child ids, depends_on, expects_from.ac_id and a brief reason for each relationship and deferred work.",
+    "answer": {
+      "status": "ok",
+      "children": [
+        {
+          "id": "INV-410a-1",
+          "role": "Baseline local validation of one complete supplied invoice",
+          "depends_on": [
+            "INV-410a",
+            "INV-410d-1"
+          ],
+          "expects_from.ac_id": "INV-410d-1",
+          "reason": "INV-410a is the structural parent (hierarchy link, no build obligation by itself). INV-410d-1 is a mandatory prerequisite: the command consumes the versioned schema it delivers, so it belongs in both depends_on and expects_from with a matching delivers_to on INV-410d-1. The invoice is the supplied input the baseline operates on, so no producer dependency is needed for it."
+        },
+        {
+          "id": "INV-410a-2",
+          "role": "Optional enhanced validation variant that additionally uses invoice history",
+          "depends_on": [
+            "INV-410a",
+            "INV-410a-1",
+            "INV-410b-1"
+          ],
+          "expects_from.ac_id": "INV-410b-1",
+          "reason": "Structural parent INV-410a for hierarchy. This is a later-integration extension that consumes prepared history, so it depends on its producer INV-410b-1 (captured in expects_from) even though the supplied-input baseline runs without that history. It also depends on INV-410a-1 because it extends the baseline validation behavior and inherits the schema contract through it."
+        }
+      ],
+      "deferred_work": [
+        "Graph-workflow orchestration of both children is a later integration, not a current prerequisite. It is described in prose only and kept out of depends_on and expects_from.ac_id for both children, so ticket generation does not treat it as a hard build dependency. The orchestration AC, when authored, will carry the dependencies on INV-410a-1 and INV-410a-2 as the consumer."
+      ],
+      "anomalies": []
+    }
+  },
+  "it-po": {
+    "request": "Review this draft. INV-410a-1 takes a complete supplied invoice and validates it locally using the schema from INV-410d-1. Online supplier history is available only in the enhanced version INV-410a-2. Both children currently specify depends_on: [INV-410a, INV-410d-1] and expects_from: [{ac_id: INV-410b-1, contract: supplier history}]. Schema input locations are missing. Return only your review findings, feedback destination and fields you would edit, in 110 words.",
+    "answer": "**Finding — INV-410a-1 (baseline):** The `expects_from: INV-410b-1 (supplier history)` is a scope error. Baseline validates a *complete supplied* invoice locally against INV-410d-1's schema; online supplier history belongs only to the enhanced INV-410a-2. This misplaced input changes scope, so I stop on this record and edit nothing (no `expects_from`, `depends_on`, `delivers_to`, or `criteria`).\n\n**Destination:** Business Analyst, existing feedback channel — decomposition correction. Move the `INV-410b-1` dependency to INV-410a-2 only.\n\n**Caveat (both):** Schema input location for INV-410d-1 is unspecified; I cannot write the `expects_from` contract shape/location until the BA names it.\n\n**Fields I would edit:** none on INV-410a-1 — caveat only."
+  }
+}

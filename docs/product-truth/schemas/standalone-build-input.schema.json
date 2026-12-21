@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed shared inner input for a standalone build specialist",
+  "description": "The small shared adapter payload the command forwards to either the test-writer or the python-coder: the target criterion, its component and text, the files in scope and any tests supplied for the coder to work against. Reused by both roles so neither requires the other to run; supplied_tests is empty for a test-writer run. A design awaiting implementation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ac",
+    "component",
+    "criteria",
+    "targets"
+  ],
+  "properties": {
+    "ac": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*-[0-9]+[a-z]+(?:-[0-9]+)?(?:-[a-z]+)?$"
+    },
+    "component": {
+      "type": "string",
+      "minLength": 1
+    },
+    "criteria": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "supplied_tests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
+  }
+}

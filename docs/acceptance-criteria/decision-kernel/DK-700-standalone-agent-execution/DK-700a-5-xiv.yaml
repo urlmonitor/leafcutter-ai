@@ -1,0 +1,209 @@
+id: DK-700a-5-xiv
+title: "Prove one isolated offline BA EVAL-A run — structural match plus a denial — from existing fixtures, semantic quality unassessed"
+component: decision-kernel
+components:
+  - testing_quality
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a fresh relocated consumer install, the installed scripted BA EVAL-A case
+  discovered from the BA suite, its expected records held as separate evaluator-only
+  fixtures, and no graph, network or credentials,
+  When the installed scripted EVAL-A is run on the fresh consumer and then a denied
+  case derived from a fixture — not an existing named case — is run,
+  Then the EVAL-A positive run produces the BA's proposed records and its expected
+  structural fields and links are compared against the separate expected fixtures,
+  and that structural comparison, not any semantic grader, is what the positive
+  case asserts,
+  And the denied case, created by pre-creating a protected output file the run would
+  have to write, is refused: the run exits with the denial code 4, names the reason,
+  leaves the protected file's bytes unchanged and makes no partial write,
+  And both cases are exercisable from the existing fixtures offline with no other
+  role, neither role group and no live provider,
+  And the run records only the structural and the denial findings and marks the
+  role's semantic quality explicitly unassessed, because no BA semantic grader
+  exists in the runner or its config today,
+  And behavioural/semantic grading is left to the separate DK-700d-2-i effort, which
+  this proof neither contains nor depends on,
+  And running this slice selects nothing downstream of it — it needs only the
+  installed build and the suite contract, not the planning group, the build pair,
+  the coverage matrix, an interactive-retrieval capability or any pending grader
+  work.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - DK-700a-5-xiii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      "Start by discovering and validating the BA suite offline, using EVAL-A and
+      a denied case ... Scripted runs can verify packaging and denial behavior.
+      They cannot establish live model quality. Keep this slice independent of the
+      graph, other agents and migration of all legacy cases."
+  - path: unit_tests/standalone_agent/test_standalone_agent_cli.py
+    relationship: related
+    status: exists
+    relevance: >-
+      Reference behaviour for this proof: test_clean_consumer_matches_separate_expected_records
+      (run installed scripted EVAL-A on a fresh consumer and compare structural
+      fields and links against separate expected fixtures) and
+      test_refusal_preserves_existing_files (pre-create a protected output file and
+      verify refusal — exit 4, named reason, unchanged bytes, no partial write).
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "The existing BA case set the EVAL-A positive is drawn from; the denied case is derived from a fixture, not an existing named case."
+  - path: eval/standalone-agent/README.md
+    relationship: related
+    status: exists
+    relevance: "The expected evidence kept outside the agent's inputs, tools and search roots and used as the separate fixtures the structural comparison runs against."
+  - path: scripts/evals/run_agent_eval.py
+    relationship: related
+    status: exists
+    relevance: >-
+      The existing runner that executes the scripted BA EVAL-A offline. It does NOT
+      implement a BA semantic grader — neither this runner nor its config scores BA
+      output semantically — so this proof asserts structural match and denial only.
+  - path: docs/product-truth/schemas/agent-eval.schema.json
+    relationship: related
+    status: exists
+    relevance: "The artifact-row schema the BA EVAL-A row validates against."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700d-2.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The independent-measurement parent of the pending DK-700d-2-i, which owns the
+      behavioural/semantic grading this proof deliberately leaves out — referenced
+      only, never depended on, so no hard dependency on pending work is introduced.
+  - path: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof that runs the installed scripted BA EVAL-A on a fresh relocated consumer, asserts a structural match against separate expected fixtures and a fixture-derived denial (exit 4, bytes unchanged), and marks semantic quality unassessed."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-xiii
+    contract: "The discovered, validated BA suite binding and the central suite contract this offline proof runs against."
+declared_files:
+  - path: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    state: to_be_created
+it_requirements:
+  - "The positive case must assert a STRUCTURAL match only (expected fields and links versus separate evaluator-only fixtures); there is no BA semantic grader in the runner or its config, so semantic quality must be recorded explicitly as unassessed."
+  - "The denied case must be derived from a fixture (pre-create a protected output file), not an existing named case, and must prove refusal with exit code 4, a named reason, unchanged protected-file bytes and no partial write."
+  - "Both cases must run offline from a fresh relocated consumer with no other role, neither role group, no coverage matrix, no graph and no live provider — depending only on the installed build (DK-700a-5-i) and the suite contract (DK-700a-5-xiii)."
+  - "Evaluator-only expected fixtures must stay outside the agent's inputs, tools and search roots; scripted/offline evidence must never be reported as live model quality."
+test_intent:
+  - clause: "the EVAL-A positive run produces the BA's proposed records and its expected structural fields and links are compared against the separate expected fixtures, and that structural comparison, not any semantic grader, is what the positive case asserts"
+    needs_test: true
+    reason: "Producing the BA records and asserting a structural match against separate fixtures is the computed behaviour the positive case exists to prove."
+  - clause: "the denied case, created by pre-creating a protected output file the run would have to write, is refused: the run exits with the denial code 4, names the reason, leaves the protected file's bytes unchanged and makes no partial write"
+    needs_test: true
+    reason: "The refusal with exit code 4, a named reason and byte-unchanged protected file is executable denial behaviour a partial write or wrong code would break."
+  - clause: "both cases are exercisable from the existing fixtures offline with no other role, neither role group and no live provider"
+    needs_test: true
+    reason: "That both cases run offline from existing fixtures with no other role is the independence property the slice depends on."
+  - clause: "the run records only the structural and the denial findings and marks the role's semantic quality explicitly unassessed, because no BA semantic grader exists in the runner or its config today"
+    needs_test: true
+    reason: "Recording only structural and denial findings and marking semantic quality unassessed is computed behaviour a false claim of semantic grading would violate."
+  - clause: "behavioural/semantic grading is left to the separate DK-700d-2-i effort, which this proof neither contains nor depends on"
+    needs_test: false
+    reason: "This restates a scope boundary — the proof's exclusion of and non-dependence on the separate grading effort — already observable through the offline no-other-role run, so a dedicated test would only re-assert that independence."
+  - clause: "running this slice selects nothing downstream of it — it needs only the installed build and the suite contract, not the planning group, the build pair, the coverage matrix, an interactive-retrieval capability or any pending grader work"
+    needs_test: false
+    reason: "This is a dependency-graph selectability property of what the slice resolves when selected, not a runtime behaviour the slice's own code emits, so a unit test cannot observe it."
+test_spec:
+  - name: test_eval_a_positive_run_matches_separate_expected_fixtures
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed scripted BA EVAL-A on a fresh relocated consumer through the real CLI produces the BA's proposed records, and their structural fields and links are compared against separate evaluator-only expected fixtures — a structural comparison, not a semantic grader."
+    proves_clause: "the EVAL-A positive run produces the BA's proposed records and its expected structural fields and links are compared against the separate expected fixtures, and that structural comparison, not any semantic grader, is what the positive case asserts"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_denied_case_from_a_protected_file_exits_4_with_unchanged_bytes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Pre-creating a protected output file the EVAL-A run would have to write and then running it is refused with exit code 4, a named reason, and the protected file's real bytes on disk left unchanged with no partial write."
+    proves_clause: "the denied case, created by pre-creating a protected output file the run would have to write, is refused: the run exits with the denial code 4, names the reason, leaves the protected file's bytes unchanged and makes no partial write"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_both_eval_a_cases_run_offline_with_no_other_role_or_group
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Both the positive and the denied EVAL-A case run from the existing fixtures offline, with no other role, neither role group and no live provider involved."
+    proves_clause: "both cases are exercisable from the existing fixtures offline with no other role, neither role group and no live provider"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_run_marks_semantic_quality_explicitly_unassessed
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The recorded run carries only the structural and the denial findings and explicitly marks the role's semantic quality as unassessed, since no BA semantic grader exists in the runner or its config today."
+    proves_clause: "the run records only the structural and the denial findings and marks the role's semantic quality explicitly unassessed, because no BA semantic grader exists in the runner or its config today"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  PO EDIT (2026-12-21): this is deferred, separately selectable follow-up work — NOT
+  a prerequisite for the catalog (-i), the role groups (-x, -xi) or subsequent
+  LangGraph integration. It proves one isolated offline BA EVAL-A positive plus a
+  denial from existing fixtures.
+
+  CORRECTION (2026-12-21): the earlier draft falsely claimed an existing BA semantic
+  grader "reused in place." No such grader exists — neither scripts/evals/run_agent_eval.py
+  nor its config implements semantic scoring of BA output. The positive case therefore
+  asserts a STRUCTURAL match only: run the installed scripted EVAL-A on a fresh
+  consumer and compare the expected structural fields and links against separate
+  expected fixtures (reference: test_clean_consumer_matches_separate_expected_records
+  in unit_tests/standalone_agent/test_standalone_agent_cli.py). The denied case is
+  DERIVED FROM A FIXTURE, not an existing named case: pre-create a protected output
+  file and verify refusal — exit 4, a named reason, unchanged bytes, no partial write
+  (reference: test_refusal_preserves_existing_files in the same file). The run records
+  structural and denial findings only and marks semantic quality explicitly
+  UNASSESSED.
+
+  Behavioural/semantic grading is left to the separate DK-700d-2-i effort with NO
+  dependency: DK-700d-2-i does not yet exist as a file (pending work) and is
+  referenced via its parent DK-700d-2 in doc_links only; it is NOT in depends_on.
+
+  Deliberately depends only on the installed build (-i) and the suite contract
+  (-xiii): NOT on the planning group (-x), the build pair (-xi), the coverage matrix
+  (-xii), a graph or interactive retrieval. This keeps -i selectable alone and keeps
+  the eval slice independent of both role groups and of pending work. Scripted/offline
+  evidence verifies packaging and denial only and is never reported as live model
+  quality.
+
+  No matching store-wide pattern; standalone criteria used. No documentation ACs
+  (parent L1 DK-700a carries no documentation_triggers).

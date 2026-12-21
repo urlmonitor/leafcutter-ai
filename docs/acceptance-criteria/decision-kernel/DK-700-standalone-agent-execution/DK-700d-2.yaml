@@ -1,0 +1,67 @@
+id: DK-700d-2
+title: "Measure the specialist, preparation and in-run retrieval each on its own"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the same pinned case and frozen snapshot,
+  When the harness measures the agent on curated context alone, preparation
+  alone, and interactive retrieval alone,
+  Then each of the three is measured independently and scored against its own
+  independent expected evidence,
+  And none of the three measurements depends on another's result to be scored.
+  And a single selected case can run with scripted inputs for its neighbours
+  without starting the other capabilities or a live provider.
+depends_on:
+  - DK-700d
+  - DK-700a-2
+  - DK-700b-3
+  - DK-700c-3
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "evaluate step — the agent-alone, prep-alone and retrieval-alone measurements that feed the four-arm compare."
+  - path: docs/analysis/agent-execution-context-prerequisites.md
+    relationship: related
+    status: exists
+    relevance: "Controlled BA comparison runs A (curated), B (prepared), C (retrieval)."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — preparation and retrieval measurable on their own."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700d-1
+    contract: "The agent-alone, prep-alone and retrieval-alone measurements the four-arm comparison builds on."
+expects_from:
+  - ac_id: DK-700a-2
+    contract: "The agent-alone (curated) measurement."
+  - ac_id: DK-700b-3
+    contract: "The preparation-alone measurement."
+  - ac_id: DK-700c-3
+    contract: "The retrieval-alone measurement."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/evaluate; prerequisites runs A/B/C. Cases A, B, C.

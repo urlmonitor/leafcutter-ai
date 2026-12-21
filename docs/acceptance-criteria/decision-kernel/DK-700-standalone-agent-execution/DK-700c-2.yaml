@@ -1,0 +1,57 @@
+id: DK-700c-2
+title: "Gather only in-scope, permitted and fresh evidence within budget"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a waiting request,
+  When the runner checks scope, permission, freshness and budget,
+  Then only the evidence that is in scope, permitted, current and within the
+  allowance is gathered,
+  And each gathered item carries its origin and version.
+  And each read consumes the shared preparation and retrieval allowance once.
+  Stale, conflicting or truncated evidence is labelled and cannot count as a
+  successful search with no matches.
+depends_on:
+  - DK-700c
+  - DK-700c-1
+doc_links:
+  - path: docs/product-truth/schemas/standalone-budget.schema.json
+    relationship: related
+    status: exists
+    relevance: "Design contract for the corresponding payload."
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "gatherEvidence step — only the permitted and fresh evidence the request authorized is gathered."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 — enforce scope, permission, freshness and budget on every gathered item."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700c-3
+    contract: "The authorized gathered item."
+expects_from:
+  ac_id: DK-700c-1
+  contract: "One waiting request to gather against."
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700c-2-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-retrieval/gatherEvidence. Cases C, D.

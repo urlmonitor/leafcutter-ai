@@ -1,0 +1,47 @@
+id: DK-700g-1
+title: "How-to: run one specialist standalone with supplied context"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader with an installed consumer project,
+  When they follow the how-to guide for running one specialist standalone,
+  Then the guide walks them from writing the assignment through invoking the
+  specialist to receiving and validating one result,
+  And it shows how an unknown assignment, a blocked prerequisite and an
+  interrupted-then-retried run each surface.
+depends_on:
+  - DK-700g
+  - DK-700a-1
+  - DK-700a-2
+  - DK-700a-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The assign/invoke/validate journey the how-to documents."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "The standing decision the how-to must stay consistent with."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700g documentation_triggers: how-to. Documents DK-700a-1/-2/-4.
