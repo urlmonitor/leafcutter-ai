@@ -75,7 +75,7 @@ notes: |
   incomplete assignment. 46,200 is an illustrative value.
 test_spec:
   - name: test_step_over_its_allowance_does_not_call_the_model_and_has_no_usage
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -88,7 +88,7 @@ test_spec:
       - "drop the allowance condition"
       - "the gate always allows"
   - name: test_blocked_reason_names_step_allowance_and_assembled_size_as_structured_fields
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -98,7 +98,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_context_is_sent_whole_or_the_step_stops_never_trimmed
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -108,7 +108,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_allowance_stop_is_reachable_in_a_subprocess_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

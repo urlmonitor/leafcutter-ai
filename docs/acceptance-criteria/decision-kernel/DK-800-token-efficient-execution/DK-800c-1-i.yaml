@@ -34,9 +34,12 @@ estimated_complexity: S
 declared_files:
   - path: kernel/observability/run_usage.py
     state: to_be_created
+  - path: kernel/standalone_agent/ba/claude_host.py
+    state: existing
 it_requirements:
   - Unknown must be a value distinct from 0 in the record and in every sum; any sum containing an unknown is marked incomplete and names the step ids involved.
   - A live step with missing usage must be logged at warning level with its run id and step id.
+  - 'Missing usage (decided): kernel/standalone_agent/ba/claude_host.py returns a Usage whose counts are None when the provider reply has no usage block, so a graph model step records unknown and the run completes; the direct standalone run (leafcutter agent run) keeps its provider_unavailable outcome for that case, so DK-700f-2''s fixed outcome codes do not change.'
 test_intent:
   - clause: its usage record marks all four counts as unknown and names "provider response carried no usage" as the reason
     needs_test: true

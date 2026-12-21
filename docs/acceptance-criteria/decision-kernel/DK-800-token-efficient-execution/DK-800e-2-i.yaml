@@ -82,7 +82,7 @@ test_spec:
     proves_clause: "gr-plan-0203 is listed as waiting for a person with question-td-0203"
     code_file: kernel/standalone_agent/cli.py
   - name: test_status_and_per_step_usage_of_a_run_whose_worktree_is_gone_can_be_read
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -92,7 +92,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_answer_from_a_person_channel_continues_the_same_run_after_worktree_removal
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion

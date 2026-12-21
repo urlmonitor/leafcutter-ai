@@ -78,6 +78,10 @@ it_requirements:
   - 'The phase must be idempotent: a second build over the same target produces byte-identical carried files.'
   - Proof only from a clean consumer built with build.py --target-dir outside the package source tree. Tests that only read a deployed layout reuse the shared reference layout; tests that withhold a package before building make their own copy (CLAUDE.md test rules).
   - 'package_surface is false: the change adds a build phase, package-boundary classifications and a requirements pin, and adds no entry to config/agent_registry.json, config/skill_registry.json, config/paths.json or templates/scripts/commit_guardian/commit_guardian.json.'
+  - 'Carried set (decided): the phase keeps one explicit declared list of every carried file (entry modules and data files such as kernel/graphs/run_states.json) in scripts/build_phases_graph_runs.py; the closure guard proves that list closed (every module and data file a listed file imports or reads is itself listed) and fails the build otherwise. The list is the carried set and the guard is its check. Reason: ''the carried set is the closure'' is circular when the guard is what checks it; the DK-800g-1-i tests mutate this list.'
+  - 'Package boundary (decided): config/package_boundary.json gets a new section for the graph-run packages with file-level items for the partial directories kernel/persistence, kernel/interaction and kernel/observability (kernel/graphs/ may be classified whole); the existing standalone-agent-runtime section is unchanged. Reason: those directories also hold scheduler-side modules that are not carried.'
+  - 'templates/bin/requirements-standalone-graph.txt keeps its ''-r requirements-standalone-agent.txt'' include line and its langgraph==1.2.12 pin (both asserted by unit_tests/standalone_agent/test_standalone_agent_cli.py) and gains langgraph-checkpoint-sqlite==3.1.1.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-800 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
   - clause: the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path
     needs_test: true
@@ -167,7 +171,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/test_bp_900g_8_ii.py
   - name: test_shipped_run_requirements_pin_the_tested_versions
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion
@@ -175,7 +179,7 @@ test_spec:
     proves_clause: "the install carries the run requirements file, which pins the run engine at 1.2.12 and the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with"
     code_file: templates/bin/requirements-standalone-graph.txt
   - name: test_shipped_requirements_list_neither_neo4j_nor_langfuse
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion
@@ -183,7 +187,7 @@ test_spec:
     proves_clause: "neither the Neo4j client nor the Langfuse client is listed in that run requirements file"
     code_file: templates/bin/requirements-standalone-graph.txt
   - name: test_no_carried_file_embeds_a_build_machine_or_source_path
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion

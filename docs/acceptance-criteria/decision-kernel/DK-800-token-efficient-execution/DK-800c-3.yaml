@@ -51,6 +51,10 @@ declared_files:
     state: to_be_created
   - path: kernel/persistence/run_store.py
     state: existing
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
 it_requirements:
   - Baseline records must be stored as fixed records named by id, in the same run store as graph runs (a run directory whose run record has execution mode session-driven-baseline, as gr-baseline-0300 in the mock); the comparison reads their stored figures and never recomputes them.
   - 'The comparison must label each figure''s source: session transcript for the baseline, live per-step records for the run.'
@@ -59,6 +63,9 @@ it_requirements:
   - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-800e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'Baseline records (decided): a baseline is a run directory whose run.json is created through the existing create_run (which already refuses an existing id) with the new optional RunRecord field execution_mode set to session-driven-baseline, and whose figures are a baseline.json written once and read through new RunStorePort methods write_baseline and read_baseline. DK-800c-3-ii stores only through this writer and changes no store file itself.'
+  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-800 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
   - clause: it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window
     needs_test: true

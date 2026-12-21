@@ -33,6 +33,7 @@ it_requirements:
   - The command checks that stdin is an interactive terminal and that no known host-CLI environment marker (Claude Code, Codex) is set before it prompts or reads the key file; the marker list lives in one place and is quoted by the DK-800e-4 reference.
   - Each refusal names its reason and ends with a non-zero documented exit code.
   - 'ADR-085 section 3.7: this guards against honest mistakes and makes a breach visible; it is not a security boundary, and no requirement here claims otherwise.'
+  - 'The marker list is the one constant in kernel/graphs/run_control.py decided on DK-800e-1; this command imports it and keeps no list of its own.'
 test_intent:
   - clause: in both cases it refuses before asking for an answer, naming the reason (input not from an interactive terminal; started inside an agent session)
     needs_test: true

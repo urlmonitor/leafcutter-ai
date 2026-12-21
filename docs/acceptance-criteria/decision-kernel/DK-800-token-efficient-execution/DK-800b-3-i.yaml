@@ -88,7 +88,7 @@ notes: |
   have self-repaired stops for a person; widening this later is additive.
 test_spec:
   - name: test_push_and_merge_watch_do_not_run_after_a_non_committed_answer
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -101,7 +101,7 @@ test_spec:
       - "drop the committed status condition"
       - "the gate always allows"
   - name: test_run_ends_failed_and_stores_the_shared_answer_unchanged
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -111,7 +111,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_refused_and_nothing_to_commit_take_the_same_stop_path
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -121,7 +121,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_no_repair_model_step_starts_inside_the_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -131,7 +131,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_commit_failure_stop_is_reachable_in_a_subprocess_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

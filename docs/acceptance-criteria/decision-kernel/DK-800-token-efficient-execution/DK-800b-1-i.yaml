@@ -85,7 +85,7 @@ notes: |
   wake-ups), so it is pinned as its own edge case.
 test_spec:
   - name: test_each_notification_starts_one_model_free_merge_watch_step_without_usage
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -95,11 +95,11 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_run_stays_waiting_then_completes_and_a_late_notification_changes_nothing
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
-    description: "Same file: after notification 1 the run is 'waiting', after notification 2 it is 'completed'; a third notification afterwards leaves run.json byte-identical; the required-check set comes from repository configuration (with 3 required checks the run completes at 3 of 3)."
+    description: "Same file: after notification 1 the run is waiting_host (read as 'waiting'), after notification 2 it is 'completed'; a third notification afterwards leaves run.json byte-identical; the required-check set comes from repository configuration (with 3 required checks the run completes at 3 of 3)."
     proves_clause: "after the first notification the run is still \"waiting\", and after the second it is \"completed\""
     code_file: kernel/graphs/build_run.py
     to_be_created: true
@@ -109,7 +109,7 @@ test_spec:
       - "drop the merged condition"
       - "the gate always allows"
   - name: test_earlier_step_output_is_not_read_again_on_wake_up
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -119,7 +119,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_notification_resumes_the_checkpointed_run_in_a_new_process
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

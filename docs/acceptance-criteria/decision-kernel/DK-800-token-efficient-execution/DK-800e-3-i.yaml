@@ -76,7 +76,7 @@ test_spec:
     proves_clause: "the wait on gr-build-0301 returns at once with the state \"completed\" and the run id"
     code_file: kernel/standalone_agent/cli.py
   - name: test_wait_on_a_run_already_waiting_returns_at_once_with_the_question
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -86,7 +86,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_wait_leaves_no_process_watcher_or_lock_behind
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion

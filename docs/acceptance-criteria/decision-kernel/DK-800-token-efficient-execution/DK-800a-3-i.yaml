@@ -83,7 +83,7 @@ notes: |
   promise while not stranding the work.
 test_spec:
   - name: test_stale_report_names_the_changed_criterion_and_offers_exactly_two_choices
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -93,7 +93,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_no_fresh_run_starts_without_the_explicit_choice
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -106,7 +106,7 @@ test_spec:
       - "drop the explicit fresh-start choice condition"
       - "the gate always allows"
   - name: test_fresh_start_gets_its_own_run_thread_and_usage_and_stale_pause_stays_unusable
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -116,7 +116,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_fresh_start_choice_is_reachable_from_a_second_process
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

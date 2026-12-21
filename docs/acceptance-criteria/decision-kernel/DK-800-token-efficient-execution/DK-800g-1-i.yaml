@@ -44,11 +44,14 @@ declared_files:
     state: to_be_created
   - path: scripts/build.py
     state: existing
+  - path: scripts/build_closure_guard.py
+    state: existing
 it_requirements:
   - The intra-package closure guard (BP-900g-8, scripts/build_referential_integrity.py) must cover the graph-run phase's entry modules, including non-code data files such as kernel/graphs/run_states.json, and fail the build naming the reading module, the missing file and the phase that would carry it.
   - The guard in the build is the load-bearing gate; a unit test alone does not satisfy this AC.
   - If the existing detection misses the read form the run packages use, the existing guard is extended rather than a second guard added, and declared_files is amended through a file finding.
   - Proof from a mutated package copy built with its own build.py run, never the shared reference layout.
+  - 'Guard wiring (decided): _check_intra_package_closure_guard in scripts/build.py walks only the scripts/ deploy families today; it gains one call to a manifest helper in scripts/build_phases_graph_runs.py (build.py is under a size ratchet) that returns the graph-run deploy paths, and scripts/build_closure_guard.py maps the kernel/ prefix in _phase_for_deploy_path (to the graph-run phase) and in _source_file_for_deploy_path. The detection in scripts/build_referential_integrity.py is unchanged.'
 test_intent:
   - clause: the build fails before it reports success
     needs_test: true

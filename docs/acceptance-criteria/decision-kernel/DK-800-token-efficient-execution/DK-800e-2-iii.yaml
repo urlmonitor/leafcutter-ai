@@ -57,7 +57,7 @@ it_requirements:
   - 'The index status is one run-control operation in kernel/graphs/run_control.py with one command in kernel/graphs/cli.py; it prints exactly one JSON object with stable field names (at least state, reason_code, reason, and address when one is configured) and a documented exit code, and returns the same object to an agent session, Atlas and the terminal (ADR-085 section 1.4).'
   - 'Answer mapping to ADR-084 Amendment 1 A1.4: the answer state is always "unavailable" for both failure cases; reason_code "disabled" (plain-words reason "not configured") is A1.4''s "reports itself as disabled", reason_code "unreachable" (plain-words reason "not reachable" naming the configured address) is A1.4''s "reported as unavailable". No other answer word is introduced for these cases.'
   - 'Never empty: when the index cannot be asked, the object carries no run count and no run list field at all, so no consumer can read the failure as zero runs or an empty list (ADR-062).'
-  - 'The Neo4j address is read from the project''s existing settings source; no new declaration key is added. Not configured means no address is named there; this check opens no network connection.'
+  - 'The Neo4j address is read through the existing kernel config (decided 2026-12-21): knowledge.neo4j_uri_env names the environment variable that holds the address (LEAFCUTTER_NEO4J_URI in config/kernel_config.default.json; the config schema never holds the address itself), and knowledge.backend is none or neo4j. Not configured means backend none or that variable unset or empty; this check opens no network connection. No new declaration key is added. This operation is the first reader of neo4j_uri_env and must read the config without importing kernel.scheduler, kernel.capabilities or kernel.service.'
   - 'The reachability probe is bounded: the configured-but-down answer returns within 2 seconds on a typical developer machine and never waits on an unbounded network timeout.'
   - 'Neo4j stays optional (A1.4): the status operation imports any Neo4j driver lazily and only when an address is configured; neo4j is never added to templates/bin/requirements-standalone-graph.txt, and a configured address with no driver installed still answers "unavailable" with a stable reason code rather than failing.'
   - 'Separation from run control (A1.2, A1.3): the status operation is the only run-control code that contacts Neo4j; run list, run status, start, wait and answer never consult the index, and the status operation never opens checkpoints.sqlite or writes to any run directory.'
@@ -117,7 +117,7 @@ test_spec:
     proves_clause: "in case A both receive the answer \"unavailable\" with the reason \"not configured\""
     code_file: kernel/standalone_agent/cli.py
   - name: test_unreachable_index_status_is_unavailable_not_reachable_naming_the_address
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -127,7 +127,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_unavailable_index_answer_carries_no_run_count_and_no_run_list
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -137,7 +137,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_run_list_and_status_are_unchanged_while_the_index_is_down
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -147,7 +147,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_index_status_writes_nothing_to_any_run_record
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion

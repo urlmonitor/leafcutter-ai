@@ -40,6 +40,8 @@ estimated_complexity: M
 declared_files:
   - path: kernel/graphs/runtime.py
     state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
 it_requirements:
   - 'The tracer is chosen per ADR-084 section 8.2: a configured but unreachable Langfuse falls back without failing the run, sends no trace and leaves no tracing error on any step.'
   - Configured-but-unreachable Neo4j and Langfuse together add at most 2 seconds to the run's wall-clock time compared with the same run with neither configured, and no step waits on a network timeout.
@@ -90,7 +92,7 @@ test_spec:
     proves_clause: "the run reaches \"completed\" with the same steps and the same result as with neither service configured"
     code_file: kernel/standalone_agent/cli.py
   - name: test_run_list_and_status_are_read_from_the_run_location_while_services_are_down
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/standalone_agent/
     framework: pytest
     type: unit
     angle: criterion
@@ -100,7 +102,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_index_status_reports_unavailable_not_empty_in_the_installed_project
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/standalone_agent/
     framework: pytest
     type: unit
     angle: criterion
@@ -110,7 +112,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_unreachable_langfuse_sends_no_trace_and_leaves_no_tracing_error
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/standalone_agent/
     framework: pytest
     type: unit
     angle: criterion

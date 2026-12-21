@@ -24,6 +24,7 @@ depends_on:
   - DK-800c
   - DK-800c-2
   - DK-800c-3
+  - DK-800c-4
 doc_links:
   - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-5.yaml
     relationship: related
@@ -46,6 +47,7 @@ declared_files:
 it_requirements:
   - Every command in the guide must be one the installed standalone command actually offers, with its real output shape.
   - The page must be listed in docs/INDEX.md and link to the DK-800c-4 reference page.
+  - 'Built after DK-800c-4: both edit docs/INDEX.md, so the second change lands on the first (decided 2026-12-21).'
 test_required: false
 test_rationale: DK-800c-5 is a how-to guide that walks a reader through one run's per-step costs against the baseline; it is instructional text and holds nothing a test could execute.
 delivers_to: null

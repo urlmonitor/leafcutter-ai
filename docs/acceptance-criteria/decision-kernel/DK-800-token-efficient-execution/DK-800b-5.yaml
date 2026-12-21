@@ -54,6 +54,7 @@ it_requirements:
   - The diagram must be linked from the build-orchestration component doc.
   - The shared commit step and the existing scripted gates must appear as external components the run calls, not as parts of the run.
   - The kernel pieces the run reuses (checkpointer, run store, interaction core, tracer) must appear as reused components, not as parts of the build graph (ADR-084 section 7.2).
+  - 'docs/architecture/components/build-orchestration.md lists its diagrams twice, in the front-matter children list and in the body''s diagram bullets; the new diagram is added to both.'
 test_required: false
 test_rationale: DK-800b-5 is a Markdown component diagram grouping the build run's code steps, model steps and the shared steps it calls; a diagram file carries no behaviour for a test to run.
 delivers_to: null

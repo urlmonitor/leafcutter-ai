@@ -95,7 +95,7 @@ test_spec:
       - "drop the package name normalisation condition"
       - "the gate always allows"
   - name: test_failure_names_the_package_shipped_version_and_developer_version
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion
@@ -105,7 +105,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_run_engine_pin_drift_fails_the_same_way
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion
@@ -115,7 +115,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_omitted_saved_state_pin_fails_naming_the_missing_package
-    target_dir: tests/kernel/graphs/
+    target_dir: unit_tests/
     framework: pytest
     type: unit
     angle: criterion

@@ -45,6 +45,7 @@ it_requirements:
   - The waiting point the run is at is read from the run's open interaction, never from the submission.
   - Every refusal given while the run is waiting carries the waiting point it waits at (gate id), so the person can re-address the answer.
   - 'Decision on the code (BA left it to the IT PO): a submission for a waiting point that already has a ledger entry gets the already-answered refusal of DK-800f-5-i, also naming the current gate; a submission for a gate with no ledger entry that the run is not waiting at gets the not-waiting-here refusal. Both write nothing and keep the run waiting.'
+  - 'Codes (decided 2026-12-21, see the DK-800f-5 refusal order): both refusals keep the existing code not_pending and differ by detail reason, conflicting_duplicate for the already answered gate and not_waiting_here for the other gate, each carrying the gate the run waits at; no new code is added.'
 test_intent:
   - clause: 'each submission is refused with the reason that the run is not waiting at that gate, naming the gate it is waiting at: "business-analyst"'
     needs_test: true
@@ -88,7 +89,7 @@ test_spec:
   framework: pytest
   type: integration
   angle: discrimination
-  description: Submissions for the it-po gate (not-waiting-here code) and for the answered product-owner gate (already-answered code per the IT PO decision) both name business-analyst; the waiting point is read from the run open interaction, not the submission.
+  description: Submissions for the it-po gate (not_pending, reason not_waiting_here) and for the answered product-owner gate (not_pending, reason conflicting_duplicate, per the IT PO decision) both name business-analyst; the waiting point is read from the run open interaction, not the submission.
   proves_clause: 'each submission is refused with the reason that the run is not waiting at that gate, naming the gate it is waiting at: "business-analyst"'
   code_file: kernel/interaction/core.py
   to_be_created: true

@@ -69,6 +69,8 @@ declared_files:
     state: existing
   - path: kernel/persistence/run_store.py
     state: existing
+  - path: kernel/persistence/base.py
+    state: existing
 it_requirements:
   - All run-control operations live in one library module kernel/graphs/run_control.py and one argv surface kernel/graphs/cli.py, reached from the one installed launcher templates/bin/leafcutter through kernel/standalone_agent/cli.py, which hands every command other than 'agent run' to kernel/graphs/cli.py by a lazy import; no second entry point and no second launcher (ADR-084 section 1.2).
   - Route names come only from the route registry kernel/graphs/routes.py, a pure-data module importable without LangGraph; free text is never resolved to a route and nothing is fuzzy-matched (ADR-085 section 1.4). The registered routes are the planning route (kernel/graphs/plan_feature.py, DK-800d) and the AC-driven build route (kernel/graphs/build_run.py, DK-800b).
@@ -82,6 +84,11 @@ it_requirements:
   - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 1 A1.2-A1.4, ADR-084 section 8.2).'
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-800g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+  - 'Run record fields (decided): route, subject_ids, started_at and started_via are added to RunRecord in kernel/persistence/base.py as optional fields (None default) so existing run.json files and decision-kernel runs still load; extra=forbid stays. Reason: run_store.py only serialises RunRecord, so the fields belong on the model.'
+  - 'Command names (decided): run-control subcommand and argument names are constants in kernel/graphs/cli.py; run, resume and status follow ADR-084 section 1.2 and answer follows ADR-085 section 2.4, and the further commands (list, wait, result, cancel, index status) are named once there and quoted by the DK-800e-4 reference; tests read them from cli.py.'
+  - 'Host-CLI markers (decided): the host-CLI environment marker names are one constant in kernel/graphs/run_control.py (Claude Code''s CLAUDECODE and the variable Codex sets for its child processes, each with the host''s documentation cited beside it); kernel/graphs/cli.py, the terminal answer guard of DK-800f-1-ii and the DK-800e-4 reference quote that constant. Reason: start (started_via) and the answer guard both need it, and the library module must not import the argv module.'
+  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-800 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
   - clause: each start call returns a run id and the state "running" before any step of its run has finished
     needs_test: true
@@ -138,7 +145,7 @@ test_spec:
     proves_clause: "each start call returns a run id and the state \"running\" before any step of its run has finished"
     code_file: kernel/standalone_agent/cli.py
   - name: test_each_channel_writes_exactly_one_run_record_with_the_required_fields
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -148,7 +155,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_run_records_differ_only_in_run_id_start_time_and_starting_channel
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -158,7 +165,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_start_result_passes_no_step_result_back_and_the_session_takes_no_part
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -168,7 +175,7 @@ test_spec:
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
   - name: test_start_run_record_is_written_to_the_real_operational_log_root
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: integration
     angle: real_artifact
@@ -204,7 +211,10 @@ file_findings:
     line_range: null
     found_in: kernel/persistence/base.py
     reason: "run_store.py only serializes RunRecord, whose fields are frozen and extra=forbid in kernel/persistence/base.py, so route, subject_ids, started_at and started_via must be added to RunRecord there and base.py is not in declared_files."
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: base.py is Python in the same kernel package, so it is added to declared_files and the work stays with python-coder
+      by: it-po
 file_findings_opened_files:
   - kernel/standalone_agent/cli.py
   - kernel/persistence/run_store.py

@@ -50,6 +50,7 @@ it_requirements:
   - The diagram must be linked from the build-orchestration component doc.
   - Model steps and code steps must be visually distinct, and the failed-red-gate stop must be its own path.
   - The checkpointer and run directory, and the shared step scripts the code steps call, must appear as named participants (ADR-084 sections 3 and 5).
+  - 'docs/architecture/components/build-orchestration.md lists its diagrams twice, in the front-matter children list and in the body''s diagram bullets; the new diagram is added to both.'
 test_required: false
 test_rationale: DK-800b-4 is a Markdown sequence diagram of one ten-step build run; it describes the run for readers and has no executable part a test could exercise.
 delivers_to: null

@@ -78,7 +78,7 @@ test_spec:
     proves_clause: "the start is refused with a reason naming the unknown route \"plan-feture\" and listing the registered route names"
     code_file: kernel/standalone_agent/cli.py
   - name: test_unknown_route_creates_no_run_record_runs_no_step_and_calls_no_model
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -91,7 +91,7 @@ test_spec:
       - "drop the route is registered condition"
       - "the gate always allows"
   - name: test_unknown_route_refusal_is_identical_for_all_three_callers
-    target_dir: tests/kernel/graphs/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion

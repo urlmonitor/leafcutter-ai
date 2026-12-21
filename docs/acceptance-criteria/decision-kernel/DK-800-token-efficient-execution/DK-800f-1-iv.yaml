@@ -36,10 +36,14 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/cli.py
     state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
 it_requirements:
   - 'Cancel is a person gate (ADR-085 section 3.1): it needs a verified atlas or terminal channel and is refused with channel_unverified otherwise.'
   - An accepted cancel sets the run state to cancelled and records the channel and time through kernel/persistence/run_store.py; it never deletes or commits drafted files and never deletes the run directory (ACD-2100c-5).
   - 'Cancelling a run whose worker is alive must not leave two writers: the cancel is recorded and the worker stops before it starts another step.'
+  - 'Cancel record (decided): CancelInfo in kernel/persistence/base.py gains an optional channel field (None for cancels recorded before); by and at keep their meaning. Reason: CancelInfo has no channel today and is the one cancel record.'
+  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
 test_intent:
   - clause: the cancel is refused with the reason that it did not come through a person channel
     needs_test: true

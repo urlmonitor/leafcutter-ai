@@ -92,7 +92,7 @@ notes: |
   DK-700's separate 'retry' resume reason and is out of scope here.
 test_spec:
   - name: test_second_answer_to_a_resumed_pause_is_refused_naming_the_first_invocation
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -105,7 +105,7 @@ test_spec:
       - "drop the resumed status condition"
       - "the gate always allows"
   - name: test_refused_attempt_starts_no_model_call_no_second_continuation_no_fresh_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -115,7 +115,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_refusal_only_appends_to_attempts_and_two_racing_attempts_yield_one_continuation
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -125,7 +125,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_second_answer_refusal_is_reachable_from_a_second_process
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

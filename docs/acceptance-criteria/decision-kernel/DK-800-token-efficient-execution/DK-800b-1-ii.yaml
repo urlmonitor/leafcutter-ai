@@ -76,7 +76,7 @@ notes: |
   BO-2400a-3); this AC pins only that the run stops on it.
 test_spec:
   - name: test_red_gate_fails_naming_the_test_that_already_passes
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
@@ -89,7 +89,7 @@ test_spec:
       - "drop the gate_passed condition"
       - "the gate always allows"
   - name: test_no_later_step_runs_after_a_failed_red_gate
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -99,7 +99,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_run_ends_failed_with_exactly_three_step_runs
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
@@ -109,7 +109,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_failed_red_gate_stop_is_reachable_in_a_subprocess_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability

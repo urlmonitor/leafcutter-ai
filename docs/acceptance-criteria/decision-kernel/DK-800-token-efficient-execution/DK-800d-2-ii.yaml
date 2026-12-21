@@ -55,6 +55,8 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/runtime.py
     state: to_be_created
+  - path: kernel/graphs/pause.py
+    state: to_be_created
 it_requirements:
   - A pause counts as recorded only when the checkpoint write and the interaction file both succeed and read back as written; otherwise the run reports 'pause not recorded' with the gate and the reason as structured fields and never reports 'waiting'.
   - A failed pause must not delete, move or commit the drafted files and must not record a person's stop.
@@ -63,6 +65,7 @@ it_requirements:
   - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
   - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - '''Pause not recorded'' (decided): the run record is set to RunStatus blocked with reason code pause_not_recorded and the gate id; run control shows it as ''failed'' with that code (kernel/graphs/run_states.json), never as waiting. Reason: the same treatment as the stale refusal, so no seventh state.'
 test_intent:
   - clause: it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as "waiting"
     needs_test: true
