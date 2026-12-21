@@ -50,11 +50,47 @@ doc_links:
     status: exists
     relevance: "The commit step's equivalent: a supervised call never waits for a person (no terminal input, time limit from config)."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    NO TERMINAL, EVER. Every gh and git child runs with standard input closed (never inherited)
+    and with gh's and git's own interactive prompting turned off, so a would-be question ends the
+    child instead of waiting. The step itself never reads its own standard input.
+  - >-
+    RECOGNISING A QUESTION IS DATA. A child that ended because it would have asked is recognised by
+    the awaited_input_markers of config/open_pr_step.json, not by strings in code, and is answered
+    failed + step_awaited_input with the child's printed question verbatim in detail.
+  - >-
+    ONE DEADLINE PER CALL. call_time_limit_seconds is the budget for the whole step call; each child
+    gets only what remains. On expiry the step ends the child and anything it started (its process
+    group), answers failed + step_timed_out, and the call has returned within the limit plus 10
+    seconds, on Linux and on Windows hosts alike.
+  - The step never prompts a person; there is no supervised mode and no flag to enable one (BO-4500c-1 notes, ADR-085).
+test_intent:
+  - clause: that gh call ends without waiting
+    needs_test: true
+    reason: Closed stdin and disabled prompts are process settings whose absence shows only as a hang.
+  - clause: the step answers failed with reason_code step_awaited_input and the question gh printed in detail
+    needs_test: true
+    reason: Classifying a prompt refusal by the configured markers is logic that a stand-in gh printing a question can drive.
+  - clause: the step ends that call and answers failed with reason_code step_timed_out
+    needs_test: true
+    reason: Ending a child that never replies is timer and kill behaviour only a never-returning stand-in proves.
+  - clause: the whole call has ended by the time limit plus 10 seconds
+    needs_test: true
+    reason: The bound is measurable wall-clock behaviour, and an orphaned grandchild holding a pipe open would break it.
+  - clause: it asked no confirmation question of a person and read nothing from its standard input, Because a person's gate belongs to the route's graph and to Atlas, never to the step
+    needs_test: true
+    reason: Running every status path with stdin closed and stdout captured shows any prompt text or stdin read.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-1-ii
-  contract: "The time limit, read from the step's contract file."
+  contract: "call_time_limit_seconds (integer > 0) and awaited_input_markers (list of strings) read from config/open_pr_step.json through the step's one loader."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

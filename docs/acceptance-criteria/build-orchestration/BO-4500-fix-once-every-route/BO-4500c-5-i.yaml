@@ -55,11 +55,62 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/plan-feature.js
+    state: existing
+it_requirements:
+  - >-
+    ADR-086 SECTION 7: JS MIGRATION APPLIES (IT PO confirms the BA's reading). The change is
+    confined to deliverAuthoringBranch's one existing pull-request dispatch prompt and the reading
+    of its reply: no new agent() call, no shell-runner routing, no new or newly adopted _shared/
+    block. Justified under 7.2 by KI-BO-20260925 (open, high).
+  - >-
+    THE DISPATCH tells the pull-request agent to write plan-feature's composed description, and
+    the title, to two files outside the workspace's tracked tree (the install's scratch location),
+    and to run <install>/scripts/open_pr.py --workspace <authoring workspace> --title-file <file>
+    --body-file <file> with every path quoted, naming the step by its deployed path the way the
+    route already names other deployed scripts. It carries no account name, switch, push command,
+    heredoc or inline body.
+  - >-
+    THE READING. The reply is the BO-4500c-5-v envelope; delivered iff review_answer.status is
+    opened or reused, reporting review_answer.pr_number and pr_url. Anything else, including an
+    envelope or answer that cannot be parsed, is "not delivered" with the answer's status,
+    reason_code and reason when present. The old "unparseable reply returned as status ok"
+    branch is removed.
+test_intent:
+  - clause: its one delivery dispatch instructs that the description plan-feature composed is written to a file and the shared review step is run once with the authoring workspace, the title and that file, and its answer relayed unchanged
+    needs_test: true
+    reason: The dispatch text is what the agent executes, and the harness captures it from the running route.
+  - clause: the dispatch carries no account name, no account switch, no push command, no heredoc and no inline description
+    needs_test: true
+    reason: The captured dispatch must be free of the old recipe, which is the KI-BO-20260925 regression at this site.
+  - clause: it reports the branch as delivered with the answer's pr_number and pr_url
+    needs_test: true
+    reason: The route's result is built from the relayed answer, which a scripted reply exercises.
+  - clause: it reports the branch as not delivered, with the answer's status, reason_code and reason when there is one
+    needs_test: true
+    reason: The refused and failed branches are control flow that must consume the answer fields.
+  - clause: it never reports delivery on a reply it could not read
+    needs_test: true
+    reason: The removed status-ok-on-unparseable branch is the wrong version this scripted garbage reply discriminates.
+  - clause: it changes only the existing delivery dispatch and the reading of its reply
+    needs_test: false
+    reason: It is a property of the change's diff, judged at review against the ADR-086 section 7 freeze.
+  - clause: it adds no shell-runner routing and no new or newly adopted shared JS block
+    needs_test: true
+    reason: The harness records every agent type the route dispatches, so a new shell-runner call on the delivery path is observable.
+  - clause: the plan-feature site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved closed by a test that runs the migrated route's delivery path against the step
+    needs_test: true
+    reason: Closing the KI at this site needs an executed delivery path, not a text search of the route.
 delivers_to: null
 expects_from:
-  ac_id: BO-4500c-1
-  contract: "The one-answer contract (continue only on opened or reused)."
+  - ac_id: BO-4500c-1
+    contract: "The one-answer contract: continue only on status opened or reused; pr_number and pr_url are filled only then."
+  - ac_id: BO-4500c-5-v
+    contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; the route decides on review_answer.status."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

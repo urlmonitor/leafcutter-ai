@@ -61,11 +61,78 @@ doc_links:
     status: planned
     relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: finalize is tier 2 and needs open_pr.py (:754-767, :1678 -- push/open only; merge out of scope). 7.1 / 7.2 / 7.3."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+  - path: unit_tests/test_finalize_feature_preflight_branch_detection.py
+    state: existing
+it_requirements:
+  - >-
+    ADR-086 SECTION 7: JS MIGRATION APPLIES. Step 1's one existing pull-request dispatch is
+    rewritten to the step call (same shape as BO-4500c-5-i: title and body files outside the
+    tracked tree, --title-file, quoted paths); Pre-flight 2's account look-up, switch and verify
+    dispatches for the review are removed (7.1 forbids adding shell-runner routing, not removing
+    it). No new agent() call and no _shared/ block. Justified under 7.2 by KI-BO-20260925.
+  - >-
+    STEP 1 OUTCOMES. reused -> Step 1 recorded skipped with review_answer.pr_number; opened -> done
+    with that number; anything else (refused, failed, an unparseable envelope or answer) halts
+    the run at Step 1, before Step 2's merge of origin/main, reporting status, reason_code and
+    reason. The "unparseable open continues and counts Step 1 done" path is removed.
+  - >-
+    STEP 4 SEAM (merge out of scope). Step 4 merges the review number Step 1 recorded and runs under
+    the account Step 1's call left active (BA GATE Q2). Where its REST merge fallback needs the
+    repository, finalize reads github_delivery.repository from the install configuration through
+    the configuration read it already makes, retargeted from settings.json (no added dispatch);
+    an unreadable configuration halts instead of "proceeding with no account constraint", and
+    with no repository named Step 4 behaves as it does today without GH_REPO. The merge and its
+    confirmation are otherwise unchanged.
+  - The tests in unit_tests/test_finalize_feature_preflight_branch_detection.py that script the {gh_target_account, gh_repo} reply are rewritten to script the step's answer through the BO-4500c-5-v envelope.
+test_intent:
+  - clause: its one delivery dispatch instructs the shared review step to be run once with the workspace, a title and a description file, and its answer relayed unchanged
+    needs_test: true
+    reason: The captured dispatch from a harness run is what the agent will execute.
+  - clause: no separate look-up dispatch, account-switch dispatch or account-check dispatch is made for the review
+    needs_test: true
+    reason: The removed Pre-flight 2 dispatches are visible in the harness's dispatch record if any remain.
+  - clause: Step 1 is recorded as skipped because review 42 is already open, and the run goes on to Step 2
+    needs_test: true
+    reason: The reused branch of Step 1 is control flow that consumes the answer's status and number.
+  - clause: Step 1 is recorded as done with review 57
+    needs_test: true
+    reason: The opened branch records the number from the answer, which a scripted answer drives.
+  - clause: review 57 is the one Step 4 later merges
+    needs_test: true
+    reason: Step 4 taking its number from Step 1's answer is a data flow across steps that a scripted run shows.
+  - clause: the run halts at Step 1, before origin/main is merged into the workspace, reporting the answer's status, reason_code and reason
+    needs_test: true
+    reason: Halting before Step 2 is the guarantee that nothing was merged when delivery failed.
+  - clause: it never records Step 1 as done with no review number
+    needs_test: true
+    reason: The removed unparseable-counts-done path is the wrong version a garbage reply discriminates.
+  - clause: finalize no longer reads the account or the repository from a settings file
+    needs_test: true
+    reason: The harness records what configuration the route asks to read, so a lingering settings.json read is observable.
+  - clause: wherever its Step 4 merge still needs the account or the repository, it reads them from the same install configuration key the shared step reads
+    needs_test: true
+    reason: The configuration read Step 4 depends on is a dispatch the harness captures and can check names github_delivery.
+  - clause: the merge itself, and its confirmation, are unchanged by this migration
+    needs_test: true
+    reason: The existing Step 4 tests must keep passing unchanged, which is the regression check for the merge.
+  - clause: the change adds no shell-runner routing and no new or newly adopted shared JS block
+    needs_test: true
+    reason: The harness's dispatch record shows any new shell-runner call on the finalize path.
+  - clause: the tests that script finalize's former account-configuration reply script the step's answer instead
+    needs_test: false
+    reason: It describes how this change rewrites existing tests, a property of the change checked at review, not behaviour of finalize.
 delivers_to: null
 expects_from:
-  ac_id: BO-4500c-1
-  contract: "The one-answer contract (pr_number feeds Step 4)."
+  - ac_id: BO-4500c-1
+    contract: "The one-answer contract: status opened or reused with pr_number (integer) feeding Step 4; refused or failed halt Step 1."
+  - ac_id: BO-4500c-5-v
+    contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; finalize decides on review_answer.status."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

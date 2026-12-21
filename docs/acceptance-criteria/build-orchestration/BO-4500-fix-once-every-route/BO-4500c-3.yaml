@@ -53,11 +53,63 @@ doc_links:
     status: exists
     relevance: "Implementation Conventions, 'In-Place Workflow Specs -- Protected-Branch AC Required'."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    PROTECTED SET. always_protected_branches of config/open_pr_step.json (main, master) plus the
+    default branch the remote reports at the time of the call (BO-4500c-3-i). Start from
+    commit_step_base.refuse_protected_branch (the hardened copy); do not carry its local-only
+    origin/HEAD read. The refusal runs in the read-only phase (call order step 4), before the push.
+  - >-
+    THE SEND. Exactly one push of the workspace's current branch to origin under the same branch
+    name, upstream set, never forced in any form (no force flag, no force-with-lease, no + refspec),
+    never a push of a ref other than the current branch, and never to a protected name whatever
+    the local branch is called.
+  - >-
+    BASE. --base when given, else the remote's reported default branch; never a value from
+    skills_config default_branch and never an assumed main. head and base are filled in the
+    answer as soon as they are known, on refusals too.
+  - The workspace's branches, index and working tree are never changed by the step; only remote-tracking refs may be refreshed.
+test_intent:
+  - clause: the branch is pushed to the remote with its upstream set, without force
+    needs_test: true
+    reason: Push flags are where a force or a missing upstream would slip in, and a test remote plus recorded arguments show both.
+  - clause: afterwards the remote branch feature/bo-9999-demo points at the workspace's head commit
+    needs_test: true
+    reason: The remote ref is observable state that proves the push really landed.
+  - clause: the answer names feature/bo-9999-demo in head and trunk in base
+    needs_test: true
+    reason: head and base are computed values, and a default of main would show on a trunk repository.
+  - clause: it answers refused with reason_code policy_protected_branch and a reason naming the branch
+    needs_test: true
+    reason: The protected-branch refusal is the safety rule of this tree and must be proven for main, master and trunk.
+  - clause: the branch is not sent to the remote and no review is looked up or opened
+    needs_test: true
+    reason: The refusal must come before the push, which only the remote's unchanged refs and the call record prove.
+  - clause: the set of protected branches is main, master and the default branch the repository itself reports, so trunk is protected in this repository and would not be in one whose default is main
+    needs_test: true
+    reason: Two repositories with different defaults discriminate a set read from the remote from a hard-coded one.
+  - clause: the review's base is release/2.0
+    needs_test: true
+    reason: Passing the caller's base through to creation is behaviour a dropped argument would break.
+  - clause: with no base named the base is the repository's default branch, never an assumed main
+    needs_test: true
+    reason: Every old copy hard-codes main, so a trunk fixture is the discriminating test.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    The sent branch: after call order step 5, head (string) is on origin at the workspace's head
+    commit (40-hex), upstream set, never forced; base (string) is --base or the remote's reported
+    default branch. Both are in the answer. A push rejection or failure ends the call before any
+    review look-up (failed + step_push_rejected / step_push_failed).
 expects_from:
   ac_id: BO-4500c-1
-  contract: "The one-answer contract (refused + policy_protected_branch / policy_detached_head; failed + step_push_*)."
+  contract: "The one-answer contract: head and base keys (string or null); refused + policy_protected_branch / policy_detached_head / policy_no_remote / policy_base_is_head; failed + step_push_rejected / step_push_failed / step_default_branch_unreadable."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

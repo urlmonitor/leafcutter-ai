@@ -43,8 +43,100 @@ doc_links:
     status: exists
     relevance: "it_requirements 'THE CONTRACT'S VOCABULARY IS CONFIGURATION, NOT CODE' -- the same rule, decided by BrainCandy at the BO-4500a final gate (2026-10-14)."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: config/open_pr_step.json
+    state: to_be_created
+  - path: config/open_pr_step.schema.json
+    state: to_be_created
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+  - path: scripts/build.py
+    state: existing
+  - path: scripts/build_closure_guard.py
+    state: existing
+it_requirements:
+  - >-
+    THE CONTRACT FILE IS config/open_pr_step.json, validated by config/open_pr_step.schema.json
+    (the repo's name.json + name.schema.json convention, as config/commit_step.json). It holds:
+    answer_version (1); statuses [opened, reused, refused, failed]; status_families {opened: [],
+    reused: [], refused: [policy], failed: [step]}; answer_keys with their empty values (the eleven
+    keys of BO-4500c-1, each null); reason_codes {policy: [policy_protected_branch,
+    policy_detached_head, policy_no_remote, policy_base_is_head, policy_nothing_to_deliver,
+    policy_title_missing, policy_body_file_missing, policy_body_file_not_found,
+    policy_body_file_unreadable, policy_body_file_empty, policy_account_mismatch,
+    policy_account_not_logged_in, policy_account_config_invalid, policy_unknown_option,
+    policy_workspace_invalid], step: [step_config_unreadable, step_gh_unavailable,
+    step_gh_output_unreadable, step_auth_status_unreadable, step_default_branch_unreadable,
+    step_push_rejected, step_push_failed, step_probe_failed, step_probe_ambiguous,
+    step_create_failed, step_rest_fallback_failed, step_repo_unresolved, step_unconfirmed,
+    step_awaited_input, step_timed_out, step_internal_error]}; call_time_limit_seconds (600);
+    confirm_rereads (3) and confirm_reread_interval_seconds (2); always_protected_branches [main,
+    master]; cleared_environment_variables [GH_TOKEN, GITHUB_TOKEN]; rest_fallback_trigger
+    {all_of: ["Enterprise Managed User", "createPullRequest"]}; awaited_input_markers (the
+    prompt-refusal texts gh and git print with no terminal, pinned from captured output). Every one
+    of these is read from the file at run time; none has a default in code.
+  - >-
+    VERSIONING. Adding a code, a key or a marker is additive. Renaming or removing a code, moving
+    it between families, or removing a key is breaking and changes answer_version in the same edit
+    (BO-4500a-4 rule, unchanged).
+  - >-
+    LOOKUP, MIRRORING commit_step_config. The file named by the environment variable
+    LEAFCUTTER_OPEN_PR_STEP_CONFIG and only that file when it is set (the seam the first scenario's
+    disposable copy uses); otherwise config/open_pr_step.json beside the source tree, else beside
+    the deployed install. The structure is validated by hand at start; the schema is the published
+    form of that check and is not read at run time, so it is not deployed (precedent:
+    config/commit_step.schema.json). The hand check and the schema must refuse the same fixture
+    files.
+  - >-
+    MISSING OR INVALID FILE. The step answers failed + step_config_unreadable naming the file,
+    before any gh or git call that leaves the workspace and with no built-in fallback list. That
+    bootstrap answer is the ONE shape held in code: the eleven BO-4500c-1 keys, status failed,
+    reason_code step_config_unreadable, reason naming the file, answer_version null.
+  - >-
+    DEPLOY MANIFEST (repo CLAUDE.md "New Hook / Gate Dependencies Must Be in the Build
+    Deploy-Manifest"). config/open_pr_step.json is a non-code file a deployed script reads, so it
+    is added beside "commit_step.json" in all four places that carry it today: the core-config
+    deploy tuple in scripts/build_phases_ac_store.py (build_ac_store), the core-config tuple in
+    scripts/build.py's deployable-set derivation, the tuple in
+    scripts/build.py::_guard_source_paths_core_config, and _CONFIG_FILE_PHASE_BY_NAME in
+    scripts/build_closure_guard.py. The step itself needs no new declaration (the shallow
+    templates/scripts/*.py glob carries it). Verified by building a consumer layout with
+    build.py --target-dir and running the step there, never from the package workspace.
+test_intent:
+  - clause: every answer the step prints carries example_key with the value null
+    needs_test: true
+    reason: Answer keys come from the file only if a key added there appears in real output with no code change.
+  - clause: the step accepts step_example_added as a member of the step_ family
+    needs_test: true
+    reason: Family membership read from data rather than a code list is exactly what a hard-coded copy would fail.
+  - clause: no line of the step's code was changed to make that happen
+    needs_test: false
+    reason: It is a property of the change under review, shown by the two clauses above passing against an unmodified step rather than by a test of its own.
+  - clause: it answers failed with reason_code step_config_unreadable and a reason naming the file
+    needs_test: true
+    reason: The missing-file and schema-invalid paths are the bootstrap branch, the one answer composed without the vocabulary.
+  - clause: it makes no gh call and does not send the branch to the remote
+    needs_test: true
+    reason: Loading the contract before any side effect is an ordering rule a stand-in gh can observe.
+  - clause: it does not fall back to a vocabulary of its own
+    needs_test: true
+    reason: A silent built-in default would keep the step working with a stale vocabulary, so the refusal must be proven.
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      config/open_pr_step.json as built (shape above): call_time_limit_seconds (integer > 0) for
+      BO-4500c-1-iii; confirm_rereads (integer >= 0) and confirm_reread_interval_seconds (number >
+      0) for BO-4500c-4-vi; cleared_environment_variables (list of names) for BO-4500c-2-i;
+      rest_fallback_trigger.all_of (list of substrings) for BO-4500c-4-iv; reason_codes by
+      family and status_families for every leaf. Read through one loader; a missing or invalid file
+      is failed + step_config_unreadable.
+  - agent: documentation-expert
+    contract: "The reason_codes families and answer_keys of config/open_pr_step.json, from which the reference page (BO-4500c-1-iv) lists every code; the page is checked against the file."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

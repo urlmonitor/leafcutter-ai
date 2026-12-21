@@ -57,11 +57,50 @@ doc_links:
     status: exists
     relevance: "Repository Structure: this repo's own origin is git@github.com-urlmonitor:urlmonitor/leafcutter-ai.git, an SSH host alias -- the first case of the second scenario."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    SOURCE. github_delivery.repository of the install configuration (BO-4500c-2-ii) when present,
+    else origin's address. The configured value must be exactly owner/name (two non-empty
+    segments of GitHub-legal characters); anything else is refused policy_account_config_invalid
+    naming github_delivery.repository and the value, in the read-only phase (the BA's single code
+    is kept: no separate policy_repo_config_invalid).
+  - >-
+    ORIGIN PARSING is code, not a model: scp-style user@host:owner/name(.git), ssh://, https://
+    with or without .git and with or without a trailing slash, and an SSH host alias as host; the
+    host part is ignored for owner/name. A local path or any address yielding no owner/name is
+    failed + step_repo_unresolved naming origin's address, before any REST call.
+  - Resolution needs no network and no gh call.
+test_intent:
+  - clause: the REST creation is made against acme/widgets
+    needs_test: true
+    reason: A configured repository must win over origin, which a fork-pointing origin discriminates.
+  - clause: in every case the REST creation is made against acme/widgets
+    needs_test: true
+    reason: Each address form, the SSH host alias above all, is a separate parse a hand-written splitter gets wrong.
+  - clause: it answers failed with reason_code step_repo_unresolved and a reason naming origin's address
+    needs_test: true
+    reason: A local-path origin must fail closed rather than produce a garbage owner/name.
+  - clause: it makes no REST call
+    needs_test: true
+    reason: The failure must precede the REST call, which the stand-in gh records.
+  - clause: it answers refused with reason_code policy_account_config_invalid naming the key and value
+    needs_test: true
+    reason: A one-segment repository value is the malformed case that a split-on-slash check lets through as owner only.
+  - clause: nothing is sent to the remote
+    needs_test: true
+    reason: The config check belongs to the read-only phase, which the unchanged test remote proves.
 delivers_to:
   agent: python-coder
-  contract: "The resolved owner/name the REST creation (BO-4500c-4-iv) targets."
-expects_from: null
+  contract: "The resolved repository as owner/name (string) that every review call and the REST creation (BO-4500c-4-iv) target; failed + step_repo_unresolved when none can be read, refused + policy_account_config_invalid when the configured value is malformed."
+expects_from:
+  ac_id: BO-4500c-2-ii
+  contract: "github_delivery.repository (owner/name string, or absent/null) read from the install configuration the step resolved."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

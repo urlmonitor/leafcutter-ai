@@ -35,7 +35,29 @@ doc_links:
     status: exists
     relevance: "refuse_protected_branch refuses a detached checkout as policy_detached_head (:139-142)."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - Both checks run in the read-only phase from the workspace's own git state (no network), before the default-branch query and the push.
+  - The remote is origin, as every copy assumes; no flag or config key names another remote (BA note, kept).
+  - A --workspace that is not a git work tree is refused policy_workspace_invalid naming the path, before either check.
+test_intent:
+  - clause: it answers refused with reason_code policy_detached_head and a reason saying the workspace is on no branch
+    needs_test: true
+    reason: A detached checkout has no branch name to push, and a step that pushed HEAD anyway would publish an anonymous ref.
+  - clause: nothing is sent to the remote and no review is looked up or opened
+    needs_test: true
+    reason: The refusal must precede every side effect, which the test remote and the stand-in gh record.
+  - clause: it answers refused with reason_code policy_no_remote and a reason naming origin
+    needs_test: true
+    reason: A missing origin must be a policy refusal, not a git failure the caller might retry.
+  - clause: no gh call that reads or creates a review is made
+    needs_test: true
+    reason: The order of the remote check before the look-up is behaviour a recording stand-in gh shows.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -43,7 +43,41 @@ doc_links:
     status: exists
     relevance: "DO NOT CARRY: when gh auth status does not show the account as active it skips the CLI and goes straight to the REST fallback (:145-149) instead of stopping."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE HOST. The host whose active account is read is the GitHub host of the repository the review
+    calls target (the configured repository's host, else origin's). An SSH host alias in origin
+    (this repository's own origin is git@github.com-urlmonitor:urlmonitor/leafcutter-ai.git) is
+    resolved to the host it stands for (github.com) and never compared literally; when the host
+    cannot be determined the step answers failed + step_auth_status_unreadable rather than
+    reading any host's block.
+  - >-
+    The report is read per host block; "first active marker wins" is not carried (finalize parses
+    that way today). An unreadable report, a non-zero exit, or a block naming no active account is
+    step_auth_status_unreadable with gh's output in detail.
+  - A named account gh holds no login for is refused policy_account_not_logged_in, with a reason that names the account and tells a person to log it in to gh; the step never runs a login itself.
+test_intent:
+  - clause: it answers refused with reason_code policy_account_not_logged_in and a reason naming octo-maintainer and telling a person to log that account in to gh
+    needs_test: true
+    reason: Telling a missing login apart from a failed switch is classification of gh's failure that a stand-in can drive.
+  - clause: the branch is not sent to the remote and no review is looked up or opened
+    needs_test: true
+    reason: The refusal must precede the push, which only an ordered call record proves.
+  - clause: it answers failed with reason_code step_auth_status_unreadable and gh's output in detail
+    needs_test: true
+    reason: Both the non-zero exit and the no-active-account report must fail closed, and each is a separate parse path.
+  - clause: it does not assume the configured account is active
+    needs_test: true
+    reason: Assuming success after the switch is the plausible wrong version, caught by checking that no push or look-up follows.
+  - clause: it reads the active account for github.com, finds octo-emu-corp, and answers refused with reason_code policy_account_mismatch naming both accounts
+    needs_test: true
+    reason: A multi-host report is where a first-marker parse reads another host's account, so this fixture discriminates the correct parse.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

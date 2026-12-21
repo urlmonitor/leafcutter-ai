@@ -45,11 +45,47 @@ doc_links:
     status: exists
     relevance: "DO NOT CARRY: an unparseable open reply continues and counts Step 1 done with pr_number null (:770-777)."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    STRICT READING. Every gh result the step relies on is parsed against the exact shape it asked
+    for (for JSON: a complete document of the requested type with every requested field); a
+    result that exits 0 but does not have that shape is step_gh_output_unreadable with the raw
+    output in detail. No partial read, regex fallback or "best effort" field extraction may
+    produce opened or reused.
+  - >-
+    gh PRESENCE BEFORE ANY SIDE EFFECT. Whether gh can be run is established in the read-only
+    phase (call order step 2, BO-4500c-4 notes), before the branch is sent; a gh that cannot be
+    started at that point is step_gh_unavailable and nothing leaves the workspace.
+  - Errors are handled per the project error handling policy; a gh that cannot be started is a caught OSError logged at WARNING, never an uncaught exception.
+test_intent:
+  - clause: it answers failed with reason_code step_gh_output_unreadable and the printed output in detail
+    needs_test: true
+    reason: Recognising a success exit with no review address is parsing logic a lenient reader gets wrong.
+  - clause: it does not answer opened
+    needs_test: true
+    reason: Answering opened on an exit code alone is the KI-BO-007 defect this record closes.
+  - clause: it answers failed with reason_code step_gh_output_unreadable
+    needs_test: true
+    reason: A truncated JSON document must be rejected, which a parser that tolerates partial input would not do.
+  - clause: it neither opens a review nor answers reused on the strength of the part it could read
+    needs_test: true
+    reason: Acting on the readable prefix of a truncated list would duplicate or wrongly reuse a review.
+  - clause: it answers failed with reason_code step_gh_unavailable
+    needs_test: true
+    reason: A missing gh executable must map to its own step code, which only running without gh on the path shows.
+  - clause: the branch is not sent to the remote, so no branch is left on the remote without a review
+    needs_test: true
+    reason: The order of the gh check before the push is behaviour that a reordering would silently break.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-1
-  contract: "The one-answer contract (failed + step_gh_*)."
+  contract: "The one-answer contract (answer_version 1): status failed with reason_code step_gh_output_unreadable or step_gh_unavailable, the raw gh output in detail, pr_number/pr_url/path_used null."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

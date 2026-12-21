@@ -47,9 +47,68 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest': verify from a consumer layout, not the package workspace."
+  - path: docs/architecture/adrs/worktree-maker-amendment-1-2026-09-27.md
+    relationship: describes
+    status: exists
+    relevance: "A1.11: the order in which a workspace's install configuration is derived (derived_skills_config.json, the project's <d>/skills_config.json, the enclosing install's). The step reads the configuration in that same order."
+  - path: config/skills_config.schema.json
+    relationship: related
+    status: exists
+    relevance: "Gains the github_delivery {account, repository} declaration (BO-4500c-2)."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    WHICH FILE IS THE INSTALL CONFIGURATION. The one the workspace's install was built from, found
+    in the workspace maker's derivation order (worktree-maker amendment 1, A1.11), relative to
+    --workspace: (1) <workspace>/.leafcutter/derived_skills_config.json when present (the maker's
+    copy for a workspace whose project config is untracked, as in this package's own workspaces);
+    (2) <workspace>/<d>/skills_config.json for <d> in build.py's auto-detect order .claude,
+    .gemini, .cursor, .github, .cline (a consumer main checkout, or a tracked config); (3) the
+    enclosing install's <parent>/<d>/skills_config.json, only when its top_level_packages names
+    the workspace's directory (the package's dev-layout main checkout). One resolution, reused
+    from or kept identical to the maker's; never an upward walk, never settings.json, never a path
+    under another install's .leafcutter/.
+  - >-
+    ABSENT vs UNREADABLE vs MALFORMED (IT PO decision on the BA's open point). No file found at
+    any of those places means "names none": no switch, matching the KI's "absent -> no switch";
+    the searched paths are logged to standard error. A file found but unreadable or not a JSON
+    object is failed + step_config_unreadable naming it. github_delivery that is not an object,
+    or an account that is not a non-empty string, is refused + policy_account_config_invalid
+    naming the key and the value found.
+  - >-
+    The real-layout scenario is proven from a consumer layout produced by build.py --target-dir,
+    never from the package workspace (repo CLAUDE.md "New Hook / Gate Dependencies Must Be in the
+    Build Deploy-Manifest").
+test_intent:
+  - clause: it answers failed with reason_code step_config_unreadable and a reason naming the file
+    needs_test: true
+    reason: An unreadable file read as no account named is the finalize defect, so the distinction must be proven.
+  - clause: it makes no account switch, does not send the branch to the remote and opens no review
+    needs_test: true
+    reason: The failure must come before every side effect, which only a recording stand-in and a test remote show.
+  - clause: it answers refused with reason_code policy_account_config_invalid and a reason naming the key and the value it found
+    needs_test: true
+    reason: Type checking of the account value is validation logic that each malformed value exercises differently.
+  - clause: it does not treat that value as "no account named"
+    needs_test: true
+    reason: A falsy-value check would read an empty string as absent, which is the exact wrong version to catch.
+  - clause: it reads octo-maintainer from the configuration and switches to it, Because the place the step reads must exist in a real install, unlike the settings file finalize reads today, which no layout has
+    needs_test: true
+    reason: Only a run from a built consumer layout shows that the resolved configuration path exists outside the package workspace.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Install-configuration resolution: given --workspace, the path the step read (derived file, then
+    <workspace>/<d>/skills_config.json, then the enclosing install's under the top_level_packages
+    rule) or none; github_delivery read from it as {account: non-empty string or absent/null,
+    repository: owner/name string or absent/null}; no file means names none, an unreadable file
+    is step_config_unreadable, a malformed value is policy_account_config_invalid.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

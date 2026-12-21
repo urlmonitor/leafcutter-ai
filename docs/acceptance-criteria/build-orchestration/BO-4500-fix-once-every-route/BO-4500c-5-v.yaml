@@ -62,10 +62,65 @@ doc_links:
     status: exists
     relevance: "PR Writing Standards (title <= 70 chars, Summary + Test plan) stay agent work; its EMU account section becomes a pointer (BO-4500c-5-viii)."
 assigned_agent: llm-expert
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/pull-request.md
+    state: existing
+it_requirements:
+  - >-
+    THE REPLY ENVELOPE (IT PO, mirroring BO-4500a-5-v): one JSON object {status: ok | blocker,
+    review_answer: <the step's answer object exactly as printed>, earlier_answers: [<verbatim
+    answers of earlier step calls in this dispatch, in order>]}; status is ok iff
+    review_answer.status is opened or reused, blocker otherwise. Callers decide on
+    review_answer.status, never on status or prose alone. When the step printed nothing,
+    review_answer is null and status is blocker.
+  - >-
+    THE CALL the template instructs: <install>/scripts/open_pr.py --workspace <ws> --title-file
+    <file> --body-file <file>, every path quoted, files written outside the workspace's tracked
+    tree. Title and description text the agent drafts follows the project's PR writing standards
+    (.agents/agents/pull-request/PROJECT_CONTEXT.md); the step authors none.
+  - >-
+    CONFIRMATION SPLIT (BA GATE Q4): inside a route dispatch the agent never halts for confirmation;
+    invoked directly by a person it shows the draft and waits for yes. How the template tells the
+    two apart must be a fact the dispatch states (the route says so in its prompt), never a guess
+    from context. The Merge-State Poll Gate and gh pr merge sections stay, taking the review number
+    from review_answer.pr_number.
+  - >-
+    CONFLICT PATH. On review_answer.reason_code step_push_rejected the existing conflict path runs at
+    most once, then exactly one fresh call of the step; the earlier answer goes into
+    earlier_answers. The agent never pushes by hand.
+  - The template keeps requires_verification true while Edit or Write stays in its tools (repo CLAUDE.md agent-template rule).
+test_intent:
+  - clause: it runs the shared review step once with that workspace, that title and that file, unchanged
+    needs_test: true
+    reason: The deployed template's instruction is what the agent executes, so its single step call and arguments are asserted on the deployed text.
+  - clause: its reply contains the step's answer exactly as the step printed it, with no key added, removed or reworded
+    needs_test: true
+    reason: The relay instruction and envelope shape on the deployed template are what every route parses.
+  - clause: it does not stop to ask for confirmation, because the route's own gate has already been passed before the dispatch
+    needs_test: true
+    reason: The KI-BO-007 halt comes from template text, so the route-dispatch branch's instruction is asserted on the deployed template.
+  - clause: it writes the title and description following the project's review-writing standards to a file before running the step, and passes that file
+    needs_test: true
+    reason: The file-writing instruction is template text that a deployed-text test asserts before an eval case exercises it.
+  - clause: it shows the draft and runs the step only after the person's yes
+    needs_test: true
+    reason: The direct-invocation gate must survive the shrink, and its instruction is checkable on the deployed template.
+  - clause: it follows its existing conflict path at most once and then makes one fresh call of the step, and never sends the branch to the remote by hand
+    needs_test: true
+    reason: A bound on the conflict loop and the absence of a manual push are template instructions a deployed-text test asserts.
+  - clause: they contain no account switch, no literal account name, no command that sends a branch to the remote, no review-creation command and no heredoc description
+    needs_test: true
+    reason: Any of these left in the deployed template reintroduces the KI-BO-20260925 recipe.
+  - clause: they name the shared step as the only way this agent delivers a branch for review
+    needs_test: true
+    reason: The deployed template must name the step's deployed path, which a rename or a stale path would break.
 delivers_to:
-  agent: python-coder
-  contract: "Agent reply carrying the step's answer verbatim (envelope shape for the IT PO to fix, mirroring BO-4500a-5-v's {status, commit_answer, earlier_answers}), read by BO-4500c-5-i..-iv."
+  - agent: python-coder
+    contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the BO-4500c-1 answer verbatim, or null when the step printed nothing>, earlier_answers: [answers in call order]}, read by BO-4500c-5-i, -ii and -iii; status ok iff review_answer.status is opened or reused."
+  - agent: llm-expert
+    contract: "The pull-request agent delivers a branch only by running the step, so the build-single-ticket skill points at the step and drops its own EMU recipe (BO-4500c-5-vi)."
 expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract the agent relays verbatim."

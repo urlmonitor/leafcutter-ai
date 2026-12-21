@@ -53,13 +53,54 @@ doc_links:
     status: exists
     relevance: "PO GATE (a) as refined by BA GATE Q1 (BrainCandy, 2026-12-21): this repo sets its account in its own UNTRACKED install config, like any adopter; no tracked file carries the value."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: tests/test_pull_request_project_context.py
+    state: existing
+it_requirements:
+  - >-
+    test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present are replaced by:
+    (a) a run of the built step in a test install whose untracked skills_config.json sets
+    github_delivery.account to octo-maintainer (switch made) and then omits it (no switch), against
+    a stand-in gh; (b) config/skills_config.default.json has no github_delivery key, or one with
+    neither account nor repository; (c) no git-tracked file in the repository sets a value for
+    github_delivery.account. test_title_length_limit_70_present and
+    test_pr_summary_structure_present are kept unchanged.
+  - The tracked-file check enumerates tracked files through git, so an untracked install configuration (this repository's own) is never read or asserted on; no test fixture or CI value carries a real account.
+  - This repository's maintainers setting their own key is an operational step (fourth scenario), not a CI assertion.
+test_intent:
+  - clause: it reads octo-maintainer from that key and switches gh to it
+    needs_test: true
+    reason: Reading the key from a test install's untracked config is the end-to-end proof that the key is the account's only source.
+  - clause: with the key removed from that configuration it makes no switch
+    needs_test: true
+    reason: The no-key path must make zero switch calls, which a recording stand-in gh shows.
+  - clause: it names no GitHub account and no repository for delivery
+    needs_test: true
+    reason: The shipped default reaches every adopter, so a value added to it later must fail a test.
+  - clause: no install built from the package, this repository's included, starts with an account it did not set
+    needs_test: true
+    reason: A build from the shipped default followed by reading the resulting configuration shows whether an account appears that nobody set.
+  - clause: it asserts instead the two facts above -- the step reads the account key, and the shipped default names no account --
+    needs_test: true
+    reason: The rewritten tests are themselves the deliverable, and they must run and pass against the built step.
+  - clause: it asserts that no tracked file in the repository sets a value for the account key
+    needs_test: true
+    reason: A tracked file carrying the account would give the repository two sources for one account.
+  - clause: it no longer asserts that any tracked file names an account
+    needs_test: true
+    reason: The old assertions would fail once PROJECT_CONTEXT.md becomes a pointer, so their removal is part of the suite staying green.
+  - clause: that account is set in the install's own untracked configuration key, exactly as an adopter sets theirs, and in no tracked file
+    needs_test: false
+    reason: It is an operational step a maintainer takes in their own install, which CI cannot see by design.
 delivers_to:
   agent: llm-expert
-  contract: "The install configuration file and key that hold this repository's account, for the PROJECT_CONTEXT.md pointer (BO-4500c-5-viii)."
+  contract: "The install-configuration key that holds this repository's account, github_delivery.account in the install's untracked skills_config.json (found in the order of BO-4500c-2-ii), for the PROJECT_CONTEXT.md pointer (BO-4500c-5-viii)."
 expects_from:
   ac_id: BO-4500c-2-ii
-  contract: "The install configuration location the step reads in a real layout."
+  contract: "The install configuration the step reads in a real layout (derived_skills_config.json, then <workspace>/<d>/skills_config.json, then the enclosing install's) and its github_delivery key."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -40,11 +40,37 @@ doc_links:
     status: exists
     relevance: "The component's architecture doc; the diagram lands here or is linked from it."
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+risk_surface: internal
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - The diagram is drawn with the write-c4-diagram skill after the migrations land; its id is allocated at publish time and it is placed in or linked from docs/architecture/components/build-orchestration.md (a new diagram file is added to declared_files when published).
+  - The callers drawn are exactly the census of BO-4500c-5 as built, with the quick-fix JS route labelled as kept until the tier-3 quick-fix graph route replaces it.
+test_intent:
+  - clause: it shows the shared review step as one component, with the install configuration and its contract file as the things it reads and gh and the remote as the things it calls
+    needs_test: false
+    reason: It is a depiction judged by review; the step's reads and calls are proven by its own records.
+  - clause: 'it shows every caller as a separate element with an arrow to the step: the plan-feature, finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery node, and the pull-request agent'
+    needs_test: true
+    reason: The drawn callers can be compared with the census BO-4500c-5 derives, which changes when a route is added.
+  - clause: it shows the pull-request agent's role as writing the description file and relaying the step's answer
+    needs_test: false
+    reason: A role label in a drawing is a review judgement with no behaviour to execute.
+  - clause: it shows merging as belonging to finalize, outside the step
+    needs_test: false
+    reason: Placement of a box is checked by the reviewer; the no-merge behaviour is proven by BO-4500c-4.
+  - clause: it shows the quick-fix JS route as the one caller with its own path to gh and the remote, labelled as kept until the tier-3 quick-fix graph route replaces it
+    needs_test: false
+    reason: The label is prose in the diagram, reviewed against BO-4500c-5-iv rather than tested.
+  - clause: no other caller is drawn with a path to gh or the remote that does not pass through the step
+    needs_test: false
+    reason: An absence of edges is read by the reviewer; the census test proves the real callers have no such path.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-5
-  contract: "The migrated set of callers as built."
+  contract: "The migrated set of callers as built (the BO-4500c-5 census): each caller and its path to the step, and the quick-fix JS route as the one caller keeping its own path until retired."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -32,7 +32,28 @@ doc_links:
     relationship: parent
     status: exists
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    "Nothing the base lacks" is judged against the base as the remote holds it at the time of the
+    call (refreshing remote-tracking refs is allowed; a stale local base ref is not trusted), and
+    only after the look-up found no open review, so an existing review is still reused.
+  - The step never relies on gh's own "no commits between" error to detect this case; that error would otherwise surface as step_create_failed, which reads as "may retry".
+test_intent:
+  - clause: it answers refused with reason_code policy_nothing_to_deliver and a reason naming both branches
+    needs_test: true
+    reason: Detecting an empty diff against the remote base is a computation that a stale local ref would get wrong.
+  - clause: no review is created
+    needs_test: true
+    reason: The refusal must come before the creation call, which the stand-in gh records.
+  - clause: it answers reused with pr_number 42, because a review that already exists is still the one the branch is under
+    needs_test: true
+    reason: Ordering the empty-diff check after the look-up is what keeps an existing review reusable.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

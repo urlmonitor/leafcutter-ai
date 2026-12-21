@@ -40,11 +40,34 @@ doc_links:
     status: exists
     relevance: "test_title_length_limit_70_present and test_pr_summary_structure_present keep passing (second scenario); the account assertions move to BO-4500c-5-vii."
 assigned_agent: llm-expert
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+declared_files:
+  - path: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    state: existing
+it_requirements:
+  - The "EMU Account Restriction" section becomes a pointer naming github_delivery.account in the install's untracked skills_config.json and the step that reads it; no gh auth status / gh auth switch step and no account name for delivery remain. The SSH host alias and repository path lines may stay as transport context.
+  - The "PR Writing Standards" section (title at most 70 characters, Summary and Test plan) is left byte-for-byte as it is.
+test_intent:
+  - clause: it names the install configuration key the shared review step reads the account from
+    needs_test: true
+    reason: The pointer must name github_delivery.account exactly, and a renamed key would leave it stale.
+  - clause: it says the value is set in the install's own untracked configuration, as in any adopter's install, and in no tracked file
+    needs_test: false
+    reason: It is explanatory prose whose truth is proven by BO-4500c-5-vii's tracked-file check, not by the wording.
+  - clause: it contains no account-switch command and no step that tells the agent to check or switch the account itself
+    needs_test: true
+    reason: A surviving switch instruction is the KI recipe in this repository's own agent context.
+  - clause: it names no GitHub account for delivery, so the install configuration stays the one source; the git transport lines (the SSH host alias and the repository path) may stay as context
+    needs_test: true
+    reason: The file must not name a delivery account while it may keep the host alias, a distinction a text test checks.
+  - clause: the title limit of 70 characters and the Summary and Test plan structure are still there, unchanged
+    needs_test: true
+    reason: The existing tests for these standards must keep passing after the account section is rewritten.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-5-vii
-  contract: "The install configuration file and key holding this repository's account."
+  contract: "github_delivery.account in the install's untracked skills_config.json, the key the pointer names."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -40,7 +40,35 @@ doc_links:
     status: exists
     relevance: "The review half: completion asserted on observable state; an unreadable probe is not evidence of absence."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The look-up asks gh for open reviews whose head is the branch, as JSON with the fields the step
+    needs to decide (number, URL, base branch, head branch, whether the head lives in another
+    repository). Only an exit 0 with a well-formed JSON list of such objects is a readable answer;
+    an empty list is the only reading that permits creation.
+  - Any other result (non-zero exit, non-JSON text, a non-list, an object missing a field) is failed + step_probe_failed with the look-up's output in detail; there is no default to "not found".
+test_intent:
+  - clause: it answers failed with reason_code step_probe_failed and the look-up's output in detail
+    needs_test: true
+    reason: A failed look-up read as no review is the exact finalize default this record removes.
+  - clause: no review is created, so the repository still holds exactly one open review for the branch
+    needs_test: true
+    reason: The duplicate is the observable harm, so the stand-in repository's review count must stay one.
+  - clause: it answers failed with reason_code step_probe_failed
+    needs_test: true
+    reason: Non-JSON text on exit 0 is the case a lenient parser treats as an empty list.
+  - clause: no review is created
+    needs_test: true
+    reason: The creation call must not follow an unreadable look-up, which the stand-in gh records.
+  - clause: and only then does it go on to create a review
+    needs_test: true
+    reason: Creation gated on a well-formed empty list is the one permitted path and must be shown to be reachable.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

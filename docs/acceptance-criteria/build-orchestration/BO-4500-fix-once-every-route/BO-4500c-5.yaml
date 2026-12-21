@@ -81,8 +81,74 @@ doc_links:
     status: exists
     relevance: "test_ac4_pr_uses_gh_and_emu_fallback (:143-152) is grep-only; re-proven behaviourally (BO-4500c-5-iii)."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+  - path: unit_tests/workflows/test_fast_lane_ship_structure.py
+    state: existing
+it_requirements:
+  - >-
+    THE CENSUS IS DERIVED, NOT LISTED. Sites are found by running each shipped workflow's delivery
+    path under the workflow-engine harness (unit_tests/_workflow_engine_harness.py) against a test
+    repository and a recording stand-in gh, and by scanning the deployed agent and skill text for
+    push, account-switch and review-creation instructions. Each found site maps to its migration
+    record id; a site with no record fails. The quick-fix exception is data-driven: it applies to
+    a site whose migration record moves its delivery criteria to a graph node (today only
+    BO-4500c-5-iv), never to a route named in code, so a later route cannot inherit it by name.
+  - >-
+    PROVENANCE IS RECORDED IN THE STEP. templates/scripts/open_pr.py's module docstring names, per
+    piece, the copy it was taken from and the KIs that copy was fixed for (the HARDENED COPY, PER
+    PIECE list in these notes), and marks environment-token clearing and observable confirmation
+    as new logic with no source copy.
+  - >-
+    KI REGRESSION TESTS RUN AGAINST THE STEP. KI-BO-20260925 (account, tokens, body), KI-BO-007's
+    review half (look-up and confirmation) and the EMU fallback are each proven by a test that runs
+    templates/scripts/open_pr.py against a stand-in gh. test_ac4_pr_uses_gh_and_emu_fallback is
+    replaced, not deleted: its behavioural replacement keeps the "# covers: BO-2400f-4" tag so
+    BO-2400f-4 keeps a covering test (repo CLAUDE.md "Verify Behaviorally, Not by Grep").
+  - >-
+    ADR-086 SECTION 7 OUTCOME (IT PO, 2026-12-21). Only BO-4500c-5-iv has its delivery criteria on a
+    graph node (BA GATE Q3). BO-4500c-5-i, -ii and -iii stay JS migrations: each rewrites one
+    existing pull-request dispatch and its reply reading, adds no shell-runner routing and adopts
+    no _shared/ block (7.1), and qualifies under 7.2 (KI-BO-20260925 is an open high KI that makes
+    delivery unusable in an adopter, and each route is needed until its graph route passes a real
+    run). If a build finds one cannot stay within 7.1, or fast-lane-ship.js would have to grow
+    (KI-BO-20260930), that leaf's criteria move to its graph node and the record is amended.
+  - Merging (finalize Step 4, the pull-request agent's merge-state poll and merge) is outside the census and is not changed by any migration leaf.
+test_intent:
+  - clause: every one of them delivers by calling the shared review step
+    needs_test: true
+    reason: A route that still pushes or creates a review by hand is found only by running its delivery path against a recording stand-in.
+  - clause: none of them pushes for review, switches the account or creates a review by a recipe of its own, Except a JS route whose migration record moves its delivery criteria to its graph route's delivery node (ADR-086 7.3) -- today only quick-fix, its workflow and its skill -- which keeps its own recipe until it is retired, names no GitHub account and switches no account, while that graph node delivers by calling the shared step
+    needs_test: true
+    reason: The exception must be honoured only for the site whose record moved to the graph, so a name-based exemption is the wrong version to catch.
+  - clause: every site the enumeration finds is accounted for by a migration record, so a route added later with a delivery of its own fails the enumeration until it is migrated too
+    needs_test: true
+    reason: A new delivery site with no record must fail the census, which a fixture route with its own push demonstrates.
+  - clause: for each piece it names the existing copy the step's version was taken from and the known issues that copy was fixed for
+    needs_test: false
+    reason: Provenance is review evidence in the change and the step's docstring; a test could only check that words are present, which proves nothing about their truth.
+  - clause: no piece was taken from a copy that a sibling copy had already fixed and it had not
+    needs_test: false
+    reason: Whether the right copy was chosen is a review judgement; its consequence is caught by the KI regression tests in the clauses below.
+  - clause: 'none of the weaknesses BO-4500c''s notes list under "DO NOT CARRY" is present in the step: a configuration path no layout has, a malformed look-up read as "no review", an unreadable creation reply counted as done, an unreadable reply returned as success, a hard-coded account switch that continues on failure, and a description passed inline'
+    needs_test: true
+    reason: Each listed weakness is a behaviour of the step that a stand-in gh fixture reproduces and a regression test catches.
+  - clause: each such issue's regression test exercises the shared step itself
+    needs_test: true
+    reason: A regression test left pointing at a retired copy keeps passing while the step regresses.
+  - clause: a test that only searched a workflow's text for a command is replaced by one that runs the step against a stand-in gh and asserts what was created
+    needs_test: true
+    reason: The grep-only EMU test passes on dead code, so its replacement must execute the fallback.
+  - clause: no regression test is left pointing only at a retired copy
+    needs_test: true
+    reason: A test whose only target is the old recipe goes silent when the recipe is retired, which a check of the tests' targets detects.
+delivers_to:
+  agent: architecture-diagram-author
+  contract: "The migrated set of callers as built: each caller (plan-feature, finalize and fast-lane JS routes; graph route nodes including the tier-3 quick-fix delivery node; the pull-request agent) with its path to the step, and the quick-fix JS route as the one caller that keeps its own path to gh and the remote until retired."
 expects_from:
   - ac_id: BO-4500c-1
     contract: "One-answer contract every migrated site reads (continue only on opened or reused)."

@@ -37,11 +37,36 @@ doc_links:
     status: exists
     relevance: "ORDER OF ONE CALL in its notes is the diagram's content."
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+risk_surface: internal
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - >-
+    The diagram file itself is created under docs/architecture/diagrams/ with the id the
+    write-c4-diagram skill allocates at publish time (re-run the allocator; never an id chosen
+    now), and is linked from docs/architecture/components/build-orchestration.md, the one
+    declared file. The new diagram path is added to this record's declared_files when it is
+    published.
+  - Drawn after the step is built, from the call order in BO-4500c-4's notes as built; each exit is labelled with its family (policy_ refused, step_ failed) as config/open_pr_step.json's status_families defines them.
+test_intent:
+  - clause: 'the diagram shows, in order, the caller (a graph node or a route), the step, gh and the remote: inputs and configuration checked, the account settled with environment tokens cleared, the default branch read and a protected head refused, the branch sent, the look-up for an open review, creation through the command line, the REST attempt on the EMU error only, the confirming read-back, and the one answer'
+    needs_test: false
+    reason: The order of drawn messages is a depiction judged by review against BO-4500c-4's notes; no executable behaviour of the diagram exists to test.
+  - clause: every point where the call can end refused or failed is drawn as an exit carrying its reason-code family
+    needs_test: true
+    reason: The family labels on the exits can be checked against status_families in config/open_pr_step.json, which changes independently of the diagram.
+  - clause: the diagram shows no merge, no question to a person and no text written by the step
+    needs_test: false
+    reason: An absence in a drawing is a review judgement; the step's own records prove the behaviour it depicts.
+  - clause: every step it draws matches the step as built
+    needs_test: false
+    reason: The step's call order is not machine-readable, so the match is checked by the reviewer reading the diagram against the built step.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-4
-  contract: "The call order as built."
+  contract: "The call order as built: the nine steps of BO-4500c-4's notes with each refused (policy_*) and failed (step_*) exit, matching templates/scripts/open_pr.py."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

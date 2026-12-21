@@ -48,7 +48,47 @@ doc_links:
     status: exists
     relevance: "Pre-Drive Checklist: once the epic PR exists, the pull-request phase 'should detect it via gh pr list --head EPIC-<name> and push to the existing branch without re-opening'."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A review is a reuse candidate only when it is open, its head branch is the branch, and its head
+    lives in the target repository itself (not a fork); a merged or closed review is never asked
+    for or reused.
+  - >-
+    Among candidates, exactly one whose base equals the base the step would use is reused; zero or
+    several matches with candidates present is failed + step_probe_ambiguous naming every
+    candidate number, and nothing is created.
+  - >-
+    RACE. After any failed creation (CLI or REST), the step looks up once more before classifying
+    the failure; a matching review found then is reused (and confirmed as in BO-4500c-4-vi). The
+    re-look is not a creation attempt and does not count toward BO-4500c-4-iv's attempt limits.
+test_intent:
+  - clause: it opens a new review and answers opened with a number other than 17
+    needs_test: true
+    reason: A look-up that ignores state would pick up the merged review, which this fixture discriminates.
+  - clause: it never answers reused with review 17
+    needs_test: true
+    reason: Reusing a merged review would deliver work to a review that can no longer take it.
+  - clause: it does not reuse review 51 and opens a review of its own
+    needs_test: true
+    reason: A look-up by branch name alone returns the fork's review, so the fork filter must be proven.
+  - clause: it answers reused with pr_number 42, the one whose base is the base the step would use
+    needs_test: true
+    reason: Choosing among several open reviews by base is selection logic that taking the first entry gets wrong.
+  - clause: with neither review's base matching, or with both matching, it answers failed with reason_code step_probe_ambiguous naming 42 and 43 and creates no review
+    needs_test: true
+    reason: Ambiguity must fail rather than guess, and both the zero-match and two-match arms are distinct paths.
+  - clause: it looks again and answers reused with pr_number 44
+    needs_test: true
+    reason: The re-look after a lost race is extra control flow that a stand-in creating review 44 between calls exercises.
+  - clause: it answers neither failed nor opened, and no second review is created
+    needs_test: true
+    reason: Reporting the race as a failure or retrying creation would duplicate the review on epic drives.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

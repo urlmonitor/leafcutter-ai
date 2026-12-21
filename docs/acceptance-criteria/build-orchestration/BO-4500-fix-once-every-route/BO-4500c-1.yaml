@@ -70,19 +70,103 @@ doc_links:
     status: planned
     relevance: "NOT IN THIS TREE (commit fdc0feca8). 4.1: one Python script or module callable from a graph node and from a CLI."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+  - path: config/open_pr_step.json
+    state: to_be_created
+  - path: config/open_pr_step.schema.json
+    state: to_be_created
+it_requirements:
+  - >-
+    WHERE THE STEP LIVES. Source templates/scripts/open_pr.py (ADR-001: edit the template, never a
+    deployed copy). It rides the existing shallow templates/scripts/*.py glob of
+    build_template_standalone_scripts (scripts/build_phases_script_deploy_standalone.py), exactly
+    as commit_changes.py does, so an install carries it at <install>/scripts/open_pr.py (in this
+    package's maker workspaces .leafcutter/scripts/open_pr.py). Any helper module it imports sits
+    beside it in templates/scripts/ and must be covered by the intra-package closure guard; a
+    folder-density or file-size refusal is resolved by the hook's own remedy, never by skipping it.
+  - >-
+    CLI (the only inputs): --workspace PATH (required), exactly one of --title TEXT or --title-file
+    PATH, --body-file PATH (required), --base BRANCH (optional). A caller that builds a shell
+    command line (an agent, a JS route dispatch) MUST pass the title as --title-file and quote
+    every path argument (KI-BO-20261021-unquoted-shell-args); --title is for argument-list callers
+    (graph nodes, tests). An unknown or malformed option is answered refused +
+    policy_unknown_option on stdout, never an argparse usage text or a bare exit 2. No input, flag
+    or environment variable names a workflow engine, agent framework or model.
+  - >-
+    ONE ANSWER, MIRRORING BO-4500a-4. Standard output carries exactly the one JSON object and
+    nothing else; all diagnostics go to standard error. Exit status is 0 iff status is opened or
+    reused and 1 when a refused or failed answer was printed; the answer, never the exit status, is
+    the contract. A crash before an answer can be composed must leave standard output empty
+    (fail closed); an exception after the vocabulary is loaded is answered failed +
+    step_internal_error with the error quoted in reason, never a traceback on stdout.
+  - >-
+    THE VOCABULARY IS DATA (BrainCandy rule for BO-4500a-4, carried by BO-4500c item 6). Statuses,
+    their reason-code families, answer keys with empty values, answer_version, the time limit and
+    the confirmation re-reads live only in config/open_pr_step.json; the step's code holds no copy
+    except the one bootstrap answer of BO-4500c-1-ii. Every answer is composed from that file and
+    a reason_code outside the family its status allows is a contract violation answered as
+    failed + step_internal_error, visible to callers, never silently passed through.
+  - >-
+    SAME ANSWER FOR EVERY CALLER. A plain command started by a test harness and a Python node that
+    starts the step as a subprocess with an argument list and no shell (ADR-084 section 3.1) must
+    get answers equal in every key; nothing in the answer may depend on who called.
+  - Errors are handled per the project error handling policy (repo CLAUDE.md, four rules); every subprocess and file read is wrapped and logged at WARNING or higher on standard error.
+test_intent:
+  - clause: its whole standard output is exactly one JSON object and nothing else
+    needs_test: true
+    reason: Every caller parses stdout as one object, so a stray log line or a second object would break all of them silently.
+  - clause: that object always carries the keys status, reason_code, reason, pr_number, pr_url, path_used, head, base, account, detail and answer_version, a key that does not apply holding null rather than being absent
+    needs_test: true
+    reason: A missing key on one path is exactly the defect a fixed-schema caller cannot detect until that path runs in production.
+  - clause: status is respectively opened, reused, refused and failed
+    needs_test: true
+    reason: The status mapping is computed per path and a wrong mapping would send a caller down the wrong branch.
+  - clause: pr_number and pr_url are filled only when status is opened or reused, and are null otherwise
+    needs_test: true
+    reason: A review number on a refused answer would let a caller merge or report a review that was never confirmed.
+  - clause: path_used is cli or rest only when status is opened, and is null otherwise
+    needs_test: true
+    reason: path_used is set by the creation branch taken, so a wrong branch or a leak onto the reuse path is behaviour a test catches.
+  - clause: reason_code is null on opened and reused, a code of the policy_ family on every refused answer and a code of the step_ family on every failed answer
+    needs_test: true
+    reason: Callers decide stop-or-retry by family membership alone, so a code in the wrong family turns a permanent refusal into a retry loop.
+  - clause: every refused or failed answer carries a reason in plain words and, when a gh or git call failed, that call's error output verbatim in detail
+    needs_test: true
+    reason: The failing call's output must be carried through unchanged, which a truncating or paraphrasing implementation would break.
+  - clause: the two answers are equal in every key
+    needs_test: true
+    reason: Framework neutrality is only real if a bare subprocess caller and a harness caller observe identical answers.
+  - clause: reaching the step needs nothing but the ability to run a command in the workspace and read its standard output
+    needs_test: true
+    reason: A hidden dependency on a workflow engine variable or a cwd assumption would show only when a non-engine caller runs it.
+  - clause: none of the step's inputs names a workflow engine, an agent framework or a model
+    needs_test: true
+    reason: The step's accepted flags are code that can drift, and a check over its argument parser keeps engine names out.
+  - clause: standard output is empty, never a partial JSON object, so every caller fails closed
+    needs_test: true
+    reason: A half-written object on a crash would be read as an answer, so the empty-stdout guarantee needs a forced-failure test.
 delivers_to:
   - agent: python-coder
     contract: >-
-      ONE-ANSWER CONTRACT (answer_version 1) read by every migrated route (BO-4500c-5-i..-iv), by
-      the pull-request agent (BO-4500c-5-v) and by the graph route nodes. Keys, all always present:
-      status (opened | reused | refused | failed); reason_code (null iff opened or reused; policy_*
-      iff refused; step_* iff failed); reason (plain words, null iff opened or reused); pr_number
-      (integer iff opened or reused); pr_url (string iff opened or reused); path_used (cli | rest
-      iff opened, else null); head (the branch delivered, or null before it is known); base (the
-      review's base, or null before it is known); account (the GitHub account the gh calls ran
-      under, or null before it is known); detail (verbatim output of the failing gh or git call, or
-      null); answer_version (integer).
+      ONE-ANSWER CONTRACT (answer_version 1, config/open_pr_step.json) read by every migrated route
+      (BO-4500c-5-i..-iv), by the pull-request agent (BO-4500c-5-v), by the census (BO-4500c-5) and
+      by the graph route nodes. Standard output is one JSON object; keys, all always present:
+      status (string: opened | reused | refused | failed); reason_code (string, null iff opened or
+      reused; a policy_* code iff refused; a step_* code iff failed); reason (string in plain
+      words, null iff opened or reused); pr_number (integer iff opened or reused, else null);
+      pr_url (string iff opened or reused, else null); path_used (cli | rest iff opened, else
+      null); head (string, the branch delivered, or null before it is known); base (string, the
+      review's base, or null before it is known); account (string, the GitHub account the gh calls
+      ran under, or null before it is known); detail (string, the verbatim output of the failing gh
+      or git call, several calls each introduced by the command they came from, or null);
+      answer_version (integer; null only on the bootstrap answer of step_config_unreadable).
+      Exit status 0 iff opened or reused, 1 for a printed refused or failed answer; empty stdout
+      and a non-zero exit mean no answer.
   - agent: documentation-expert
     contract: "The contract above and the reason_code families, documented by the reference page BO-4500c-1-iv."
 expects_from: null
@@ -125,3 +209,23 @@ notes: |
   GRAPH NODES (L1 CONSUMERS, ADR-086 section 3: plan-feature tier 1, finalize tier 2, fast-lane-ship
   and quick-fix tier 3). Their prerequisite is satisfied by the second scenario: the step is
   reachable as a deterministic Python node. Building those graph routes is each tier's own work.
+
+  IT PO 2026-12-21 -- DECISIONS (technical fields only; criteria unchanged).
+    - Step: templates/scripts/open_pr.py, deployed to <install>/scripts/open_pr.py by the existing
+      shallow templates/scripts/*.py glob (verified in build_phases_script_deploy_standalone.py),
+      the same route commit_changes.py takes.
+    - CLI: --workspace, --title | --title-file, --body-file, --base. --title-file exists because
+      every agent or JS caller goes through a shell, where a backticked title would be executed
+      (BO-4500c-4-iii fixture; KI-BO-20261021). Exit 0 iff opened or reused.
+    - Contract file: config/open_pr_step.json (+ published config/open_pr_step.schema.json, not
+      read at run time and so not deployed, exactly as config/commit_step.schema.json); its
+      content and deploy declarations are settled on BO-4500c-1-ii.
+    - Added codes beyond the BA list: policy_workspace_invalid (the --workspace is not a git work
+      tree) and step_internal_error (an exception after the vocabulary loaded). answer_version is
+      null only on the bootstrap answer.
+    - risk_surface safety, not auth: in config/guardrail_gates.yaml code/safety and code/auth select
+      the same per-surface gates, but only code/safety is a flow_change_gate (architect-review
+      before python-coder); prompt/* is identical for both; every config-bearing record here also
+      carries code, so the union is the same. Safety also names the real hazard: an irreversible
+      push and a public review on a shared remote. The account switch selects among logins gh
+      already holds; it changes no authentication or authorisation logic.

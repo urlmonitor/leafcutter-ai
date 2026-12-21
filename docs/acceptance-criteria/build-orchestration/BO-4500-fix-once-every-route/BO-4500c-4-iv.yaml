@@ -53,11 +53,49 @@ doc_links:
     status: exists
     relevance: "DO NOT CARRY: the same broad 'GraphQL' trigger (:679-680)."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE TRIGGER, PINNED. The REST attempt is made only when the CLI creation's error output contains
+    every substring of rest_fallback_trigger.all_of in config/open_pr_step.json ("Enterprise
+    Managed User" and "createPullRequest", from the error CLAUDE.md quotes verbatim: "Unauthorized:
+    As an Enterprise Managed User, you cannot access this content (createPullRequest)"). Either
+    word alone, "GraphQL", "HTTP 401" or "could not resolve to a Repository" never triggers it.
+  - >-
+    At most two creation attempts per call (one CLI, one REST); the REST attempt uses the same head,
+    base, title and body file and the repository of BO-4500c-4-v. On step_rest_fallback_failed,
+    detail holds both outputs, each introduced by the command it came from.
+  - A successful REST creation is still confirmed (BO-4500c-4-vi) before opened is answered; path_used rest is set only then.
+test_intent:
+  - clause: it makes exactly one creation attempt through the REST endpoint, with the same head, base, title and body file
+    needs_test: true
+    reason: The fallback's arguments are rebuilt for a different endpoint, so each can drift from the CLI attempt.
+  - clause: when that attempt succeeds and is confirmed it answers opened with path_used rest
+    needs_test: true
+    reason: path_used must record the branch actually taken, which a stand-in refusing the CLI with the EMU error drives.
+  - clause: it makes no REST attempt
+    needs_test: true
+    reason: The broad GraphQL trigger of two old copies is the wrong version these non-EMU errors discriminate.
+  - clause: it answers failed with reason_code step_create_failed and gh's output in detail
+    needs_test: true
+    reason: A non-EMU failure must surface its own error rather than a REST failure that hides it.
+  - clause: it answers failed with reason_code step_rest_fallback_failed and both outputs in detail
+    needs_test: true
+    reason: Both failures must reach the caller, which a detail holding only the last output would not.
+  - clause: it makes no third attempt
+    needs_test: true
+    reason: A retry loop around the fallback is a plausible addition that a count of recorded creation calls exposes.
 delivers_to: null
 expects_from:
-  ac_id: BO-4500c-4-v
-  contract: "The repository the REST attempt targets."
+  - ac_id: BO-4500c-4-v
+    contract: "The resolved repository as owner/name (string), from github_delivery.repository else origin's address, or failed + step_repo_unresolved before any REST call."
+  - ac_id: BO-4500c-1-ii
+    contract: "rest_fallback_trigger.all_of (list of substrings) read from config/open_pr_step.json through the step's one loader."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

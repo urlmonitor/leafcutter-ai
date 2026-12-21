@@ -58,11 +58,67 @@ doc_links:
     status: planned
     relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: fast-lane-ship / AC-driven build graph stage A is tier 3 and needs open_pr.py (:1887-1902). 7.3 moved BO-4500a-5-i's commit criteria to the graph."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+  - path: unit_tests/workflows/test_fast_lane_ship_structure.py
+    state: existing
+it_requirements:
+  - >-
+    ADR-086 SECTION 7: JS MIGRATION APPLIES. The existing pull-request dispatch (:1873) is rewritten
+    to the step call (title and body files outside the tracked tree, --title-file, quoted paths)
+    and the existing non-ok halt is extended with the answer's fields; classifyStepReply and its
+    declined halt are kept as they are. No new agent() call, no shell-runner routing, no _shared/
+    block. Justified under 7.2 by KI-BO-20260925.
+  - >-
+    SIZE RATCHET (KI-BO-20260930: fast-lane-ship.js is over its line limit and cannot grow). The
+    migration must leave the file no longer than before; the removed inline recipe (push, switch,
+    inline body, broad GraphQL fallback, inline REST body) is longer than the step call that
+    replaces it. If the change cannot fit, the criteria move to the tier-3 graph's delivery node
+    (ADR-086 7.3) and this record is amended; the ratchet is never skipped.
+  - >-
+    The run ends done only when review_answer.status is opened or reused, reporting its pr_url; a
+    refused or failed answer, or an unreadable envelope, halts with failing_phase pull-request,
+    the branch, the workspace path and the answer's status, reason_code and reason.
+  - >-
+    The grep-only test_ac4_pr_uses_gh_and_emu_fallback is replaced by a behavioural test of the step
+    (EMU error on the CLI, review created through REST from the body file) plus a harness test that
+    the lane's pull-request phase consumes the answer; the replacement keeps the
+    "# covers: BO-2400f-4" tag.
+test_intent:
+  - clause: its one delivery dispatch instructs that the description the lane composed is written to a file and the shared review step is run once with the lane's workspace, its title and that file, and its answer relayed unchanged
+    needs_test: true
+    reason: The captured dispatch from a harness run is what the agent will execute.
+  - clause: the dispatch carries no account name, no account switch, no "continue anyway", no push command and no inline description
+    needs_test: true
+    reason: The captured dispatch must be free of the old recipe, which is the KI-BO-20260925 regression at this site.
+  - clause: the run ends done with the answer's pr_url
+    needs_test: true
+    reason: The done result is built from the relayed answer, which a scripted reply drives.
+  - clause: a declined step halts as declined exactly as before this migration
+    needs_test: true
+    reason: classifyStepReply's declined branch must survive the rewrite, and its existing scripted reply proves it.
+  - clause: every other case halts with failing_phase pull-request, the branch and the workspace path, plus the answer's status, reason_code and reason when there is one
+    needs_test: true
+    reason: The extended halt must carry the answer's fields, which refused, failed and garbage replies each exercise.
+  - clause: it is replaced by a test that runs the shared step against a stand-in gh refusing command-line creation with the EMU createPullRequest error and asserts a review was created through REST from the body file
+    needs_test: true
+    reason: The EMU fallback is only proven by executing it; the grep form passes on dead code.
+  - clause: a test that asserts the lane's pull-request phase consumes that answer in its control flow
+    needs_test: true
+    reason: A relayed answer the lane ignores would leave the halt decision on the old text, which only a control-flow test shows.
+  - clause: the change adds no shell-runner routing and no new or newly adopted shared JS block
+    needs_test: true
+    reason: The harness's dispatch record shows any new shell-runner call on the lane's delivery path.
 delivers_to: null
 expects_from:
-  ac_id: BO-4500c-1
-  contract: "The one-answer contract."
+  - ac_id: BO-4500c-1
+    contract: "The one-answer contract: done only on status opened or reused, with pr_url (string)."
+  - ac_id: BO-4500c-5-v
+    contract: "The pull-request agent's reply envelope {status: ok | blocker, review_answer: <the step's answer verbatim>, earlier_answers: [answers]}; a declined step keeps its existing reply shape."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

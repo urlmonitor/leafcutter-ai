@@ -53,11 +53,76 @@ doc_links:
     status: exists
     relevance: "Hardened copy for the switch-then-verify: Pre-flight 2 (:633-656) switches, re-reads gh auth status and takes the account named on the line before 'Active account: true', halting gh_login_required on a mismatch. DO NOT CARRY its settings.json read (:602-611) or its model-read first probe (:617-628)."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+  - path: config/skills_config.schema.json
+    state: existing
+it_requirements:
+  - >-
+    THE INSTALL-CONFIG KEY is github_delivery, an object in the install's skills_config.json with
+    two optional members: account (a non-empty string naming the GitHub login) and repository
+    (owner/name, BO-4500c-4-v). Absent key, absent member or null means "names none". It is
+    declared as a top-level property in config/skills_config.schema.json (the schema already
+    allows unknown top-level keys, so declaring it publishes the shape without refusing any
+    existing config). The shipped config/skills_config.default.json gets no github_delivery key
+    (BO-4500c-5-vii).
+  - >-
+    SWITCH THEN VERIFY, PER HOST. When an account is named, the step switches gh to it on the GitHub
+    host the review calls target, then reads gh's own report of the active account for THAT host
+    only and compares it with the named account; a mismatch refuses policy_account_mismatch
+    naming both. The hardened source is finalize-feature.js Pre-flight 2's switch-then-verify;
+    its first-active-marker parse and its model-read first probe are not carried.
+  - >-
+    ORDER. The account is settled (call order step 3, BO-4500c-4 notes) before the default-branch
+    read, the push and every gh call that reads or creates a review, so every account refusal
+    leaves the remote and the reviews untouched.
+  - >-
+    NO SWITCH BACK (BA GATE Q2). The configured account is left active after the call; the step
+    records in account the login every later gh call ran under.
+  - No GitHub account name appears in the step's code, its contract file or its text; the install configuration is the only source (the criterion's search runs over templates/scripts/open_pr.py, any helper it imports and config/open_pr_step.json).
+test_intent:
+  - clause: it switches gh to octo-maintainer before any gh call that reads or creates a review
+    needs_test: true
+    reason: The switch's position before the first review call is ordering a recording stand-in gh can check.
+  - clause: after the switch it reads gh's own report of the active account and finds octo-maintainer
+    needs_test: true
+    reason: Verifying instead of trusting the switch's exit code is the hardened behaviour this record carries.
+  - clause: the answer names octo-maintainer in account
+    needs_test: true
+    reason: The account key is filled from the verified report, which a wrong source would get wrong.
+  - clause: 'after the step returns, gh''s active account is still octo-maintainer: the step does not switch back to octo-emu-corp'
+    needs_test: true
+    reason: A switch-back would break finalize's Step 4 merge, and only the stand-in's recorded calls show whether one happened.
+  - clause: it makes no account switch
+    needs_test: true
+    reason: A config that names no account must produce zero switch calls, which a default account in code would violate.
+  - clause: the answer names in account the account gh reports as active
+    needs_test: true
+    reason: With no switch the account still has to be read from gh, not left null or guessed.
+  - clause: it answers refused with reason_code policy_account_mismatch and a reason naming both octo-maintainer and octo-emu-corp
+    needs_test: true
+    reason: A switch that did not take is the case a switch-and-continue copy gets wrong.
+  - clause: the branch is not sent to the remote and no review is looked up or opened
+    needs_test: true
+    reason: The refusal must come before the push, which only an ordered call record proves.
+  - clause: 'none is found: the install configuration is the only source of the account'
+    needs_test: true
+    reason: A literal account name reintroduced into the step's files is the KI regression, and a scan of the built step's files catches it.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    The settled account: after call order step 3 the step holds account (string, the login gh
+    reports active on the target host, null only when the call ended before it was read) and runs
+    every later gh and git child with the cleared_environment_variables of config/open_pr_step.json
+    removed from that child's environment only; the review look-up, creation and read-back
+    (BO-4500c-4) run under that account and never switch it.
 expects_from:
   ac_id: BO-4500c-1
-  contract: "The one-answer contract (account key; refused + policy_account_*)."
+  contract: "The one-answer contract: the account key (string or null) and refused + policy_account_mismatch / policy_account_not_logged_in / policy_account_config_invalid, failed + step_auth_status_unreadable / step_config_unreadable."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
@@ -80,3 +145,10 @@ notes: |
   configured account active and does not switch back. gh auth switch changes gh's stored active
   account for the whole machine, not only for this call; no copy switches back, and finalize's
   Step 4 merge relies on the account left active.
+
+  IT PO 2026-12-21 -- CONFIG KEY. The key is github_delivery {account, repository} in the
+  install's skills_config.json, declared in config/skills_config.schema.json (verified: the schema
+  has no GitHub key today and allows unknown top-level keys, so the declaration refuses nothing that
+  passes now; config/skills_config.default.json names no account or repository, verified by grep).
+  One object holds both values so a project names them once. Which file is "the install
+  configuration" in each layout is settled on BO-4500c-2-ii.

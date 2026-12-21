@@ -58,13 +58,64 @@ doc_links:
     status: exists
     relevance: "Pre-Drive Checklist, 'REST API fallback (when gh pr create is EMU-blocked)': CLI first, REST only on the EMU error."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    CALL ORDER IS THE ONE IN THESE NOTES (steps 1-9); steps 1-4 change nothing outside the
+    workspace. The sequence diagram (BO-4500c-4-vii) is drawn from it, so a reordering in code is a
+    change to this record.
+  - >-
+    TARGET REPOSITORY. Every gh call that reads or creates a review, and the read-back, targets the
+    same repository: github_delivery.repository when the install configuration names it, else
+    the repository gh resolves from origin; the REST creation targets that same owner/name
+    (BO-4500c-4-v). The look-up and the creation can therefore never disagree on the repository.
+  - >-
+    CLI CREATION passes head, base, title and the caller's body file by file to gh's create command
+    with no fill, editor, web, draft or auto-merge option; the step never edits, closes, reopens,
+    readies, drafts, labels or merges a review, and never calls gh's merge or auto-merge.
+  - >-
+    The hardened source for find-or-reuse is finalize-feature.js Step 1's look-up-and-skip; do not
+    carry its "a malformed probe means not found" default or its "unparseable open counted done"
+    path (BO-4500c-4-i, -4-vi).
+test_intent:
+  - clause: it answers reused with pr_number 42 and review 42's address in pr_url
+    needs_test: true
+    reason: Reuse is the path every epic drive takes after the first ticket, and its number and address come from the look-up.
+  - clause: no second review is created
+    needs_test: true
+    reason: A duplicate review on a re-delivered branch is the failure find-or-reuse exists to prevent.
+  - clause: the title and description of review 42 are left exactly as they were
+    needs_test: true
+    reason: An edit call on the reuse path would overwrite a person's review text, which reading the review back detects.
+  - clause: exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title "Add widget export" and the body file's text as its description
+    needs_test: true
+    reason: The creation arguments are assembled by the step and each one can be wrong independently.
+  - clause: the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has found that review
+    needs_test: true
+    reason: Answering on the creation reply alone is the KI-BO-007 shape, so the dependence on the read-back must be shown.
+  - clause: no review has been merged, set to merge automatically, closed, reopened or marked ready or draft by the step, Because merging stays with finalize and its merge step, outside this step
+    needs_test: true
+    reason: A recording stand-in gh across every path shows whether any state-changing review call was made.
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      Find-or-open as built: one call of the step pushes the branch, reuses this repository's open
+      review for the head (never a fork's, never a merged or closed one), or opens exactly one from
+      the caller's title and body file (CLI, REST only on the EMU error), confirms it, and answers
+      opened or reused with pr_number and pr_url. Callers stop doing any of this by hand
+      (BO-4500c-5) and continue only on opened or reused.
+  - agent: architecture-diagram-author
+    contract: "The call order as built: the nine steps in these notes with each refused (policy_*) and failed (step_*) exit, matching templates/scripts/open_pr.py; the input of the sequence diagram BO-4500c-4-vii."
 expects_from:
   - ac_id: BO-4500c-2
-    contract: "gh calls run under the settled account with environment tokens cleared."
+    contract: "The settled account (string) every review call runs under, with the cleared_environment_variables removed from every child's environment."
   - ac_id: BO-4500c-3
-    contract: "The head branch is on the remote at the workspace's head commit; the base is settled."
+    contract: "head (string) on origin at the workspace's head commit, upstream set, never forced; base (string) settled from --base or the remote's reported default branch."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -78,11 +78,73 @@ doc_links:
     status: planned
     relevance: "NOT IN THIS TREE (commit fdc0feca8). The confirmation is a gate of the tier-3 graph, through Atlas, never of the step or the delivery node."
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/quick-fix.js
+    state: existing
+it_requirements:
+  - >-
+    ADR-086 SECTION 7: CRITERIA MOVED TO THE GRAPH NODE (7.3 precedent; BA GATE Q3, option B). The
+    delivery-node scenarios are built as the tier-3 quick-fix graph's deterministic delivery node
+    (ADR-084 section 3.1: it runs <install>/scripts/open_pr.py as a subprocess with an argument
+    list and no shell, passes --title (argument list, so no title file is needed), --workspace and
+    --body-file, and branches on the answer's typed status). That graph and its confirmation gate
+    do not exist yet (ADR-086 section 9 slot (e)); the node half of this record is built with, or
+    after, that graph, and its file is declared then.
+  - >-
+    THE JS HALF, buildable now: quick-fix.js's Close-phase dispatch loses the literal account name
+    and the account switch (the KI-BO-20260925 site) and nothing else: its push, look-up,
+    prose confirmation, --body-file and pr_opened/outstanding_action result stay. No new agent()
+    call, no shell-runner routing, no _shared/ block; the existing terminal-payload tests in
+    unit_tests/workflows/test_quick_fix_commit_changelog_and_delivery.py pass with their scripted
+    replies unchanged.
+  - The outstanding action for a declined gate names the deployed step command for this branch, with every path quoted.
+test_intent:
+  - clause: the delivery node runs the shared review step once, as a subprocess with no shell, with the workspace, the title and a description file, and reads its answer
+    needs_test: true
+    reason: The node's subprocess call is code whose argument list and shell flag a recording stand-in can check.
+  - clause: the node carries no account name, no account switch, no push command and no inline description
+    needs_test: true
+    reason: The node must delegate everything to the step, which its recorded child processes show.
+  - clause: neither the node nor the step asks a person anything; the confirmation is the graph's own gate, answered through Atlas
+    needs_test: true
+    reason: Running the node with stdin closed shows whether it or the step tries to read an answer.
+  - clause: the run's final result carries pr_opened true and review 61's address in pr_url
+    needs_test: true
+    reason: The final result is mapped from the answer's status and pr_url, which a scripted opened answer drives.
+  - clause: the run's final result carries pr_opened false and review 42's address in pr_url, with no outstanding action
+    needs_test: true
+    reason: The reused mapping differs from opened only in pr_opened, a distinction a wrong mapping loses.
+  - clause: the step is not run
+    needs_test: true
+    reason: A declined gate must skip the node's subprocess entirely, which a recording stand-in confirms.
+  - clause: the final result carries pr_opened false, an empty pr_url and an outstanding action of type pr_not_opened whose command runs the shared step for this branch
+    needs_test: true
+    reason: The outstanding action's command is assembled by the graph and must name the step for the right branch.
+  - clause: the run ends blocked with halt_reason push_failed and the answer's status, reason_code and reason when there is one
+    needs_test: true
+    reason: The refused, failed and unreadable branches must all map to the blocked halt carrying the answer's fields.
+  - clause: the dispatch names no GitHub account and switches no account
+    needs_test: true
+    reason: The JS Close-phase dispatch captured by the harness is the KI-BO-20260925 site at quick-fix.
+  - clause: 'it is otherwise unchanged: the branch is still sent before the person is asked, the review is still looked up and the person still asked by the route, and the description is still passed as a file'
+    needs_test: true
+    reason: The captured dispatch must keep the old order and --body-file, which a broader rewrite would change.
+  - clause: the existing tests of its terminal payload (pr_opened true with pr_url, the review already existing, the person declining) pass with their scripted replies unchanged
+    needs_test: true
+    reason: Running the existing BP-600d-4 tests unchanged is the regression check for the JS route.
+  - clause: the quick-fix site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved closed by a test that runs the JS route's Close phase and finds no account name or switch in what it dispatches
+    needs_test: true
+    reason: Closing the KI at this site needs an executed Close phase, not a text search of the file.
+  - clause: the change adds no shell-runner routing and no new or newly adopted shared JS block
+    needs_test: true
+    reason: The harness's dispatch record shows any new shell-runner call in the Close phase.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-1
-  contract: "The one-answer contract."
+  contract: "The one-answer contract read directly by the graph node (no agent envelope): status opened -> pr_opened true; reused -> pr_opened false with pr_url; refused or failed or unreadable stdout -> blocked, halt_reason push_failed."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -39,9 +39,40 @@ doc_links:
     status: exists
     relevance: "Divergences: 'None handles an environment GH_TOKEN, which overrides stored accounts in gh; gh auth switch then has no effect on the push/PR call.'"
 assigned_agent: python-coder
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The variables removed are exactly the cleared_environment_variables list of
+    config/open_pr_step.json (GH_TOKEN, GITHUB_TOKEN), so adding GH_ENTERPRISE_TOKEN later is a
+    data edit. They are removed from the environment of EVERY child the step starts, gh and git
+    alike: git can reach GitHub through gh's credential helper, which honours GH_TOKEN, so a push
+    could otherwise run under the token's account.
+  - >-
+    Removal is per child (a copied environment handed to each subprocess); the step never changes
+    its own process environment or the caller's.
+  - No token value is ever written to standard output, standard error, detail or reason.
+test_intent:
+  - clause: the review is created under octo-maintainer, not octo-emu-corp
+    needs_test: true
+    reason: An inherited token silently overrides the switched account, and only a stand-in gh that honours the token shows the wrong author.
+  - clause: after the call the calling process still has both variables, with the values it had before
+    needs_test: true
+    reason: Clearing by mutating the process environment would leak into the caller, which a before-and-after comparison catches.
+  - clause: no recorded call on any path carries GH_TOKEN or GITHUB_TOKEN
+    needs_test: true
+    reason: One child started with the inherited environment on any single path reintroduces the override.
+  - clause: that includes the account switch, the active-account check, the default-branch read, the look-up, the creation, the REST creation and the confirming read-back
+    needs_test: true
+    reason: Each of these calls is a separate subprocess site, and a recording stand-in must see every one of them clean.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "cleared_environment_variables (list of environment-variable names) read from config/open_pr_step.json through the step's one loader."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

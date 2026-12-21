@@ -47,11 +47,44 @@ doc_links:
     status: exists
     relevance: "'build-single-ticket tells the pull-request phase agent to apply the EMU steps, but pull-request.md contains no gh auth instructions and does not load that skill.'"
 assigned_agent: llm-expert
-estimated_complexity: null
+risk_surface: safety
+estimated_complexity: S
+declared_files:
+  - path: templates/skills/build-single-ticket/SKILL.md
+    state: existing
+  - path: templates/skills/quick-fix/SKILL.md
+    state: existing
+it_requirements:
+  - >-
+    build-single-ticket Step 3.5's EMU steps (hard-coded switch, active-account check that skips to
+    REST, REST recipe with inline -f body=, literal repository slug) are replaced by a pointer: a
+    branch is delivered by the pull-request phase running <install>/scripts/open_pr.py, and the
+    account comes from github_delivery.account in the install configuration.
+  - quick-fix SKILL.md loses only the hard-coded account switch and literal account name; its --body-file guidance stays, matching the quick-fix JS route (BO-4500c-5-iv).
+  - Assertions run over the deployed skill text built from these templates, not over a hand copy.
+test_intent:
+  - clause: it contains no account switch, no literal GitHub account name, no review-creation command, no REST review-creation recipe and no inline description
+    needs_test: true
+    reason: Any of these left in the deployed build-single-ticket skill reintroduces the KI-BO-20260925 recipe.
+  - clause: it tells its reader that a branch is delivered for review by running the shared review step, and that the account comes from the project's install configuration
+    needs_test: true
+    reason: The pointer must name the step's deployed path and the config key, either of which can go stale.
+  - clause: it no longer instructs the pull-request phase to apply account steps of its own
+    needs_test: true
+    reason: The instruction the KI names is skill text a deployed-text test can assert gone.
+  - clause: it contains no account switch and no literal GitHub account name
+    needs_test: true
+    reason: The quick-fix skill is one of the five KI sites and its deployed text must be clean.
+  - clause: its Close-phase delivery guidance is otherwise unchanged, matching the quick-fix JS route, whose delivery criteria moved to the tier-3 graph node
+    needs_test: true
+    reason: Keeping --body-file guidance is checkable on the deployed text, and a broader rewrite would drop it.
+  - clause: nothing in the skill asks them to switch to an account the adopter does not have
+    needs_test: true
+    reason: A build from a consumer config with no account shows whether any switch instruction survives in either deployed skill.
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-5-v
-  contract: "The pull-request agent delivers through the step, so the skills can point at it."
+  contract: "The pull-request agent delivers a branch only by running <install>/scripts/open_pr.py, so the skill points at the step and keeps no account steps of its own."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
