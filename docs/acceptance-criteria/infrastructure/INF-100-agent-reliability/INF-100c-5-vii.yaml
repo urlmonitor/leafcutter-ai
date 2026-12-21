@@ -1,0 +1,275 @@
+id: INF-100c-5-vii
+components:
+  - feedback_collector
+readiness: approved
+priority: medium
+title: "it-po feedback is accepted from an installed project, and every agent sent to write ticket comments is a registered feedback writer"
+component: infrastructure
+level: L3
+status: active
+req_status: active
+work_status: todo
+created_by: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5.yaml
+criteria: |
+  Given a freshly built installed project whose feedback sink is writable,
+  When it-po submits a feedback record in the complete category,
+  Then the submission exits 0 and prints a record identifier on stdout,
+  And stderr carries no "not an allowed writer" error,
+  And the feedback record with that identifier is present in the install's declared
+    feedback sink.
+
+  Given the package as shipped,
+  When the package build runs the writer check (INF-100c-5 widened by INF-100c-5-vi),
+  Then the check reports zero agents that sign off or are sent to write ticket
+    comments but can write to no category,
+  And it-po is listed once in the allowed_writers of each of complete,
+    knowledge-gap, tooling-issue, convention-ambiguity, blocker and success-pattern,
+  And it-po is listed in none of quality-concern, subagent-quality and
+    process-finding,
+  And the source copy and the template copy of the feedback categories file list the
+    same allowed_writers for every category.
+depends_on:
+  - INF-100c-5
+  - INF-100c-5-vi
+doc_links:
+  - path: docs/known-issues/feedback-collector/open-low-ki-fc-20261116-it-po-in-no-allowed-writers.md
+    relationship: describes
+    status: exists
+  - path: config/feedback_categories.yaml
+    relationship: modifies
+    status: exists
+  - path: templates/config/feedback_categories.yaml
+    relationship: modifies
+    status: exists
+  - path: docs/architecture/feedback-lifecycle.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5-iv.yaml
+    relationship: related
+    status: exists
+    relevance: "Same shape for the signing-off agents: the six broad categories, the three restricted ones untouched, source and template copies identical."
+  - path: templates/agents/it-po.md
+    relationship: modifies
+    status: exists
+    relevance: "Gains writes_ticket_comments: true in its frontmatter (signoff: false stays). check_ac_limits names it-po as its fix agent (templates/scripts/commit_guardian/hooks/check_ac_limits.py:488) and its override 'requires IT PO review' (:522), recorded as a ticket comment that check-feedback-id requires to carry a feedback-id."
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: modifies
+    status: exists
+    relevance: "Frontmatter field reference; gains a writes_ticket_comments row beside signoff (:91)."
+  - path: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "Paired record: the widened writer check this record satisfies. Must ship in the same change set."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/it-po.md
+    state: existing
+  - path: templates/config/feedback_categories.yaml
+    state: existing
+  - path: config/feedback_categories.yaml
+    state: existing
+  - path: docs/reference/agent-template-frontmatter.md
+    state: existing
+it_requirements:
+  - "templates/agents/it-po.md gains writes_ticket_comments: true in its frontmatter, as a boolean, with no other frontmatter or body change; signoff: false stays. This is the declaration INF-100c-5-vi's check reads, and it is what makes the shipped check see it-po at all."
+  - "Both copies of the feedback categories file (config/feedback_categories.yaml and templates/config/feedback_categories.yaml) change identically, and the build-deployed copy matches them after a build round-trip (ADR-001)."
+  - "Additions only: no existing allowed_writers entry is removed or reordered (INF-100c-3 backward compatibility); quality-concern, subagent-quality and process-finding gain nothing."
+  - "The categories file's decision history records the it-po addition, as it does for earlier additions."
+  - "docs/reference/agent-template-frontmatter.md documents writes_ticket_comments (boolean, optional, default false): when true the build requires the agent to be in at least one feedback category's allowed_writers, as for signoff: true; set it on an agent the package sends to write ticket comments without signing off."
+  - "No strip list, allowlist or known-keys set needs the new key, so no compiler or validator file is declared here or in INF-100c-5-vi (checked 2026-11-17 at HEAD 4ae9fe704): the template compiler keeps a positive allowlist of output frontmatter keys (name, description, model, tools, memory), so writes_ticket_comments is dropped from the compiled agent exactly as signoff is, and the registry validator and the other agent-definition checks validate named fields only and keep no set of permitted keys. The compiled it-po definition must therefore carry neither signoff nor writes_ticket_comments in its frontmatter, and the agent-template-frontmatter reference row must sit in the Build Directives table (stripped from the compiled output) beside signoff. If a key allowlist is introduced before this lands, the new key must be added to it in this change."
+  - "No other agent is declared in this change unless INF-100c-5-vi's check, run on the shipped package, names it; product-owner, business-analyst and test-designer stay undeclared and unlisted (none is sent to write ticket comments today)."
+  - "submit_feedback.py and feedback_validation.py need no change: the writer rule reads allowed_writers from the deployed categories file, so the first scenario follows from the configuration change."
+  - "Pairing (decision 3): ships in the same change set as INF-100c-5-vi (depends_on). The it-po declaration and its writer registration are one edit set: a declaration without the registration turns the widened build red on it-po, and the widened check without the declaration is vacuous on the shipped package. Landing this record alone leaves an unread field; landing INF-100c-5-vi alone leaves the KI instance open."
+test_intent:
+  - clause: the submission exits 0 and prints a record identifier on stdout
+    needs_test: true
+    reason: This is the user-visible failure seen on 2026-11-16, and only a real submission through the deployed categories file shows it is gone.
+  - clause: stderr carries no "not an allowed writer" error
+    needs_test: true
+    reason: A submission could exit 0 through a fallback path while still printing the refusal, so stderr needs its own check.
+  - clause: the feedback record with that identifier is present in the install's declared feedback sink
+    needs_test: true
+    reason: A printed identifier proves nothing unless the record actually landed in the declared sink.
+  - clause: the check reports zero agents that sign off or are sent to write ticket comments but can write to no category
+    needs_test: true
+    reason: The shipped roster is the real input, and it drifted twice without a test.
+  - clause: it-po is listed once in the allowed_writers of each of complete, knowledge-gap, tooling-issue, convention-ambiguity, blocker and success-pattern
+    needs_test: true
+    reason: The six-category set is exact, and a missing category or a duplicate entry would go unnoticed.
+  - clause: it-po is listed in none of quality-concern, subagent-quality and process-finding
+    needs_test: true
+    reason: Adding it-po to a role-restricted category is the easy over-correction and would widen who may file reviewer findings.
+  - clause: the source copy and the template copy of the feedback categories file list the same allowed_writers for every category
+    needs_test: true
+    reason: The two copies are edited by hand, and drift between them ships a fix that installed projects never receive.
+test_spec:
+  - name: test_it_po_submission_exits_zero_and_prints_a_record_id
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: "No build.py. Cheap install from _inf_500d_4_helpers: h.deploy_install (copies templates/config/feedback_categories.yaml to config/ and the whole templates/scripts/feedback tree) plus h.declare (real build helper, ordinary build, fresh install with the log directory not yet created). Runs the deployed submit_feedback.py as a subprocess via h.submit with phase it-po and category complete and no --jsonl, so the declared sink is used. Asserts exit 0 and stdout is exactly one id matching fx.FEEDBACK_ID_RE. Control in the same test: an unlisted phase id is still refused, so the pass is the categories file's doing and not a blanket acceptance."
+    proves_clause: the submission exits 0 and prints a record identifier on stdout
+    code_file: templates/config/feedback_categories.yaml
+    must_catch:
+      - it-po added to the config/ copy only, so the install built from the template copy still refuses it
+      - it-po added to a category other than complete
+      - the writer rule loosened for every agent instead of it-po being listed
+  - name: test_it_po_submission_stderr_has_no_not_an_allowed_writer_error
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "Same cheap install. The it-po complete submission has stderr with no 'not an allowed writer' text and nothing naming it-po as refused. Live control in the same test: it-po filing quality-concern (reviewer-only) is refused with exit non-zero and that very message, proving the stderr assertion can fire and the role restriction still holds."
+    proves_clause: stderr carries no "not an allowed writer" error
+    code_file: templates/config/feedback_categories.yaml
+    must_catch:
+      - a submission that exits 0 through a fallback while still printing the refusal
+      - it-po added to quality-concern, so the control submission succeeds
+  - name: test_it_po_record_lands_in_the_declared_sink_and_nowhere_else
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "Same cheap install, run from a cwd inside the worktree. After the submission, reads the declared sink file (operational log root plus feedback.jsonl, read from the real declaration) and asserts one record whose feedback_id equals the printed id, phase it-po and category complete. h.snapshot shows only the missing debugging and log directories and the sink file appeared, nothing else in the worktree. A second install declares an inherited root outside the project (worktree shape) and the record lands there."
+    proves_clause: the feedback record with that identifier is present in the install's declared feedback sink
+    code_file: templates/config/feedback_categories.yaml
+    must_catch:
+      - an id printed while the record was written to a cwd-relative or script-relative file
+      - the record written under the worktree instead of the declared root
+  - name: test_shipped_package_has_no_missing_writer_and_only_it_po_declares_the_field
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "Marker shared_layout_mutator (validate-only on the repo root, as test_inf_100c_5_iv does). check_feedback_writers on the shipped templates/agents, templates/config/feedback_categories.yaml and config/agent_registry.json reports missing_writers empty and failures empty; the real build.py --validate-only on the shipped package exits 0 and prints the success line (this also proves a new frontmatter key is accepted by every agent-definition validator). Parses every shipped agent definition frontmatter with yaml: it-po has writes_ticket_comments exactly True (bool) and signoff False, and no other agent declares the field (product-owner, business-analyst, test-designer stay undeclared). Liveness control that does not depend on INF-100c-5-vi: a copy with python-coder dropped from every list fails and names it. Green with vii alone and with vii plus vi."
+    proves_clause: the check reports zero agents that sign off or are sent to write ticket comments but can write to no category
+    code_file: templates/agents/it-po.md
+    must_catch:
+      - writes_ticket_comments written as the string true or left false
+      - another agent such as product-owner declared in the same change
+      - signoff flipped to true on it-po instead of declaring the field
+  - name: test_it_po_is_a_writer_of_exactly_the_six_categories_once_each_in_both_copies
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Reads config/feedback_categories.yaml and templates/config/feedback_categories.yaml with fx.shipped_lists (the real yaml). For each copy: it-po is in exactly complete, knowledge-gap, tooling-issue, convention-ambiguity, blocker and success-pattern, with count 1 in each. Same shape as _assert_exactly_the_six in test_inf_100c_5_iv, redefined locally so the two files stay independent."
+    proves_clause: it-po is listed once in the allowed_writers of each of complete, knowledge-gap, tooling-issue, convention-ambiguity, blocker and success-pattern
+    code_file: templates/config/feedback_categories.yaml
+    must_catch:
+      - it-po added to complete only
+      - it-po missing from success-pattern or any one of the six
+      - it-po listed twice in one category
+      - it-po added to one copy of the file only
+  - name: test_it_po_is_in_no_role_restricted_category_and_those_lists_are_unchanged
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Both copies: it-po is absent from quality-concern, subagent-quality and process-finding, and those three lists are exactly the current ones (pr-reviewer and architect-review; epic-supervisor and ticket-supervisor; hook), so an addition or a reorder shows. For the six broad categories, the list with it-po removed still contains every previously listed writer, in the same relative order, with no entry removed (additions only, INF-100c-3). The nine category ids are unchanged."
+    proves_clause: it-po is listed in none of quality-concern, subagent-quality and process-finding
+    code_file: templates/config/feedback_categories.yaml
+    must_catch:
+      - it-po added to quality-concern, which would let it file reviewer findings
+      - it-po added to subagent-quality or process-finding
+      - an existing writer removed or reordered while adding it-po
+  - name: test_source_template_and_deployed_copies_list_the_same_allowed_writers
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: deployed
+    description: "Marker shared_layout_reader (read-only on the shared reference layout). config/ and templates/config copies have the same nine categories with identical, identically ordered writer lists and a non-empty set of six (control against vacuous equality). The build-deployed .leafcutter/config/feedback_categories.yaml of the shared layout has the same lists (ADR-001 round trip). The deployed submit_feedback.py from the shared layout, driven with fx.submit_deployed to an isolated tmp --jsonl sink, accepts phase it-po for complete (exit 0, id on stdout, record read back). Also reads the deployed it-po definition and the deployed definition of a signing agent: the new field is treated like signoff (both stripped or both kept), so the build did not leak or drop only one of them."
+    proves_clause: the source copy and the template copy of the feedback categories file list the same allowed_writers for every category
+    code_file: config/feedback_categories.yaml
+    must_catch:
+      - the same agents added to the two copies in a different order
+      - the deployed copy left stale because the build copies from an old location
+      - it-po added to the template copy but not to config/
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/agents/it-po.md
+  - templates/config/feedback_categories.yaml
+  - config/feedback_categories.yaml
+  - unit_tests/feedback/_inf_500d_4_helpers.py
+  - unit_tests/feedback/_inf_100c_5_fixtures.py
+  - unit_tests/feedback/test_inf_100c_5_iv.py
+  - unit_tests/feedback/test_inf_100c_5_v.py
+  - docs/reference/agent-template-frontmatter.md
+file_findings:
+  - file: templates/agents/it-po.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the it-po frontmatter (signoff false at line 29) that gains the writes_ticket_comments declaration.
+    decision: null
+  - file: templates/config/feedback_categories.yaml
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the allowed_writers lists, deployed to installs, where it-po must be added to the six broad categories.
+    decision: null
+  - file: config/feedback_categories.yaml
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the source copy of the same allowed_writers lists and is byte-identical to the template copy today.
+    decision: null
+  - file: docs/reference/agent-template-frontmatter.md
+    verdict: describes, does not implement
+    line_range: 88-98
+    found_in: null
+    reason: Its Build Directives table documents frontmatter fields such as signoff but implements nothing, so it is the documentation surface for the new field, not where the behaviour lives.
+    decision:
+      choice: assignment stands
+      reason: The file is declared only for its documentation row beside signoff, which the llm-expert writes in the same change, while the behaviour lives in the writer check owned by INF-100c-5-vi.
+      by: it-po
+file_findings_opened_files:
+  - templates/agents/it-po.md
+  - templates/config/feedback_categories.yaml
+  - config/feedback_categories.yaml
+  - docs/reference/agent-template-frontmatter.md
+delivers_to: null
+expects_from:
+  ac_id: INF-100c-5-vi
+  contract: "The widened writer check (scripts/build_phases_feedback_writers.py) whose required-writer set is the agents with signoff: true or writes_ticket_comments: true, run against templates/agents/ and the deployed templates/config/feedback_categories.yaml; this record makes its missing_writers empty by declaring it-po and listing it in the six broad categories."
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+  - reason: "IT PO, final-gate decision: recorded 'assignment stands' on the test-designer finding for docs/reference/agent-template-frontmatter.md, and added an it_requirement stating that no compiler strip list or validator known-keys set needs the new frontmatter key. Criteria, readiness and every other field unchanged."
+    by: it-po
+    at: 2026-11-17
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: config
+risk_surface: internal
+notes: |
+  The six-category set follows the KI's fix direction and matches every other phase
+  agent (INF-100c-5-iv): quality-concern is reviewer-only, subagent-quality is
+  supervisor-only, process-finding is hook-only. Additions only — no existing
+  allowed_writers entry is removed or reordered (INF-100c-3).
+
+  The first scenario is the user-visible outcome: the refusal seen on 2026-11-16 no
+  longer happens. It needs a writable sink to be meaningful; in the DIAGraph clone
+  the sink declaration was also stale (KI-BP-20261116-tracked-sink-declaration-stays-
+  stale), so that record would not have landed even with it-po allowed. The stale
+  sink is INF-500d-4-xi's concern, not this record's.
+
+  Interaction with INF-500d-1 (todo, draft): once writer lists for the general-purpose
+  categories derive from the live roster, it-po is admitted with no hand edit. This
+  record pins the outcome either way and does not depend on which lands first.
+
+  "Every agent sent to write ticket comments" in the title is enforced through the
+  check (second scenario, first Then); it-po is the only such non-signing agent known
+  today. If INF-100c-5-vi's check names another (product-owner, business-analyst,
+  test-designer per the KI), it joins the same six categories in this change.

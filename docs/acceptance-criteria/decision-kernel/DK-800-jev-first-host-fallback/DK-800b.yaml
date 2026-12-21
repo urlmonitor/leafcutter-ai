@@ -1,0 +1,54 @@
+id: DK-800b
+title: "An unsure answer is never passed off as a sure one"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  When Jev is unsure, the same question goes to your main assistant.
+
+  If Jev is not confident, declines, gives an unusable answer, runs out of time
+  or budget, or cannot be reached, the very same question is answered by your
+  main assistant instead. A doubtful answer never slips through as if it were
+  certain.
+depends_on:
+  - DK-800
+  - DK-800a
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-1
+  - DK-800b-2
+  - DK-800b-3
+  - DK-800b-4
+  - DK-800b-5
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - sequence-diagram
+  - state-diagram
+notes: |
+  Unsure triggers fixed by the user: low confidence, refusal, malformed answer,
+  budget or time exhausted, Jev unavailable. The SAME question (not a reworded
+  one) goes to the host. ADR-053 §6: an uncertain answer MUST NOT pass silently.
+  Thresholds and the exact confidence measure are BA / IT PO territory. Carry
+  into L2: what happens when the host is also unable to answer (typed non-result,
+  never a silent default).

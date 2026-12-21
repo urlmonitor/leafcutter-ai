@@ -1,0 +1,76 @@
+id: ACD-2500b-2-iii
+components:
+  - ac_driven_dev
+  - testing_quality
+readiness: approved
+priority: high
+title: "A leaf code requirement marked test-free is held at approval and is not implementation-ready"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+roadmap_phase: phase_1
+criteria: |
+  Given a leaf code requirement at readiness "reviewed" that carries test_required: false and no
+    test design,
+  When the user runs the approval step over it,
+  Then it stays at "reviewed" and the approval report names it with the reason
+    "missing test contract",
+  And the implementation-readiness gate reports the same requirement with the reason
+    "missing test contract",
+  And a leaf that is not code (a prompt or docs change by a non-coder agent) or a composite
+    marked test_required: false is still accepted by both, as before.
+depends_on:
+  - ACD-2500b-2-ii
+doc_links:
+  - path: scripts/ac_store/_impl_readiness_gate.py
+    relationship: modifies
+    status: exists
+  - path: scripts/ac_store/_approval_holds.py
+    relationship: modifies
+    status: exists
+  - path: templates/scripts/commit_guardian/_ac_schema_validators.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The rule that wins is check-ac-schema's (validate_test_contract): a code AC always needs tests, so test_required: false is no test contract on a leaf code record. The readiness gate's _has_test_contract and the approval hold both follow it."
+  - "The leaf-code test (change_target code/schema or a coder assigned_agent; level L2/L3, or a leaf by assigned_agent and no covered_by) moves from _approval_holds.py into _impl_readiness_gate.py as _is_code_leaf, so both gates read one copy. It mirrors _is_code_ac / _is_leaf_ac in _ac_schema_validators.py, which the deployed scripts/ac_store layout cannot import."
+  - "The reason stays HOLD_REASON_MISSING_TEST_CONTRACT; no new hold reason."
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/ac_store/test_acd_2500b_2_iii.py
+implemented_by:
+  - scripts/ac_store/_impl_readiness_gate.py
+  - scripts/ac_store/_approval_holds.py
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+  - name: test_code_leaf_marked_test_free_held_at_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "L2 and L3 leaf code records with test_required false are held with 'missing test contract' by approval_hold_reason and by approve_acs.py --goal, and stay at reviewed."
+  - name: test_code_leaf_marked_test_free_not_implementation_ready
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "implementation_readiness_reasons reports 'missing test contract' for the same record, including one that is code only by its coder assigned_agent."
+  - name: test_non_code_leaf_marked_test_free_still_accepted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "A prompt leaf by llm-expert and an L1 with test_required false are held by neither gate for a missing test contract."
+notes: |
+  Closes the disagreement left open by ACD-2500b-2-ii (2026-12-15): check-ac-schema refused
+  test_required: false on an approved leaf code record while the readiness gate and the approval
+  hold accepted it, so approval could release a record whose next commit is refused. Decided by
+  the user on 2026-12-15: the commit rule wins. ACD-2500d-2-i's code-leaf fixtures that relied on
+  test_required: false as a contract now carry a one-entry test_spec instead.

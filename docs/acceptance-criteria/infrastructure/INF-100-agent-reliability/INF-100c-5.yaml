@@ -9,7 +9,7 @@ component: infrastructure
 level: L2
 status: active
 req_status: active
-work_status: done
+work_status: todo
 created_by: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c.yaml
 criteria: |
   Given the package's agent definitions mark 24 agents with signoff: true,
@@ -71,9 +71,9 @@ declared_files:
     state: to_be_created
 it_requirements:
   - "THE CHECK GATES THE PATH EVERY PACKAGE BUILD TAKES. It must run inside build.py (including --validate-only) and fail it before success is reported. A check that runs only as an optional standalone command or only as a commit hook does not satisfy the criteria; if it is also wired into a commit-time gate, the build stays the load-bearing enforcement point."
-  - "BOTH LISTS ARE READ FROM THEIR SOURCES, NEVER RESTATED. The signing-off set comes from the signoff field in each agent definition's frontmatter (templates/agents/*.md), not from config/agent_registry.json, which carries no signoff flags. The writer lists come from the feedback categories file the build deploys. No agent name, category name or count (24 agents, nine categories) is hard-coded, so a new agent or category is checked with no edit to the check."
+  - "BOTH LISTS ARE READ FROM THEIR SOURCES, NEVER RESTATED. The required-writer set comes from each agent definition's frontmatter (templates/agents/*.md): the agents that set signoff: true or, since INF-100c-5-vi, writes_ticket_comments: true. It does not come from config/agent_registry.json, which carries neither flag. The writer lists come from the feedback categories file the build deploys. No agent name, category name or count (24 agents, nine categories) is hard-coded, so a new agent or category is checked with no edit to the check."
   - "WRITER RESOLUTION AGREES WITH SUBMISSION. A category counts for an agent only if submit_feedback.py would accept that agent for that category, sentinels included (INF-100c-5-ii). There must be one resolution rule shared by submission and the check; a second copy that can drift from submission is a defect."
-  - "ALL VIOLATIONS IN ONE RUN. The failure names every signing-off agent with no category, in a stable sorted order, in one message, and never stops at the first."
+  - "ALL VIOLATIONS IN ONE RUN. The failure names every required writer (signing-off or, since INF-100c-5-vi, declared writes_ticket_comments) with no category, in a stable sorted order, in one message, and never stops at the first."
   - "The check is read-only and deterministic: it writes no file, and two runs on the same inputs give byte-identical output."
   - "An unreadable or malformed agent definition or categories file must fail the build with a message naming the file, per the project error handling policy. It must never be skipped silently, which would let the check pass having checked nothing."
   - "Every module the check imports must be in the build deploy manifest, so the check works in a deployed layout (CLAUDE.md 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
@@ -151,6 +151,18 @@ test_design_opened_files:
   - templates/config/feedback_categories.yaml
   - unit_tests/feedback/test_submit_feedback_unknown_agent.py
 file_findings:
+  - file: scripts/build_phases_feedback_writers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Created by this AC's build. check_feedback_writers computes missing_writers and unknown_writers in one read-only pass and run_feedback_writer_check prints the report for the package build, as the delivers_to contract states.
+    decision: null
+  - file: unit_tests/feedback/test_inf_100c_5.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Created by this AC's build. Its four covers-tagged tests run a validate-only build and the check against fixtures, covering the non-zero exit, the message naming the missing agent, one sorted message for several agents, and the pass once they are added.
+    decision: null
   - file: scripts/build.py
     verdict: consistent
     line_range: null
@@ -176,13 +188,15 @@ file_findings:
     reason: It loads the categories file and calls validate_writer only when source is agent, so hook-source submissions bypass the writer rule and the check must not credit anything through that bypass.
     decision: null
 file_findings_opened_files:
+  - scripts/build_phases_feedback_writers.py
+  - unit_tests/feedback/test_inf_100c_5.py
   - scripts/build.py
   - scripts/build_phases.py
   - templates/scripts/feedback/feedback_validation.py
   - templates/scripts/feedback/submit_feedback.py
 delivers_to:
   agent: python-coder
-  contract: "A build-time consistency check, run by every package build, computing two result sets in one pass from the deployed feedback categories file and the agent definitions: missing_writers (list[str], sorted: agent ids whose definition has signoff: true and that no category's resolved allowed_writers admits; non-empty fails the build with one message naming all of them) and unknown_writers (list of {writer: str, categories: list[str]}, sorted by writer: writer entries that are neither a submission sentinel nor a registered agent). INF-100c-5-i, -ii and -iii constrain this check; INF-100c-5-iv runs it against the shipped files."
+  contract: "A build-time consistency check, run by every package build, computing two result sets in one pass from the deployed feedback categories file and the agent definitions: missing_writers (list[str], sorted, each id at most once: agent ids whose definition has signoff: true or, since INF-100c-5-vi, writes_ticket_comments: true, and that no category's resolved allowed_writers admits; non-empty fails the build with one message naming all of them) and unknown_writers (list of {writer: str, categories: list[str]}, sorted by writer: writer entries that are neither a submission sentinel nor a registered agent). INF-100c-5-i, -ii, -iii and -vi constrain this check; INF-100c-5-iv runs it against the shipped files."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-10-21
@@ -190,6 +204,14 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-10-21'
+- reason: "work_status done -> todo. New todo children INF-100c-5-vi (the check also covers agents sent to write ticket comments that do not sign off, such as it-po) and INF-100c-5-vii (it-po registered as a writer) were added from KI-FC-20261116-it-po-in-no-allowed-writers, so this composite cannot be done until both are built. Criteria unchanged."
+  by: business-analyst
+  at: 2026-11-17
+- action: it_requirements and delivers_to amended
+  agent: it-po
+  date: '2026-11-17'
+  by_record: INF-100c-5-vi
+  reason: "INF-100c-5-vi widens the required-writer set to agents whose definition sets writes_ticket_comments: true. The second and fourth it_requirements and the delivers_to contract said the set was signoff: true only, which contradicted INF-100c-5-vi; all three now name the second field (and delivers_to lists -vi among the constraining records and says each id appears at most once, as -vi requires). criteria, title, work_status, readiness, test_intent and test_spec are unchanged, and the criteria still hold (restructuring-specialist and change-scope-reviewer set signoff: true)."
 superseded_by: null
 covered_by:
   - INF-100c-5-i
@@ -197,6 +219,8 @@ covered_by:
   - INF-100c-5-iii
   - INF-100c-5-iv
   - INF-100c-5-v
+  - INF-100c-5-vi
+  - INF-100c-5-vii
 implemented_by: []
 change_target:
   - code

@@ -1,0 +1,153 @@
+id: DK-800f-4
+title: "The host receives only what Jev would receive, under the existing limits"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.plan_needs set to jev_then_host with an unsure Jev answer,
+  When the template builds the host request,
+  Then the request contains only the state and questions the node sends Jev,
+  And the existing data policy for repository excerpts sent to Jev applies to the host request,
+  And host budget is reserved through the existing budget port before the request is issued,
+  And the template grants no new permission to contact an external service, send repository
+    context, publish records or change access rights.
+depends_on:
+  - DK-800f
+  - DK-800f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+it_requirements:
+- 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
+  and host.max_input_chars (ADR-083 §8, ADR-087 §4).'
+- Host budget is reserved through the existing budget port before a host request is issued.
+- The host request carries only the batch state and questions; the host packet path must not add evidence
+  the node did not send Jev.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800f-4-i
+  - DK-800f-4-ii
+  - DK-800f-4-iii
+implemented_by: []
+change_target: code
+risk_surface: privacy
+test_intent:
+- clause: the request contains only the state and questions the node sends Jev
+  needs_test: true
+  reason: Comparing the host request with the Jev batch proves nothing was added.
+- clause: the existing data policy for repository excerpts sent to Jev applies to the host request
+  needs_test: true
+  reason: The excerpt data policy applying to the host is a branch a test must cover.
+- clause: host budget is reserved through the existing budget port before the request is issued
+  needs_test: true
+  reason: Reserving host budget before the request is ordering a test can observe.
+- clause: the template grants no new permission to contact an external service, send repository context,
+    publish records or change access rights
+  needs_test: false
+  reason: The absence of new permissions is checked by reviewing the port's surface against ADR-083 §8,
+    not by a runnable outcome.
+notes: |
+  Source: ADR-087 §4 "No new external reach" (ADR-083 §8; data_policy.send_repo_excerpts_to_jev
+  applies to the host request; host.max_input_chars; budget reserved before issue).
+test_spec:
+- name: test_host_request_contains_exactly_the_jev_state_and_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'research.plan_needs with unsure ScriptedJev. Compare the host request payload with ScriptedJev.batches[0]: state equal, question ids/kinds/template ids and versions equal, only the fingerprint added; no evidence or keys the Jev batch lacked.'
+  proves_clause: the request contains only the state and questions the node sends Jev
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_data_policy_for_jev_excerpts_applies_to_host_request
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised send_repo_excerpts_to_jev True/False with a context_enrichment excerpt sentinel in the node state (the path make_batch uses): the host request holds the sentinel exactly when the Jev batch does.'
+  proves_clause: the existing data policy for repository excerpts sent to Jev applies to the host request
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_host_budget_is_reserved_before_the_request_is_issued
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'UnlimitedBudget counters: a WAITING result with one request implies budget.reserved[''host''] == 1; a sure Jev answer leaves reserved[''host''] == 0; a refusing budget (reserve(''host'') False) yields no request.'
+  proves_clause: host budget is reserved through the existing budget port before the request is issued
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_host_request_scope_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: ResearchExecutor().ainvoke entry.'
+  proves_clause: the request contains only the state and questions the node sends Jev
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []
