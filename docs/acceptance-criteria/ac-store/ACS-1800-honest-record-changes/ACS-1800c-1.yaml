@@ -72,6 +72,85 @@ test_intent:
   - clause: the answer's value after the change is done
     needs_test: true
     reason: The interfering write shows value_after is read from the file, because neither the request nor the old value says done.
+test_spec:
+  - name: test_cli_landed_answer_reports_landed_for_work_status_in_progress
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real set-field command as a subprocess on the frozen real ACS-200e (todo; LF and CRLF) with work_status in_progress; outcome landed and exit status 0.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_value_before_and_after_come_from_disk_reads
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: In the landed run value_before is todo and value_after is in_progress; the same assertions in the two fault runs below prove neither value is echoed from the request.
+    proves_clause: the answer's value before the change is todo and its value after the change is in_progress, as loaded from the file after the swap
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_swap_that_restores_the_original_bytes_is_reported_not_landed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In process fault makes the swap put the original bytes back; outcome not_landed_read_back_mismatch, exit status 5, and the answer says the change did not land.
+    proves_clause: the answer reports the change did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - revert the fix
+      - echo the requested value as value_after
+      - compare against the candidate bytes held in memory instead of a fresh read of the file
+      - report landed after the rename without reading the file back
+  - name: test_value_after_is_todo_when_the_original_is_back_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In the restore-original fault run value_after is todo, not in_progress.
+    proves_clause: the answer's value after the change is todo
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - echo the requested value as value_after
+  - name: test_bypassing_tool_setting_done_after_the_swap_is_reported_with_value_after_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In process fault between the swap and the read-back sets work_status done in the file; the answer is not landed and value_after is done (neither requested nor original).
+    proves_clause: the answer reports the change did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - echo the requested value as value_after
+      - read back only the target field and ignore the answer's differing value
+  - name: test_value_after_is_done_when_the_file_says_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The same bypass run asserts value_after equals done.
+    proves_clause: the answer's value after the change is done
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

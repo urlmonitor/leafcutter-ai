@@ -95,6 +95,62 @@ test_intent:
   - clause: the title loaded afterwards equals the value requested
     needs_test: true
     reason: The granted change must actually reach the file, which the loaded value proves.
+test_spec:
+  - name: test_six_protected_changes_without_evidence_are_each_refused_naming_field_and_authority
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Run the real command as a subprocess six times on the frozen real ACS-200e (LF and CRLF), changing criteria, title, req_status, depends_on, test_rationale and setting test_required false, each with no evidence; every answer is refused_no_authority naming the field and the missing requirement-defining authority.
+    proves_clause: each answer is a refusal that names the field and the missing authority
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the criteria condition
+      - drop the title condition
+      - drop the req_status condition
+      - drop the depends_on condition
+      - drop the test_rationale condition
+      - drop the test_required condition
+      - the gate always allows
+  - name: test_file_is_byte_identical_after_all_six_refusals
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: One byte comparison of the record after all six requests.
+    proves_clause: the file is byte-identical to before after all six requests
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_title_with_a_valid_requirement_defining_grant_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Issue a grant with the shared grant functions (kind requirement_defining, record_id ACS-200e, field title, role product-owner, channel graph_stage, fresh lifetime, content_sha256 of the record's protected content, HMAC under a test key) and pass it as evidence; outcome landed. The key path is not caller-controlled, so the test installs the key through the in-process key-location injection point; see the anomaly about this seam.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_granted_title_is_the_loaded_value_requested
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Load the file after the granted change; title equals the requested value.
+    proves_clause: the title loaded afterwards equals the value requested
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

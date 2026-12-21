@@ -48,6 +48,47 @@ test_intent:
   - clause: that outcome value is different from the value used for a parent that is not determinable
     needs_test: true
     reason: Callers decide what to stage from this value alone, so a collapsed value would make a missing parent look like none.
+test_spec:
+  - name: test_cli_top_level_l0_record_change_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess for readiness reviewed on the frozen real L0 ACS-1800 in a temporary store (LF and CRLF); outcome landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_l0_record_answers_parent_outcome_top_level
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: answer.parent.outcome is top_level for a record declaring level L0 with no explicit parent, read from the real answer of a real landed change.
+    proves_clause: the answer names the parent outcome as no parent because the record is top-level
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_top_level_outcome_differs_from_the_not_determinable_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Compare the top_level value with the not_determinable value produced for ACD-1401 in the same run; the two are unequal and both are members of the three fixed strings found, top_level, not_determinable.
+    proves_clause: that outcome value is different from the value used for a parent that is not determinable
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - report top_level whenever the derivation returns no parent
+      - collapse not_determinable into top_level
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -51,6 +51,51 @@ test_intent:
   - clause: the answer does not name KM-ADM as the parent
     needs_test: true
     reason: Falling back to the derived id is the KI-ACS-20261025 mistake, and only removing the explicit parent's file shows the writer does not.
+test_spec:
+  - name: test_explicit_parent_field_wins_over_the_derived_id_for_km_adm_005
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Temporary store with frozen real KM-ADM-005 (explicit parent KM-ADM-100a, derived KM-ADM is not a record) and KM-ADM-100a (LF and CRLF); run the real command for work_status in_progress on KM-ADM-005; parent is found with id KM-ADM-100a and its location.
+    proves_clause: the answer names the parent as found, with id KM-ADM-100a and its location
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - ignore the explicit parent field and use the derived id
+  - name: test_missing_explicit_parent_record_is_not_determinable_naming_the_explicit_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Same store without the KM-ADM-100a file; parent outcome not_determinable and the reason says the explicit parent KM-ADM-100a has no record; the change itself still lands.
+    proves_clause: the answer names the parent as not determinable, with a reason stating that the explicit parent KM-ADM-100a has no record
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - report found or top_level for a missing explicit parent
+  - name: test_answer_does_not_fall_back_to_the_derived_parent_km_adm
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In the missing-parent run answer.parent.id is not KM-ADM and the reason does not name KM-ADM as the parent.
+    proves_clause: the answer does not name KM-ADM as the parent
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - fall back to the derived id when the explicit parent has no record
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

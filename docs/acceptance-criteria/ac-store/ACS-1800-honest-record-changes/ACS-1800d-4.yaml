@@ -91,6 +91,71 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: The unprotected change is the pairing control that rules out a writer refusing everything.
+test_spec:
+  - name: test_every_matrix_combination_is_refused_naming_the_protected_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Build the matrix from the writer itself (request inputs read from the one declaration shared by the command parser and the module signature, environment variables read from the module-level constant listing every variable the writer reads, each set to "1", "true" and "product-owner", role strings product-owner, business-analyst, it-po and human, and an actor of kind human) over criteria, title, req_status, depends_on, test_required false, test_rationale and readiness approved on the frozen real ACS-1700e-3-i (LF and CRLF); run every combination as a subprocess and in process; each answer is a refusal naming the protected field.
+    proves_clause: every answer is a refusal naming the protected field
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - accept a role string as evidence
+      - accept a declared human actor as evidence
+      - let an environment variable unlock a protected field
+      - the gate always allows
+  - name: test_file_is_byte_identical_after_every_matrix_combination
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Compare the record bytes after each combination, not only at the end.
+    proves_clause: the file is byte-identical to before after every combination
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_missing_readiness_line_approval_is_refused_through_the_insert_path
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Delete the readiness line of the ACS-1700e-3-i copy (LF and CRLF) and run the real command for readiness approved with no evidence; refused_no_authority naming readiness, the value approved and the missing person's approval.
+    proves_clause: the answer is a refusal naming readiness, the value approved and the missing person's approval
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - run the authority check only on a replaced key and not on an inserted one
+  - name: test_refused_insert_adds_no_readiness_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Bytes equal before and after, so no readiness line was written.
+    proves_clause: the file is byte-identical to before, with no readiness line added
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_unprotected_work_status_change_lands_as_the_pairing_control
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: On the first copy in the same run, work_status in_progress lands.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

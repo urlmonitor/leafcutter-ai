@@ -93,6 +93,62 @@ test_intent:
   - clause: the answer is a refusal and the file is byte-identical to before
     needs_test: true
     reason: A grant for another record must not unlock this one, which only a cross-record grant in a test can show.
+test_spec:
+  - name: test_readiness_approved_without_evidence_is_refused_naming_field_value_and_person_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Run the real command as a subprocess on the frozen real ACS-1700e-3-i (readiness draft; LF and CRLF) asking readiness approved with no evidence; refused_no_authority naming readiness, the value approved and the missing person's approval.
+    proves_clause: the answer is a refusal that names readiness, the value approved and the missing person's approval
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the person_approval condition
+      - drop the readiness approved value condition
+      - the gate always allows
+  - name: test_approval_refusals_leave_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Bytes equal before and after the no-evidence refusal.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_readiness_reviewed_needs_no_evidence_and_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Same copy, set readiness reviewed with no evidence; outcome landed. Then on a fresh copy readiness approved with a valid person_approval grant naming ACS-1700e-3-i (channel terminal, key installed through the in-process key-location injection point) lands too.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_grant_naming_a_different_record_does_not_unlock_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: A correctly signed person_approval grant whose record_id is another id is passed for ACS-1700e-3-i; refused_no_authority and the bytes are unchanged. A bad signature would also refuse, so the test signs it validly to prove the record_id binding.
+    proves_clause: the answer is a refusal and the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the record_id equals the request condition
+      - drop the content_sha256 condition
+      - accept a graph_stage channel as a person
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

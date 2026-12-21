@@ -63,6 +63,73 @@ test_intent:
   - clause: the second writer either waited for the first or was refused
     needs_test: true
     reason: The second invocation's outcome shows the exclusion still held during the first one's read-back.
+test_spec:
+  - name: test_mismatch_in_another_field_is_reported_not_landed_because_that_field_differs
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) with the in-process fault that sets readiness reviewed between the swap and the read-back; outcome not_landed_read_back_mismatch, reason says a field other than work_status differs, exit status 5.
+    proves_clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - compare only the target field in the read-back
+  - name: test_answer_names_readiness_as_the_differing_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: differing_fields equals ["readiness"].
+    proves_clause: the answer names readiness as the differing field
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_no_rollback_after_the_swap_leaves_the_bypassing_tools_bytes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Final bytes equal the file as the bypassing tool left it (readiness reviewed plus the writer's work_status line), compared with a snapshot taken inside the fault hook. Guards the removed KI-ACS-017 restore-the-original behaviour.
+    proves_clause: the file afterwards is byte-identical to the file as the bypassing tool left it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - revert the fix
+      - restore the original bytes after a read-back mismatch
+      - make a second write attempt after a read-back mismatch
+  - name: test_first_writer_reads_back_before_the_second_can_change_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Pause A after its swap and before its read-back (in-process pause point iii); start B as a real command; resume A; A answers landed.
+    proves_clause: the first writer's read back happened before the second writer could change the record, so the first answer reports its change landed
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - release the lock before the read-back
+  - name: test_second_writer_waits_or_is_refused_during_the_first_read_back
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The second invocation finishes landed after A resumes (it waited) or answers refused_busy within a short wait limit; it never changes the file while A is paused.
+    proves_clause: the second writer either waited for the first or was refused
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

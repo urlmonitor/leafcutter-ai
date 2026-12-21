@@ -113,6 +113,107 @@ test_intent:
   - clause: they exercise the writer itself, and every test in them passes
     needs_test: true
     reason: The KI-ACS-017 and ACD-300c-4 regression files must drive the real writer, or they pass on deleted code.
+test_spec:
+  - name: test_approval_makes_three_writer_calls_in_the_order_amended_by_priority_readiness
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Run the real `approve_acs.py --ids GE-123a-4 --priority high --json` as a subprocess (the CLI exercised in test_acd_300c_4.py) in a temporary consumer-style repository holding the frozen real GE-123a-4 (LF and CRLF) and a person-approval grant installed through the in-process key-location injection point; a test-only sitecustomize on PYTHONPATH records each ac_record call (function, field) to a file; the recorded order is add_item amended_by, set_field priority, set_field readiness.
+    proves_clause: >-
+      it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - revert the fix
+      - set readiness before priority
+      - write the three fields in one whole-file write
+  - name: test_after_approval_amended_by_has_one_more_entry_priority_high_readiness_approved
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Load the file from disk after the run; amended_by grew by exactly one entry, priority is high, readiness is approved.
+    proves_clause: afterwards amended_by has exactly one more entry, priority reads high and readiness reads approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_every_byte_outside_the_three_fields_is_unchanged_including_crlf
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Remove the amended_by, priority and readiness lines from before and after and compare the rest as bytes (CRLF variant too). Guards the old per-file line-ending guess at approve_acs.py:194.
+    proves_clause: every byte outside those three fields is unchanged
+    code_file: scripts/ac_store/_approve_support.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - guess one line ending for the whole file
+      - rewrite the whole file with a truncating write
+  - name: test_failed_priority_call_stops_the_step_before_readiness
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: In-process fault makes the priority writer call fail; readiness is never written (the call recorder shows no readiness call) and the loaded readiness is not approved.
+    proves_clause: readiness is not written and does not read approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - write readiness after a failed earlier call
+  - name: test_step_reports_the_record_as_not_approved_naming_the_failed_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The --json report lists the record as not approved with field priority and the writer's reason; the earlier amended_by entry stays as the audit trail.
+    proves_clause: the step reports the record as not approved, naming the failed field
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_prose_readiness_reviewed_literal_survives_and_only_the_real_key_flips
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Pick one of the 22 real store records whose prose holds the text "readiness reviewed" above the real readiness key, freeze its bytes, approve it; only the top-level readiness line changed and the prose line is byte-equal. Add a second variant moving that prose to column 0 inside a quoted scalar, because today's set_top_level matches by a line-start regex (not by parsed key) and an indented prose line would not discriminate.
+    proves_clause: only the real top-level readiness key reads approved, and the prose line is byte-identical
+    code_file: scripts/ac_store/_approve_support.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - revert the fix
+      - replace the first readiness text in the file instead of the top-level key
+  - name: test_ki_acs_017_and_acd_300c_4_regression_files_run_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acd_1200b_5_ii.py, test_acd_300c_4.py, test_acd_300c_4_i.py, test_acd_300c_4_ii.py, test_acd_300c_4_iii.py and test_acd_300c_4_iv.py, adapted per ACS-1800a-2's notes (adaptation 2 supplies the approval grant), under pytest in a subprocess with the call-counting sitecustomize; exit 0, same collected counts, none skipped, writer called.
+    proves_clause: they exercise the writer itself, and every test in them passes
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/approve_acs.py
+  - scripts/ac_store/_approve_support.py
+  - unit_tests/ac_store/test_acd_300c_4.py
+  - unit_tests/ac_store/test_acd_1200b_5_ii.py
+file_findings:
+  - file: scripts/ac_store/approve_acs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _write_approved holds the truncating write_bytes and per-file line-ending guess that the criteria replace with writer calls.
+    decision: null
+  - file: scripts/ac_store/_approve_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its set_top_level holds the line-start regex replace of the readiness line that the criteria replace with a writer call.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/approve_acs.py
+  - scripts/ac_store/_approve_support.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

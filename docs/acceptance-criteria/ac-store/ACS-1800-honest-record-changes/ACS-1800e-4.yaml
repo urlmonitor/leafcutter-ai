@@ -74,6 +74,71 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: With both children proven, the composite must land, the pairing control for the first refusal.
+test_spec:
+  - name: test_composite_with_an_unfinished_child_is_refused_naming_that_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Temporary git repository with frozen real ACS-1100a-4 and its children ACS-1100a-4-i (done, passing tagged test) and ACS-1100a-4-ii (todo), LF and CRLF, and nothing tagged for the parent; run the real command for work_status done on ACS-1100a-4; refused_done_proof with verdict unfinished_children naming ACS-1100a-4-ii.
+    proves_clause: the answer is a refusal that names ACS-1100a-4-ii as the unfinished child
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - decide the composite rule in the writer instead of forwarding the oracle verdict
+      - drop the no unfinished child condition
+      - the gate always allows
+  - name: test_parent_file_is_byte_identical_after_the_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-1100a-4 bytes equal before and after the refused request.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_proven_child_done_lands_for_the_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Set ACS-1100a-4-ii done with a passing test tagged for it; landed for ACS-1100a-4-ii.
+    proves_clause: the answer reports the change landed for ACS-1100a-4-ii
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_marking_a_child_done_never_touches_the_parent_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: After the child landed the parent bytes equal the original and still load work_status todo.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before, still reading work_status todo
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - roll a child's done up into its parent
+  - name: test_composite_lands_once_both_children_are_done_and_proven
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: With both children done and proven the done request on ACS-1100a-4 is landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

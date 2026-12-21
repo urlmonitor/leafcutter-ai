@@ -90,6 +90,80 @@ test_intent:
   - clause: they exercise the writer itself, and every test in them passes
     needs_test: true
     reason: The five KI regression files must drive the real writer, or they stay green on deleted code paths.
+test_spec:
+  - name: test_fast_lane_claim_and_release_flip_two_records_and_refuse_the_duplicate_key_one
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Temporary git repository with frozen real ACS-200e, ACS-1100a-4-i and BO-202 (BO-202 given a second column-0 work_status line; LF and CRLF); drive the fast lane claim subcommand through fast_lane.main with the argv used in test_bo2400e_3_i_unwritable_store.py, then the release path; ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release.
+    proves_clause: ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - name: test_bo_202_is_reported_refused_with_its_reason_at_both_steps_and_stays_byte_identical
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The claim and release results list BO-202 with the writer's refused_duplicate_key reason; its bytes equal before. Guards KI-BO-023 where the ValueError escaped and stranded records.
+    proves_clause: BO-202 is reported as refused with its reason at both steps and its file is byte-identical to before
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - revert the fix
+      - catch only OSError around the per-record change
+      - write one of the two work_status lines of the duplicated record
+  - name: test_a_refused_middle_record_does_not_stop_the_set
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Order the three ids with BO-202 in the middle; both the claim and the release still process the record after it.
+    proves_clause: neither step stops part-way through the set
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - abort the loop on the first refused record
+  - name: test_failing_tagged_test_keeps_the_record_in_progress_and_reports_the_done_refusal
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: ACS-200e claimed, green gate passed, and a test tagged covers ACS-200e that fails in the repository test tree; mark_done_built_acs leaves in_progress and the report carries the writer's refused_done_proof reason. Today's lane writes done on its green gate alone.
+    proves_clause: ACS-200e stays in_progress and the lane reports the writer's done refusal
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+    must_catch:
+      - revert the fix
+      - mark done on the lane's own green gate alone
+      - drop the verdict condition
+  - name: test_the_five_fast_lane_regression_files_run_against_the_writer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_ki_bo_003_ac_yaml_preservation.py, test_bo2400e_3_durable_write.py, test_bo2400e_3_i_unwritable_store.py, test_bo2400e_4_crlf_preservation.py and test_ki_bo_023_valueerror_escapes_call_sites.py, adapted per ACS-1800a-2's notes, under pytest in a subprocess with the call-counting plugin; exit 0, same collected counts, none skipped, writer called by claim, release and mark-done.
+    proves_clause: they exercise the writer itself, and every test in them passes
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_lifecycle.py
+  - unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_lifecycle.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds _update_ac_work_status and the claim, release and mark-done loops that the criteria move onto the writer.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_lifecycle.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

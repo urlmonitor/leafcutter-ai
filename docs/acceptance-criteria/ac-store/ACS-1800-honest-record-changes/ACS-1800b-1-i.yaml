@@ -74,6 +74,67 @@ test_intent:
   - clause: after that run the directory holds no temporary copy belonging to ACS-200e
     needs_test: true
     reason: Cleanup on the next run is the only way the no-debris goal can hold after a kill, and a directory listing proves it happened.
+test_spec:
+  - name: test_killed_writer_leaves_the_record_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Start the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) with the in-process pause point after the temporary copy is fully written and before the rename, SIGKILL it there, then compare the record bytes with the original and keep the leftover temporary copy for the next cases.
+    proves_clause: the record is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_lookup_by_id_finds_exactly_one_record_with_a_leftover_copy_present
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: With the leftover temporary copy in place a set-field on ACS-200e does not answer refused_duplicate_id and the lookup matches only the original file name.
+    proves_clause: it finds exactly one record, the original file, and reports no duplicate id
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - name the temporary copy so it ends in .yaml
+      - match store files by a glob that also catches dot-prefixed temporary copies
+  - name: test_done_proof_store_walk_does_not_list_the_leftover_copy_as_a_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: seam
+    description: Call done_proof._build_ac_status_map on the store holding the leftover copy and run _done_proof_composite's ac_root.rglob("*.yaml") store walk; the leftover is in neither map (keyed by file stem). done_proof itself is unchanged.
+    proves_clause: the temporary copy does not appear in that map as a record
+    code_file: scripts/ac_store/_done_proof_composite.py
+  - name: test_next_change_lands_after_a_killed_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Re-run the same set-field request after the kill; outcome landed (the lock left by the killed process is gone because it is an operating-system lock).
+    proves_clause: the change lands
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_next_run_removes_the_stale_temporary_copy_of_that_record_only
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: List the real directory after the second run; no temporary copy named for ACS-200e remains, while a planted temporary copy of another record file is untouched.
+    proves_clause: after that run the directory holds no temporary copy belonging to ACS-200e
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/done_proof.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

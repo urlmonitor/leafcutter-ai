@@ -67,6 +67,71 @@ test_intent:
   - clause: the bytes of the criteria line holding U+2028 are unchanged
     needs_test: true
     reason: A position mapping that splits on U+2028 shifts every later line and corrupts the record, which a byte comparison of that line exposes.
+test_spec:
+  - name: test_cli_lands_on_a_record_whose_notes_continuation_line_sits_at_column_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Move one continuation line of the frozen ACS-200e double-quoted notes to column 0 reading "work_status=todo when the run fails" (LF and CRLF; PyYAML still loads one work_status key), run the set-field command as a subprocess and assert outcome landed, not refused_duplicate_key. Bug-fix guard for the KI-BO-023 counterexample.
+    proves_clause: the answer reports the change landed and does not refuse the record as having a duplicated key
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - count column-0 work_status lines instead of reading the parsed top-level keys
+  - name: test_real_key_changes_not_the_column_zero_continuation_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: After the change the loaded work_status is in_progress and the moved continuation line is byte-identical.
+    proves_clause: the real top-level key reads in_progress afterwards
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - edit the column-0 continuation line instead of the real key
+  - name: test_notes_value_loads_equal_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load notes from the file on disk before and after; equal (LF and CRLF).
+    proves_clause: the notes value loaded afterwards equals the notes value loaded before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_with_u2028_in_criteria_is_changed_not_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Insert U+2028 into the middle of one criteria line of the frozen BO-202 bytes (written as UTF-8 bytes e2 80 a8, LF and CRLF); the answer is landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_line_holding_u2028_is_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Split the file bytes only at LF and CRLF and compare the line holding U+2028; unchanged, and every later line also unchanged.
+    proves_clause: the bytes of the criteria line holding U+2028 are unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - split file lines on the parser's line-break set (U+0085, U+2028, U+2029) instead of LF and CRLF
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

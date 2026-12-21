@@ -111,6 +111,82 @@ test_intent:
   - clause: the stage's report of that change is the writer's answer, naming the parent
     needs_test: true
     reason: A stage that edited the file directly would report its own claim, which the absence of the writer's answer exposes.
+test_spec:
+  - name: test_ba_stage_run_adds_the_child_to_the_parent_covered_by_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: Run a plan-feature BA stage that adds one child under an existing L1 in a temporary store (frozen real L1 and its sibling records, LF and CRLF), either live or through a recorded or replayed stage harness that executes the real migrated business-analyst instructions end to end; afterwards load the parent from disk and assert the new child id is in covered_by, the file still loads, and the only tool call that touched the parent was the writer command (the stage's recorded tool calls hold no Edit or Write of the parent).
+    proves_clause: the parent's covered_by change is present on disk
+    code_file: templates/agents/business-analyst.md
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - revert the fix
+      - edit the parent file with a file edit instead of the writer
+  - name: test_ba_stage_report_is_the_writers_answer_naming_the_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: discrimination
+    description: The stage's recorded report of the parent change contains the writer's single JSON answer (outcome landed, parent found with id and path from the answer); a stage that edited the file directly has no writer answer to report and fails.
+    proves_clause: the stage's report of that change is the writer's answer, naming the parent
+    code_file: templates/agents/business-analyst.md
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - report the stage's own claim instead of the writer's answer
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/agents/business-analyst.md
+  - templates/agents/ac-fulfillment-gate.md
+  - templates/agents/build-ac.md
+  - unit_tests/ac_store/test_acd_300c_4.py
+file_findings:
+  - file: templates/agents/business-analyst.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the stage instruction whose tools line grants Edit for the parent update (S6b), the behaviour the criteria migrate to the writer.
+    decision: null
+  - file: templates/agents/ac-fulfillment-gate.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its steps 3a and 3b tell the agent to run mark_ac_done.py and to edit the implemented_by YAML by hand, the instructions the criteria migrate.
+    decision: null
+  - file: templates/agents/build-ac.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its steps 3 and 4 tell the user to run mark_ac_done.py for work_status, the call the criteria migrate to the writer's answer.
+    decision: null
+  - file: templates/agents/product-owner.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its tools line grants Edit for the S6b step, the stage instruction that changes fields of existing records and that the criteria migrate.
+    decision: null
+  - file: templates/agents/it-po.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its tools line grants Edit for field-targeted changes to existing records, the stage instruction the criteria migrate to the writer.
+    decision: null
+  - file: docs/reference/ac-schema.md
+    verdict: describes, does not implement
+    line_range: 1-60
+    found_in: null
+    reason: It is a reference document that describes the record fields and agent integration points in prose and implements none of the write behaviour.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/product-owner.md
+  - templates/agents/it-po.md
+  - docs/reference/ac-schema.md
+  - templates/agents/business-analyst.md
+  - templates/agents/ac-fulfillment-gate.md
+  - templates/agents/build-ac.md
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

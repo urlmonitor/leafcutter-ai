@@ -76,6 +76,91 @@ test_intent:
   - clause: every byte outside the components lines is unchanged
     needs_test: true
     reason: Only a byte comparison proves the replacement stayed inside the components lines.
+test_spec:
+  - name: test_cli_replaces_implemented_by_with_exactly_the_two_new_items_in_order
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field --field implemented_by --value-json '["scripts/a.py","scripts/b.py"]' as a subprocess over the frozen real ACS-200e (column-0 dashes, LF and CRLF) and load the file from disk; implemented_by equals the two items in that order.
+    proves_clause: loading the file afterwards gives implemented_by equal to exactly those two items, in that order
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_neither_old_implemented_by_item_remains_anywhere_in_the_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Assert the two old item strings occur nowhere in the result bytes. Guards KI-ACS-20260925-fix-ac-orphans-flush-left-lists where the end of the list was searched with an indented dash so column-0 items were left behind.
+    proves_clause: neither of the two old items appears anywhere in the file
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - end the list at the first column-0 dash instead of the next parsed top-level key
+      - require an indented dash to recognise a list item
+  - name: test_new_implemented_by_dashes_sit_at_column_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read the written file back as bytes; every new item line begins with "- " at column 0 (LF and CRLF).
+    proves_clause: the new items' dashes sit at column 0
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_bytes_from_the_next_top_level_key_to_end_of_file_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Locate the next top-level key after implemented_by in the original and the result by parsed position; the suffixes from there are byte-equal.
+    proves_clause: every byte from the next top-level key to the end of the file is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_indented_components_list_on_acs_1700e_3_i_is_replaced_whole
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Frozen real ACS-1700e-3-i (components indented two spaces; LF and CRLF); set components to ["ac_store","build_orchestration"] and load; equal to those two items.
+    proves_clause: loading the file afterwards gives components equal to exactly those two items
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_new_components_items_keep_the_two_space_indent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The new item lines begin with exactly two spaces then a dash. A writer that always emits column-0 dashes fails here.
+    proves_clause: the new items are indented two spaces like the item they replace
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - always emit column-0 dashes
+      - always emit indented dashes
+  - name: test_bytes_outside_the_components_lines_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Remove the components lines from original and result; the remaining bytes are equal.
+    proves_clause: every byte outside the components lines is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

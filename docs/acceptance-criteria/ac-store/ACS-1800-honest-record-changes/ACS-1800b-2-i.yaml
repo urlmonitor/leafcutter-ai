@@ -58,6 +58,56 @@ test_intent:
   - clause: the file is byte-identical to before
     needs_test: true
     reason: Writing over an unreadable record would destroy what is left of it, which a byte comparison catches.
+test_spec:
+  - name: test_cli_lands_on_a_record_carrying_a_key_the_schema_does_not_define
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Add a top-level legacy_note key to the frozen real ACS-200e (LF and CRLF), run the set-field command as a subprocess for work_status in_progress, and assert outcome landed with exit status 0; the check judges only the changed field.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - judge the whole record against the schema instead of only the changed field
+  - name: test_legacy_note_line_is_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read the written file as bytes; the legacy_note line is present and equal to before.
+    proves_clause: the legacy_note line is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_cut_off_mid_criteria_is_refused_as_unreadable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: Truncate the frozen ACS-200e bytes inside the criteria block so it no longer loads; outcome refused_unreadable_record with the loader's position in the reason, before any lock or temporary file.
+    proves_clause: the answer is a refusal stating that the record cannot be read
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_unreadable_record_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes equal before and after, and the directory listing is unchanged.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

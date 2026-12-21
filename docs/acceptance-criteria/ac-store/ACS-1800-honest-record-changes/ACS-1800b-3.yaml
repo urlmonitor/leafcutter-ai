@@ -129,6 +129,113 @@ test_intent:
   - clause: in every round the final file loads as a valid record
     needs_test: true
     reason: The stress run must also show no round leaves a broken record.
+test_spec:
+  - name: test_b_during_a_pause_before_the_swap_waits_or_is_refused_and_a_is_refused_if_changed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Writer A (forked child, in-process pause points i and ii) sets work_status in_progress on the frozen real ACS-200e (LF and CRLF), B is the real command setting readiness reviewed started at the pause. Run pause point (i) and pause point (ii) as two cases and assert one of the four allowed outcomes holds. Case (ii) is the lying interleaving where both read, A renames and answers landed, B renames over A from the original.
+    proves_clause: >-
+      in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - take no per-record lock and let the last writer win
+      - take the lock after the read the new content is built from
+      - skip the compare-before-swap check
+      - the gate always allows
+  - name: test_case_iii_pause_after_the_rename_still_reports_a_landed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Pause A after its rename and before its read-back; B is started and finishes or blocks; A answers landed and B either waited or was refused or answered busy.
+    proves_clause: in case (iii), either B waited for A, or B was refused or answered busy, and A's answer reports its change landed
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_every_landed_answer_has_its_value_in_the_final_file_in_all_three_cases
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: After each of the three cases load the final file; for every answer with outcome landed its field holds the value it reported.
+    proves_clause: in every case, each answer that reports its change landed has its value in the final file
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_every_change_missing_from_the_final_file_has_a_not_landed_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: For each of A and B, if its value is not in the final file its answer outcome is not landed.
+    proves_clause: in every case, each change missing from the final file has an answer reporting that it did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_final_file_loads_as_a_valid_record_after_each_case
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load the final bytes with the shared store loader after each case; a mapping with the record's id.
+    proves_clause: in every case the final file loads as a valid record
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_a_bypassing_edit_after_a_read_turns_a_into_a_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Pause A at (i); a plain file write sets readiness reviewed in the file (a tool that bypasses the writer); resume A; A answers refused_changed_after_read.
+    proves_clause: A's answer is a refusal because the record changed after A read it
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_file_stays_exactly_as_the_bypassing_tool_left_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Final bytes equal the bypassing tool's output, not the original and not A's candidate.
+    proves_clause: the file is byte-identical to the file as the bypassing tool left it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - swap in the candidate after detecting the change
+      - roll the file back to the original after detecting the change
+  - name: test_fifty_round_stress_every_landed_answer_is_in_the_final_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: 50 rounds, copy restored each round, one set-field work_status in_progress and one add-item scripts/c.py on implemented_by started together as real subprocesses; supplementary stress, not the proof.
+    proves_clause: in every round, each answer that reports its change landed has its value in the final file
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_fifty_round_stress_final_file_always_loads
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: In each of the 50 rounds the final file loads as a valid record.
+    proves_clause: in every round the final file loads as a valid record
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

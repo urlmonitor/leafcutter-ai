@@ -113,6 +113,88 @@ test_intent:
   - clause: it exercises the writer itself, not only the old tool's own code, and every test in it passes
     needs_test: true
     reason: The KI regression test must drive the real writer, or it stays green on a thin caller that never writes.
+test_spec:
+  - name: test_finalize_close_leaves_work_status_todo_and_reports_the_refusal_when_the_tagged_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository holding the frozen real ACS-200e (LF and CRLF), its delivering ticket in a persisted closable set (digest from _fcs_records.set_digest) and a test tagged covers ACS-200e that fails; call _fcs_close.close(worktree, set_file, scripts_root) with the real scripts root. The ac result is refused with the writer's refusal reason and the loaded work_status is todo. Fails on today's code where _close_ac omits the test root and writes done.
+    proves_clause: work_status stays todo and the step reports the writer's refusal
+    code_file: scripts/build_orchestration/_fcs_close.py
+    must_catch:
+      - revert the fix
+      - skip the done proof when no test location is passed
+      - drop the verdict condition
+  - name: test_refused_close_leaves_the_ac_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-200e bytes equal before and after close(); commit_paths holds no AC path.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/build_orchestration/_fcs_close.py
+  - name: test_finalize_close_marks_done_when_the_tagged_test_passes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Same repository after the tagged test is made to pass; close() returns the ac result closed and the loaded work_status is done. Also run mark_ac_done.py as a subprocess (the thin caller) and assert its stdout is the writer's single JSON answer and its exit status equals the writer's.
+    proves_clause: work_status reads done
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_close_step_outcome_comes_from_the_json_answer_not_the_marked_text_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Point close() at a scripts root whose mark_ac_done.py prints the old text line "marked ACS-200e work_status=done" next to a JSON answer with outcome refused_done_proof (and, in a second case, a JSON landed answer with no text line); the step reports refused with the answer's reason in the first and closed in the second.
+    proves_clause: the step's outcome is taken from the writer's JSON answer, not from a "marked <id> work_status=done" text line
+    code_file: scripts/build_orchestration/_fcs_close.py
+    must_catch:
+      - match the marked text line instead of parsing the JSON answer
+      - treat any exit status zero as closed without reading the outcome
+  - name: test_every_migrated_done_caller_goes_through_the_writer_and_reads_its_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For the finalize close step, the ac-fulfillment-gate command and the build-ac command, run the migrated command line exactly as its template instructs against a temporary store with the in-process call-counting injection point on ac_record.set_field; each marks done only through the writer (counter at least 1) and surfaces the writer's JSON outcome. The mark_ac_done thin caller never writes a record file itself (a read-only store directory yields the writer's failed_write answer, not a traceback).
+    proves_clause: the change goes through the writer and each caller reads the writer's answer, in the same change that migrates it
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_acs200f_3_regression_file_runs_through_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acs200f_3_mark_ac_done_anchored_write.py under pytest in a subprocess with a sitecustomize counter (a test-only file the harness puts on PYTHONPATH) that records every ac_record.set_field call made by the mark_ac_done subprocesses it spawns; exit 0, same collected count, at least one writer call per test, none skipped.
+    proves_clause: it exercises the writer itself, not only the old tool's own code, and every test in it passes
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/build_orchestration/_fcs_close.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: scripts/ac_store/mark_ac_done.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the done write whose proof gate runs only when the test-root option is given, the behaviour the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_fcs_close.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _close_ac runs mark_ac_done.py without a test location, which is the finalize close behaviour the criteria change.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/build_orchestration/_fcs_close.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

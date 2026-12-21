@@ -63,6 +63,48 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: The pairing control shows the refusals come from the states, not from a writer that refuses every done request.
+test_spec:
+  - name: test_each_unavailable_or_failing_verdict_state_is_refused_naming_the_state
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Real command in a temporary git repository holding the frozen real ACS-200e (LF and CRLF), parametrised over four states - tagged test failing, no test tagged, the store in a directory no git work tree holds, and the in-process fault making the oracle child raise; each answer is refused_done_proof and its reason names failing test, no linked test, test tree not found, or proof check error respectively.
+    proves_clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - treat an unavailable verdict as a pass
+      - treat a missing test tree as a pass
+      - the gate always allows
+  - name: test_record_is_byte_identical_after_each_of_the_four_refusals
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Compare the record bytes after each state, and assert the directory listing is unchanged.
+    proves_clause: the file is byte-identical to before in every state
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_passing_tagged_test_lets_the_same_request_land
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: In the same run with a passing tagged test the done request is landed, so the refusals are not a writer that refuses everything.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

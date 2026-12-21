@@ -102,6 +102,107 @@ test_intent:
   - clause: it fails rather than reporting a clean result
     needs_test: true
     reason: The KI-ACS-001 bare-directory no-op reported clean for eight days, which a zero-file run reproduces.
+test_spec:
+  - name: test_added_script_that_opens_a_record_for_writing_is_reported_by_file_and_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Copy the package's scripts and templates trees (and the check's JSON list) into a temporary repository, add one script that opens an existing requirement record for writing without calling the writer, run `python scripts/ci/check_ac_record_writers.py` as a subprocess; the report names that script as "<repo-relative path>:<line>" among write paths outside the writer.
+    proves_clause: it reports that script by file and line as a write path outside the writer
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - detect only a write-mode open written as open(path, "w")
+      - drop the outside the writer condition
+      - the gate always allows
+  - name: test_report_mode_lists_each_remaining_old_writer_by_file_and_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: With remaining_old_writers non-empty in the one JSON list, the report prints each remaining old writer as path and line, and every printed line is a real write in that file.
+    proves_clause: it lists each remaining old writer by file and line
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_report_mode_does_not_fail_the_run_because_of_listed_old_writers
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Exit status 0 when the only findings are listed old writers; non-zero once an unlisted one is added.
+    proves_clause: it does not fail the run because of them
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - fail on a listed old writer in report mode
+  - name: test_report_states_how_many_files_it_examined
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The printed report carries an integer files-examined count equal to the number of Python sources under scripts/ and templates/ of the temporary repository.
+    proves_clause: it states how many files it examined
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_blocking_mode_fails_and_names_the_unlisted_script_after_the_migration
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Empty remaining_old_writers and one added script that changes an existing record without the writer; non-zero exit and the report names that script.
+    proves_clause: it fails the run, naming that script
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - exit zero when the remaining-writer list is empty and a finding exists
+      - the gate always allows
+  - name: test_declared_new_record_creator_is_not_reported
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Add a script that only creates a new record file and list it with a reason under allowed_creators in the one JSON list; it is absent from the findings. An identical script not on the list is reported.
+    proves_clause: that script is not reported
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the allowed creators list condition
+      - exempt a script by a name or path heuristic
+  - name: test_a_run_that_examined_zero_files_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Run the check on a temporary tree with no Python sources under scripts/ or templates/; non-zero exit and a message saying zero files were examined, never a clean result (KI-ACS-001 reproduced).
+    proves_clause: it fails rather than reporting a clean result
+    code_file: scripts/ci/check_ac_record_writers.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the zero files examined condition
+      - report a clean result for an empty scan
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - .github/workflows/ci.yml
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: .github/workflows/ci.yml
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pull-request CI workflow whose job list the new record-writer check must join to run on every PR.
+    decision: null
+file_findings_opened_files:
+  - .github/workflows/ci.yml
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

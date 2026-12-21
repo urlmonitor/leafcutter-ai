@@ -52,6 +52,46 @@ test_intent:
   - clause: the answer names the parent outcome as not determinable, with a reason stating that the derived parent ACS-1100a-4 has no record
     needs_test: true
     reason: The store-drift case needs a lookup of the derived parent, which a writer that only derives ids would skip.
+test_spec:
+  - name: test_bare_id_record_change_still_lands_without_a_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command for readiness reviewed on the frozen real ACD-1401 (bare prefix-number id, no level, no parent field; LF and CRLF); outcome landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_bare_id_without_level_is_not_determinable_with_the_stated_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: answer.parent.outcome is not_determinable and the reason says the id yields no parent and the record does not declare itself top-level. derive_parent_id returns None for bare ids, which must not read as top-level.
+    proves_clause: the answer names the parent outcome as not determinable, with a reason stating that the id yields no parent and the record does not declare itself top-level
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - treat a None derivation below L0 as top_level
+  - name: test_derived_parent_with_no_record_is_not_determinable_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Store holding frozen real ACS-1100a-4-i and no ACS-1100a-4 file; work_status in_progress lands and parent is not_determinable with a reason that the derived parent ACS-1100a-4 has no record.
+    proves_clause: the answer names the parent outcome as not determinable, with a reason stating that the derived parent ACS-1100a-4 has no record
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

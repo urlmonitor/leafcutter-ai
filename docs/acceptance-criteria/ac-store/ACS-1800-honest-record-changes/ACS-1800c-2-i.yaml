@@ -75,6 +75,68 @@ test_intent:
   - clause: every test in it passes
     needs_test: true
     reason: The KI-BO-023 regression file pointed at the writer is the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_module_entry_returns_a_non_landed_answer_naming_the_cause_for_three_faulty_records
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Call ac_record.set_field in process for work_status in_progress on three frozen real copies (LF and CRLF) - BO-202 with a second column-0 work_status line, ACS-200e unreadable (chmod 000, or the injected permission fault when run as root), ACS-200e cut off mid-criteria; each returns a mapping with outcome refused_duplicate_key, refused_unreadable_record and refused_unreadable_record respectively and a reason naming the cause. Guards KI-BO-023.
+    proves_clause: each call returns an answer naming a non-landed outcome and its cause
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - revert the fix
+      - let the ValueError for a duplicated key escape the module entry
+      - report a permission error on reading as failed_write
+  - name: test_no_exception_escapes_the_module_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The three in-process calls complete without raising (no pytest.raises, no try around them), and the same holds for add_item.
+    proves_clause: no call raises an exception into the caller
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_command_never_prints_a_traceback_on_either_stream
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the three copies and assert neither stdout nor stderr contains "Traceback".
+    proves_clause: neither standard output nor standard error contains a Python traceback
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_each_command_run_prints_exactly_one_json_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: stdout of each of the three runs is one JSON document.
+    proves_clause: each run prints exactly one JSON answer
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_ki_bo_023_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_ki_bo_023_valueerror_escapes_call_sites.py adapted per ACS-1800a-2's notes (adaptation 3, reading the answer instead of catching the exception) under pytest in a subprocess with the call-counting plugin. Its docstring says the tests carry @unittest.expectedFailure, which would turn a pass into an unexpected success, so the decorators are removed as part of pointing it at the writer; that is the defect being closed, not a weakening.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

@@ -132,6 +132,68 @@ test_intent:
   - clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
     needs_test: true
     reason: A busy invocation that wrote after giving up waiting would corrupt the first invocation's change, which only a byte comparison shows.
+test_spec:
+  - name: test_every_outcome_prints_exactly_one_strict_json_document_on_stdout
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Parametrised over the fourteen requests (landed, already_set, unknown id, unknown field, duplicate key, value not allowed, unreadable record, changed after read, busy, no authority for criteria, done without proof, candidate check failure, failed write, internal error) in a temporary git repository holding frozen real ACS-200e and BO-202 (LF and CRLF) and a test tree with nothing tagged for ACS-200e; run the real command as a subprocess and parse stdout with json.loads in strict mode; stdout holds exactly one document and nothing else.
+    proves_clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_every_outcome_name_belongs_to_the_closed_set
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: For all fourteen requests the document's outcome is a member of the one importable closed-set constant in _ac_record_answer.py, and the run observes each non-landed name at least once.
+    proves_clause: the document names its outcome from one closed set of outcome names
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_exit_status_is_zero_only_for_landed_and_already_set
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Assert returncode 0 for landed and already_set and the documented non-zero status for each other outcome (1 internal, 2 refused, 3 busy, 4 failed_write, 5 mismatch).
+    proves_clause: the exit status is zero for landed and already set, and non-zero for every other outcome
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - exit zero on a refusal
+      - exit zero when the answer is internal_error
+  - name: test_diagnostics_appear_only_on_standard_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Capture both streams for every outcome and assert stdout parses as the single document, so no log line leaks onto stdout.
+    proves_clause: any diagnostic text appears only on standard error
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_busy_invocation_does_not_alter_the_record_the_first_invocation_left
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: First invocation paused at pause point (i) holds ACS-200e; a second command with a short --wait-limit answers refused_busy (exit 3); read_bytes of the file equals the bytes the first invocation left once it finishes.
+    proves_clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

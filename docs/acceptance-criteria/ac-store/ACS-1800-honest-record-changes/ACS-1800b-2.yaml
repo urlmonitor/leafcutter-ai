@@ -89,6 +89,81 @@ test_intent:
   - clause: every test in it passes
     needs_test: true
     reason: The KI-ACS-017 regression file pointed at the writer is the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_cut_off_candidate_is_reported_failed_because_it_did_not_read_back
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the frozen real GE-123a-4 (LF and CRLF) with the in-process fault that cuts the new notes content off after the amended_by key; outcome refused_candidate_check, reason says the new content did not read back as a valid record, non-zero exit.
+    proves_clause: the answer reports the change failed because the new content did not read back as a valid record
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_cut_off_candidate_never_reaches_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Record bytes equal the original after the cut-off fault and the directory holds no new file, so the check ran before the swap. Guards KI-ACS-017 where success was reported over files already made unparseable.
+    proves_clause: the record is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - revert the fix
+      - run the read-back check after the swap instead of before it
+      - write the temporary file before checking the candidate
+  - name: test_a_failed_candidate_check_produces_no_success_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Capture stdout of the command; exactly one JSON document and its outcome is not landed or already_set (never a success document followed by a failure one).
+    proves_clause: no answer reporting success is produced
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_candidate_that_alters_title_is_refused_naming_the_other_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Inject a candidate that sets notes and also changes title; refused_candidate_check, reason says a field other than notes would have changed, differing_fields lists title.
+    proves_clause: the answer reports the change failed because a field other than notes would have changed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - drop the every-other-field-loads-equal condition
+      - check only that the candidate parses
+  - name: test_disallowed_work_status_value_is_refused_naming_the_allowed_values
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Request work_status finished; outcome refused_value_not_allowed, allowed_values equals the enum read from config/ac_store_schema.json, and the record is byte-identical.
+    proves_clause: the answer is a refusal naming work_status and the values it allows
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+  - name: test_ki_acs_017_regression_file_runs_against_the_writer_for_the_candidate_check
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Same adapted run of test_acd_1200b_5_ii.py as ACS-1800a-5, pointed at ac_record.set_field with the call-counting plugin; exit 0, nothing skipped.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acd_1200b_5_ii.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

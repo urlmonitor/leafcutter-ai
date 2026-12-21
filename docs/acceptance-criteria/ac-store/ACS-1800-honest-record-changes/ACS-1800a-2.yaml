@@ -96,6 +96,81 @@ test_intent:
   - clause: every test in it passes
     needs_test: true
     reason: The KI regression file pointed at the writer is the parity proof the BO-4500 rule demands, and it is executed, not asserted.
+test_spec:
+  - name: test_cli_sets_the_real_top_level_work_status_on_frozen_bo_202
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run `ac_record.py set-field --id BO-202 --field work_status --value-json '"in_progress"'` as a subprocess over the frozen real BO-202 bytes (LF and CRLF, prose "work_status=todo" above the key and "work_status=done" in notes below it) and assert the top-level line reads work_status=in_progress.
+    proves_clause: >-
+      the top-level work_status line reads "work_status: in_progress"
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_prose_lines_naming_work_status_are_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Compare every line containing the text work_status other than the one top-level key line, before versus after, as raw bytes (LF and CRLF); only the key line differs. This is the KI-ACS-20260925 bug-fix guard.
+    proves_clause: >-
+      every prose line containing the text "work_status", above and below the key, is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - replace the first work_status text in the file instead of the top-level key
+      - match the key by substring instead of the parsed top-level key
+  - name: test_criteria_and_notes_load_equal_and_work_status_loads_in_progress
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load the BO-202 file from disk with the shared store loader before and after; criteria and notes values are equal and work_status loads in_progress (LF and CRLF).
+    proves_clause: >-
+      loading the file afterwards gives work_status "in_progress" and criteria and notes values equal to the values loaded before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_second_column_zero_work_status_key_is_refused_naming_the_key
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Append a second column-0 "work_status=done" line to the BO-202 copy; the answer is refused_duplicate_key naming work_status and is delivered as an answer, not a ValueError.
+    proves_clause: the answer is a refusal that names the duplicated key work_status
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_duplicate_key_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: read_bytes of the duplicated-key copy equals the bytes before the request (LF and CRLF).
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_ki_acs_20260925_anchored_write_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acs200f_3_mark_ac_done_anchored_write.py, adapted as ACS-1800a-2's notes define, under pytest in a subprocess with a plugin that counts ac_record.set_field calls; it exits 0, collects the same number of tests as the committed original, skips or xfails none, and the writer was called at least once per test.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

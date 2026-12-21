@@ -83,6 +83,79 @@ test_intent:
   - clause: every test in them passes
     needs_test: true
     reason: The two BO-2400e-3 regression files pointed at the writer are the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_cli_reports_failed_write_naming_the_cause_in_an_unwritable_directory
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the set-field command as a subprocess on the frozen real ACS-200e (LF and CRLF) in a directory made unwritable with chmod (when running as root the in-process permission-fault injection point stands in and the case is never skipped); outcome failed_write, reason names the permission cause, exit status 4.
+    proves_clause: the answer reports the change failed and names the cause
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - name: test_partial_write_under_rlimit_fsize_reports_failed_write_with_the_os_cause
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: In a forked child set RLIMIT_FSIZE so writing the new content fails part-way (same technique as test_bo2400e_3_durable_write.py); the writer answers failed_write naming the file size limit.
+    proves_clause: the answer reports the change failed and names the cause
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_record_is_byte_identical_after_each_write_fault
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: After the unwritable-directory case and the RLIMIT_FSIZE case the record's bytes equal the pre-run bytes. Guards BO-2400e-3 where an open for write truncated the record to zero bytes before the failure.
+    proves_clause: the record is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - revert the fix
+      - truncate the record in place with a write-mode open before writing
+      - skip the fsync and write straight into the record path
+  - name: test_directory_holds_exactly_its_earlier_files_after_each_fault
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Sorted os.listdir of the store directory (dotfiles included) before and after both fault cases is identical; no leftover temporary copy.
+    proves_clause: the directory holds exactly the files it held before
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - name: test_no_open_file_handle_remains_after_a_failed_write
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the forked child under RLIMIT_FSIZE list /proc/self/fd (or the platform equivalent) before the call and after the failed answer; the set of open descriptors is the same, including no directory descriptor.
+    proves_clause: the writer's process holds no open file handle on the directory afterwards
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_bo2400e_3_regression_files_run_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_bo2400e_3_durable_write.py and test_bo2400e_3_i_unwritable_store.py, adapted per ACS-1800a-2's notes (permitted adaptation 4 for the root user), under pytest in a subprocess with the call-counting plugin; exit 0, same collected counts, none skipped, writer called.
+    proves_clause: every test in them passes
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

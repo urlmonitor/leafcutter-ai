@@ -55,6 +55,59 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: Demotion from done is not gated by proof, and a writer gating every transition touching done would refuse it.
+test_spec:
+  - name: test_todo_to_in_progress_and_back_land_with_the_oracle_rigged_to_fail
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: In a temporary repository holding the frozen real ACS-200e (LF and CRLF) with no linked test and the in-process oracle-launcher injection point rigged to fail the run on any call, run the real command twice (todo to in_progress, then in_progress to todo); both answers are landed.
+    proves_clause: both answers report the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_the_oracle_was_not_called_for_non_done_transitions
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The injection point's call counter is zero after both transitions and after changing another field (notes); done_proof is not imported by the writer process (sys.modules check in process).
+    proves_clause: the done-proof check was not called
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - consult the oracle on every work_status change
+      - drop the candidate loads as done condition
+  - name: test_demotion_from_done_to_todo_lands_without_an_oracle_call
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Copy of ACS-200e with work_status done, rigged oracle; set todo lands and the call counter stays zero.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - gate every transition that touches done
+  - name: test_demotion_does_not_start_the_oracle
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Same demotion run asserts the oracle-launch counter is zero.
+    proves_clause: the done-proof check was not called
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

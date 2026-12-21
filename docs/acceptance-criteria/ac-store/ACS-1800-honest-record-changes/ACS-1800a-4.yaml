@@ -78,6 +78,80 @@ test_intent:
   - clause: every test in them passes
     needs_test: true
     reason: The two KI regression files pointed at the writer are the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_bytes_before_and_after_the_work_status_line_survive_in_lf_crlf_and_mixed_variants
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Run the set-field command as a subprocess on three frozen byte variants of the real ACS-200e (LF, all CRLF, mixed with CRLF on odd lines and LF on even lines) and compare raw bytes before and after the work_status line, never loaded values. Guards KI-BO-022 where a CRLF record was rewritten LF end to end and still loaded equal.
+    proves_clause: for each variant every byte before the work_status line and every byte after it is identical to the original, compared as bytes and not as loaded values
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+    must_catch:
+      - revert the fix
+      - read or write the record in text mode so line endings are translated
+      - normalise the whole file to the first line's ending
+  - name: test_rewritten_work_status_line_keeps_the_ending_of_the_line_it_replaced
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the mixed variant the work_status line is on an odd or even line by construction; its new ending equals the replaced line's ending (assert both parities by moving the key line).
+    proves_clause: the rewritten work_status line ends with the same line-ending bytes as the line it replaced
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - name: test_final_line_ending_presence_is_preserved
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: Run on a copy that ends with a line ending and a copy that does not; each result ends with a line ending exactly when its original did.
+    proves_clause: the file ends with a line ending exactly when it did before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - name: test_comments_key_order_and_quoted_values_of_acs_100a_6_are_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Frozen real ACS-100a-6 (column-0 comments between implemented_by and change_target, non-alphabetical key order, quoted strings; LF and CRLF); after the change every line other than work_status is byte-equal in the same order. Guards KI-BO-003 whole-document re-serialisation.
+    proves_clause: the comment lines, the key order and every quoted value are byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+  - name: test_ki_bo_003_and_ki_bo_022_regression_files_run_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_ki_bo_003_ac_yaml_preservation.py and test_bo2400e_4_crlf_preservation.py, adapted per ACS-1800a-2's notes (the call to _update_ac_work_status replaced by ac_record.set_field), under pytest in a subprocess with the call-counting plugin; exit 0, same collected test count as the originals, no skip or xfail, writer called.
+    proves_clause: every test in them passes
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+  - name: test_cli_set_field_on_a_mixed_ending_record_is_reachable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the mixed variant and assert outcome landed and exit status 0.
+    proves_clause: for each variant every byte before the work_status line and every byte after it is identical to the original, compared as bytes and not as loaded values
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

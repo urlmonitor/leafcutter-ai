@@ -63,6 +63,67 @@ test_intent:
   - clause: the file's inode number has changed, showing the record was replaced
     needs_test: true
     reason: The changed inode proves the landed path really swaps a new file in, which pairs with the unchanged inode above.
+test_spec:
+  - name: test_setting_the_current_value_answers_already_set_with_the_value_read_from_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field work_status todo as a subprocess on the frozen real ACS-200e (work_status todo; LF and CRLF); outcome already_set, exit 0, value_before and value_after both todo read from the file.
+    proves_clause: the answer reports the value already set, with the value todo read from the file
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_already_set_leaves_bytes_mtime_and_inode_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: os.stat st_mtime_ns and st_ino plus read_bytes before and after the already_set run are equal. Writing identical bytes would change the inode and mtime.
+    proves_clause: the file's bytes, modification time and inode number are unchanged
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - write the identical bytes back and report already_set
+      - swap a new file in before comparing the values
+  - name: test_already_set_creates_no_temporary_copy_during_the_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Poll the directory from a thread (or run with an in-process hook on temporary-file creation) during the call; no new entry ever appears.
+    proves_clause: no temporary copy was created in the directory during the run
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_pairing_control_setting_in_progress_afterwards_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the same test run, the next request work_status in_progress on the same copy answers landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_landed_change_replaces_the_file_so_its_inode_changes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: os.stat st_ino of the record differs after the landed change compared with before it.
+    proves_clause: the file's inode number has changed, showing the record was replaced
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

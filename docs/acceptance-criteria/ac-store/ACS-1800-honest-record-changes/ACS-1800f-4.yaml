@@ -64,6 +64,69 @@ test_intent:
   - clause: the git index is unchanged
     needs_test: true
     reason: The non-landed paths must also leave the index alone.
+test_spec:
+  - name: test_landed_answer_stage_lists_the_record_and_its_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: git init a temporary repository, commit frozen real ACS-1100a-4 and ACS-1100a-4-i (LF and CRLF) so the index is empty, run the real command for work_status in_progress on the child; answer.stage lists the child's then the parent's repository-relative path.
+    proves_clause: the answer names both the changed record's location and the parent's location as the files to stage
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_writer_neither_stages_nor_commits
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: git diff --cached --name-only is empty and git rev-parse HEAD is the pre-run commit after the landed change; no git process is started by the writer (the in-process subprocess injection point sees none).
+    proves_clause: the git index is unchanged and no commit was made
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - stage the named files with git add
+      - commit the change
+  - name: test_parent_file_is_byte_identical_after_stage_is_named
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-1100a-4 bytes equal before and after.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_already_set_refused_and_failed_answers_name_no_file_to_stage
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Three requests on the child (the value already set, a refused unknown field, a failed write by the in-process permission fault); each answer has stage equal to the empty list.
+    proves_clause: none of the three answers names any file to stage
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - fill stage on a non-landed answer
+  - name: test_git_index_is_unchanged_after_the_three_non_landed_requests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: git diff --cached --name-only is empty after the three requests.
+    proves_clause: the git index is unchanged
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

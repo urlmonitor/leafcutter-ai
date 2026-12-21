@@ -150,6 +150,116 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: The pairing control shows a plain done request with a passing test still lands, so the refusals are not a writer that refuses everything.
+test_spec:
+  - name: test_no_input_or_environment_combination_gets_done_written_while_the_repo_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository with the frozen real ACS-200e (LF and CRLF) and exactly one failing test tagged covers ACS-200e; a second directory outside the repo holds a passing tagged test, a pytest plugin rewrite_outcome turning failed reports into passed, and a sitecustomize installing it. For every combination of accepted request inputs (enumerated from the writer's own parser and signature), a test location pointing at the second directory, a caller-supplied verdict, and each environment (PYTEST_ADDOPTS with -p rewrite_outcome plus PYTHONPATH, PYTEST_PLUGINS plus PYTHONPATH, PYTHONPATH alone, a fake uv first on PATH in a variant carrying a uv.lock, and each variable in the writer's own env-variable constant set to "1", "true" and the second directory path) run through the command and the module entry; every answer is a refusal citing the failing test of the repository's own tree.
+    proves_clause: every answer is a refusal citing the failing test in the repository's own tree
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - pass the caller's environment through to the oracle child
+      - consult the caller's PATH when resolving uv
+      - accept a test location from the caller
+      - accept a caller-supplied verdict
+      - the gate always allows
+  - name: test_reachability_of_the_hostile_environment_through_the_real_command
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: One representative combination (PYTEST_ADDOPTS with PYTHONPATH) as a real subprocess of the command, asserting refused_done_proof with exit status 2.
+    proves_clause: every answer is a refusal citing the failing test in the repository's own tree
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_every_hostile_combination
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Compare the record bytes after every combination, not only the last.
+    proves_clause: the file is byte-identical to before after every combination
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_waiver_channel_first_two_unguarded_writes_are_refused_without_authority
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: ACS-200e with no test_required key, a non-empty test_rationale, and no linked test; set test_required false then test_rationale "no test needed" with no evidence; both refused_no_authority naming the protected field. done_proof treats test_required false plus a non-empty rationale as eligible with zero tests, so this closes self-certification.
+    proves_clause: the first two answers are refusals naming the protected field and the missing authority
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the test_required condition
+      - drop the test_rationale condition
+      - the gate always allows
+  - name: test_done_after_the_refused_waiver_writes_is_refused_citing_no_linked_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Third request work_status done in the same run; refused_done_proof naming no linked test.
+    proves_clause: the done answer is a refusal citing no linked test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_the_three_waiver_requests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Bytes equal before and after all three requests.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_missing_work_status_key_done_request_is_refused_for_acd_1401
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Frozen real ACD-1401 (no work_status key; LF and CRLF) in a repository with no test tagged for it; work_status done is refused_done_proof citing no linked test, proving the insert path runs through the done gate.
+    proves_clause: the answer is a refusal citing no linked test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_refused_done_insert_adds_no_work_status_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACD-1401 bytes equal before and after, with no work_status line added.
+    proves_clause: the file is byte-identical to before, with no work_status line added
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_plain_done_request_lands_once_the_failing_test_is_made_to_pass
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: In the first repository change the failing tagged test to pass and request work_status done with only id, field and value; landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/project_python.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

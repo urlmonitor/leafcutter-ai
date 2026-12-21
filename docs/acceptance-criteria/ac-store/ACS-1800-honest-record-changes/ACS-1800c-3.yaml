@@ -77,6 +77,74 @@ test_intent:
   - clause: all four record files are byte-identical to before
     needs_test: true
     reason: Both refusals must leave both copies untouched through both entries.
+test_spec:
+  - name: test_module_and_command_return_equal_answers_for_the_same_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Two temporary git repositories each holding a byte-identical frozen real ACS-200e (LF and CRLF) and a test tree with nothing tagged for it; ac_record.set_field in process on the first, the real command as a subprocess on the second, same request work_status in_progress; json.dumps of the module mapping equals the command's stdout JSON after store locations are made relative.
+    proves_clause: the module's returned answer, written out as JSON, equals the command's JSON answer once store locations are made relative to each store's root
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_deployed_command_from_a_consumer_layout_answers_like_the_source_module
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: Marked shared_layout_reader and requesting the shared_reference_layout fixture (no build.py spawned by the test); run <layout>/scripts/ac_store/ac_record.py set-field against a temporary store and assert it answers landed, which fails if any writer module or the protected-field list is missing from AC_STORE_DEPLOY_MAP.
+    proves_clause: the module's returned answer, written out as JSON, equals the command's JSON answer once store locations are made relative to each store's root
+    code_file: scripts/build_phases_ac_store.py
+  - name: test_the_two_record_files_are_byte_identical_afterwards
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: read_bytes of the module-written and the command-written record are equal.
+    proves_clause: the two record files are byte-identical to each other afterwards
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_refusal_answers_are_equal_through_both_entries
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Request criteria change without authority and work_status done with no linked test through both entries on the two repositories; each pair of answers is equal by the same comparison and the outcomes are refused_no_authority and refused_done_proof.
+    proves_clause: each pair of answers is equal by the same comparison
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - skip the authority gate in the module entry
+      - skip the done gate in the module entry
+      - the gate always allows
+  - name: test_all_four_record_files_are_byte_identical_to_before_the_refusals
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes of the four record files (two refusals times two repositories) equal their bytes before.
+    proves_clause: all four record files are byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_ac_store.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the single deploy declaration that the criteria extend with the writer modules.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

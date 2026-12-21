@@ -111,6 +111,84 @@ test_intent:
   - clause: the file is byte-identical to before after every request
     needs_test: true
     reason: Any spelling that slipped past the gate would change the file, which a byte comparison after each request catches.
+test_spec:
+  - name: test_done_request_consults_the_real_oracle_at_write_time_with_the_store_and_test_root_check_done_proof_uses
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: In a temporary git repository (git init, store with the frozen real ACS-200e, a test tree with one passing test tagged covers ACS-200e) run set-field work_status done; observe through the in-process oracle-launcher injection point that done_proof.verify_done_eligible was asked for ACS-200e with ac_root the store and test_root the git work-tree root. Then flip the tagged test to fail and ask again; the second verdict differs, so no verdict is cached or computed by a copy of the rule.
+    proves_clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - reimplement the verdict rule inside the writer instead of calling the oracle
+      - reuse a verdict obtained earlier instead of asking at write time
+      - take the test root from the caller
+      - the gate always allows
+  - name: test_passing_verdict_writes_done_and_work_status_loads_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Run the real command as a subprocess in the temporary git repository (LF and CRLF) with the tagged test passing; exit status 0 and the loaded work_status is done.
+    proves_clause: the verdict passes and work_status reads done afterwards
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_landed_answer_carries_the_verdict_and_its_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: The answer's verdict key is {eligible true, reason non-empty, unfinished_children []} and outcome is landed; the file on disk reads done.
+    proves_clause: the answer reports the change landed and carries the verdict and its reason
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_no_spelling_of_done_results_in_a_done_file_while_the_tagged_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Tagged test now failing; request values done, a JSON string holding the characters "done" with its double quotes, a JSON string holding 'done' with single quotes, and "done " with a trailing space, through the command and the module; the loaded work_status is never done afterwards. Spellings that are not in the schema enum are refused by the enum rule and the others by the failing verdict.
+    proves_clause: no request results in a file whose loaded work_status is done
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - key the done gate on the request text instead of the loaded candidate value
+      - drop the candidate loads as done condition
+      - the gate always allows
+  - name: test_every_spelling_that_loads_as_done_is_refused_citing_the_failing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For the spellings that load as done (done, and the trailing-space form which a plain YAML scalar loads as done) the outcome is refused_done_proof and the reason names the failing tagged test.
+    proves_clause: every spelling that would load as done is refused citing the failing test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_every_spelling_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Compare the record bytes after each of the four requests.
+    proves_clause: the file is byte-identical to before after every request
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/done_proof.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

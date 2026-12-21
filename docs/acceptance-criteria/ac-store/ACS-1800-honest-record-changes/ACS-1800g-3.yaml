@@ -111,6 +111,129 @@ test_intent:
   - clause: it exercises the writer itself, and every test in it passes
     needs_test: true
     reason: The ticket generator regression file must drive the real writer, or it stays green on deleted code.
+test_spec:
+  - name: test_none_of_the_six_scripts_opens_an_existing_record_for_writing_itself
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Parametrised over _xref_apply, _gtfa_implemented_by (through generate_ticket_from_ac), epic_ac_store, epic_assembly, fix_ac_orphans and backfill_readiness. Run each real entry in a subprocess on frozen real records of the shape it changes, with an audit hook (sys.addaudithook in a test-only sitecustomize) logging every open for writing of a path ending .yaml; no such open is logged for an existing record, and the writer's own temporary copies end in .tmp. Behavioural, not a text scan of the sources.
+    proves_clause: it either changes existing records only through the writer, or it is removed together with every caller and deploy entry that names it
+    code_file: scripts/ac_store/_xref_apply.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - keep a yaml.dump round trip through a truncating open
+      - keep a write_text of the whole record
+      - leave one of the six scripts on its own write path
+  - name: test_each_kept_script_changes_only_its_field_on_lf_and_crlf_copies
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: For each script run its change on a frozen real record of its shape (implemented_by, target_epic, covered_by, readiness and priority) in LF and CRLF; every byte outside the changed field equals the original. Several scripts round-trip the whole file today.
+    proves_clause: every byte outside the changed field is unchanged
+    code_file: scripts/ac_store/backfill_readiness.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+  - name: test_script_reports_are_built_from_the_writers_answer_not_the_scripts_intent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: With the in-process fault that makes the writer refuse one record, run each script's real entry as a subprocess; its printed report names that record with the writer's outcome and reason and does not claim the change.
+    proves_clause: the script's own report of the change is taken from the writer's answer
+    code_file: scripts/ac_store/fix_ac_orphans.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - report the intended change instead of the writer's answer
+      - abort the run on the first refused record
+  - name: test_cross_reference_apply_no_longer_marks_acs_200e_done_without_a_passing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository with the frozen real ACS-200e and no passing linked test; run the audit apply step (_xref_apply) with a matching ticket path; work_status is not done afterwards and the done candidate is reported instead. Today line 77 sets done and dumps the whole record.
+    proves_clause: work_status does not read done afterwards
+    code_file: scripts/ac_store/_xref_apply.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - revert the fix
+      - set work_status done in the apply step
+  - name: test_orphan_fixer_adds_a_child_at_column_zero_on_a_real_flush_left_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Reuse test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py created under ACS-1800a-3-i and run it against fix_ac_orphans.py main; the file still loads and the child follows the existing items at column 0.
+    proves_clause: the file still loads and the child follows the existing items at column 0, as asserted by the regression test for KI-ACS-20260925-fix-ac-orphans-flush-left-lists
+    code_file: scripts/ac_store/fix_ac_orphans.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - revert the fix
+      - indent the new child under column-0 dashes
+  - name: test_acd_1200a_13_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acd_1200a_13.py, adapted per ACS-1800a-2's notes (its calls to _write_implemented_by now reach ac_record.add_item), under pytest in a subprocess with the call-counting plugin; exit 0, same collected count, none skipped, writer called. The file's fixtures are hand-written minimal YAML; add the real-record variant in the new test above.
+    proves_clause: it exercises the writer itself, and every test in it passes
+    code_file: scripts/ac_store/_gtfa_implemented_by.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_xref_apply.py
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/epic_ac_store.py
+  - scripts/ac_store/epic_assembly.py
+  - scripts/ac_store/fix_ac_orphans.py
+  - scripts/ac_store/backfill_readiness.py
+  - unit_tests/ac_store/test_acd_1200a_13.py
+file_findings:
+  - file: scripts/ac_store/_xref_apply.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the yaml.dump round trip through a truncating open and the done write that the criteria remove.
+    decision: null
+  - file: scripts/ac_store/_gtfa_implemented_by.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the implemented_by block splice and its own write that the criteria move onto add_item.
+    decision: null
+  - file: scripts/ac_store/epic_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its target_epic update reads and write_texts the whole record with a line regex, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/epic_assembly.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its implemented_by swap splices a yaml.dump block and write_texts the record, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/fix_ac_orphans.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its covered_by patch keeps a yaml.dump fallback and a write_text, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/backfill_readiness.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It inserts readiness and priority lines and write_texts the record itself, the own write the criteria migrate.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_xref_apply.py
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/epic_ac_store.py
+  - scripts/ac_store/epic_assembly.py
+  - scripts/ac_store/fix_ac_orphans.py
+  - scripts/ac_store/backfill_readiness.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

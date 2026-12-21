@@ -83,6 +83,24 @@ test_intent:
   - clause: each step produces the outcome the guide says it produces
     needs_test: true
     reason: Running every step against frozen copies of real records is the only proof the guide's commands and stated outcomes match the shipped writer.
+test_spec:
+  - name: test_each_runnable_step_in_the_how_to_produces_the_outcome_the_guide_states
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Extract the fenced runnable steps of docs/how-to/change-a-requirement-field.md and run each verbatim (the deployed command, and the in-process graph-node import) from a temporary repository root over frozen byte copies of the real ACS-200e and ACS-1100a-4-i; each step's JSON outcome equals the outcome the guide states next to it.
+    proves_clause: each step produces the outcome the guide says it produces
+    code_file: docs/how-to/change-a-requirement-field.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
