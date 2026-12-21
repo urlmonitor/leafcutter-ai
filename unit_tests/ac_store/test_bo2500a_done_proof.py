@@ -64,7 +64,6 @@ from __future__ import annotations
 import io
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
@@ -87,6 +86,7 @@ from test_enforcement import verify_done_eligible  # noqa: E402
 # mark_ac_done already exists; calling it with test_root= will raise TypeError
 # until the extended signature is implemented.  Either error is a valid red state.
 from mark_ac_done import mark_ac_done as _mark_done  # noqa: E402
+from unit_tests.ac_store._done_proof_test_helpers import write_ac, write_test_file  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -96,62 +96,8 @@ from mark_ac_done import mark_ac_done as _mark_done  # noqa: E402
 _PYTHON_EXE = sys.executable
 
 
-def _write_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    status: str = "active",
-    work_status: str = "todo",
-) -> Path:
-    """Write a minimal AC YAML using yaml.safe_dump (mandate-compliant).
-
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC (e.g. "BO-TEST-UNIT-A1").
-        status: The AC's lifecycle status ("active", "deprecated", etc.).
-        work_status: The AC's work status ("todo", "done", etc.).
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic test AC {ac_id}",
-        "component": "build-orchestration",
-        "level": "L2",
-        "status": status,
-        "work_status": work_status,
-        "readiness": "draft",
-        "priority": "medium",
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    # Mandate: use yaml.safe_dump, not a hand-typed YAML literal.
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a Python test file to test_root using textwrap.dedent.
-
-    Args:
-        test_root: Directory to place the test file.
-        filename: Filename (e.g. "test_my_feature.py").
-        content: Python source; leading whitespace is dedented automatically.
-
-    Returns:
-        Path to the written test file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
+_write_ac = write_ac
+_write_test_file = write_test_file
 
 
 # ---------------------------------------------------------------------------
@@ -167,7 +113,7 @@ class TestNoCoversTest(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-A1"
+        self.ac_id = "BO-90101a-1"
         # Write an active AC with no linked test in the test_root.
         _write_ac(self.ac_root, self.ac_id, status="active")
         # test_root is intentionally empty — no test files at all.
@@ -181,7 +127,7 @@ class TestNoCoversTest(unittest.TestCase):
         """An active AC with no '# covers:<id>' test must return eligible=False.
 
         To make this green, verify_done_eligible must:
-        - Scan test_root for Python files containing '# covers: BO-TEST-UNIT-A1'
+        - Scan test_root for Python files containing '# covers: BO-90101a-1'
         - Find none
         - Return eligible=False
         """
@@ -236,7 +182,7 @@ class TestFailingCoversTest(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-A2"
+        self.ac_id = "BO-90102a-1"
         _write_ac(self.ac_root, self.ac_id, status="active")
         # Write a real test file whose body FAILS (assert False).
         # The covers tag is inside the function — the verifier must find it.
@@ -322,7 +268,7 @@ class TestPassingCoversTest(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-A3"
+        self.ac_id = "BO-90103a-1"
         _write_ac(self.ac_root, self.ac_id, status="active")
 
     def tearDown(self) -> None:
@@ -428,8 +374,8 @@ class TestDanglingCoversTag(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.active_id = "BO-TEST-UNIT-ACT1"
-        self.deprecated_id = "BO-TEST-UNIT-DEPR1"
+        self.active_id = "BO-90104a-1"
+        self.deprecated_id = "BO-90105a-1"
         # Active AC that we want to evaluate
         _write_ac(self.ac_root, self.active_id, status="active")
         # Deprecated AC — its covers tag should be treated as dangling
@@ -522,7 +468,7 @@ class TestDanglingCoversTag(unittest.TestCase):
         The nonexistent id is not in the AC store at all.  The verifier must
         not count it and must report it as dangling.
         """
-        nonexistent_id = "BO-TEST-UNIT-GHOST-999"
+        nonexistent_id = "BO-90107a-1"
         # Write a passing test tagged for a nonexistent AC id (not in the store).
         _write_test_file(
             self.test_root,
@@ -565,7 +511,7 @@ class TestXfailSkipCoversTest(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-XF1"
+        self.ac_id = "BO-90108a-1"
         _write_ac(self.ac_root, self.ac_id, status="active")
 
     def tearDown(self) -> None:
@@ -690,7 +636,7 @@ class TestMarkAcDoneWithCoverageGate(unittest.TestCase):
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
         self.test_root.mkdir(parents=True, exist_ok=True)
-        self.ac_id = "BO-TEST-UNIT-GATE1"
+        self.ac_id = "BO-90106a-1"
         _write_ac(self.ac_root, self.ac_id, status="active", work_status="todo")
 
     def tearDown(self) -> None:

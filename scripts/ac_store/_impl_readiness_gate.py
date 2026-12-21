@@ -29,6 +29,9 @@ DECISION HISTORY:
   - 2026-10-14 [python-coder/ACD-2500b-2, -2-i]: HOLD_REASON_TEST_DESIGN_PENDING
     named in place; an unknown ``hold_reason`` raises ValueError (G1 review F2);
     intent without a design reads ``test design pending`` and is always held.
+  - 2026-12-15 [ACD-2500b-2-iii]: ``test_required: false`` no longer counts as a test
+    contract on a leaf code AC, agreeing with check-ac-schema; ``_is_code_leaf`` moved here
+    from _approval_holds.py so both gates read one copy.
 """
 
 from __future__ import annotations
@@ -59,12 +62,36 @@ __all__ = [
 ]
 
 
+# Mirrors _is_code_ac / _is_leaf_ac in templates/scripts/commit_guardian/_ac_schema_validators.py
+# (not importable from the deployed scripts/ac_store layout); compare the two when either changes.
+_CODE_TARGETS = frozenset({"code", "schema"})
+_CODER_AGENTS = frozenset({"python-coder", "sql-coder", "frontend-coder"})
+
+
+def _is_code_leaf(ac: dict[str, Any]) -> bool:
+    """Return True for a code AC that is a leaf (mirror of ``_is_code_ac`` and ``_is_leaf_ac``)."""
+    target = ac.get("change_target")
+    targets = {target} if isinstance(target, str) else {t for t in target or [] if isinstance(t, str)}
+    if not (targets & _CODE_TARGETS or ac.get("assigned_agent") in _CODER_AGENTS):
+        return False
+    level = ac.get("level")
+    if level in {"L2", "L3"}:
+        return True
+    if level in {"L0", "L1"}:
+        return False
+    return bool(ac.get("assigned_agent")) and not ac.get("covered_by")
+
+
 def _has_test_contract(ac: dict[str, Any]) -> bool:
-    """Return True when *ac* has a non-empty test_spec or ``test_required: false``."""
+    """Return True when *ac* has a non-empty test_spec, or ``test_required: false`` off a code leaf.
+
+    A leaf code AC always needs tests (validate_test_contract, check-ac-schema), so
+    ``test_required: false`` is no contract there (ACD-2500b-2-iii).
+    """
     spec = ac.get("test_spec")
     if isinstance(spec, list) and spec:
         return True
-    return ac.get("test_required") is False
+    return ac.get("test_required") is False and not _is_code_leaf(ac)
 
 
 def implementation_readiness_reasons(ac: dict[str, Any]) -> list[str]:
@@ -92,7 +119,8 @@ def implementation_readiness_reasons(ac: dict[str, Any]) -> list[str]:
         reasons.append(HOLD_REASON_TEST_DESIGN_PENDING if pending else HOLD_REASON_MISSING_TEST_CONTRACT)
     other = ac.get("hold_reason")
     if isinstance(other, str) and other and other not in HOLD_REASONS:
-        raise ValueError(f"hold_reason {other!r} is not one of HOLD_REASONS {HOLD_REASONS}")
+        message = f"hold_reason {other!r} is not one of HOLD_REASONS {HOLD_REASONS}"
+        raise ValueError(message)
     if isinstance(other, str) and other and other not in reasons:
         reasons.append(other)
     return reasons

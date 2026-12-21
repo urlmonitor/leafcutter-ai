@@ -55,7 +55,7 @@ import yaml
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as fx  # noqa: E402
 
-AC_ID = "TQ-FIX-3II-REC"
+AC_ID = "TQ-93702a-1"
 TEST_A = "test_rec_value_is_two"
 TEST_B = "test_rec_name_is_final"
 TESTS_REL = "tests/test_rec_tests.py"
@@ -309,7 +309,7 @@ def test_different_source_ac_runs_reader():
     # covers: TQ-500f-3-ii
     # angle: boundary
     """A record made for [A] is not reused for --source-ac A,B; the reader decides."""
-    other = "TQ-FIX-3II-OTHER"
+    other = "TQ-93701a-1"
     with tempfile.TemporaryDirectory() as tmp:
         fixture = _build(Path(tmp))
         fx.write_ac_yaml(fixture.ac_root, other, [{"name": "test_other_unused"}])

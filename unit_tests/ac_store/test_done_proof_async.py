@@ -25,7 +25,7 @@ def fixture(root: Path, passing: bool) -> tuple[Path, Path, str]:
     ac_root, test_root = root / "acs", root / "tests"
     ac_root.mkdir()
     test_root.mkdir()
-    ac_id = "ZZ-ASYNC-PROOF"
+    ac_id = "ZZ-90901a-1"
     (ac_root / "proof.yaml").write_text(yaml.safe_dump({
         "id": ac_id, "status": "active", "work_status": "done", "covered_by": []}),
         encoding="utf-8")

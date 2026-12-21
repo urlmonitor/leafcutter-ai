@@ -73,16 +73,40 @@ def _get_session_id() -> str:
 def _declaration_path() -> Path:
     """Return the build-time declaration of THIS hook's own deployed workspace.
 
-    The hook deploys to ``<output_root>/hooks/`` and is reached through the
-    ``.claude/hooks`` symlink, so its resolved location is one directory below
+    The hook deploys to ``<output_root>/hooks/``. When reached through the
+    ``.claude/hooks`` link, its resolved location is one directory below
     ``<output_root>``, whose ``config/`` holds ``knowledge_sink.json``. The Gemini
     copy (``<output_root>/gemini/hooks/``, reached through ``.gemini``) is one
     directory deeper, so a ``gemini`` directory is stepped out of.
+
+    When that place holds no declaration, the hook may be an ordinary directory
+    copy (``<project>/.claude/hooks/``, the workspace maker's build): the install
+    is then the one directory directly under ``<project>`` that holds
+    ``config/knowledge_sink.json`` (AC INF-500d-4-xiii). Zero or several
+    candidates keep today's path, so the caller warns and writes nothing. Inline
+    copy of ``feedback_sink.installs_under`` (standard library only).
     """
     install = Path(__file__).resolve().parents[1]
     if install.name == "gemini":
         install = install.parent
-    return install / "config" / "knowledge_sink.json"
+    declaration = install / "config" / "knowledge_sink.json"
+    if declaration.is_file():
+        return declaration
+    invoked = Path(os.path.abspath(__file__))
+    project = invoked.parents[2]
+    parts = invoked.relative_to(project).parts
+    top = project / parts[0]
+    # Only a copy looks elsewhere (same test as feedback_sink.is_copy): the project is not itself an
+    # output root (holds both files only an install holds), the top-level directory holds no config/,
+    # and no link lies anywhere between the project and this file (the top-level directory included).
+    if (project / "hooks" / "inline_work_guard.py").is_file() and (
+        project / "skills" / "agent-telemetry" / "scripts" / "emit_event.py"
+    ).is_file():
+        return declaration
+    if (top / "config").is_dir() or os.path.realpath(invoked) != os.path.join(os.path.realpath(project), *parts):
+        return declaration
+    found = sorted(path for path in project.glob("*/config/knowledge_sink.json") if path.is_file())
+    return found[0] if len(found) == 1 else declaration
 
 
 def _resolve_audit_path() -> tuple[Path | None, str]:
@@ -254,6 +278,17 @@ if __name__ == "__main__":
 ====================================================================
 DECISION HISTORY
 ====================================================================
+- 2026-12-15 12:00 [python-coder]: _declaration_path no longer assumes a link
+  into the output root: when the resolved install holds no declaration and the
+  script is a COPY (invoked path; the project is not itself an output root, i.e.
+  it does not hold both hooks/inline_work_guard.py and
+  skills/agent-telemetry/scripts/emit_event.py as regular files; the top-level
+  directory under the project holds no config/; no link lies anywhere between the project and this file, the
+  top-level directory included) it takes the one directory under the project (two
+  levels above this file) whose config/knowledge_sink.json is a regular file,
+  never naming the output root; zero or several still warn and write nothing. A
+  run through a link into an install or from the install never takes a sibling
+  install's declaration. (AC INF-500d-4-xiii)
 - 2026-10-12 [python-coder/INF-500d-4-iv]: The audit log moved from
   <repo_root>/debugging/logs/inline_work_guard.jsonl (inside the per-drive
   workspace, destroyed with it) to <operational_log_root>/inline_work_guard.jsonl,

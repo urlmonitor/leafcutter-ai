@@ -36,6 +36,9 @@ Usage:
     --jsonl <path> overrides the sink and is honoured as given. Without it the
     sink is ``feedback_sink`` from the install's build-time declaration,
     ``<output_root>/config/knowledge_sink.json`` (ADR-069; ``feedback_sink.py``).
+    Run from an ordinary-directory copy (``<project>/scripts/feedback``), the install
+    is the one directory under the project that holds that declaration
+    (AC INF-500d-4-xiii).
 
 Exit codes:
     0: success (feedback_id printed to stdout)
@@ -170,7 +173,10 @@ def _first_existing(candidates: list[Path]) -> Path:
 # ---------------------------------------------------------------------------
 
 _CATEGORIES_NAME = "feedback_categories.yaml"
-_CONFIG_DIR = _find_config_root()
+_PROJECT_ROOT = Path(os.path.abspath(__file__)).parents[2]
+# AC INF-500d-4-xiii: only a COPY (an ordinary directory, no link into an install) looks for the install.
+_COPY_ROOT = _PROJECT_ROOT if feedback_sink.is_copy(__file__, _PROJECT_ROOT) else None
+_CONFIG_DIR = feedback_sink.config_dir_for(_find_config_root(), _COPY_ROOT)
 _CATEGORIES_CANDIDATES = _categories_candidates(_CONFIG_DIR)
 _CATEGORIES_FILE = _first_existing(_CATEGORIES_CANDIDATES)
 
@@ -410,7 +416,7 @@ def _prepare_sink(jsonl_arg: str | None) -> Path | None:
     if jsonl_arg:
         path = Path(jsonl_arg)
     else:
-        declared, refusal = feedback_sink.resolve_feedback_sink(_CONFIG_DIR.parent)
+        declared, refusal = feedback_sink.resolve_feedback_sink(_CONFIG_DIR.parent, _COPY_ROOT)
         if declared is None:
             print(refusal, file=sys.stderr)
             return None
@@ -421,6 +427,18 @@ def _prepare_sink(jsonl_arg: str | None) -> Path | None:
         print(f"[submit_feedback] ERROR: destination could not be written: {path.parent}: {exc}", file=sys.stderr)
         return None
     return path
+
+
+def _copy_has_no_install(args: argparse.Namespace) -> bool:
+    """Return True for a copy that found no single declaration and could not read its categories.
+
+    Such a run (no ``--jsonl``, no ``--config``) refuses for the destination
+    before the categories are needed (AC INF-500d-4-xiii); every other layout,
+    and any run whose categories file is readable, keeps its order and messages.
+    """
+    if _COPY_ROOT is None or args.jsonl or args.config or _CATEGORIES_FILE.is_file():
+        return False
+    return not feedback_sink.declaration_path(_CONFIG_DIR.parent).is_file()
 
 
 _SIDECAR_MAX_ATTEMPTS = 50
@@ -573,6 +591,11 @@ def main(argv: list[str] | None = None) -> int:
         reporter.emit(_sf.MALFORMED_SUBMISSION, category)
         return 1
 
+    if _copy_has_no_install(args):
+        _prepare_sink(None)  # prints the refusal naming every declaration path checked
+        reporter.emit(_sf.DESTINATION_UNWRITABLE, category)
+        return 1
+
     cats = _load_validated_categories(args, reporter, category)
     tags = _validate_submission(args, cats, reporter, category)
     severity = _resolve_severity(args, cats)
@@ -607,6 +630,16 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-15 12:00 [python-coder]: A copy of this script in an ordinary directory (the workspace
+#   maker's copy build, BO-4300b-4), not reached through a link, resolved its config to <project>/config
+#   and refused every submission. Today's resolution stays first; only when it holds no
+#   config/knowledge_sink.json does feedback_sink.config_dir_for take the single directory under the
+#   project that does (name never assumed), so the categories come from the same install. Only a COPY
+#   looks (feedback_sink.is_copy: the project root is not an output root, the top-level directory holds
+#   no config/, and no link lies anywhere between the project root and this file). A copy with no single
+#   candidate, no --jsonl, no --config and no readable categories refuses for the destination before the
+#   categories are loaded (_copy_has_no_install), naming every declaration path checked; linked and
+#   in-install runs keep today's order and messages. New logic lives in feedback_sink.py. (AC INF-500d-4-xiii)
 # - 2026-11-16 [python-coder/fastlane/INF-500d-3]:
 #   Every failure exit this script controls now prints exactly one stderr line
 #   "submit-failed:<reason>:<category>" (reason from submit_failure_reasons.json,

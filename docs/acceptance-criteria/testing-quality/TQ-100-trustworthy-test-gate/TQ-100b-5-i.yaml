@@ -8,7 +8,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -58,14 +58,23 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: S
 it_requirements:
-  - "BLOCK means block: a non-zero exit from the entry point, or the blocker recorded in the payload the caller actually acts on. A printed warning, a logged message, or an advisory line that leaves exit status 0 does not satisfy this AC. If the parity verdict is wired behind the commit_guardian test_ac_tag_enforcement key, which runs reader 2's check in warn mode today, the change must move the parity verdict onto a blocking path and name in the ticket which key gates it."
-  - "The one-sided change must be applied to a REAL copy of a reader module and the check run as a process. Handing the comparator two fabricated result sets exercises the diff and leaves the readers themselves unproven — that is the fabricated-pair failure this AC exists to rule out."
-  - "All three runs — agree then pass, one-sided then block, mirrored then pass — must go through the identical entry point over the identical tree, so the outcome difference is attributable to reader behaviour rather than to a different check being invoked. Recording the entry point invocation verbatim in the test is the cheapest way to make that auditable."
-  - "Mutation must be confined to a temporary copy or temp checkout. The test must never leave the working tree, templates/, or the deployed layout modified, including on failure or on early abort — a reader left patched by a crashed test silently poisons every later run."
-  - "The mirrored-change run must mirror into reader 2's SOURCE (templates/scripts/commit_guardian/check_test_ac_tags.py), not only its build.py-generated copy under scripts/. A third run that passes against a patched deployed copy passes for a reason the next build erases."
-  - "The block message must name the diverging capture and which of the two readers changed its answer. 'Parity check failed' with no operand is not actionable and does not satisfy the criterion."
-  - "The one-sided change used in the test must be a genuine recognition difference (accept a spelling the other rejects, or reject a shape the other accepts), not a cosmetic edit. A whitespace or comment change that leaves behaviour identical must NOT block — assert that too, or the guard is indistinguishable from a file-hash comparison."
-  - "BA CENSUS CORRECTION 2026-08-19 — the seven it_requirements above assume a two-reader set and name only R1 and R2. The criteria now range over the four-member set named in TQ-100b-5 (R1, R1f, R2, R3). Two consequences are unpriced above: the mirrored-change run must mirror into R3's source (templates/scripts/commit_guardian/check_ac_coverage.py) and into R1f's fallback literal (templates/scripts/commit_guardian/check_done_proof.py:92-95) as well as R2's, and the block message must name the changed rule out of four rather than out of two. An IT-PO re-pass is owed; estimated_complexity S was set against two readers."
+  config_schema_fragment:
+    description: commit_guardian.json hook entry for check-coverage-tag-parity
+    type: object
+    required: [id, entry, language, stages, files]
+  reference_file_path: templates/scripts/commit_guardian/commit_guardian.json
+  n_location_rule: '1'
+  required_skills: [python-coder]
+  post_write_commands: [python scripts/build.py]
+  notes:
+    - "BLOCK means block: a non-zero exit from the entry point, or the blocker recorded in the payload the caller actually acts on. A printed warning, a logged message, or an advisory line that leaves exit status 0 does not satisfy this AC. If the parity verdict is wired behind the commit_guardian test_ac_tag_enforcement key, which runs reader 2's check in warn mode today, the change must move the parity verdict onto a blocking path and name in the ticket which key gates it."
+    - "The one-sided change must be applied to a REAL copy of a reader module and the check run as a process. Handing the comparator two fabricated result sets exercises the diff and leaves the readers themselves unproven — that is the fabricated-pair failure this AC exists to rule out."
+    - "All three runs — agree then pass, one-sided then block, mirrored then pass — must go through the identical entry point over the identical tree, so the outcome difference is attributable to reader behaviour rather than to a different check being invoked. Recording the entry point invocation verbatim in the test is the cheapest way to make that auditable."
+    - "Mutation must be confined to a temporary copy or temp checkout. The test must never leave the working tree, templates/, or the deployed layout modified, including on failure or on early abort — a reader left patched by a crashed test silently poisons every later run."
+    - "The mirrored-change run must mirror into reader 2's SOURCE (templates/scripts/commit_guardian/check_test_ac_tags.py), not only its build.py-generated copy under scripts/. A third run that passes against a patched deployed copy passes for a reason the next build erases."
+    - "The block message must name the diverging capture and which of the two readers changed its answer. 'Parity check failed' with no operand is not actionable and does not satisfy the criterion."
+    - "The one-sided change used in the test must be a genuine recognition difference (accept a spelling the other rejects, or reject a shape the other accepts), not a cosmetic edit. A whitespace or comment change that leaves behaviour identical must NOT block — assert that too, or the guard is indistinguishable from a file-hash comparison."
+    - "BA CENSUS CORRECTION 2026-08-19 — the seven it_requirements above assume a two-reader set and name only R1 and R2. The criteria now range over the four-member set named in TQ-100b-5 (R1, R1f, R2, R3). Two consequences are unpriced above: the mirrored-change run must mirror into R3's source (templates/scripts/commit_guardian/check_ac_coverage.py) and into R1f's fallback literal (templates/scripts/commit_guardian/check_done_proof.py:92-95) as well as R2's, and the block message must name the changed rule out of four rather than out of two. An IT-PO re-pass is owed; estimated_complexity S was set against two readers."
 test_spec:
   - name: test_agreeing_readers_pass_through_the_parity_entry_point
     target_dir: unit_tests/commit_guardian/
@@ -146,7 +155,10 @@ amended_by:
     re-pass is owed.
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - templates/scripts/commit_guardian/check_coverage_tag_parity.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/precommit-autofix.json
 notes: |
   A parity check that has only ever been observed passing is indistinguishable
   from a parity check that is not wired up. This criterion pins the three-run
@@ -166,3 +178,4 @@ notes: |
   level down from the one this AC exists to close.
 change_target: code
 risk_surface: contract_boundary
+package_surface: true

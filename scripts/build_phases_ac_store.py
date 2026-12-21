@@ -159,6 +159,11 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_done_proof_entry_point_gate.py", "_done_proof_entry_point_gate.py"),
     ("scripts/ac_store/_done_proof_automation_gate.py", "_done_proof_automation_gate.py"),
     ("scripts/ac_store/_done_proof_reachability_gate.py", "_done_proof_reachability_gate.py"),
+    # TQ-100b size-ratchet: two more done_proof.py siblings, both imported at MODULE
+    # scope by done_proof.py (tag scanning; reachability observation). Same failure
+    # mode and second-copy note as above (test_bp_1100g_3_ii.py::_MODULE_FILES).
+    ("scripts/ac_store/_done_proof_tag_scan.py", "_done_proof_tag_scan.py"),
+    ("scripts/ac_store/_done_proof_reachability_observation.py", "_done_proof_reachability_observation.py"),
     # done_proof_kind_support.py (TQ-500f-3-i): red-baseline kind classification,
     # imported by _fl_common.py. No leading underscore (BP-900h-4): that reads as
     # "same-dir sibling", wrong for this cross-directory import.

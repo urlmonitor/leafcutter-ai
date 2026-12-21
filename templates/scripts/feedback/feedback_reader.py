@@ -42,25 +42,31 @@ import feedback_sink  # noqa: E402
 _REBUILD = "python scripts/build.py --target-dir <project-root>"
 
 
-def resolve(output_root: Path, label: str, **explicit: str | None) -> dict[str, Path] | None:
+def resolve(
+    output_root: Path, label: str, copy_root: Path | None = None, **explicit: str | None
+) -> dict[str, Path] | None:
     """Map each declaration key to the path to read: the explicit argument, else the declared value.
 
     *explicit* maps a declaration key (``feedback_sink``, ...) to the caller's
     path argument or ``None``. The declaration is consulted only for keys with
     no explicit path. When it cannot supply them one stderr line names the
     expected declaration and the failed condition, and ``None`` comes back --
-    never a working-directory or script-relative guess.
+    never a working-directory or script-relative guess. *copy_root* (from
+    ``feedback_sink.reader_root``, set only for a copied reader) makes the
+    refusal name every declaration checked when several installs compete.
     """
     wanted = tuple(key for key, value in explicit.items() if not value)
     declared: dict[str, str] = {}
     if wanted:
         values, condition = feedback_sink.read_declared(output_root, wanted)
         if values is None:
+            expected, condition, advice = feedback_sink.ambiguity(output_root, copy_root) or (
+                str(feedback_sink.declaration_path(output_root)), condition,
+                f"Rebuild ({_REBUILD}) to declare it, or pass the path explicitly.",
+            )
             print(
-                f"[{label}] ERROR: no usable build-time declaration "
-                f"{feedback_sink.declaration_path(output_root)} ({condition}). Refusing to guess a "
-                f"location from the working directory or the script location. Rebuild ({_REBUILD}) "
-                "to declare it, or pass the path explicitly.",
+                f"[{label}] ERROR: no usable build-time declaration {expected} ({condition}). "
+                f"Refusing to guess a location from the working directory or the script location. {advice}",
                 file=sys.stderr,
             )
             return None
@@ -175,3 +181,13 @@ def replace_entries(fh, path: Path, entries: list[dict]) -> None:
         print(f"ERROR: Cannot write {path}: {exc}; the original records are kept at {backup}", file=sys.stderr)
         raise SystemExit(2) from exc
     backup.unlink(missing_ok=True)
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-15 15:00 [python-coder]: resolve() takes an optional copy_root (from feedback_sink.reader_root,
+#   set only for a copied reader). When the declaration cannot be read and several installs under that root
+#   compete, the refusal names every checked declaration path and advises removing or renaming the extras
+#   (feedback_sink.ambiguity, the rule submit_feedback uses); every other refusal text is unchanged.
+#   (AC INF-500d-4-xiv)

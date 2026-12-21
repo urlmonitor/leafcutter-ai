@@ -1,0 +1,72 @@
+id: DK-800f-5
+title: "Component diagram shows the host answerer port and both implementations"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the host answerer port exists,
+  When a reader opens the decision-kernel component documentation,
+  Then a component diagram shows the template depending only on the host answerer port,
+  And it shows the durable host wait and the live standalone adapter as the two implementations
+    of that port,
+  And it marks that no new external reach crosses the port beyond what Jev already receives.
+depends_on:
+  - DK-800f
+  - DK-800f-1
+  - DK-800f-3
+  - DK-800f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/c3-042-decision-kernel-host-answerer-port.md
+  state: to_be_created
+- path: docs/architecture/components/decision-kernel.md
+  state: existing
+it_requirements:
+- 'Follows the write-c4-diagram conventions: the next free c3 number at build time (c3-039 onward were
+  free on main on 2026-12-21), a declared diagram parent, and a link from the decision-kernel component
+  page.'
+- Shows the live adapter as planned until DK-700a-2-ii is built.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: 'Delivered is a component diagram of the host answerer port: the template depending only
+  on the port, the durable host wait and the live Claude Code or Codex adapter as its two implementations,
+  and a marking that nothing crosses the port beyond what Jev already receives. The drawing''s fidelity
+  to ADR-087 §4 and ADR-083 §8 is judged by a reviewer, as a diagram has no behaviour to execute.'
+notes: |
+  Documentation AC for DK-800f documentation_triggers: component-diagram. Source: ADR-087 §4.
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page that lists the kernel diagrams and must link the new host answerer port diagram.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

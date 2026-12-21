@@ -1,0 +1,170 @@
+id: DK-800d-2
+title: "A host-answered call records the host and every reason it was asked"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval.rerank set to jev_then_host,
+  And Jev answers one question with confidence 0.30 and another with probability 0.55 inside the
+    undecided band,
+  When the host answers the batch and the template returns the host's answer,
+  Then the provenance carries engine host_llm, engine setting jev_then_host, host_reason
+    [low_confidence, undecided_band] and host_skipped null,
+  And its unsure_reasons list holds the same two codes, low_confidence and undecided_band,
+  And it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage,
+  And when Jev failed with an error instead of answering, the provenance carries the Jev error
+    code, for example provider_unavailable, in place of the Jev answer.
+depends_on:
+  - DK-800d
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+it_requirements:
+- The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
+  engine field; the engine setting value stays host (ADR-087 §2, §6).
+- host_reason and unsure_reasons list codes without duplicates in the fixed ADR-087 §3 order.
+- When Jev failed, its error code (as ask_jev names it today, for example provider_unavailable) replaces
+  the Jev answer.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by:
+  - DK-800d-2-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the provenance carries engine host_llm, engine setting jev_then_host, host_reason [low_confidence,
+    undecided_band] and host_skipped null
+  needs_test: true
+  reason: Collecting every reason code across the batch is computed behaviour.
+- clause: its unsure_reasons list holds the same two codes, low_confidence and undecided_band
+  needs_test: true
+  reason: unsure_reasons must agree with host_reason when the host was asked.
+- clause: it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage
+  needs_test: true
+  reason: Both engines' usage must be recorded for cost and eval.
+- clause: when Jev failed with an error instead of answering, the provenance carries the Jev error code,
+    for example provider_unavailable, in place of the Jev answer
+  needs_test: true
+  reason: The error-code branch is separate from the answer branch.
+notes: |
+  Source: ADR-087 §6 ("host_reason: the §3 reason codes that sent the question to the host";
+  "the Jev answer (or its error code) when Jev was asked").
+
+  IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons equals
+  host_reason when the host was asked).
+test_spec:
+- name: test_host_answered_call_records_host_llm_and_every_reason
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: retrieval.rerank through RepositoryRetrievalExecutor over the temp repository of tests/kernel/retrieval/test_pool_and_rerank.py. ScriptedJev answers relevant.c1 with confidence 0.30 and relevant.c2 with probability 0.55 (inside the undecided band). First ainvoke returns WAITING with one host proposal; build the host answer with support.child(...) and support.resume(...), then ainvoke again. Assert engine == 'host_llm', engine_setting == 'jev_then_host', host_reason == ['low_confidence', 'undecided_band'] (fixed ADR-087 section 3 order) and host_skipped is None.
+  proves_clause: the provenance carries engine host_llm, engine setting jev_then_host, host_reason [low_confidence, undecided_band] and host_skipped null
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_unsure_reasons_match_host_reason_without_duplicates
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same run with a third candidate also at confidence 0.30. Assert unsure_reasons == ['low_confidence', 'undecided_band'] (no duplicate for the repeated code) and equals host_reason.
+  proves_clause: its unsure_reasons list holds the same two codes, low_confidence and undecided_band
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_host_answered_provenance_carries_fingerprint_both_answers_and_both_usages
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same run. Fingerprint equals ScriptedJev.batches[0].input_fingerprint(); Jev answer equals the scripted answers; Jev usage equals ScriptedJev.usage; host usage equals the usage reported on the host child result stored with support.child. Asserts both usages are present and distinct.
+  proves_clause: it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_jev_error_code_replaces_jev_answer_in_provenance
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same node with ScriptedJev.fail_next(JevUnavailable('down')). After the host answers, assert the provenance has jev_error_code 'provider_unavailable' (the code ask_jev uses) and no Jev answer, host_reason == ['jev_unavailable'], engine 'host_llm'.
+  proves_clause: when Jev failed with an error instead of answering, the provenance carries the Jev error code, for example provider_unavailable, in place of the Jev answer
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_rerank_host_fallback_reachable_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: the same flow entered only through RepositoryRetrievalExecutor().ainvoke / resume (production entry), asserting the host wait appears and the resumed result carries host_llm provenance.'
+  proves_clause: the provenance carries engine host_llm, engine setting jev_then_host, host_reason [low_confidence, undecided_band] and host_skipped null
+  code_file: kernel/capabilities/jev_fallback/provenance.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

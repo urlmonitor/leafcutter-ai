@@ -139,10 +139,8 @@ Location: scripts/build_orchestration/fast_lane.py
 """
 from __future__ import annotations
 
-import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
@@ -172,126 +170,12 @@ from fast_lane import (  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
-def _write_approved_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    priority: str = "medium",
-    estimated_complexity: str = "S",
-    work_status: str = "todo",
-    depends_on: list | None = None,
-) -> Path:
-    """Write a minimal approved, active, leaf L2 AC YAML for select_batch tests.
-
-    Uses yaml.safe_dump (fixture-authenticity mandate — no hand-typed YAML).
-    Only ACs with readiness=approved are picked up by the scanner.
-
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC.
-        priority: AC priority field ("critical", "high", "medium", "low").
-        estimated_complexity: AC complexity field ("S", "M", "L", "XL").
-        work_status: AC work status ("todo", "done").
-        depends_on: List of AC ids this AC depends on (default: empty).
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic test AC {ac_id}",
-        "component": "build-orchestration",
-        "level": "L2",
-        "status": "active",
-        "work_status": work_status,
-        "readiness": "approved",
-        "priority": priority,
-        "estimated_complexity": estimated_complexity,
-        "depends_on": depends_on if depends_on is not None else [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    # Mandate: use yaml.safe_dump — not a hand-typed YAML literal.
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a Python test file to test_root using textwrap.dedent.
-
-    Args:
-        test_root: Directory to place the test file.
-        filename: Filename (e.g. "test_my_feature.py").
-        content: Python source; leading whitespace is dedented automatically.
-
-    Returns:
-        Path to the written test file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
-
-
-def _run_git(args: list[str], cwd: Path) -> None:
-    """Run a git subcommand in *cwd*, raising AssertionError on failure."""
-    result = subprocess.run(
-        ["git", *args], cwd=cwd, capture_output=True, text=True, timeout=15
-    )
-    if result.returncode != 0:
-        raise AssertionError(
-            f"git {' '.join(args)} failed in {cwd} (exit {result.returncode}): "
-            f"{result.stderr}"
-        )
-
-
-def _make_git_worktree(tmp_root: Path) -> Path:
-    """Create an origin repo with a placeholder commit, clone it, return the clone.
-
-    verify_red_baseline (amended 2026-08-17) requires its test_root to be
-    inside a git worktree with an ``origin/main`` remote-tracking ref so it
-    can resolve the default ``git merge-base HEAD origin/main`` baseline — a
-    bare tempdir, or a repo with no origin, now fails closed with
-    baseline_partition_unavailable. The clone mirrors the real fast-lane
-    worktree (always freshly cloned off origin/main): any file written into
-    the clone afterwards and left uncommitted is, by construction, absent
-    from the merge-base and classified newly-added.
-
-    Args:
-        tmp_root: Parent directory to create "origin" and "work" subdirs in.
-
-    Returns:
-        Path to the cloned "work" worktree.
-    """
-    origin_dir = tmp_root / "origin"
-    origin_dir.mkdir(parents=True, exist_ok=True)
-    _run_git(["init", "-b", "main", "-q"], cwd=origin_dir)
-    _run_git(["config", "user.email", "test-writer@example.com"], cwd=origin_dir)
-    _run_git(["config", "user.name", "Test Writer"], cwd=origin_dir)
-    (origin_dir / "README.md").write_text("placeholder\n", encoding="utf-8")
-    _run_git(["add", "-A"], cwd=origin_dir)
-    _run_git(["commit", "-q", "-m", "base"], cwd=origin_dir)
-
-    work_dir = tmp_root / "work"
-    _run_git(["clone", "-q", str(origin_dir), str(work_dir)], cwd=tmp_root)
-    _run_git(["config", "user.email", "test-writer@example.com"], cwd=work_dir)
-    _run_git(["config", "user.name", "Test Writer"], cwd=work_dir)
-    return work_dir
-
-
-def _tag_names(entries: list[dict] | None) -> set[str]:
-    """Return the set of trailing '::func_name' suffixes present in *entries*."""
-    out: set[str] = set()
-    for entry in entries or []:
-        nodeid = str(entry.get("nodeid", ""))
-        if "::" in nodeid:
-            out.add(nodeid.rsplit("::", 1)[-1])
-    return out
+from unit_tests.build_orchestration._fast_lane_test_support import (  # noqa: E402
+    _make_git_worktree,
+    _tag_names,
+    _write_approved_ac,
+    _write_test_file,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -322,9 +206,9 @@ class TestSelectBatch(unittest.TestCase):
         - Produce a stable total ordering (priority asc → complexity asc → id asc)
         - Return byte-identical lists on consecutive calls against an unchanged store
         """
-        _write_approved_ac(self.ac_root, "BO-FL-TEST-001", priority="medium", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-TEST-002", priority="high", estimated_complexity="M")
-        _write_approved_ac(self.ac_root, "BO-FL-TEST-003", priority="medium", estimated_complexity="M")
+        _write_approved_ac(self.ac_root, "BO-93129a-1", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93130a-1", priority="high", estimated_complexity="M")
+        _write_approved_ac(self.ac_root, "BO-93131a-1", priority="medium", estimated_complexity="M")
 
         first_run = select_batch(ac_root=self.ac_root, limit=10)
         second_run = select_batch(ac_root=self.ac_root, limit=10)
@@ -344,16 +228,16 @@ class TestSelectBatch(unittest.TestCase):
         High-priority AC must appear before medium-priority AC in the output.
         To make this green, select_batch must use _sort_ready or equivalent.
         """
-        _write_approved_ac(self.ac_root, "BO-FL-TEST-010", priority="medium", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-TEST-011", priority="high", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93132a-1", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93133a-1", priority="high", estimated_complexity="S")
 
         result = select_batch(ac_root=self.ac_root, limit=10)
 
         # high priority comes before medium priority
-        self.assertIn("BO-FL-TEST-010", result, "Medium-priority AC must be in results.")
-        self.assertIn("BO-FL-TEST-011", result, "High-priority AC must be in results.")
-        high_idx = result.index("BO-FL-TEST-011")
-        medium_idx = result.index("BO-FL-TEST-010")
+        self.assertIn("BO-93132a-1", result, "Medium-priority AC must be in results.")
+        self.assertIn("BO-93133a-1", result, "High-priority AC must be in results.")
+        high_idx = result.index("BO-93133a-1")
+        medium_idx = result.index("BO-93132a-1")
         self.assertLess(
             high_idx,
             medium_idx,
@@ -385,10 +269,10 @@ class TestSelectBatch(unittest.TestCase):
         - Accept limit=2
         - Return exactly 2 ids (the first 2 in the stable order)
         """
-        _write_approved_ac(self.ac_root, "BO-FL-CAP-001", priority="high", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-CAP-002", priority="high", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-CAP-003", priority="high", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-CAP-004", priority="high", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93101a-1", priority="high", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93102a-1", priority="high", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93103a-1", priority="high", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93104a-1", priority="high", estimated_complexity="S")
 
         result = select_batch(ac_root=self.ac_root, limit=2)
 
@@ -416,9 +300,9 @@ class TestSelectBatch(unittest.TestCase):
         The store is written with 3 ready ACs; limit=2.  The third AC must
         not appear in the result, but must still exist on disk (unchanged).
         """
-        _write_approved_ac(self.ac_root, "BO-FL-OVF-AAA", priority="medium", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-OVF-BBB", priority="medium", estimated_complexity="S")
-        _write_approved_ac(self.ac_root, "BO-FL-OVF-CCC", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93120a-1", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93121a-1", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93122a-1", priority="medium", estimated_complexity="S")
 
         result = select_batch(ac_root=self.ac_root, limit=2)
 
@@ -441,13 +325,13 @@ class TestSelectBatch(unittest.TestCase):
         ACs appear in the result.
         """
         # The 'approved' AC should be selected.
-        _write_approved_ac(self.ac_root, "BO-FL-FILT-GOOD", priority="medium", estimated_complexity="S")
+        _write_approved_ac(self.ac_root, "BO-93106a-1", priority="medium", estimated_complexity="S")
 
         # A draft AC — not approved; must be excluded.
         draft_subdir = self.ac_root / "test-component"
         draft_subdir.mkdir(parents=True, exist_ok=True)
         draft_data: dict = {
-            "id": "BO-FL-FILT-DRAFT",
+            "id": "BO-93105a-1",
             "title": "Draft AC — must be excluded",
             "component": "build-orchestration",
             "level": "L2",
@@ -462,19 +346,19 @@ class TestSelectBatch(unittest.TestCase):
             "implemented_by": [],
             "superseded_by": None,
         }
-        (draft_subdir / "BO-FL-FILT-DRAFT.yaml").write_text(
+        (draft_subdir / "BO-93105a-1.yaml").write_text(
             yaml.safe_dump(draft_data, allow_unicode=True), encoding="utf-8"
         )
 
         result = select_batch(ac_root=self.ac_root, limit=10)
 
         self.assertIn(
-            "BO-FL-FILT-GOOD",
+            "BO-93106a-1",
             result,
             "Approved, active, todo AC must be included in the batch.",
         )
         self.assertNotIn(
-            "BO-FL-FILT-DRAFT",
+            "BO-93105a-1",
             result,
             "Draft (not approved) AC must NOT be included in the batch.",
         )
@@ -526,7 +410,7 @@ class TestVerifyRedBaseline(unittest.TestCase):
         - Run it via pytest as a subprocess and observe FAILED
         - Return gate_passed=True, reason=None
         """
-        ac_id = "BO-FL-RED-001"
+        ac_id = "BO-93123a-1"
         _write_test_file(
             self.test_root,
             "test_red_baseline_failing.py",
@@ -557,8 +441,8 @@ class TestVerifyRedBaseline(unittest.TestCase):
         of stubs for the entire batch; at least one must be red before the
         coder runs).
         """
-        ac_id_a = "BO-FL-RED-002a"
-        ac_id_b = "BO-FL-RED-002b"
+        ac_id_a = "BO-93124a-1"
+        ac_id_b = "BO-93125a-1"
         _write_test_file(
             self.test_root,
             "test_batch_both_red.py",
@@ -599,7 +483,7 @@ class TestVerifyRedBaseline(unittest.TestCase):
 
         The test fixture is a real .py file whose test just passes (`pass`).
         """
-        ac_id = "BO-FL-RED-003"
+        ac_id = "BO-93126a-1"
         _write_test_file(
             self.test_root,
             "test_passes_before_implementation.py",
@@ -630,7 +514,7 @@ class TestVerifyRedBaseline(unittest.TestCase):
         To make this green, verify_red_baseline must report the passing test
         in `green_at_baseline` with its nodeid and ac_id.
         """
-        ac_id = "BO-FL-RED-004"
+        ac_id = "BO-93127a-1"
         _write_test_file(
             self.test_root,
             "test_offender_identification.py",
@@ -673,7 +557,7 @@ class TestVerifyRedBaseline(unittest.TestCase):
         version-skewed caller reading a missing key as falsy must fail
         closed, not silently pass.
         """
-        ac_id = "BO-FL-RED-006"
+        ac_id = "BO-93128a-1"
         _write_test_file(
             self.test_root,
             "test_verdict_keys.py",
@@ -806,8 +690,8 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         and report coverage_ok=False with the composite id in
         uncovered_ac_ids.
         """
-        composite_id = "BO-FL-H1-COMPOSITE-UNCOV"
-        child_id = "BO-FL-H1-COMPOSITE-UNCOV-CHILD"
+        composite_id = "BO-93118a"
+        child_id = "BO-93118a-1"
         self._write_composite_ac(composite_id, covered_by=[child_id])
         self._write_active_ac(child_id)
         # Deliberately no test file anywhere — the child has zero linked tests.
@@ -862,7 +746,7 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         - Confirm all pass (exit zero)
         - Return {"green": True, ...}
         """
-        ac_id = "BO-FL-GRN-001"
+        ac_id = "BO-93107a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -896,8 +780,8 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         Two ACs, each with one passing test tagged for it.  Both must be
         covered and coverage_ok must be True.
         """
-        ac_id_a = "BO-FL-GRN-002a"
-        ac_id_b = "BO-FL-GRN-002b"
+        ac_id_a = "BO-93108a-1"
+        ac_id_b = "BO-93109a-1"
         self._write_active_ac(ac_id_a)
         self._write_active_ac(ac_id_b)
         _write_test_file(
@@ -939,8 +823,8 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         To make this green, verify_green_and_coverage must check EVERY id in
         ac_ids — a single missing tag fails the coverage gate.
         """
-        ac_id_covered = "BO-FL-GRN-003a"
-        ac_id_missing = "BO-FL-GRN-003b"
+        ac_id_covered = "BO-93110a-1"
+        ac_id_missing = "BO-93111a-1"
         self._write_active_ac(ac_id_covered)
         self._write_active_ac(ac_id_missing)
         _write_test_file(
@@ -985,7 +869,7 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
 
         The test fixture is a real .py file whose body fails (assert False).
         """
-        ac_id = "BO-FL-GRN-004"
+        ac_id = "BO-93112a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -1021,8 +905,8 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         Two ACs: one passing, one failing.  The failing AC's id must appear in
         uncovered_ac_ids or be derivable from failing_tests.
         """
-        ac_id_done = "BO-FL-GRN-005a"
-        ac_id_notdone = "BO-FL-GRN-005b"
+        ac_id_done = "BO-93113a-1"
+        ac_id_notdone = "BO-93114a-1"
         self._write_active_ac(ac_id_done)
         self._write_active_ac(ac_id_notdone)
         _write_test_file(
@@ -1070,7 +954,7 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         To make this green, verify_green_and_coverage must return a dict with
         all four keys present regardless of the verdict outcome.
         """
-        ac_id = "BO-FL-GRN-006"
+        ac_id = "BO-93115a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -1108,8 +992,8 @@ class TestVerifyGreenAndCoverage(unittest.TestCase):
         To make this green, verify_green_and_coverage must correctly set both
         flags independently so the caller can evaluate the conjunction.
         """
-        ac_id_covered = "BO-FL-GRN-007a"
-        ac_id_uncovered = "BO-FL-GRN-007b"
+        ac_id_covered = "BO-93116a-1"
+        ac_id_uncovered = "BO-93117a-1"
         self._write_active_ac(ac_id_covered)
         self._write_active_ac(ac_id_uncovered)
         _write_test_file(

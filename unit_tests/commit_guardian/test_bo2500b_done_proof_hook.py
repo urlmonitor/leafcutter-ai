@@ -70,15 +70,13 @@ ARCHITECTURE: Tests import from scripts/commit_guardian/check_done_proof.py
 """
 from __future__ import annotations
 
+import functools
 import json
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
-
-import yaml
 
 # ---------------------------------------------------------------------------
 # Repo path wiring
@@ -96,6 +94,7 @@ sys.path.insert(0, str(_AC_STORE_DIR))
 # code does not yet exist.
 from check_done_proof import check_all_done_acs  # noqa: E402
 from check_done_proof import check_staged_done_proofs  # noqa: E402
+from unit_tests.ac_store._done_proof_test_helpers import write_ac, write_test_file  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared fixture helpers (same pattern as test_bo2500a_done_proof.py)
@@ -104,62 +103,8 @@ from check_done_proof import check_staged_done_proofs  # noqa: E402
 _PYTHON_EXE = sys.executable
 
 
-def _write_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    status: str = "active",
-    work_status: str = "done",
-) -> Path:
-    """Write a minimal AC YAML using yaml.safe_dump (mandate-compliant).
-
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC.
-        status: AC lifecycle status ("active", "deprecated", etc.).
-        work_status: AC work status ("todo", "done", etc.).
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic test AC {ac_id}",
-        "component": "build-orchestration",
-        "level": "L2",
-        "status": status,
-        "work_status": work_status,
-        "readiness": "draft",
-        "priority": "medium",
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    # Mandate: use yaml.safe_dump, not a hand-typed YAML literal.
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a Python test file to test_root using textwrap.dedent.
-
-    Args:
-        test_root: Directory to place the test file.
-        filename: Filename (e.g. "test_my_feature.py").
-        content: Python source; leading whitespace is dedented automatically.
-
-    Returns:
-        Path to the written test file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
+_write_ac = functools.partial(write_ac, work_status="done")
+_write_test_file = write_test_file
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +134,7 @@ class TestPreCommitHookCore(unittest.TestCase):
         - For those with work_status: done, scan test_root for '# covers: <ac_id>'
         - Return a violation dict when no tag is found anywhere in test_root
         """
-        ac_id = "BO-B1-TEST-NOTAG"
+        ac_id = "BO-91605a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         # test_root is intentionally empty — no covers tag exists
 
@@ -216,7 +161,7 @@ class TestPreCommitHookCore(unittest.TestCase):
         The check is STATIC (tag presence only), not a pytest run.
         A covers tag in a test file is sufficient proof for the pre-commit gate.
         """
-        ac_id = "BO-B1-TEST-HASTAG"
+        ac_id = "BO-91602a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         _write_test_file(
             self.test_root,
@@ -247,7 +192,7 @@ class TestPreCommitHookCore(unittest.TestCase):
         Bounded blast radius: only ACs newly set to done in this commit
         trigger the check.  ACs in other states are never evaluated.
         """
-        ac_id = "BO-B1-TEST-TODO"
+        ac_id = "BO-91607a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="todo")
         # No covers tag exists — but it must not matter for a non-done AC
 
@@ -270,7 +215,7 @@ class TestPreCommitHookCore(unittest.TestCase):
         The AC spec requires: 'on failure it must print the specific AC ids
         and reasons (missing/failing/non-passing linked test)'.
         """
-        ac_id = "BO-B1-TEST-SHAPE"
+        ac_id = "BO-91606a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
 
         violations = check_staged_done_proofs(
@@ -293,8 +238,8 @@ class TestPreCommitHookCore(unittest.TestCase):
 
         One AC without a tag must produce a violation; one with a tag must not.
         """
-        id_no_tag = "BO-B1-TEST-MULTI-NOTAG"
-        id_with_tag = "BO-B1-TEST-MULTI-HASTAG"
+        id_no_tag = "BO-91604a-1"
+        id_with_tag = "BO-91603a-1"
 
         path_no_tag = _write_ac(self.ac_root, id_no_tag, work_status="done")
         path_with_tag = _write_ac(self.ac_root, id_with_tag, work_status="done")
@@ -465,7 +410,7 @@ class TestCIModeCheck(unittest.TestCase):
         When verify_done_eligible returns eligible=False (no linked test),
         the result must include a violation.
         """
-        ac_id = "BO-B2-TEST-NOCI"
+        ac_id = "BO-91614a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
         # No covers tag in test_root
 
@@ -489,7 +434,7 @@ class TestCIModeCheck(unittest.TestCase):
         verify_done_eligible, which invokes pytest as a subprocess.
         A failing test must produce a violation even if the tag is present.
         """
-        ac_id = "BO-B2-TEST-FAIL"
+        ac_id = "BO-91613a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
         _write_test_file(
             self.test_root,
@@ -519,7 +464,7 @@ class TestCIModeCheck(unittest.TestCase):
 
         When verify_done_eligible returns eligible=True, no violation is emitted.
         """
-        ac_id = "BO-B2-TEST-PASS"
+        ac_id = "BO-91615a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
         _write_test_file(
             self.test_root,
@@ -546,7 +491,7 @@ class TestCIModeCheck(unittest.TestCase):
     def test_ci_mode_ignores_non_done_acs(self) -> None:
         # covers: BO-2500b-2
         """CI-mode must not check or flag ACs that are not work_status: done."""
-        ac_id_todo = "BO-B2-TEST-TODO"
+        ac_id_todo = "BO-91616a-1"
         _write_ac(self.ac_root, ac_id_todo, work_status="todo")
         # No covers tag — but must be ignored because work_status != done
 
@@ -565,7 +510,7 @@ class TestCIModeCheck(unittest.TestCase):
     def test_ci_mode_violation_dict_shape(self) -> None:
         # covers: BO-2500b-2
         """Each violation returned by check_all_done_acs must have 'ac_id' and 'reason' keys."""
-        ac_id = "BO-B2-TEST-DICTSHAPE"
+        ac_id = "BO-91611a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
 
         violations = check_all_done_acs(
@@ -587,7 +532,7 @@ class TestCIModeCheck(unittest.TestCase):
         A static tag-presence check (like the pre-commit hook) would incorrectly
         pass this case.  CI must run the tests, not just check tag presence.
         """
-        ac_id = "BO-B2-TEST-ENGINEUSE"
+        ac_id = "BO-91612a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
         # Tag IS present, but the test FAILS — CI must still flag it
         _write_test_file(
@@ -643,7 +588,7 @@ class TestCICatchesSkippedPreCommit(unittest.TestCase):
         check_all_done_acs derives its verdict from the committed branch
         state via verify_done_eligible, not from pre-commit hook state.
         """
-        ac_id = "BO-B1I-TEST-SKIP"
+        ac_id = "BO-91609a-1"
         # AC is done, no covers tag was written — pre-commit was bypassed
         _write_ac(self.ac_root, ac_id, work_status="done")
 
@@ -671,7 +616,7 @@ class TestCICatchesSkippedPreCommit(unittest.TestCase):
         is derived solely from verify_done_eligible(ac_root, test_root) on
         the committed branch state — no pre-commit state is involved.
         """
-        ac_id = "BO-B1I-TEST-WORKTREE"
+        ac_id = "BO-91610a-1"
         # Written as done, no covers tag — as if produced in a hook-config-less worktree
         _write_ac(self.ac_root, ac_id, work_status="done")
 
@@ -697,7 +642,7 @@ class TestCICatchesSkippedPreCommit(unittest.TestCase):
         and no files outside these two roots.  This test verifies the
         function accepts committed-state proof, not that it reads hook state.
         """
-        ac_id = "BO-B1I-TEST-COMMITTED"
+        ac_id = "BO-91608a-1"
         _write_ac(self.ac_root, ac_id, work_status="done")
         # A passing covers test exists in the committed tree
         _write_test_file(
@@ -738,7 +683,7 @@ class TestMarkAcDoneCLI(unittest.TestCase):
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
         self.test_root.mkdir(parents=True, exist_ok=True)
-        self.ac_id = "BO-B-CLI-TEST"
+        self.ac_id = "BO-91601a-1"
         _write_ac(
             self.ac_root,
             self.ac_id,
