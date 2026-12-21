@@ -272,9 +272,9 @@
           "type": "integer"
         },
         "max_seconds": {
-          "description": "Longest recognition may run, so it cannot delay the run.",
+          "description": "Total recognition deadline in seconds, including index permission and freshness checks; expiry remains unavailable or partial.",
           "exclusiveMinimum": 0,
-          "maximum": 2,
+          "maximum": 30,
           "title": "Max Seconds",
           "type": "number"
         },

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed test-writer output: proposed tests and their red evidence",
+  "description": "The proposed test files the test-writer returns, plus a record of whether a failing (red) run was actually observed. Offline the backend executes nothing, so red_evidence.available is false and no result is invented; a separately authorized live run may attach a real red report. A design awaiting implementation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tests",
+    "red_evidence"
+  ],
+  "properties": {
+    "tests": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_./-]+\\.py$"
+      }
+    },
+    "red_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "command"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

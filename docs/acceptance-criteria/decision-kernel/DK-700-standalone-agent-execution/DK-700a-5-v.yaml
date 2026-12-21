@@ -1,0 +1,156 @@
+id: DK-700a-5-v
+title: "Migrate legacy model aliases to neutral tiers and reject conflicting or unmappable declarations"
+component: decision-kernel
+components:
+  - agent_registry
+  - template_compiler
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given role templates where some still declare a legacy model alias of haiku,
+  sonnet or opus and have no neutral model_tier,
+  When the build resolves each role during migration,
+  Then a legacy alias with no neutral tier is accepted and converted to the
+  matching tier (haiku to fast, sonnet to standard, opus to smart), preserving
+  the existing compiled choice,
+  And a template that declares both a neutral tier and a conflicting legacy alias
+  is refused with a diagnostic naming the role and both declared values,
+  And an unknown tier, a tier with no mapping in the policy, and an unsupported
+  provider are each refused with a diagnostic naming the role and the unmet
+  mapping,
+  And the roles whose registry alias and template alias disagree are reported for
+  reconciliation rather than silently resolved either way.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-iv
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Accept legacy aliases, reject conflicting dual declarations / unknown tier
+      / missing mapping / unsupported provider; reconcile the registry/template
+      disagreement for brainstorm-lead and worktree-agent.
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The registry aliases compared against the compiled template choices during migration."
+  - path: config/codex_agent_compatibility.v1.json
+    relationship: related
+    status: exists
+    relevance: "The policy whose missing mapping or unsupported provider triggers a refusal."
+  - path: scripts/model_tier_resolution.py
+    relationship: modifies
+    status: planned
+    relevance: "The resolver extended to accept legacy aliases, reject conflicting / unknown / unmappable declarations, and report registry/template disagreements."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-iv
+    contract: "The tier-to-provider resolution the migration converts legacy aliases into."
+declared_files:
+  - path: scripts/model_tier_resolution.py
+    state: to_be_created
+it_requirements:
+  - "Legacy-alias conversion must preserve the existing compiled model choice for each migrated role, so migration causes no behavioural change."
+  - "Missing, conflicting, unknown or unmappable declarations must never be guessed — each must fail with an actionable diagnostic naming the role and the unmet mapping."
+  - "A provider marked unsupported must be refused with a role-named diagnostic, never silently resolved to another."
+  - "Registry/template alias disagreements (e.g. brainstorm-lead, worktree-agent) must be reported for reconciliation, not silently resolved to either side."
+test_intent:
+  - clause: "a legacy alias with no neutral tier is accepted and converted to the matching tier (haiku to fast, sonnet to standard, opus to smart), preserving the existing compiled choice"
+    needs_test: true
+    reason: "The accept-and-convert mapping that preserves the compiled choice is computed behaviour a wrong conversion would change a role's model."
+  - clause: "a template that declares both a neutral tier and a conflicting legacy alias is refused with a diagnostic naming the role and both declared values"
+    needs_test: true
+    reason: "Refusing a conflicting dual declaration with a named diagnostic is executable behaviour a silent either-way resolution would violate."
+  - clause: "an unknown tier, a tier with no mapping in the policy, and an unsupported provider are each refused with a diagnostic naming the role and the unmet mapping"
+    needs_test: true
+    reason: "Each refusal path with its role-named diagnostic is computed behaviour a guessed fallback would break."
+  - clause: "the roles whose registry alias and template alias disagree are reported for reconciliation rather than silently resolved either way"
+    needs_test: true
+    reason: "Reporting the disagreement instead of silently picking a side is behaviour a silent resolution would violate."
+test_spec:
+  - name: test_legacy_alias_migrates_to_matching_tier_preserving_choice
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role template declaring only a legacy alias (haiku/sonnet/opus) is converted to the matching neutral tier (fast/standard/smart), and the resolved model matches the role's existing compiled choice."
+    proves_clause: "a legacy alias with no neutral tier is accepted and converted to the matching tier (haiku to fast, sonnet to standard, opus to smart), preserving the existing compiled choice"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_conflicting_tier_and_legacy_alias_declaration_is_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A template that declares both a neutral model_tier and a conflicting legacy alias is refused, with a diagnostic naming the role and both declared values."
+    proves_clause: "a template that declares both a neutral tier and a conflicting legacy alias is refused with a diagnostic naming the role and both declared values"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_unknown_unmapped_or_unsupported_declarations_each_refuse
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "An unknown tier, a tier the policy does not map, and an unsupported provider are each refused on their own, with a diagnostic naming the role and the unmet mapping; resolution never proceeds on any one of the three conditions being unmet."
+    proves_clause: "an unknown tier, a tier with no mapping in the policy, and an unsupported provider are each refused with a diagnostic naming the role and the unmet mapping"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+    must_catch:
+      - drop the known tier condition
+      - drop the tier mapping condition
+      - drop the supported provider condition
+      - the gate always allows
+  - name: test_registry_template_alias_disagreement_is_reported_not_resolved
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role whose registry alias and template alias disagree (e.g. brainstorm-lead, worktree-agent) is reported for reconciliation rather than silently resolved to either the registry or the template value."
+    proves_clause: "the roles whose registry alias and template alias disagree are reported for reconciliation rather than silently resolved either way"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_legacy_alias_migration_is_reachable_through_real_build
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real build (scripts/build.py) for a role template declaring only a legacy sonnet alias resolves and compiles to the standard-tier provider model through the real build phase, with no runtime code edit."
+    proves_clause: "a legacy alias with no neutral tier is accepted and converted to the matching tier (haiku to fast, sonnet to standard, opus to smart), preserving the existing compiled choice"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - unit_tests/scripts/test_bo4500b_2_identity_check.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+  - model
+risk_surface: contract_boundary
+notes: |
+  The registry and template aliases are known to disagree for brainstorm-lead and
+  worktree-agent; the migration preview preserves the existing compiled choice and
+  reports the redundant registry value for reconciliation before shipping. Missing
+  inputs and unmappable declarations are never guessed — they fail with an
+  actionable, role-named diagnostic.

@@ -1,0 +1,168 @@
+id: DK-700a-5-iv
+title: "Resolve a neutral model_tier to a provider model and reasoning setting through one versioned lookup"
+component: decision-kernel
+components:
+  - template_compiler
+  - build_pipeline
+  - agent_registry
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a role template that declares a neutral model_tier of fast, standard or
+  smart, and a versioned provider policy that maps each tier to a Claude alias
+  and to an explicit provider model with a supported reasoning effort,
+  When the build resolves that role for a selected provider,
+  Then fast resolves to the Claude haiku alias or the policy's low-reasoning
+  provider model, standard to sonnet or the medium-reasoning model, and smart to
+  opus or the high-reasoning model, taken from the one versioned lookup,
+  And the resolved model and reasoning setting are the values the deployed CLI
+  forwards to the chosen host,
+  And no provider name is compiled per role, and the tier is never taken from the
+  registry's agent-hierarchy "tier" field,
+  And an installation setting overrides the resolved model and reasoning rather
+  than a provider-specific literal baked into the template.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - AGC-100b-2
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "The fast/standard/smart vocabulary and the provider resolution table; prefer installation settings over compiled literals."
+  - path: config/codex_agent_compatibility.v1.json
+    relationship: related
+    status: exists
+    relevance: "The versioned policy reused as the per-provider resolution lookup."
+  - path: docs/acceptance-criteria/agent-compatibility/AGC-100-native-codex-compatibility/AGC-100b-2.yaml
+    relationship: related
+    status: exists
+    relevance: "The existing versioned Codex compatibility policy contract this resolution reuses."
+  - path: scripts/model_tier_resolution.py
+    relationship: modifies
+    status: planned
+    relevance: "New single resolver mapping a neutral model_tier to a provider model and reasoning effort through the one versioned lookup."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The agents/skills build phase that invokes the resolver so native prompt frontmatter and CLI metadata agree."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-v
+    contract: "The tier-to-provider resolution the migration converts legacy aliases into."
+  - agent: python-coder
+    ac_id: DK-700a-5-vi
+    contract: "The resolved provider model and reasoning setting forwarded to the host, recorded as the requested values."
+expects_from: null
+declared_files:
+  - path: scripts/model_tier_resolution.py
+    state: to_be_created
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
+it_requirements:
+  - "Tier-to-provider resolution must come from the single versioned lookup (config/codex_agent_compatibility.v1.json), reusing the AGC-100b-2 contract — never a per-role compiled provider literal."
+  - "The neutral model_tier must never be derived from the registry's agent-hierarchy 'tier' field; the two namespaces must stay disjoint."
+  - "The build must compile native prompt frontmatter and CLI metadata from the same resolver so both agree."
+  - "An installation setting must be able to override the resolved model and reasoning, and must take precedence over a provider-specific literal in the template."
+test_intent:
+  - clause: "fast resolves to the Claude haiku alias or the policy's low-reasoning provider model, standard to sonnet or the medium-reasoning model, and smart to opus or the high-reasoning model, taken from the one versioned lookup"
+    needs_test: true
+    reason: "The tier-to-model-and-reasoning mapping is computed from the versioned lookup and a wrong entry would route a role to the wrong model."
+  - clause: "the resolved model and reasoning setting are the values the deployed CLI forwards to the chosen host"
+    needs_test: true
+    reason: "Forwarding exactly the resolved values to the host is behaviour a mismatch between resolver and dispatch would break."
+  - clause: "no provider name is compiled per role, and the tier is never taken from the registry's agent-hierarchy \"tier\" field"
+    needs_test: true
+    reason: "Absence of a per-role provider literal and of the registry-tier source is a checkable property a regression could reintroduce."
+  - clause: "an installation setting overrides the resolved model and reasoning rather than a provider-specific literal baked into the template"
+    needs_test: true
+    reason: "Installation-setting precedence over a template literal is computed override behaviour a wrong precedence order would silently invert."
+test_spec:
+  - name: test_model_tier_resolves_fast_standard_smart_from_versioned_lookup
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Resolving a role declaring fast, standard or smart against the versioned provider policy returns the Claude alias (haiku/sonnet/opus) or the policy's matching low/medium/high-reasoning provider model, taken from the one lookup table."
+    proves_clause: "fast resolves to the Claude haiku alias or the policy's low-reasoning provider model, standard to sonnet or the medium-reasoning model, and smart to opus or the high-reasoning model, taken from the one versioned lookup"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_resolved_model_and_reasoning_match_values_forwarded_to_host
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The model and reasoning setting the resolver returns for a role are exactly the values the compiled CLI metadata records as the ones to forward to the chosen host."
+    proves_clause: "the resolved model and reasoning setting are the values the deployed CLI forwards to the chosen host"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_no_compiled_provider_literal_and_tier_never_read_from_registry
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "No per-role provider name is compiled into the resolved output, and the neutral model_tier is never derived from the registry's agent-hierarchy \"tier\" field."
+    proves_clause: "no provider name is compiled per role, and the tier is never taken from the registry's agent-hierarchy \"tier\" field"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_installation_setting_overrides_resolved_model_and_reasoning
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "An installation setting for model and reasoning takes precedence over both the resolved tier mapping and any provider-specific literal baked into the template."
+    proves_clause: "an installation setting overrides the resolved model and reasoning rather than a provider-specific literal baked into the template"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_build_resolves_model_tier_through_real_build_phase
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real build (scripts/build.py) for a role template declaring model_tier smart compiles native prompt frontmatter and CLI metadata both naming the policy's smart-tier provider model and reasoning effort."
+    proves_clause: "fast resolves to the Claude haiku alias or the policy's low-reasoning provider model, standard to sonnet or the medium-reasoning model, and smart to opus or the high-reasoning model, taken from the one versioned lookup"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - unit_tests/scripts/test_bo4500b_2_identity_check.py
+file_findings:
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "This existing phase compiles each role's native prompt frontmatter and is the real invocation site for the model_tier resolver so frontmatter and CLI metadata agree."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agents_skills.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+  - model
+risk_surface: contract_boundary
+notes: |
+  Neutral tier is the public interface; per-provider resolution lives in one
+  versioned lookup (config/codex_agent_compatibility.v1.json), reusing the
+  AGC-100b-2 contract. The first adapter may use the Claude alias as the v1
+  compatibility key. The build compiles native prompt frontmatter and CLI
+  metadata from the same resolver.

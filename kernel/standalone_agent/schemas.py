@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import jsonschema
+import yaml
 
 from kernel.standalone_agent.errors import fail_admission
 
@@ -83,25 +84,55 @@ def validate_against(install_root: Path, name: str, payload: object) -> None:
         fail_admission(f"{name} validation failed: {exc.message}")
 
 
-def require_role_definition(install_root: Path, role: str) -> Path:
-    """Return the installed role definition for `role`, or block admission naming it.
+def load_role_definition(install_root: Path, role: str, *, relative: str | None = None) -> str:
+    """Return the installed role definition's own text for `role`, or block admission naming it.
+
+    The returned text is the role's raw, installed instructions — including its
+    frontmatter — exactly as shipped. A live provider (kernel.standalone_agent.ba.claude)
+    splits off the frontmatter itself; callers that only need to confirm the role is
+    installed may discard the text.
 
     Args:
         install_root: The deployed .leafcutter install root.
         role: The specialist role requested on the command line.
+        relative: Prompt reference from the validated installed catalog. Callers
+            without a catalog retain the original Claude path.
 
     Returns:
-        Path: The installed role-definition file.
+        str: The installed role-definition file's text.
 
     Raises:
         AdmissionError: If the role definition is not installed.
     """
-    relative = ROLE_DEFINITION_TEMPLATE.format(role=role)
+    if relative is None:
+        relative = ROLE_DEFINITION_TEMPLATE.format(role=role)
     path = _required_asset(install_root, relative)
     try:
         text = path.read_text("utf-8")
     except (OSError, UnicodeError) as exc:
         fail_admission(f"Cannot read '{relative}': {exc}")
-    if f"name: {role}" not in text.splitlines():
+    # A role name in a worked example cannot establish the prompt's identity.
+    header, separator, _ = text.partition("\n---\n")
+    if not separator or not header.startswith("---\n"):
+        fail_admission(f"Invalid role frontmatter in '{relative}'")
+    try:
+        metadata = yaml.safe_load(header)
+    except (yaml.YAMLError, ValueError, RecursionError):
+        fail_admission(f"Invalid role frontmatter in '{relative}'")
+    if not isinstance(metadata, dict) or metadata.get("name") != role:
         fail_admission(f"Expected role '{role}' in '{relative}'")
-    return path
+    return text
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder]: Renamed require_role_definition to
+#   load_role_definition and changed its return to the role's own raw
+#   text instead of a Path — a live Claude Code run needs the actual
+#   installed instructions, not just confirmation they exist. Identity
+#   is now checked by parsing the frontmatter's own `name:` field rather
+#   than scanning every line, so a role name appearing in a worked
+#   example inside the body can never masquerade as the frontmatter.
+#   (#DK-700a-2-ii)
+# ====================================================================

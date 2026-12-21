@@ -1,0 +1,1174 @@
+{
+  "id": "leafcutter/standalone-build-pair",
+  "component": "decision-kernel",
+  "name": "Run the test-writer or python-coder standalone from the CLI",
+  "level": "journey",
+  "summary": "Run the two most-used build specialists, the test-writer and the python-coder, standalone from the installed CLI.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "standalone-runner",
+    "cli",
+    "packaging",
+    "fast-lane",
+    "target-design"
+  ],
+  "entities": [
+    "SpecialistInvocation",
+    "SpecialistResult"
+  ],
+  "steps": [
+    {
+      "id": "install-roles",
+      "label": "Install the build roles",
+      "description": "Installing Leafcutter in an unrelated project deploys the command-line runner, the two build specialist instructions, their schemas and the offline backend, keeping the analyst role in place.",
+      "agent": "leafcutter-build",
+      "actor_kind": "deterministic",
+      "order": 1,
+      "io_contracts": {
+        "not_applicable": "Installing the command-line runner copies the entry point, the two build-specialist role instructions, their schemas and the offline scripted backend into the consumer with install-relative paths; it is a build-time file deployment with no serialized JSON handoff passed to the next step."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "select-role",
+      "label": "Select a build role",
+      "description": "The caller picks one of the two build specialists and supplies the authorized reading area, the target criterion and its required inputs, which the command separates from its policy.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "order": 2,
+      "writes": [
+        "SpecialistInvocation"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "build_assignment",
+            "fields": [
+              {
+                "path": "/role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/goal",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ac",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/targets",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/supplied_tests",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/role_policy",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/limits",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "build_input",
+            "fields": [
+              {
+                "path": "/ac",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/targets",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/supplied_tests",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "build_assignment",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Complete outer assignment selecting the test-writer; role, goal, limits and role_policy stay on the command surface",
+            "value": {
+              "role": "test-writer",
+              "goal": "Propose failing tests for the standalone build pair criterion on a pinned offline case.",
+              "ac": "DK-700a-1",
+              "component": "decision-kernel",
+              "criteria": "An authorized caller selects the test-writer on the installed CLI and receives proposed failing tests for the target criterion with red evidence where a run was observed.",
+              "targets": [
+                "kernel/cli/standalone_build_pair.py"
+              ],
+              "supplied_tests": [],
+              "role_policy": {
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth",
+                  "kernel",
+                  "unit_tests"
+                ],
+                "write_mode": "proposal-only"
+              },
+              "limits": {
+                "reads": 25,
+                "tokens": 40000,
+                "seconds": 180
+              }
+            }
+          },
+          {
+            "contract": "build_input",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Only the inner selection becomes the specialist input; role, goal, limits and role_policy are left on the command surface",
+            "value": {
+              "ac": "DK-700a-1",
+              "component": "decision-kernel",
+              "criteria": "An authorized caller selects the test-writer on the installed CLI and receives proposed failing tests for the target criterion with red evidence where a run was observed.",
+              "targets": [
+                "kernel/cli/standalone_build_pair.py"
+              ],
+              "supplied_tests": []
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "build_assignment/role: string (required)",
+        "build_assignment/goal: string (required)",
+        "build_assignment/ac: string (required)",
+        "build_assignment/component: string (required)",
+        "build_assignment/criteria: string (required)",
+        "build_assignment/targets: array (required)",
+        "build_assignment/supplied_tests: array (optional)",
+        "build_assignment/role_policy: object (required)",
+        "build_assignment/limits: object (required)"
+      ],
+      "produces": [
+        "build_input/ac: string (required)",
+        "build_input/component: string (required)",
+        "build_input/criteria: string (required)",
+        "build_input/targets: array (required)",
+        "build_input/supplied_tests: array (optional)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "run-specialist",
+      "label": "Run one specialist",
+      "description": "The runner starts the chosen specialist through the offline backend on a pinned case and completes it from the supplied context alone, with no credentials and no live model call.",
+      "agent": "scripted-specialist",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "build_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "testwriter_output"
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The invocation the command builds for the offline scripted backend; the inner selection is the applied test-writer input",
+            "value": {
+              "work_item_id": "work-00000000000000f1",
+              "capability_id": "testwriter.propose-tests",
+              "capability_version": "1.0.0",
+              "input_payload_schema": "testwriter.propose-tests.input@1",
+              "input_payload": {
+                "ac": "DK-700a-1",
+                "component": "decision-kernel",
+                "criteria": "An authorized caller selects the test-writer on the installed CLI and receives proposed failing tests for the target criterion with red evidence where a run was observed.",
+                "targets": [
+                  "kernel/cli/standalone_build_pair.py"
+                ],
+                "supplied_tests": []
+              },
+              "input_fingerprint": "sha256:3b1c0d9e8f7a6251"
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed from supplied context by the scripted stand-in; red evidence stays unavailable offline rather than invented",
+            "value": {
+              "invocation_id": "inv-00000000000000f1",
+              "work_item_id": "work-00000000000000f1",
+              "status": "completed",
+              "output_schema_id": "testwriter.tests-batch@1",
+              "output_payload": {
+                "tests": [
+                  "unit_tests/decision_kernel/test_standalone_build_pair.py"
+                ],
+                "red_evidence": {
+                  "available": false,
+                  "command": "python -m pytest unit_tests/decision_kernel/test_standalone_build_pair.py",
+                  "report": null,
+                  "summary": "The offline scripted backend executed no tests; red evidence is reported as unavailable rather than invented."
+                }
+              },
+              "usage": [
+                {
+                  "provider": "native",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies build_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies testwriter_output schema)",
+        "capability_result/usage: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "emit-result",
+      "label": "Write files and print the result",
+      "description": "The runner checks the proposed files, writes only the validated ones to the chosen output folder, prints one machine-readable receipt and sends diagnostics to a separate channel.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "order": 4,
+      "reads": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "testwriter_output"
+              }
+            ]
+          },
+          {
+            "contract": "testwriter_output",
+            "fields": [
+              {
+                "path": "/tests",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/tests/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/red_evidence",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/red_evidence/available",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/red_evidence/command",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The completed result whose proposed files are checked before any write",
+            "value": {
+              "invocation_id": "inv-00000000000000f1",
+              "status": "completed",
+              "output_payload": {
+                "tests": [
+                  "unit_tests/decision_kernel/test_standalone_build_pair.py"
+                ],
+                "red_evidence": {
+                  "available": false,
+                  "command": "python -m pytest unit_tests/decision_kernel/test_standalone_build_pair.py"
+                }
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Success receipt printed to the user, projecting the kernel result; relative file names without a results/ prefix",
+            "value": {
+              "status": "completed",
+              "provider": "scripted",
+              "files": [
+                "unit_tests/decision_kernel/test_standalone_build_pair.py"
+              ],
+              "error": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_payload: object|null (optional; default null; applies testwriter_output schema)",
+        "testwriter_output/tests: array (required)",
+        "testwriter_output/tests/*: string (each present item/value)",
+        "testwriter_output/red_evidence: object (required)",
+        "testwriter_output/red_evidence/available: boolean (required)",
+        "testwriter_output/red_evidence/command: string (required)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/files/*: string (each present item/value)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "coderRole",
+      "from": "select-role",
+      "condition": "the caller selects the python-coder instead of the test-writer",
+      "label": "Python-coder from supplied tests",
+      "description": "When the caller selects the code author, it works only from the supplied tests and returns proposed scoped code changes with their evidence, without needing the test author to have run.",
+      "agent": "scripted-specialist",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "build_assignment",
+            "fields": [
+              {
+                "path": "/role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ac",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/targets",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/supplied_tests",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "coder_output",
+            "fields": [
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/consumed_tests",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              },
+              {
+                "path": "/evidence/available",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/evidence/command",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "build_assignment",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Assignment selecting the python-coder with failing tests supplied for it to work against",
+            "value": {
+              "role": "python-coder",
+              "goal": "Propose scoped code changes that satisfy the supplied failing tests for the target criterion.",
+              "ac": "DK-700a-1",
+              "component": "decision-kernel",
+              "criteria": "An authorized caller selects the python-coder on the installed CLI, supplies failing tests, and receives scoped proposed code changes with their evidence.",
+              "targets": [
+                "kernel/cli/standalone_build_pair.py"
+              ],
+              "supplied_tests": [
+                "unit_tests/decision_kernel/test_standalone_build_pair.py"
+              ],
+              "role_policy": {
+                "read_roots": [
+                  "docs/acceptance-criteria",
+                  "docs/product-truth",
+                  "kernel",
+                  "unit_tests"
+                ],
+                "write_mode": "proposal-only"
+              },
+              "limits": {
+                "reads": 25,
+                "tokens": 40000,
+                "seconds": 180
+              }
+            }
+          },
+          {
+            "contract": "coder_output",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Scoped code changes proposed from the supplied tests; verifying evidence stays unavailable offline",
+            "value": {
+              "files": [
+                "kernel/cli/standalone_build_pair.py"
+              ],
+              "consumed_tests": [
+                "unit_tests/decision_kernel/test_standalone_build_pair.py"
+              ],
+              "evidence": {
+                "available": false,
+                "command": "python -m pytest unit_tests/decision_kernel/test_standalone_build_pair.py",
+                "report": null,
+                "summary": "The offline scripted backend executed no tests; verifying evidence is reported as unavailable rather than invented."
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Success receipt for the python-coder run; same receipt shape as the test-writer run",
+            "value": {
+              "status": "completed",
+              "provider": "scripted",
+              "files": [
+                "kernel/cli/standalone_build_pair.py"
+              ],
+              "error": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "build_assignment/role: string (required)",
+        "build_assignment/ac: string (required)",
+        "build_assignment/targets: array (required)",
+        "build_assignment/supplied_tests: array (optional)"
+      ],
+      "produces": [
+        "coder_output/files: array (required)",
+        "coder_output/files/*: string (each present item/value)",
+        "coder_output/consumed_tests: array (optional)",
+        "coder_output/evidence: object (required)",
+        "coder_output/evidence/available: boolean (required)",
+        "coder_output/evidence/command: string (required)",
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/files/*: string (each present item/value)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "rejectedInput",
+      "from": "select-role",
+      "condition": "the assignment names a role this installation does not provide, or omits a required input",
+      "label": "Rejected input or role",
+      "description": "When the assignment names a role this installation does not provide or omits a required input, the runner refuses before starting any backend, writes no files and reports the reason.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "build_assignment",
+            "fields": [
+              {
+                "path": "/role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/ac",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "build_assignment",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The python-coder is selected but the assignment omits the required files in scope",
+            "value": {
+              "role": "python-coder",
+              "ac": "DK-700a-1"
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Blocked receipt naming the reason, with no files written; the command exits 2",
+            "value": {
+              "status": "blocked",
+              "provider": "scripted",
+              "files": [],
+              "error": "Assignment for python-coder is missing required targets. No provider started."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "build_assignment/role: string (required)",
+        "build_assignment/ac: string (required)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "rejectedOutput",
+      "from": "emit-result",
+      "condition": "a proposed file is invalid or a write targets a path outside the output folder",
+      "label": "Rejected output or forbidden write",
+      "description": "When a proposed file is invalid or its write target falls outside the allowed output folder, the runner writes nothing, leaves the repository unchanged and reports the problem.",
+      "agent": "standalone-cli",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "SpecialistResult"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "testwriter_output"
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "cli_result",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/provider",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A completed result whose proposed test path escapes the output directory",
+            "value": {
+              "invocation_id": "inv-00000000000000f4",
+              "status": "completed",
+              "output_payload": {
+                "tests": [
+                  "../../outside-root/test_escape.py"
+                ],
+                "red_evidence": {
+                  "available": false,
+                  "command": "python -m pytest ../../outside-root/test_escape.py"
+                }
+              }
+            }
+          },
+          {
+            "contract": "cli_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Failed receipt with nothing written and the repository unchanged; the command exits 4",
+            "value": {
+              "status": "failed",
+              "provider": "scripted",
+              "files": [],
+              "error": "Proposed test path '../../outside-root/test_escape.py' escapes the output directory. Nothing written."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_payload: object|null (optional; default null; applies testwriter_output schema)"
+      ],
+      "produces": [
+        "cli_result/status: string (required)",
+        "cli_result/provider: string (required)",
+        "cli_result/files: array (required)",
+        "cli_result/error: string|null (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "install-roles",
+      "given": "an unrelated consumer project with no Leafcutter source checkout and the business-analyst role already installed",
+      "when": "Leafcutter is installed and the command is run from a directory outside the package source with no credentials set",
+      "then": "the runner, both build-specialist role instructions, their schemas and the offline backend all resolve from install-relative paths, and the existing business-analyst role keeps working unchanged"
+    },
+    {
+      "for": "select-role",
+      "given": "a fresh consumer copy whose assignment selects role test-writer with target criterion DK-700a-1, component decision-kernel, one file in targets and no supplied tests",
+      "when": "the consumer runs 'leafcutter agent run test-writer --provider scripted --input assignment.json --output ./results'",
+      "then": "the outer role, goal, limits and role_policy are consumed by the command surface while only ac, component, criteria, targets and supplied_tests become the specialist input, and the reading area comes from role_policy.read_roots"
+    },
+    {
+      "for": "run-specialist",
+      "given": "a validated test-writer assignment and the offline backend chosen by --provider scripted on a pinned case",
+      "when": "the runner invokes the single specialist",
+      "then": "the specialist completes from the supplied context alone with no credentials and no live model call, proposing the test file for the criterion and reporting red evidence as unavailable rather than inventing a result"
+    },
+    {
+      "for": "emit-result",
+      "given": "a completed test-writer result proposing one test file under the output directory",
+      "when": "the runner checks the files and writes the output",
+      "then": "exactly that file appears under ./results with no results/ prefix, no write is made to the canonical store, stdout carries one JSON result {\"status\": \"completed\", \"provider\": \"scripted\", \"files\": [\"unit_tests/decision_kernel/test_standalone_build_pair.py\"], \"error\": null}, diagnostics go to stderr, and the exit code is 0"
+    },
+    {
+      "for": "coderRole",
+      "given": "an assignment selecting role python-coder with the same target criterion and failing tests supplied in supplied_tests",
+      "when": "the consumer runs the command with --provider scripted",
+      "then": "the python-coder runs independently of the test-writer, works only from the supplied tests, returns proposed scoped code changes with evidence reported as unavailable offline, and stdout reports the same receipt shape"
+    },
+    {
+      "for": "rejectedInput",
+      "given": "an assignment naming a role this installation does not provide, or omitting a required input such as the files in scope",
+      "when": "the command is run",
+      "then": "the runner refuses before starting any provider, writes no file under ./results, prints a diagnostic to stderr, emits {\"status\": \"blocked\", \"provider\": \"scripted\", \"files\": [], \"error\": \"<reason>\"} on stdout and exits 2"
+    },
+    {
+      "for": "rejectedOutput",
+      "given": "a completed result whose proposed file is invalid or whose write target is outside ./results",
+      "when": "the runner checks the output",
+      "then": "nothing is written under ./results, the repository is unchanged, stdout reports {\"status\": \"failed\", \"provider\": \"scripted\", \"files\": [], \"error\": \"<reason>\"} and the exit code is 4"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (plan-feature follow-up; narrowed specialist-CLI scope)",
+      "date": "2026-12-20",
+      "note": "First separately usable journey for the two most-used build specialists on the installed command-line runner under ADR-083: the test-writer (proposed tests plus red evidence) and the python-coder (scoped code changes from supplied tests), each selectable independently with neither requiring the other and both sharing one small inner input adapter. Kernel invocation and result transports are real runtime contracts; the build assignment, shared inner input, role outputs and compact receipt are proposed designs. No context preparation, retrieval, live model service, graph or analyst evaluation is involved, and the existing business-analyst role, role registry, trusted-caller restrictions and provider boundary are unchanged. Illustrative consumer-only fixtures on pinned offline cases; the other 58 roles remain deferred candidates with no criteria, mock records or bindings authored here. The business-analyst will map the steps to requirements after source review."
+    }
+  ],
+  "contract_definitions": {
+    "build_assignment": {
+      "schema": "docs/product-truth/schemas/standalone-build-assignment.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed full outer assignment for either build specialist, with role restricted to test-writer or python-coder. A design awaiting implementation; the command surface consumes role, goal, limits and role_policy and forwards only the inner selection as the specialist input."
+    },
+    "build_input": {
+      "schema": "docs/product-truth/schemas/standalone-build-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed small shared inner input the command forwards to either role, applied inside the existing general kernel payload. It is the single adapter both roles reuse; supplied_tests carries the coder's input and is empty for a test-writer run, so neither role requires the other to run."
+    },
+    "testwriter_output": {
+      "schema": "docs/product-truth/schemas/standalone-testwriter-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed role-specific output applied inside the existing general kernel payload: the proposed test files and a record of whether a red run was actually observed. Offline the backend executes nothing, so red evidence is reported unavailable rather than invented."
+    },
+    "coder_output": {
+      "schema": "docs/product-truth/schemas/standalone-coder-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed role-specific output applied inside the existing general kernel payload: the proposed changed files, the supplied tests worked against, and a record of whether a verifying run was actually observed. Offline the backend executes nothing, so evidence is reported unavailable rather than invented."
+    },
+    "cli_result": {
+      "schema": "docs/product-truth/schemas/standalone-cli-result.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed compact command-line receipt reused from the existing standalone CLI journey; it projects the kernel capability result for the user and is not a second kernel model. Required fields are status, provider, files and error, and no others."
+    },
+    "capability_invocation": {
+      "model": "capability_invocation",
+      "authority": "runtime",
+      "note": "Validated single-capability invocation of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_result": {
+      "model": "capability_result",
+      "authority": "runtime",
+      "note": "Normalised capability result of the decision kernel; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    }
+  },
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 7,
+    "total": 7,
+    "asof": "2026-12-20"
+  }
+}

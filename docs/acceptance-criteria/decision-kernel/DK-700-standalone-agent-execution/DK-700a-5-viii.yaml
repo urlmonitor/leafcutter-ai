@@ -1,0 +1,145 @@
+id: DK-700a-5-viii
+title: "Check install-relative declarations for gaps and fail closed on a missing required rule"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_registry
+  - build_pipeline
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a set of roles whose templates reference rules, reads, skills and tools
+  by install-relative references,
+  When the build checks those declarations for the installed catalog,
+  Then a reference that is missing, a declaration that conflicts with another,
+  an unknown declaration and a tool the host does not support are each reported
+  against the role that declares them,
+  And when a role requires a rule that cannot be resolved, that role fails closed
+  — the runner denies the invocation and names the unmet required rule — rather
+  than proceeding with a narrower default,
+  And a role with no unmet required rule is admitted with exactly the rights its
+  declarations resolve to.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-vii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "Generate install-relative references checked for missing, conflicting or unknown declarations and unsupported tools; a missing required rule must fail closed."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 — a BLOCKED result names its unmet prerequisite; deny by default."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The role declarations whose references are validated for completeness."
+  - path: scripts/build_phases_agent_validation.py
+    relationship: modifies
+    status: exists
+    relevance: "The build-time agent-declaration validation phase extended to report missing, conflicting, unknown and unsupported-tool references against the declaring role over the install-relative references."
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The runner that fails closed on an unresolved required rule — denying the invocation and naming the unmet rule rather than proceeding with a narrower default."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-vii
+    contract: "The declaration-derived required-rule set and references to validate."
+declared_files:
+  - path: scripts/build_phases_agent_validation.py
+    state: existing
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+it_requirements:
+  - "Reference checking must run over the install-relative references so a relocated consumer is validated, not just the source tree."
+  - "A missing required rule must fail closed: the runner denies the invocation and names the unmet rule, never proceeding with a narrower default (ADR-083 deny-by-default, aligned with DK-700a-2-iii)."
+  - "Missing, conflicting and unknown declarations and unsupported tools must each be reported against the declaring role."
+test_intent:
+  - clause: "a reference that is missing, a declaration that conflicts with another, an unknown declaration and a tool the host does not support are each reported against the role that declares them"
+    needs_test: true
+    reason: "Each of the four gap categories being reported against the right role is computed behaviour a swallowed or misattributed gap would break."
+  - clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    needs_test: true
+    reason: "Failing closed and naming the unmet rule is the load-bearing safety behaviour a proceed-with-narrower-default bug would silently violate."
+  - clause: "a role with no unmet required rule is admitted with exactly the rights its declarations resolve to"
+    needs_test: true
+    reason: "Admitting a clean role with exactly its resolved rights is computed behaviour an over- or under-grant would break."
+test_spec:
+  - name: test_each_declaration_gap_category_is_reported_against_its_role
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A missing reference, a conflicting declaration, an unknown declaration and an unsupported tool are each reported against the specific role that declares them, over the install-relative references."
+    proves_clause: "a reference that is missing, a declaration that conflicts with another, an unknown declaration and a tool the host does not support are each reported against the role that declares them"
+    code_file: scripts/build_phases_agent_validation.py
+  - name: test_unresolved_required_rule_fails_closed_naming_the_rule
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "When a role requires a rule that cannot be resolved, the runner denies the invocation and names the unmet required rule, rather than admitting the role with a narrower default set of rights."
+    proves_clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_role_with_no_unmet_rule_is_admitted_with_exact_resolved_rights
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role with no unmet required rule is admitted with exactly the rights its declarations resolve to, neither more nor less."
+    proves_clause: "a role with no unmet required rule is admitted with exactly the rights its declarations resolve to"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_fail_closed_denial_is_reachable_through_the_real_cli
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess for a role whose required rule cannot be resolved is denied end to end, naming the unmet rule, rather than silently running with a narrower default."
+    proves_clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    code_file: kernel/standalone_agent/runner.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agent_validation.py
+  - kernel/standalone_agent/runner.py
+file_findings:
+  - file: scripts/build_phases_agent_validation.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "validate_agent_self_description() here already aggregates per-role declaration problems across all agents, the exact validator the missing/conflicting/unknown/unsupported-tool reference checks extend."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_assignment is where a role is currently admitted or refused, the real site for fail-closed denial naming an unmet required rule."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agent_validation.py
+  - kernel/standalone_agent/runner.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: auth
+notes: |
+  Fail-closed on a missing required rule, consistent with ADR-083 deny-by-default
+  and the DK-700a-2-iii blocked-names-its-prerequisite semantics. Reference
+  completeness is checked over install-relative references so a relocated consumer
+  is validated, not just the source tree.

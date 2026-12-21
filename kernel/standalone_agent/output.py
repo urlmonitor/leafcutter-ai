@@ -20,7 +20,7 @@ from typing import Any
 import jsonschema
 import yaml
 
-from kernel.standalone_agent.ba_scripted import Proposal
+from kernel.standalone_agent.ba.records import Proposal
 from kernel.standalone_agent.errors import fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext
 
@@ -93,3 +93,14 @@ def write_batch(
         for path in created:
             path.unlink(missing_ok=True)
         fail_output_rejected(f"Proposal validation or publication failed: {exc}")
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 [python-coder]: Proposal now lives in
+#   kernel.standalone_agent.ba.records (shared by the scripted and live
+#   Claude providers) rather than kernel.standalone_agent.ba.scripted;
+#   this module's own validation and publication logic is unchanged.
+#   (#DK-700a-2-ii)
+# ====================================================================

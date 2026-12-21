@@ -3,10 +3,10 @@ MODULE: kernel.standalone_agent.runner
 GOAL: Run exactly one installed specialist from a single explicitly supplied assignment:
     admit it, invoke one specialist through the one versioned contract, and publish only the
     files that validate — no scheduler, no LangGraph service, no context preparation or
-    retrieval, no live model adapter.
-BUSINESS CONTEXT: DK-700a-1 through DK-700a-4 and DK-700f-2. The caller identity, consumer
-    workspace and role selection come from the invocation (CLI or direct call), never as new
-    fields added to the supplied assignment.
+    retrieval. Live Claude Code execution requires explicit provider selection.
+BUSINESS CONTEXT: DK-700a-1 through DK-700a-4, DK-700f-2 and DK-700a-2-ii. The caller
+    identity, consumer workspace and role selection come from the invocation (CLI or direct
+    call), never as new fields added to the supplied assignment.
 ARCHITECTURE: The one Python API this package exposes: run_assignment(). Every step raises a
     typed StandaloneAgentError subclass (AdmissionError / ProviderUnavailableError /
     OutputRejectedError) the CLI surface maps to its fixed exit codes; nothing is written to
@@ -23,7 +23,8 @@ import jsonschema
 
 from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.work import CapabilityInvocation
-from kernel.standalone_agent import output, schemas
+from kernel.standalone_agent import catalog, output, schemas
+from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext, load_flow, resolve_nodes
 from kernel.standalone_agent.invocation import BaInput, build_invocation
@@ -64,13 +65,25 @@ def proposal_files(result: CapabilityResult) -> list[str]:
     return cast(list[str], files)
 
 
-def _admit_role(assignment: _Assignment, install_root: Path) -> str:
-    """Confirm the requested role is both supported and installed; return it."""
-    role = assignment["role"]
+def _admit_role(role: object, install_root: Path) -> str:
+    """Discover the requested role before validating a specialist-specific assignment.
+
+    Returns:
+        str: The role's own installed, raw instructions text (frontmatter included) — a
+            live provider strips the frontmatter itself; the scripted provider never
+            reads it.
+    """
+    if not isinstance(role, str) or not role:
+        fail_admission("A role name is required. No provider started.")
+    roles = catalog.load_catalog(install_root)["roles"]
+    if role not in roles:
+        fail_admission(f"Unknown role '{role}'. No provider started.")
     if role not in SUPPORTED_ROLES:
-        fail_admission(f"Unknown or unsupported role '{role}'. No provider started.")
-    schemas.require_role_definition(install_root, role)
-    return role
+        fail_admission(
+            f"Role '{role}' is recognized but has no runnable specialist in this build. "
+            "No provider started."
+        )
+    return schemas.load_role_definition(install_root, role, relative=roles[role]["compiled_prompt"])
 
 
 def _build_ba_input(assignment: _Assignment, install_root: Path) -> BaInput:
@@ -120,9 +133,13 @@ def run_assignment(
     install_root = install_root.resolve()
     resolved_output = resolve_output_target(workspace, str(output_dir))
 
+    # The shipped assignment schema describes the BA. Discover and reject
+    # unavailable specialists before applying that role's narrower contract.
+    role_text = _admit_role(
+        assignment.get("role") if isinstance(assignment, dict) else None, install_root,
+    )
     schemas.validate_against(install_root, "cli-assignment", assignment)
     request = cast(_Assignment, assignment)
-    _admit_role(request, install_root)
     if not request["goal"].strip():
         fail_admission("A non-empty goal is required")
     if "required_rule" in assignment:
@@ -143,15 +160,20 @@ def run_assignment(
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         fail_admission(f"Invalid flow nodes: {exc}")
     _check_scenarios(flow_ctx)
-    resolve_mock_data(workspace, ba_input["mock_data"], read_roots, ledger)
+    mock_data_doc = resolve_mock_data(workspace, ba_input["mock_data"], read_roots, ledger)
     parent_meta = load_parent_meta(workspace, ba_input["parent"], read_roots, ledger)
 
     if monotonic() - started >= request["limits"]["seconds"]:
         fail_admission("Assignment time limit exceeded before invocation")
     invocation = build_invocation(ba_input)
+    live_context = LiveContext(
+        goal=request["goal"], role=role_text, catalog=mock_data_doc,
+        seconds=request["limits"]["seconds"] - (monotonic() - started),
+        tokens=int(request["limits"]["tokens"]),
+    )
     result, proposals = run_provider(
         provider, invocation, list(ba_input["nodes"]), flow_ctx, parent_meta,
-        ba_input["mock_data"],
+        ba_input["mock_data"], live_context,
     )
 
     if monotonic() - started >= request["limits"]["seconds"]:
@@ -171,3 +193,23 @@ def run_assignment(
     )
 
     return invocation, result
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 09:00 [python-coder]: Role admission now checks the
+#   build-generated catalog (kernel.standalone_agent.catalog.load_catalog)
+#   before applying the hardcoded SUPPORTED_ROLES membership check, so a
+#   role the catalog has never heard of is refused with a distinct
+#   "unknown role" message, while a role the catalog recognizes but this
+#   build has no runnable specialist for shares one generic
+#   "recognized but unavailable" template across every such role.
+#   (#DK-700a-5-i)
+# - 2026-12-21 [python-coder]: _admit_role now returns the role's own raw
+#   installed text (kernel.standalone_agent.schemas.load_role_definition),
+#   and run_assignment resolves the mock_data document once and builds a
+#   LiveContext (goal, role text, catalog, remaining seconds, tokens) passed
+#   to run_provider — the only new material a live Claude Code run needs
+#   beyond what the scripted provider already used. (#DK-700a-2-ii)
+# ====================================================================

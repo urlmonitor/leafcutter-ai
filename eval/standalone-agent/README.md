@@ -20,4 +20,29 @@ leafcutter agent run business-analyst --provider scripted --input assignment.jso
 
 On POSIX, add `.leafcutter/bin` to PATH or run `.leafcutter/bin/leafcutter` directly. The command writes a JSON receipt to stdout and diagnostics to stderr. Review the two YAML proposals under `results` against `expected/baseline.json` in the original evaluation directory. Choose an unused destination for repeat runs. Existing files are preserved.
 
-This case measures the wrapper and packaging. The scripted backend reads the supplied scenarios without contacting a model. Live Claude and Codex adapters, context preparation and retrieval are outside this case.
+This case measures the wrapper and packaging. The scripted backend reads the supplied scenarios without contacting a model. The offline case never invokes a model. Context preparation and retrieval are outside this case.
+
+## Run one live BA with Claude Code
+
+This separate DK-700a-2-ii case uses a signed-in Claude Code installation on PATH.
+Run it only with permission to send the installed role, goal, L1 title and criteria,
+selected node descriptions and associated mock entities to Claude. The call may incur charges.
+Use the same consumer and environment as above and choose a fresh output directory.
+
+```sh
+leafcutter agent run business-analyst --provider claude --input assignment.json --output ./live-results
+```
+
+Claude writes the title and Given/When/Then clauses for each selected step and branch.
+It sees neither the scripted scenarios nor the reference answers. Leafcutter assigns
+IDs, links each branch to its step, validates all the proposals and returns one JSON
+receipt. Model usage appears on stderr. The host runs without tools in a temporary
+directory. The runner enforces the time limit and rejects an over-budget result
+after receiving usage. The token check is not a spending cap.
+
+Check the two proposals against `expected/baseline.json` and the supplied catalog.
+Confirm that an available plant can be added to the cart and that the sold-out
+alternative replaces the purchase button. Leave the consumer AC store unchanged.
+Record live evidence separately. A failed host emits an error and never falls back
+to the scripted provider. Codex is not implemented in this slice: `--provider codex`
+is always refused, naming itself, independently of whether Claude Code is available.

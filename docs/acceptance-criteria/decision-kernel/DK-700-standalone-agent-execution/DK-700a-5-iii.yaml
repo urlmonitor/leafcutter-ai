@@ -1,0 +1,104 @@
+id: DK-700a-5-iii
+title: "Prove the generated catalog resolves in a relocated consumer with spaces in its path"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given Leafcutter is built into an unrelated consumer project whose path
+  contains spaces, and that consumer is then moved to a different location away
+  from the package source,
+  When the installed catalog is inspected from outside the package source tree
+  with no credentials,
+  Then every non-legacy active registry role has exactly one catalog entry, each
+  entry's install-relative references resolve to the relocated location, and each
+  referenced compiled prompt and output contract loads,
+  And no reference points back at the machine or directory the package was built
+  on.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "Build in an unrelated consumer with spaces in its path, move it, compare the catalog with every nonlegacy registry ID and load each compiled prompt."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 7 — prove from a clean consumer produced by build.py --target-dir, from outside the source tree, offline, no dev paths."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The non-legacy active IDs the installed catalog is compared against."
+  - path: unit_tests/standalone_agent/test_catalog_relocation.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof that the generated catalog resolves from a relocated consumer whose path contains spaces, with no build-machine reference."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The install-relative catalog whose references must resolve after relocation."
+declared_files:
+  - path: unit_tests/standalone_agent/test_catalog_relocation.py
+    state: to_be_created
+it_requirements:
+  - "The relocation proof must run from outside the package source tree, offline, with no credentials — a pass sourced from the package's own workspace is a false pass (ADR-083 Decision 7)."
+  - "The consumer path used in the proof must contain spaces and must be moved after the build, so install-relative resolution is genuinely exercised."
+  - "Every non-legacy active registry role must map to exactly one catalog entry, and no reference may point back at the build machine or directory."
+test_intent:
+  - clause: "every non-legacy active registry role has exactly one catalog entry, each entry's install-relative references resolve to the relocated location, and each referenced compiled prompt and output contract loads"
+    needs_test: true
+    reason: "One-entry-per-role plus resolve-and-load after relocation is the computed behaviour a broken reference or a missing role would silently fail."
+  - clause: "no reference points back at the machine or directory the package was built on"
+    needs_test: true
+    reason: "The absence of any build-machine-absolute path is a checkable property a leaked absolute reference would violate."
+test_spec:
+  - name: test_relocated_catalog_resolves_every_nonlegacy_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Building Leafcutter into a consumer whose path contains spaces, moving that consumer away from the package source, and then inspecting the installed catalog from outside the source tree with no credentials shows exactly one catalog entry per non-legacy active registry role, with every install-relative reference resolving and every referenced compiled prompt and output contract loading."
+    proves_clause: "every non-legacy active registry role has exactly one catalog entry, each entry's install-relative references resolve to the relocated location, and each referenced compiled prompt and output contract loads"
+    code_file: unit_tests/standalone_agent/test_catalog_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_relocated_catalog_carries_no_build_machine_reference
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No install-relative reference or compiled prompt in the relocated catalog contains the build machine's path or the package source directory."
+    proves_clause: "no reference points back at the machine or directory the package was built on"
+    code_file: unit_tests/standalone_agent/test_catalog_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  The install-relocate consumer check. A pass sourced from the package's own
+  workspace is a false pass (ADR-083 Decision 7); the proof runs from outside the
+  source tree. Spaces-in-path and the move exercise install-relative resolution.

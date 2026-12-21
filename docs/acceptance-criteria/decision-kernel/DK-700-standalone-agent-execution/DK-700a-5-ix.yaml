@@ -1,0 +1,158 @@
+id: DK-700a-5-ix
+title: "Prove in a relocated consumer that a template edit changes the grant and that caller or model data cannot enlarge it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_pipeline
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a relocated consumer install exercised from outside the package source
+  with no credentials,
+  When a role's canonical template is edited to change one grant or rule and the
+  consumer is rebuilt with no change to any runtime code,
+  Then the next invocation of that role shows the changed grant and the changed
+  rule selection taking effect,
+  And when a declaration that authorized an access is revoked and the consumer is
+  rebuilt, the same invocation is denied that access with a named rule and reason
+  and makes no unauthorized read or write,
+  And data supplied by the caller or returned by the model never enlarges the
+  role's authority beyond its resolved rights,
+  And a privileged shell, commit, network or nested-dispatch action is refused
+  unless a separate existing authority already grants it,
+  And these checks, including the denied no-side-effect cases, run offline.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-vii
+  - DK-700a-5-iii
+  - DK-700a-2-iii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Edit a template, rebuild, see the changed grant with no Python edits;
+      revoke then prove access removed; prevent caller/model data enlarging
+      authority; privileged actions need existing separate authority.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-iii.yaml
+    relationship: related
+    status: exists
+    relevance: "The blocked-names-its-prerequisite denial semantics this record aligns with."
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The named-denied-disposition semantics to align with — referenced, not
+      depended on, so no hard dependency on interactive retrieval is introduced.
+  - path: unit_tests/standalone_agent/test_rights_relocation.py
+    relationship: modifies
+    status: planned
+    relevance: "New offline proof from a relocated consumer that a template edit changes the grant with no runtime-code edit, a revocation denies with a named rule, and caller/model data cannot enlarge authority."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-vii
+    contract: "The dynamically computed effective rights a template edit or revocation must change."
+declared_files:
+  - path: unit_tests/standalone_agent/test_rights_relocation.py
+    state: to_be_created
+it_requirements:
+  - "A grant change must take effect from a template edit plus rebuild alone, with no runtime (Python) code edit, proving the rights are data-driven from the declarations."
+  - "Caller-supplied data and model output must never enlarge a role's authority beyond its resolved rights."
+  - "Privileged shell/commit/network/nested-dispatch actions must be refused unless a separate existing authority already grants them, and a denied action must make no unauthorized read or write."
+  - "All checks, including the denied no-side-effect cases, must run offline from a relocated consumer exercised outside the package source tree."
+test_intent:
+  - clause: "the next invocation of that role shows the changed grant and the changed rule selection taking effect"
+    needs_test: true
+    reason: "A template-edit-plus-rebuild changing the grant with no code edit is the computed data-driven behaviour the whole mechanism rests on."
+  - clause: "when a declaration that authorized an access is revoked and the consumer is rebuilt, the same invocation is denied that access with a named rule and reason and makes no unauthorized read or write"
+    needs_test: true
+    reason: "Revocation producing a named denial with no side effect is executable behaviour a stale-grant bug would silently break."
+  - clause: "data supplied by the caller or returned by the model never enlarges the role's authority beyond its resolved rights"
+    needs_test: true
+    reason: "Resisting authority enlargement from caller or model data is the core escalation defence a test must exercise."
+  - clause: "a privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it"
+    needs_test: true
+    reason: "Refusing privileged actions without separate authority is computed behaviour an implicit grant would violate."
+  - clause: "these checks, including the denied no-side-effect cases, run offline"
+    needs_test: true
+    reason: "Running the denial checks offline with no side effects is observable behaviour a network or write leak would break."
+test_spec:
+  - name: test_template_edit_plus_rebuild_changes_the_grant_with_no_code_edit
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "In a relocated consumer exercised from outside the package source with no credentials, editing a role's canonical template to change one grant or rule and rebuilding, with no runtime code edit, changes what the next real CLI invocation of that role may do."
+    proves_clause: "the next invocation of that role shows the changed grant and the changed rule selection taking effect"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_revoked_declaration_denies_access_with_no_partial_write
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Revoking a declaration that authorized an access and rebuilding denies the same invocation that access with a named rule and reason, and the real target file on disk is left unchanged with no partial write."
+    proves_clause: "when a declaration that authorized an access is revoked and the consumer is rebuilt, the same invocation is denied that access with a named rule and reason and makes no unauthorized read or write"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_caller_or_model_supplied_data_cannot_enlarge_authority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Data supplied by the caller or returned by the model never enlarges a role's authority beyond its resolved effective rights."
+    proves_clause: "data supplied by the caller or returned by the model never enlarges the role's authority beyond its resolved rights"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_privileged_action_refused_without_separate_existing_authority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it."
+    proves_clause: "a privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_grant_change_and_denial_checks_run_fully_offline
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The grant-change proof and the denied no-side-effect cases run with no network or live-provider call, including the denial cases."
+    proves_clause: "these checks, including the denied no-side-effect cases, run offline"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: auth
+notes: |
+  Exercises real entry points in a relocated consumer. Aligns with the existing
+  DK-700a-2-iii (blocked names its prerequisite) and DK-700c-1-i (named denied
+  disposition carrying its rule) denial semantics WITHOUT a hard dependency on
+  interactive retrieval — DK-700c-1-i is referenced in doc_links only, not in
+  depends_on. Offline including the denied no-side-effect cases.
