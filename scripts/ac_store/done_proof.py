@@ -192,6 +192,7 @@ from _done_proof_tag_scan import (  # noqa: F401  # re-exported, moved verbatim
     _scan_single_ts_file,
     _scan_test_file_for_all_tags,
     _scan_test_root_for_covers_tags,
+    _scan_test_root_report,
     collect_test_tag_records,
     find_unrecognised_angle_tags,
 )
@@ -782,6 +783,30 @@ def verify_done_eligible(
     test_root: Path,
     reachability_spec: dict | None = None,
 ) -> dict:
+    """Run :func:`_verify_done_eligible` and add the tag-scan report to its verdict.
+
+    TQ-100b-4-i/-ii: the tree is scanned once; every verdict (whatever branch
+    produced it) also carries ``malformed_tags`` (``{value, file, function,
+    location}`` per shape-invalid covers capture in tag position -- a class
+    distinct from ``dangling_tags``; informational, never changes ``eligible``)
+    and ``unscannable_files`` (paths of test files that failed to parse).
+    """
+    tags, malformed, unscannable = _scan_test_root_report(test_root)
+    verdict = _verify_done_eligible(
+        ac_id, ac_root=ac_root, test_root=test_root,
+        reachability_spec=reachability_spec, all_tags=tags,
+    )
+    return {**verdict, "malformed_tags": malformed, "unscannable_files": unscannable}
+
+
+def _verify_done_eligible(
+    ac_id: str,
+    *,
+    ac_root: Path,
+    test_root: Path,
+    reachability_spec: dict | None = None,
+    all_tags: list[dict],
+) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 
     An AC is eligible when:
@@ -920,15 +945,9 @@ def verify_done_eligible(
             that reached the code by direct import instead; ``None`` unless
             that refusal fires.
     """
-    # BP-100n-4: this body is orchestration only — each phase (splitting by
-    # language, the reachability pre-gate, the pytest phase, the vitest
-    # phase, and the failure-reason text) is extracted into a dedicated
-    # helper above so this function's own cyclomatic complexity stays low.
-    # Pure refactor: identical control flow, messages, and return values to
-    # before the extraction — see the DECISION HISTORY entry at the bottom
-    # of this module.
+    # BP-100n-4: orchestration only; each phase lives in a helper above
+    # (see the DECISION HISTORY entry at the bottom of this module).
     ac_status_map = _build_ac_status_map(ac_root)
-    all_tags = _scan_test_root_for_covers_tags(test_root)
     dangling_tags = _collect_dangling_tags(all_tags, ac_status_map)
     retired = _retired_verdict(ac_id, ac_status_map, dangling_tags)  # ACS-900d-4
     if retired is not None:
