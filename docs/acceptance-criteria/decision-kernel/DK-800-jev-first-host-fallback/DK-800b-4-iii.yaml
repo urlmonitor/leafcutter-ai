@@ -1,0 +1,43 @@
+id: DK-800b-4-iii
+title: "An unsure host answer is not passed on as decided"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.precedent sent its batch to the host after an unsure Jev answer,
+  And the host answers with confidence 0.30 against the node's minimum confidence of 0.60,
+  When the template evaluates the host answer under the same unsure rules as a Jev answer,
+  Then the host answer is unsure with reason code low_confidence,
+  And the precedent is not judged and the node's result carries a limitation saying so.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §4 ("A host answer ... that is itself unsure under §3, MUST become the node's
+  existing uncertain or insufficient outcome"), §5 (decision.precedent row), §8 / ADR-053 §6 (a
+  host answer is a model answer, not verification).

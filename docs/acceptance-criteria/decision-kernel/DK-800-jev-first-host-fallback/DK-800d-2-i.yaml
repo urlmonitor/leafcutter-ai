@@ -1,0 +1,43 @@
+id: DK-800d-2-i
+title: "A skipped host step records why the host was not asked"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given Jev is unsure for a node,
+  When the host is not asked because the engine setting is jev, because the host is disabled, or
+    because the host budget request is refused,
+  Then the provenance carries engine jev, host_reason null and host_skipped engine_setting_jev,
+    host_disabled or host_budget_refused respectively,
+  And it carries the Jev answer, so the unsure answer stays visible in the trace.
+depends_on:
+  - DK-800d-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §6 host_skipped ("the reason the host was not asked although Jev was unsure
+  (engine_setting=jev, host disabled, host budget refused)"). Open question to caller: ADR-084
+  §6 defines host_reason only for questions sent to the host, so in a skip the unsure reason
+  codes are not a named field; recording them (e.g. an unsure_reason field) would need an ADR or
+  IT PO call.

@@ -1,0 +1,51 @@
+id: DK-800b-1
+title: "A low-confidence Jev answer sends the same question batch to the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.plan_needs set to jev_then_host with a configured minimum confidence of 0.60,
+  And Jev answers its question batch with every answer decided, one of them carrying confidence
+    0.40,
+  When the template evaluates the Jev answer,
+  Then the answer is classed unsure with reason code low_confidence,
+  And the host answerer receives the question batch,
+  And the Jev answer is not passed to the node as a decided answer.
+depends_on:
+  - DK-800b
+  - DK-800a-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-1-i
+  - DK-800b-1-ii
+  - DK-800b-1-iii
+  - DK-800b-1-iv
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 reason code low_confidence (confidence on NoulAnswer / ChoiceAnswer /
+  ScoreAnswer, kernel/providers/base.py); ADR-053 §6 (uncertain never passes silently). Today
+  no caller except retrieval-needs reads confidence other than to record it, so this is new
+  behaviour for research.plan_needs. The per-node minimum confidence key is IT PO territory.

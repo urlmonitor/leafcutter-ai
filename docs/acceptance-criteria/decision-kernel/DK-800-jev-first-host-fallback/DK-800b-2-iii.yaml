@@ -1,0 +1,41 @@
+id: DK-800b-2-iii
+title: "A state too large for Jev goes to the host without a Jev call"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.plan_needs set to jev_then_host,
+  And a question state of 120000 characters against a Jev maximum state size of 100000
+    characters,
+  When the template prepares the Jev call,
+  Then no Jev call is made and the attempt is unsure with reason code payload_too_large,
+  And the host answerer receives the same state and question set, subject to the host input
+    limit of DK-800f-4-iii.
+depends_on:
+  - DK-800b-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 payload_too_large (JevPayloadTooLarge; jev.max_state_chars) and §4 host
+  input limit (host.max_input_chars).

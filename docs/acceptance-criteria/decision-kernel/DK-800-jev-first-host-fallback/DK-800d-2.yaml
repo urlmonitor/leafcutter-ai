@@ -1,0 +1,45 @@
+id: DK-800d-2
+title: "A host-answered call records the host and every reason it was asked"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval.rerank set to jev_then_host,
+  And Jev answers one question with confidence 0.30 and another with probability 0.55 inside the
+    undecided band,
+  When the host answers the batch and the template returns the host's answer,
+  Then the provenance carries engine host, engine setting jev_then_host, host_reason
+    [low_confidence, undecided_band] and host_skipped null,
+  And it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage,
+  And when Jev failed with an error instead of answering, the provenance carries the Jev error
+    code, for example provider_unavailable, in place of the Jev answer.
+depends_on:
+  - DK-800d
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800d-2-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §6 ("host_reason: the §3 reason codes that sent the question to the host";
+  "the Jev answer (or its error code) when Jev was asked").

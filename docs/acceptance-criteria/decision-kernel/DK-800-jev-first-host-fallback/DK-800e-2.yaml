@@ -1,0 +1,46 @@
+id: DK-800e-2
+title: "An eval runs only on held-out questions never used in tuning"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node's tuning record listing the questions used to tune Jev's questions, thresholds or
+    prompts,
+  And an eval question set of 20 questions, none of which appears in the tuning record,
+  When the eval run starts,
+  Then the run proceeds,
+  And the eval result names the held-out set it ran on and the tuning record it was checked
+    against.
+depends_on:
+  - DK-800e
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-2-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
+  0/16, host 16/16) had no held-out set (ADR-084 Context). The size 20 is an example value, not
+  the pass bar.

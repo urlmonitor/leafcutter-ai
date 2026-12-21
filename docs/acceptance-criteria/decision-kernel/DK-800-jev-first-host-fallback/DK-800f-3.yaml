@@ -1,0 +1,50 @@
+id: DK-800f-3
+title: "The live standalone adapter replaces the durable wait without changing any node"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the same node, batch and unsure Jev answer as in DK-800f-1,
+  And the host answerer port bound to the live standalone adapter that launches one specialist
+    through Claude Code CLI or Codex CLI,
+  When the template sends the batch,
+  Then the node receives one result under the same answer contract and with the same provenance
+    fields as with the durable host wait,
+  And neither the template nor any of the six nodes is changed to switch implementations,
+  And binding the port back to the durable host wait changes no node's result shape.
+depends_on:
+  - DK-800f
+  - DK-800f-1
+  - DK-700a-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800f-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Source: ADR-084 §4 item 2 ("Plugging it in MUST NOT change the template or any node"), §9 (build
+  waits for DK-700 so the port is built against both implementations). Depends on DK-700a-2-ii
+  (live Claude Code / Codex host). ADR-084 Operational: the adapter's cost per launch and
+  unattended permission model are owned by DK-700, not here.

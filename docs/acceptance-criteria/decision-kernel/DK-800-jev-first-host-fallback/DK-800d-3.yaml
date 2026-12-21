@@ -1,0 +1,44 @@
+id: DK-800d-3
+title: "Provenance appears on the trace span and result diagnostics and pairs by fingerprint"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given one node call that asked Jev and then the host,
+  When the run's trace and the node's result are read,
+  Then the trace span and the result diagnostics carry the same provenance,
+  And the Jev answer and the host answer are matched by one input fingerprint,
+  And the provenance is carried on the run's existing trace and result surfaces, with no new
+    store.
+depends_on:
+  - DK-800d
+  - DK-800d-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800d-3-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §6 ("The record MUST appear in the trace span and in the node's result
+  diagnostics, so an eval can pair Jev and host answers to the same fingerprint"); DK-800d L1
+  note (survive on existing evidence and trace surfaces rather than a new store). This record is
+  the raw material DK-800e-3 pairs.

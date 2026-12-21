@@ -1,0 +1,40 @@
+id: DK-800b-2-i
+title: "A malformed or mismatched Jev answer is unsure"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess set to jev_then_host with a batch of question ids q1, q2 and q3,
+  And Jev returns answers for q1 and q4 only, or a choice that was not offered, or a
+    distribution that does not sum to 1,
+  When the template evaluates the response,
+  Then the attempt is unsure with reason code invalid_response,
+  And the host answerer receives the original q1, q2 and q3 batch.
+depends_on:
+  - DK-800b-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 invalid_response (JevInvalidResponse -> invalid_provider_response; checks in
+  JevResult.noul / .choice and normalize_needs). The L1 "unusable answer" maps here.

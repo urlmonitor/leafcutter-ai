@@ -1,0 +1,42 @@
+id: DK-800b-1-ii
+title: "An answer inside a three-way undecided band is unsure"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess with a three-way cut t = 0.80, so its undecided band runs from 0.20 to
+    0.80,
+  And Jev answers one satisfies question with probability 0.55 and confidence 0.90,
+  When the template evaluates the answer,
+  Then the answer is unsure with reason code undecided_band,
+  And a choice answer whose chosen option has probability 0.45 against a node minimum selected
+    probability of 0.60 is also unsure with reason code undecided_band.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 undecided_band (combine._outcome three-way band,
+  kernel/capabilities/decision/combine.py; retrieval-needs _noul / _choice; routing
+  min_selected_probability).

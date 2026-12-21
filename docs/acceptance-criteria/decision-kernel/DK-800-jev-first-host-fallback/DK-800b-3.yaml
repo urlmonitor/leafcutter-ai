@@ -1,0 +1,51 @@
+id: DK-800b-3
+title: "A decided answer below a two-way cut keeps the evidence path and is not sent to the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess set to jev_then_host,
+  And Jev answers the sufficiency question with "evidence is not sufficient" at probability 0.10
+    and confidence 0.90,
+  When the template evaluates the answer,
+  Then the answer is not unsure and no host request is issued,
+  And the node routes to needs_evidence, then to retrieval or research, and asks Jev again only
+    after the evidence has changed, as it does today,
+  And a confident "not relevant" rerank answer drops its candidate and a confident "not
+    answered" evaluate answer downgrades its need to partial, each without a host request.
+depends_on:
+  - DK-800b
+  - DK-800a-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-3-i
+  - DK-800b-3-ii
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 "not unsure" first bullet; ADR-053 §3 (ask Jev again only after the
+  evidence changed); user confirmation 2026-12-21 (a decided answer below a two-way cut is not
+  unsure and keeps the ADR-053 research path). Two-way cuts today: sufficiency check,
+  plan_needs, collect.apply_answers, rerank relevance_threshold.

@@ -1,0 +1,42 @@
+id: DK-800e-3
+title: "Jev and the host answer the same questions in paired, repeated runs"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a held-out set of 20 questions and a declared repeat count of 5,
+  When the eval runs,
+  Then each question is answered 5 times by Jev and 5 times by the host with identical inputs,
+  And each Jev answer is paired with the host answers that share its input fingerprint,
+  And the result reports, per question and per engine, the number correct out of 5, not only one
+    total score.
+depends_on:
+  - DK-800e
+  - DK-800d-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-3-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 second and third bullets (paired runs matched by input_fingerprint; repeats
+  so the spread is measured). Uses the DK-800d provenance fingerprint for pairing.

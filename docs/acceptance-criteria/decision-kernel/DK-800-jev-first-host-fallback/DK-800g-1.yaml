@@ -1,0 +1,50 @@
+id: DK-800g-1
+title: "Retrieval-needs interpretation answers through the shared template"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the retrieval-needs interpretation node research.interpret_needs with no engine setting,
+  When it interprets a fresh retrieval request,
+  Then it asks Jev through the shared template and runs as jev_then_host,
+  And the node has no engine choice of its own: setting it to jev or host in the kernel
+    configuration changes its behaviour exactly as for every other listed node.
+depends_on:
+  - DK-800g
+  - DK-800a-1
+  - DK-800c-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-1-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §1 ("When the retrieval-needs Jev path merges, its hard-wired engine="jev" and
+  its 'no fallback' behaviour MUST be replaced by this template"). Branch state checked
+  2026-12-21: the Jev path is uncommitted on the docs/retrieval-interpretation-truth worktree
+  (needs.py modified; needs_assessment.py etc. untracked); main's needs.py is host-only. The
+  node's Jev path must merge (or be rebuilt) before this AC can be built; the build also waits
+  for DK-700a-2-ii (ADR-084 §9). The linked flow describes today's host-only journey
+  (knowledge-management component); it is context, not an implements link.

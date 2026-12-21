@@ -1,0 +1,42 @@
+id: DK-800f-1
+title: "Today the host is asked through the kernel's durable host wait"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.evaluate set to jev_then_host with an unsure Jev answer, and the host answerer
+    port bound to the durable host wait,
+  When the template issues the host request,
+  Then the node returns a waiting result carrying exactly one host request proposal,
+  And its continuation state holds the original batch, its input fingerprint, the engine
+    setting, the unsure reason codes and the Jev usage already spent.
+depends_on:
+  - DK-800f
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Source: ADR-084 §4 item 1 (waiting CapabilityResult, kernel/contracts/capability.py; one
+  RequestProposal; continuation_state contents; pattern of _host / _wait in
+  kernel/capabilities/research/needs.py).

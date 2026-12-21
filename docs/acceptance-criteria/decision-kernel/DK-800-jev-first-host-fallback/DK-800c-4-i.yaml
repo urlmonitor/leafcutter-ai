@@ -1,0 +1,40 @@
+id: DK-800c-4-i
+title: "With the host disabled, host only returns its uncertain outcome and never falls back to Jev"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the host is disabled and research.plan_needs is set to host,
+  When the node runs,
+  Then no Jev call and no host request is made,
+  And the node returns its baseline needs with a limitation stating that the host is
+    unavailable.
+depends_on:
+  - DK-800c-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §2 last paragraph ("A host node with the host disabled MUST return its existing
+  uncertain or insufficient outcome with that limitation; it MUST NOT silently fall back to
+  Jev"); §5 research.plan_needs row.

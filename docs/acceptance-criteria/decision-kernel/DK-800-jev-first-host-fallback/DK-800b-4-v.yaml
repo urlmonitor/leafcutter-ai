@@ -1,0 +1,47 @@
+id: DK-800b-4-v
+title: "In a decision, the host re-ask runs before host synthesis and both stay"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess set to jev_then_host whose Jev assessment is unsure,
+  When the template sends the assessment questions to the host and the host's decided answers
+    then conflict or stay in the undecided band when combined,
+  Then host synthesis still runs once on the combined result, as it does today,
+  And the synthesis request asks the synthesis question, not a repeat of the assessment
+    questions the host already answered,
+  And when the host's assessment answers are decided and consistent, host synthesis is not
+    invoked.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §8 (needs_synthesis -> host.synthesize stays; the template answers the
+  assessment questions first) and Consequences/Negative ("The ACs must keep the two from asking
+  the host the same thing twice"); user confirmation 2026-12-21 (template before
+  host.synthesize, keep both).

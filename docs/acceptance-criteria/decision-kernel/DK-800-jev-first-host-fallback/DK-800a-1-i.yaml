@@ -1,0 +1,43 @@
+id: DK-800a-1-i
+title: "No listed node keeps a second route to the host for the same question"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given each of the six listed nodes set to jev_then_host and made unsure by a Jev answer with
+    confidence below that node's minimum confidence,
+  When the node runs once,
+  Then exactly one host request is issued for that question batch, and it is the template's
+    request carrying the batch input fingerprint and the template's provenance,
+  And no node issues an additional host request of its own for the same question,
+  And with the same node set to jev, zero host requests are issued, which shows that no
+    node-local engine switch overrides the template setting.
+depends_on:
+  - DK-800a-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §1 ("A node MUST NOT wire its own fallback, its own host request for the same
+  question, or its own engine switch"; the retrieval-needs hard-wired engine="jev" MUST be
+  replaced, not merged as a second switch). Applies the check across all six node ids.

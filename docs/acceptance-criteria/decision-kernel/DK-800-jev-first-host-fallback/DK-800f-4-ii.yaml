@@ -1,0 +1,40 @@
+id: DK-800f-4-ii
+title: "A refused host budget skips the host step and is recorded"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an unsure Jev answer for research.evaluate set to jev_then_host,
+  And the budget port refuses the host reservation,
+  When the template would issue the host request,
+  Then no host request is issued,
+  And the node returns its existing outcome: the need stays partial with a limitation,
+  And the provenance records host_skipped host_budget_refused.
+depends_on:
+  - DK-800f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Source: ADR-084 §4 ("The host step MUST reserve budget through the existing budget port before it
+  is issued") and §6 (host_skipped: host budget refused).

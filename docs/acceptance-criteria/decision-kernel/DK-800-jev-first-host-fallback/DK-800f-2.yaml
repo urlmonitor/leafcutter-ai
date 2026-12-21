@@ -1,0 +1,43 @@
+id: DK-800f-2
+title: "On resume the template consumes the one host answer and never asks Jev again"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node paused on the durable host wait whose continuation state records input
+    fingerprint F,
+  When the run resumes with the host's answer to that request,
+  Then the template confirms that the batch fingerprint is still F,
+  And it consumes exactly that one current host answer,
+  And it makes no Jev call during the resume.
+depends_on:
+  - DK-800f
+  - DK-800f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800f-2-i
+  - DK-800f-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Source: ADR-084 §4 item 1 ("On resume, the template MUST check that the fingerprint is
+  unchanged ..., consume exactly the one current host answer, and MUST NOT call Jev again").

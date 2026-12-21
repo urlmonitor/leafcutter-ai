@@ -1,0 +1,47 @@
+id: DK-800b-2
+title: "An unreachable Jev sends the same question batch to the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval.rerank set to jev_then_host,
+  And the Jev provider cannot be reached because the connection is refused, the credentials are
+    rejected or the call times out,
+  When the template asks Jev,
+  Then the attempt is unsure with reason code jev_unavailable,
+  And the host answerer receives the batch Jev would have received,
+  And the invocation is not stopped as failed provider_unavailable while a host answer is still
+    possible.
+depends_on:
+  - DK-800b
+  - DK-800a-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-2-i
+  - DK-800b-2-ii
+  - DK-800b-2-iii
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 jev_unavailable (JevUnavailable -> provider_unavailable in ask_jev today,
+  which stops the invocation as failed). Under engine jev the existing failed outcome stays
+  (ADR-084 §5; DK-800c-2).

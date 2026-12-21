@@ -1,0 +1,42 @@
+id: DK-800b-2-ii
+title: "An exhausted Jev budget sends the whole batch, never a partial Jev result"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.evaluate set to jev_then_host with a batch that needs 3 Jev calls,
+  And the run's Jev call budget cannot cover the batch before the first call, or runs out after
+    the first of the 3 calls,
+  When the template asks Jev,
+  Then the attempt is unsure with reason code jev_budget_exhausted,
+  And the host answerer receives the whole batch, not only the questions Jev left unanswered,
+  And no Jev answer from the part-completed batch appears in the node's result.
+depends_on:
+  - DK-800b-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
+  kernel/providers/jev_errors.py) and §4 (host answers the whole batch, never a mix; user
+  confirmation 2026-12-21).

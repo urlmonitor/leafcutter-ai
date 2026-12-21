@@ -33,7 +33,12 @@ origin_agent: product-owner
 created: 2026-12-21
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-800b-1
+  - DK-800b-2
+  - DK-800b-3
+  - DK-800b-4
+  - DK-800b-5
 implemented_by: []
 change_target: code
 risk_surface: internal

@@ -1,0 +1,45 @@
+id: DK-800g-2
+title: "An unsure retrieval-needs answer gets the host's interpretation instead of 'unresolved'"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs set to jev_then_host,
+  And Jev's retrieval-needs answer is a choice whose confidence is below the routing minimum
+    confidence,
+  When the host answers with a valid, decided interpretation,
+  Then the node returns the host's interpretation as its retrieval needs instead of a partial
+    "unresolved" result,
+  And the output's engine field reads host and the provenance host_reason reads low_confidence.
+depends_on:
+  - DK-800g
+  - DK-800g-1
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-2-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 Context (Jev-only node returns "unresolved" where a host answer was available;
+  tuning Jev 0/16, host 16/16) and Consequences/Positive; §3, §6 (engine compatibility,
+  DK-800d-4). The confidence gate is the retrieval-needs _choice gate (routing.min_confidence).

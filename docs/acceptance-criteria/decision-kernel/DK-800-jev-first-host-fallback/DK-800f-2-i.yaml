@@ -1,0 +1,41 @@
+id: DK-800f-2-i
+title: "A changed fingerprint on resume is refused, not applied"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a paused node whose continuation state records input fingerprint F,
+  When the run resumes and the batch rebuilt from the run has fingerprint G,
+  Then the host answer is not applied,
+  And the node returns its existing uncertain or insufficient outcome with a limitation naming
+    the fingerprint mismatch,
+  And no Jev call and no further host request is made in that resume.
+depends_on:
+  - DK-800f-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §4 item 1 requires the fingerprint check but does not say what a mismatch
+  yields. Assumption (flagged to caller): the node's §5 outcome with a limitation, consistent
+  with "never a guessed answer" and the no-loop rule.

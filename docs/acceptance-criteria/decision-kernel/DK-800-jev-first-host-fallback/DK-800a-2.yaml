@@ -1,0 +1,43 @@
+id: DK-800a-2
+title: "The template asks Jev through the kernel's one existing Jev call path"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a run with a Jev call budget of 3 calls remaining and a node set to jev_then_host,
+  When the template asks Jev one question batch that needs one call,
+  Then exactly one Jev call is reserved against the run budget and the remaining budget reads 2,
+  And the Jev usage reported for the run equals the usage of the same batch asked without the
+    template,
+  And a cancellation of the run reaches the template's Jev call through the same cancellation
+    path as every other Jev call in the run.
+depends_on:
+  - DK-800a
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §1 ("The template MUST reuse ask_jev ... so budget reservation, usage
+  accounting and cancellation stay in one place; it MUST NOT add a second Jev client").
+  Code anchor: kernel/capabilities/decision/jev_support.py (ask_jev). The equality-of-usage
+  clause is the observable form of "no second Jev client".

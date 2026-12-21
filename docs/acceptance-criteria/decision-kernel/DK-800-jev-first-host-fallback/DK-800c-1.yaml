@@ -1,0 +1,45 @@
+id: DK-800c-1
+title: "A node without an engine setting runs Jev first with host fallback"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a kernel configuration with no engine setting for retrieval.rerank,
+  When retrieval.rerank asks its question batch,
+  Then the node runs as jev_then_host and the call's trace records engine setting
+    jev_then_host,
+  And a configuration with no per-node engine section at all runs all six listed nodes as
+    jev_then_host,
+  And a node whose setting is explicitly jev_then_host behaves identically to the node with no
+    setting.
+depends_on:
+  - DK-800c
+  - DK-800a-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-1-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §2 ("A missing setting MUST mean jev_then_host"; setting recorded in the trace
+  of every call). Confirms the PO's open assumption (DK-800c notes): a missing setting resolves
+  to jev_then_host, never to jev-only. The unknown-value half is DK-800c-1-i.

@@ -1,0 +1,43 @@
+id: DK-800f-3-i
+title: "An unavailable live host is a host failure, named by provider"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the host answerer port bound to the live standalone adapter,
+  And the selected CLI provider is missing or cannot start,
+  When the template sends an unsure batch to the host,
+  Then the node returns its existing uncertain or insufficient outcome with a limitation naming
+    the provider and the reason,
+  And Jev is not asked again and no second host request is issued.
+depends_on:
+  - DK-800f-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §4 (invalid or missing host answer -> §5 outcome; at most once) and DK-700a-2-ii
+  (a missing or unstartable CLI is named with provider and reason).

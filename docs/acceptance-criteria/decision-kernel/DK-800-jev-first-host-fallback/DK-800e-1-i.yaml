@@ -1,0 +1,40 @@
+id: DK-800e-1-i
+title: "A user's own configuration may set Jev only before any eval passes"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given no passing paired eval result for decision.assess,
+  And a user's own kernel configuration sets decision.assess to jev,
+  When the kernel loads the user's configuration,
+  Then the configuration loads and the node runs as jev,
+  And the shipped-defaults check does not judge the user's configuration.
+depends_on:
+  - DK-800e-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 ("The hold binds the shipped default only; a user's own configuration can
+  still set engine: jev"); DK-800e L1 note (the gate blocks only a jev-only default, not
+  experimentation).

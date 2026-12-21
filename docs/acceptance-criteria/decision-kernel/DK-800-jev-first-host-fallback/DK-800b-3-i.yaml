@@ -1,0 +1,41 @@
+id: DK-800b-3-i
+title: "A real 'none' or 'unknown' choice is an answer, not unsure"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess offering the choice "missing: none" as a real answer,
+  And Jev picks "none" with probability 0.95 and confidence 0.90,
+  When the template evaluates the answer,
+  Then the answer is not unsure, no host request is issued, and the node uses "none" as its
+    decided answer,
+  And a "none" pick with probability 0.40 against a minimum selected probability of 0.60 is
+    unsure with reason code undecided_band.
+depends_on:
+  - DK-800b-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 "not unsure" second bullet (missing: none in assess.py; retrieval-needs
+  _uncertain_choice draws the same line).

@@ -1,0 +1,42 @@
+id: DK-800b-1-iii
+title: "A technically unresolved normalised answer is unsure"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs set to jev_then_host,
+  And the node's own normaliser classifies Jev's answer as unresolved for the technical reason
+    catalog_coverage_uncertain,
+  When the template evaluates the answer,
+  Then the answer is unsure with reason code technical_unresolved and the host answerer receives
+    the batch,
+  And an answer the normaliser classifies as a semantic "not needed" is not unsure and is used
+    as the node's decided answer.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §3 technical_unresolved (retrieval-needs normalize_needs / _accepted; uncertain.*
+  and catalog_coverage_uncertain), on the unmerged docs/retrieval-interpretation-truth worktree.

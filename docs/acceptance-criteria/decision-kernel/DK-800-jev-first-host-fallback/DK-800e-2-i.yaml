@@ -1,0 +1,39 @@
+id: DK-800e-2-i
+title: "An eval set that overlaps the tuning questions is refused"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an eval set where 2 of 20 questions also appear in the tuning record, by question id or
+    by identical input fingerprint,
+  When the eval run starts,
+  Then the run is refused, naming the 2 overlapping questions,
+  And no passing result is produced from that set.
+depends_on:
+  - DK-800e-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 first bullet. Matching by input fingerprint as well as id prevents a renamed
+  tuning question from passing as held out.

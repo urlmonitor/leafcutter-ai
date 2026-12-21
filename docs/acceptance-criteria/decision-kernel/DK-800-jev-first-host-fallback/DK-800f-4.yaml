@@ -1,0 +1,48 @@
+id: DK-800f-4
+title: "The host receives only what Jev would receive, under the existing limits"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.plan_needs set to jev_then_host with an unsure Jev answer,
+  When the template builds the host request,
+  Then the request contains only the state and questions the node sends Jev,
+  And the existing data policy for repository excerpts sent to Jev applies to the host request,
+  And host budget is reserved through the existing budget port before the request is issued,
+  And the template grants no new permission to contact an external service, send repository
+    context, publish records or change access rights.
+depends_on:
+  - DK-800f
+  - DK-800f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800f-4-i
+  - DK-800f-4-ii
+  - DK-800f-4-iii
+implemented_by: []
+change_target: code
+risk_surface: privacy
+notes: |
+  Source: ADR-084 §4 "No new external reach" (ADR-083 §8; data_policy.send_repo_excerpts_to_jev
+  applies to the host request; host.max_input_chars; budget reserved before issue).

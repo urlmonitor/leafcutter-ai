@@ -1,0 +1,42 @@
+id: DK-800b-4-ii
+title: "A host answer is checked against the same answer contract as a Jev answer"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.evaluate sent its batch e1, e2 to the host after an unsure Jev answer,
+  And the host returns an answer for e1 only, or an answer of the wrong kind, an unoffered choice,
+    an invalid distribution, or a submission the node's own submission check refuses,
+  When the template checks the host answer against the answer contract used for Jev answers,
+  Then the host answer is refused with reason invalid_response,
+  And the node returns its existing outcome: the need stays partial with a limitation naming the
+    refused host answer.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §4 (host answer validated deterministically against the same answer contract
+  and the node's submission_violations check, kernel/capabilities/host/base.py; invalid -> §5
+  outcome) and §5 (research.evaluate: need stays partial with a limitation).

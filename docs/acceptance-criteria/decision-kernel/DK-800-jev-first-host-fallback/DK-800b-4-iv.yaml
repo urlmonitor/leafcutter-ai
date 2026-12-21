@@ -1,0 +1,49 @@
+id: DK-800b-4-iv
+title: "Each node maps 'unsure with no usable host answer' to an outcome it already has"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given each listed node set to jev_then_host, with Jev unsure and no usable host answer,
+  When the node completes,
+  Then decision.assess returns its combine verdict needs_synthesis, needs_human or
+    needs_evidence,
+  And decision.precedent returns the precedent not judged with a limitation,
+  And research.plan_needs returns its baseline needs with a limitation,
+  And research.evaluate keeps the need partial with a limitation,
+  And retrieval.rerank returns the term-hit ranking with a limitation,
+  And research.interpret_needs returns its partial "unresolved" result,
+  And a node whose existing outcome for a provider failure is failed or blocked keeps that
+    outcome when the host also fails.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §5 table and closing paragraph; L1 note "what happens when the host is also
+  unable to answer (typed non-result, never a silent default)". The ADR calls its table the
+  starting mapping; this AC names each node's outcome as ADR-084 §5 requires.

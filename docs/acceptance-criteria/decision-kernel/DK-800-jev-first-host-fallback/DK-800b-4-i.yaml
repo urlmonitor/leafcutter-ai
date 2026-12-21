@@ -1,0 +1,43 @@
+id: DK-800b-4-i
+title: "The host is asked at most once per Jev attempt and the engines never loop"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node set to jev_then_host whose Jev answer was unsure,
+  When the host answers and that answer is unsure, invalid or missing,
+  Then the host was asked exactly once for that Jev attempt,
+  And Jev is not asked again with the unchanged inputs,
+  And the node returns its existing uncertain or insufficient outcome without a further engine
+    call.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
+  engines") and §8 (no re-ask of Jev with unchanged inputs after the host answers; ADR-053 §3).

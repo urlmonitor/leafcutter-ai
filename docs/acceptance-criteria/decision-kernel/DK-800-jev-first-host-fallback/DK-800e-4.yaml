@@ -1,0 +1,44 @@
+id: DK-800e-4
+title: "Answers are scored against expected answers authored outside both engines"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given each held-out question has an expected answer authored outside both engines and kept
+    with the set, with its author or source named,
+  When the paired answers are scored,
+  Then each engine's answer counts as correct only when it matches the expected answer,
+  And a question without an expected answer is excluded from scoring and listed.
+depends_on:
+  - DK-800e
+  - DK-800e-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-4-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 fourth bullet ("Scored against expected answers written outside both
+  engines (as ADR-083 §6 requires for its evals), never by agreement between the engines").

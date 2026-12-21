@@ -1,0 +1,45 @@
+id: DK-800g-5
+title: "Sequence diagram shows retrieval-needs answering through Jev first, then the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval-needs interpretation answers through the shared template,
+  When a reader opens the retrieval-needs documentation,
+  Then a sequence diagram shows the request, the Jev call, the unsure check, the durable host
+    wait, the resume with the fingerprint check and the returned needs with their engine field,
+  And it shows the confident-Jev path ending without a host request.
+depends_on:
+  - DK-800g
+  - DK-800g-2
+  - DK-800g-3
+  - DK-800g-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-800g documentation_triggers: sequence-diagram. Source: ADR-084 §4 and the
+  Context flowchart.

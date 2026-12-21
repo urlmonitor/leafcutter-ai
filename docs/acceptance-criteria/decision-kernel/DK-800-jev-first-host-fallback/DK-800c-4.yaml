@@ -1,0 +1,44 @@
+id: DK-800c-4
+title: "With the host disabled, Jev first runs as Jev only and says the fallback was unavailable"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the host is disabled in the kernel configuration,
+  And retrieval.rerank set to jev_then_host receives a Jev answer with confidence 0.30 against a
+    minimum of 0.60,
+  When the node runs,
+  Then no host request is issued and the node returns its term-hit ranking with a limitation,
+  And the result carries an additional limitation stating that the host fallback was
+    unavailable,
+  And the provenance records host_skipped host_disabled.
+depends_on:
+  - DK-800c
+  - DK-800c-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-4-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §2 last paragraph (host.enabled: false; jev_then_host behaves as jev plus a
+  limitation).

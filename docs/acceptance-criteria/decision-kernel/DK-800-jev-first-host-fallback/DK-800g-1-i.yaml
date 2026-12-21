@@ -1,0 +1,40 @@
+id: DK-800g-1-i
+title: "Retrieval-needs ships with Jev first as its default"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the shipped kernel configuration,
+  When the engine default for research.interpret_needs is read,
+  Then it is jev_then_host,
+  And changing the shipped default to jev is refused by the shipped-defaults check until a
+    passing paired eval exists for that node.
+depends_on:
+  - DK-800g-1
+  - DK-800e-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §2 (default jev_then_host) and §7; DK-800g L1 note (may not default to jev until
+  it passes DK-800e).

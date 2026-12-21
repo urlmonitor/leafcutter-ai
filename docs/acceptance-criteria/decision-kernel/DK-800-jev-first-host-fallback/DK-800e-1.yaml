@@ -1,0 +1,44 @@
+id: DK-800e-1
+title: "A shipped Jev-only default is refused without a passing paired eval"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the shipped kernel configuration sets research.interpret_needs to engine jev,
+  And no passing paired eval result exists for that node,
+  When the shipped-defaults check runs,
+  Then the check refuses the configuration, naming the node id and the missing eval result,
+  And with a passing paired eval result for that node the same configuration is accepted,
+  And a shipped default of jev_then_host or host needs no eval result.
+depends_on:
+  - DK-800e
+  - DK-800c-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-1-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: ADR-084 §7 first sentence ("No node's default MUST be switched to jev until Jev passes a
+  side-by-side eval"). The pass bar per node is set in that node's eval AC (ADR-084 §7 last
+  sentence); none of the six nodes is proposed for a jev default today, so no per-node pass-bar
+  AC is authored here.
