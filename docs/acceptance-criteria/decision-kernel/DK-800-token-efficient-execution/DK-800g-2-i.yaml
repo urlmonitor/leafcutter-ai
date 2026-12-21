@@ -25,6 +25,7 @@ criteria: |
   And no trace is sent and the run carries no error caused by the tracing service.
 depends_on:
   - DK-800g-2
+  - DK-800e-2-iii
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
     relationship: describes
@@ -42,7 +43,7 @@ declared_files:
 it_requirements:
   - 'The tracer is chosen per ADR-084 section 8.2: a configured but unreachable Langfuse falls back without failing the run, sends no trace and leaves no tracing error on any step.'
   - Configured-but-unreachable Neo4j and Langfuse together add at most 2 seconds to the run's wall-clock time compared with the same run with neither configured, and no step waits on a network timeout.
-  - A graph run never connects to Neo4j; only the derived-index status query does, and it reports 'unavailable' distinct from an empty result (ADR-084 Amendment 1 A1.4). No AC builds that query yet (open question returned to the caller).
+  - A graph run never connects to Neo4j; only the derived-index status query does, and it reports 'unavailable' distinct from an empty result (ADR-084 Amendment 1 A1.4). The query and its answer shape are built by DK-800e-2-iii.
 test_intent:
   - clause: the run reaches "completed" with the same steps and the same result as with neither service configured
     needs_test: true
@@ -58,8 +59,10 @@ test_intent:
     reason: A tracing error on a step would make Langfuse a hidden dependency.
 delivers_to: null
 expects_from:
-  ac_id: DK-800g-2
-  contract: "The consumer-side run check this edge case repeats with unreachable services."
+  - ac_id: DK-800g-2
+    contract: "The consumer-side run check this edge case repeats with unreachable services."
+  - ac_id: DK-800e-2-iii
+    contract: 'The index status command''s JSON object: state "unavailable" with reason_code "unreachable" (reason "not reachable" plus the configured address) and no run count or run list field, which this edge case asserts in the installed project.'
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:

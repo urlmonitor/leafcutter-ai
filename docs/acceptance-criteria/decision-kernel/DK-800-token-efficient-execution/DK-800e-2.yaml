@@ -128,6 +128,7 @@ superseded_by: null
 covered_by:
 - DK-800e-2-i
 - DK-800e-2-ii
+- DK-800e-2-iii
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

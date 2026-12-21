@@ -1,0 +1,109 @@
+id: DK-800e-2-iii
+title: Asking for the derived run index's status answers "unavailable" with the reason when the index is
+  not configured or not reachable, never an empty result, while the run list keeps working
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the project's run location holds gr-build-0301 completed and gr-plan-0203 waiting for a
+    person on question question-td-0203,
+  And case A: the project's settings name no Neo4j address for the derived run index,
+  And case B: the project's settings name the Neo4j address "bolt://localhost:7687" and nothing
+    answers at that address,
+  When, in each case, an agent session and a terminal in the main checkout each ask for the status
+    of the derived run index,
+  Then in case A both receive the answer "unavailable" with the reason "not configured",
+  And in case B both receive the answer "unavailable" with the reason "not reachable" naming the
+    address "bolt://localhost:7687",
+  And in neither case is the answer an empty result, a run count of zero or an empty run list,
+  And in both cases the same agent session and terminal, asking for the run list and the status of
+    gr-plan-0203, receive gr-build-0301 completed and gr-plan-0203 waiting for a person on
+    question-td-0203, read from the project's run location exactly as in DK-800e-2,
+  And nothing is written to either run's records.
+depends_on:
+- DK-800e-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A1.3: the index is derived and never canonical. A1.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result; listing never needs Neo4j. A1.2: the run list reads the run directories, never the index.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800g-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: Relies on this status answer ("asking the derived run index reports it as unavailable, not as an empty result") in the installed project.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800e-2-ii.yaml
+    relationship: related
+    status: exists
+    relevance: 'Same rule for the run list: what cannot be read is named, never reported as no runs.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - 'The index status is one run-control operation in kernel/graphs/run_control.py with one command in kernel/graphs/cli.py; it prints exactly one JSON object with stable field names (at least state, reason_code, reason, and address when one is configured) and a documented exit code, and returns the same object to an agent session, Atlas and the terminal (ADR-085 section 1.4).'
+  - 'Answer mapping to ADR-084 Amendment 1 A1.4: the answer state is always "unavailable" for both failure cases; reason_code "disabled" (plain-words reason "not configured") is A1.4''s "reports itself as disabled", reason_code "unreachable" (plain-words reason "not reachable" naming the configured address) is A1.4''s "reported as unavailable". No other answer word is introduced for these cases.'
+  - 'Never empty: when the index cannot be asked, the object carries no run count and no run list field at all, so no consumer can read the failure as zero runs or an empty list (ADR-062).'
+  - 'The Neo4j address is read from the project''s existing settings source; no new declaration key is added. Not configured means no address is named there; this check opens no network connection.'
+  - 'The reachability probe is bounded: the configured-but-down answer returns within 2 seconds on a typical developer machine and never waits on an unbounded network timeout.'
+  - 'Neo4j stays optional (A1.4): the status operation imports any Neo4j driver lazily and only when an address is configured; neo4j is never added to templates/bin/requirements-standalone-graph.txt, and a configured address with no driver installed still answers "unavailable" with a stable reason code rather than failing.'
+  - 'Separation from run control (A1.2, A1.3): the status operation is the only run-control code that contacts Neo4j; run list, run status, start, wait and answer never consult the index, and the status operation never opens checkpoints.sqlite or writes to any run directory.'
+  - 'Must be provable offline: no test needs a running Neo4j; the not-reachable case uses an address on which nothing listens.'
+test_intent:
+  - clause: in case A both receive the answer "unavailable" with the reason "not configured"
+    needs_test: true
+    reason: The not-configured mapping is computed from settings and a wrong branch would report a missing index as reachable or empty.
+  - clause: in case B both receive the answer "unavailable" with the reason "not reachable" naming the address "bolt://localhost:7687"
+    needs_test: true
+    reason: Distinguishing configured-but-down from not configured and naming the address is the fix instruction the person needs.
+  - clause: in neither case is the answer an empty result, a run count of zero or an empty run list
+    needs_test: true
+    reason: Reporting a down index as empty misleads the person into thinking no runs exist, which ADR-062 forbids.
+  - clause: in both cases the same agent session and terminal, asking for the run list and the status of gr-plan-0203, receive gr-build-0301 completed and gr-plan-0203 waiting for a person on question-td-0203, read from the project's run location exactly as in DK-800e-2
+    needs_test: true
+    reason: A run list that silently depended on the index would break whenever Neo4j is absent.
+  - clause: nothing is written to either run's records
+    needs_test: true
+    reason: A status query that touched run records would corrupt runs through a read-only operation.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800g-2-i
+    contract: 'One JSON object from the index status command: state "unavailable", reason_code "disabled" (reason "not configured") or "unreachable" (reason "not reachable" plus address), and no run count or run list field; exit code documented.'
+expects_from:
+  ac_id: DK-800e-2
+  contract: Project-wide run list and run status read from the run location, independent of the index.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411, user decision
+  "Index-Status-Befehl"). DK-800g-2-i asserts that asking the derived run index reports it as
+  unavailable, not as an empty result; the IT PO found no AC that builds that query. DK-800e is
+  at its five-L2 cap, so this is an L3 under DK-800e-2 (run list and status).
+  WORDING vs ADR-084 Amendment 1 A1.4: A1.4 says an index with no Neo4j configured "reports itself
+  as disabled". The user's decision is that both cases answer "unavailable" with the reason; here
+  "not configured" is the reason that corresponds to A1.4's "disabled". If the IT PO keeps a
+  separate "disabled" answer word, it must still never look like an empty result.
+  Out of scope here: what the index answers when Neo4j is reachable (the projection itself, A1.3).

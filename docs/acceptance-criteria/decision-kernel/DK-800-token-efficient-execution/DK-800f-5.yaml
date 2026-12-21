@@ -163,3 +163,12 @@ notes: |
   uses; gate "test-design" names the waiting point the question belongs to.
 
   IT PO (2026-12-21): extraction target is kernel/interaction/core.py (new, as ADR-084 section 4.2 requires); ledger.py and submissions.py stay as the scheduler's adapters. OPEN QUESTION returned to the caller: the parity clause makes kernel decision runs refuse a session-relayed human answer, which is how the kernel skill answers today (ADR-085 section 5.3).
+
+  DELIVERY CONSTRAINT (user decision 2026-12-21, "Zusammen ausliefern"). The kernel side of the
+  parity clause (a kernel decision run refuses a person's answer relayed by an agent session)
+  ships only together with (a) the installed kernel skill change that sends the person to Atlas
+  or `leafcutter answer` to answer kernel questions, and (b) `leafcutter answer` support for
+  kernel decision runs. Both get their own AC tree in a separate /plan-feature, not yet written.
+  No builder ships the kernel enforcement alone: until (a) and (b) land in the same change, the
+  everyday kernel use (answering kernel questions through the agent session) would break. The
+  route-graph side of this AC is not bound by this constraint. The criteria text is unchanged.
