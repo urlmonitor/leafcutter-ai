@@ -7,8 +7,7 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: reviewed
-hold_reason: reference file pending
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -42,6 +41,7 @@ it_requirements:
           table: {type: string, description: "the workflow the gate-id table assigns to gate_id"}
           gate_id: {type: string}
   n_location_rule: "1"
+  reference_file_path: scripts/pause_store.py
   required_skills:
     - python-coder
   post_write_commands: []

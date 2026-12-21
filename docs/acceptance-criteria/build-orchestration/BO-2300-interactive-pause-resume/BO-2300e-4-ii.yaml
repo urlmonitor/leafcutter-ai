@@ -7,8 +7,7 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: reviewed
-hold_reason: reference file pending
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -41,6 +40,7 @@ it_requirements:
       path: {type: string, description: "absolute path of the record file"}
       reason: {type: string, minLength: 1, description: "why it could not be read: empty file, invalid JSON (with the parser message), not a JSON object, or the OS error"}
   n_location_rule: "1"
+  reference_file_path: scripts/pause_store.py
   required_skills:
     - python-coder
   post_write_commands: []
