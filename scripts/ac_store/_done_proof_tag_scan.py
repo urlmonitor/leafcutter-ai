@@ -22,9 +22,10 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tokenize
 from pathlib import Path
 
-from test_enforcement import COVERS_TAG_RE, covers_ids_from_match
+from test_enforcement import COVERS_TAG_RE, covers_ids_from_match, read_tag_lines
 
 # Matches synchronous and asynchronous test definitions; both carry coverage tags.
 _TEST_DEF_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)")
@@ -172,7 +173,13 @@ def _build_lineno_to_function_map(lines: list[str]) -> dict[int, str]:
 
 
 def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, int]]:
-    """Single read + single line-scan of *py_file* for BOTH tag axes.
+    """Return ``(tags, def_linenos)`` of :func:`_scan_test_file_report` (two-value view)."""
+    tags, def_linenos, _malformed, _parsed = _scan_test_file_report(py_file)
+    return tags, def_linenos
+
+
+def _scan_test_file_report(py_file: Path) -> tuple[list[dict], dict[str, int], list[dict], bool]:
+    """Single read + single scan of *py_file* for BOTH tag axes plus malformed tags.
 
     BP-1100g-3 "ONE SCANNER, TWO AXES": this is the single location that
     reads the file and walks its lines once, producing both the flat
@@ -196,16 +203,23 @@ def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, i
         ``location``, ``function``, and ``file``; and ``def_linenos`` maps
         every ``def test_*`` function name found to its 1-indexed def line.
         Both are empty when the file cannot be read.
+
+    TQ-100b-4-i/-ii: markers count only in real comments and marker-led
+    docstrings (see ``test_enforcement.read_tag_lines``), parsed once per file.
+    Also returned: ``malformed`` (``{value, file, function, location}`` per
+    shape-invalid covers capture in tag position) and ``parsed`` (False when the
+    file is unparseable -- the old every-line scan is used -- or unreadable; either
+    way the file is reported, never read as "zero tags").
     """
     try:
         with open(py_file, encoding="utf-8") as fh:
             lines = fh.readlines()
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         print(
             f"WARNING: done_proof: cannot read {py_file}: {exc}",
             file=sys.stderr,
         )
-        return [], {}
+        return [], {}, [], False  # reported as unscannable, never as "zero tags"
 
     def_linenos: dict[str, int] = {}
     for lineno, line in enumerate(lines, 1):
@@ -214,8 +228,17 @@ def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, i
             def_linenos.setdefault(match.group(1), lineno)
 
     lineno_to_function = _build_lineno_to_function_map(lines)
+    try:
+        positions = read_tag_lines("".join(lines))
+    except (SyntaxError, tokenize.TokenError, ValueError):
+        positions = None
+    candidates = dict(enumerate(lines, 1)) if positions is None else positions.lines
+    malformed = [
+        {"value": v, "file": py_file, "function": fn, "location": f"{py_file}:{n}"}
+        for n, fn, v in (positions.malformed if positions else [])
+    ]
     tags: list[dict] = []
-    for lineno, line in enumerate(lines, 1):
+    for lineno, line in sorted(candidates.items()):
         function = lineno_to_function.get(lineno)
         if function is None:
             continue
@@ -242,7 +265,7 @@ def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, i
                     "file": py_file,
                 }
             )
-    return tags, def_linenos
+    return tags, def_linenos, malformed, positions is not None
 
 
 def _scan_single_test_file(py_file: Path) -> list[dict]:
@@ -315,7 +338,12 @@ def _scan_single_ts_file(ts_file: Path) -> list[dict]:
 
 
 def _scan_test_root_for_covers_tags(test_root: Path) -> list[dict]:
-    """Scan all test files under *test_root* for covers tags.
+    """Return the covers tags of :func:`_scan_test_root_report` (tags-only view)."""
+    return _scan_test_root_report(test_root)[0]
+
+
+def _scan_test_root_report(test_root: Path) -> tuple[list[dict], list[dict], list[str]]:
+    """Scan all test files under *test_root* for covers tags (one parse per file).
 
     Scans both Python (``*.py``) and TypeScript/TSX (``*.ts``, ``*.tsx``) files.
     Excluded directories (``node_modules``, ``.next``, ``dist``, ``coverage``,
@@ -326,10 +354,13 @@ def _scan_test_root_for_covers_tags(test_root: Path) -> list[dict]:
         test_root: Root directory to search recursively for test files.
 
     Returns:
-        Flat list of tag dicts (one per tag found), each with keys:
-        ``ac_id``, ``location``, ``function``, ``file``.
+        ``(tags, malformed, unscannable)``: flat tag dicts (``ac_id``,
+        ``location``, ``function``, ``file``); malformed-tag records (TQ-100b-4-i);
+        and the paths of unparseable ``.py`` files (TQ-100b-4-ii).
     """
     results: list[dict] = []
+    malformed: list[dict] = []
+    unscannable: list[str] = []
     try:
         py_files = sorted(test_root.rglob("*.py"))
         ts_files = sorted(test_root.rglob("*.ts"))
@@ -339,14 +370,18 @@ def _scan_test_root_for_covers_tags(test_root: Path) -> list[dict]:
             f"WARNING: done_proof: cannot scan {test_root}: {exc}",
             file=sys.stderr,
         )
-        return results
+        return results, malformed, unscannable
     for py_file in py_files:
         if not _is_excluded_path(py_file):
-            results.extend(_scan_single_test_file(py_file))
+            tags, _defs, bad, parsed = _scan_test_file_report(py_file)
+            results.extend(t for t in tags if t["tag_type"] == "covers")
+            malformed.extend(bad)
+            if not parsed:
+                unscannable.append(str(py_file))
     for ts_file in list(ts_files) + list(tsx_files):
         if not _is_excluded_path(ts_file):
             results.extend(_scan_single_ts_file(ts_file))
-    return results
+    return results, malformed, unscannable
 
 
 # ---------------------------------------------------------------------------

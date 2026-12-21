@@ -32,8 +32,10 @@ _ARTIFACTS = [
     '"', "'", "{ac_id}", "{self.child_a_id}", "{nonexistent_id}", "<AC-ID>", "<id>",
     "<deprecated-id>", "the", "tag", "tags", "config", "a", "fail-open", "Finding",
 ]
+# FIN-001 is not here: every "covers: FIN-001" in unit_tests/ is fixture text inside
+# a string literal, which TQ-100b-4-ii says is not a tag.
 _KEPT = ["ACD-1200a-1", "ACD-1200a-6", "ACS-100i-4", "AC-1", "AC-2", "AC-3", "AC-4",
-         "AC-5", "AC-6", "FIN-001", "ADR-015"]
+         "AC-5", "AC-6", "ADR-015"]
 _NAMED_FILES = [
     "ac_store/test_done_proof_js.py", "ac_store/test_done_proof_composite.py",
     "ac_store/test_bo2500a_done_proof.py", "ac_store/test_pytest_ac_enforcement.py",

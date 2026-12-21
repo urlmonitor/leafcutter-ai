@@ -39,11 +39,15 @@ ARCHITECTURE: This module is the pure-logic layer called by conftest.py.
 
 from __future__ import annotations
 
+import ast
 import inspect
+import io
 import re
 import sys
+import tokenize
 import types
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
@@ -90,6 +94,101 @@ def covers_ids_from_match(text: str, match: "re.Match[str]") -> list[str]:
         ids.append(following.group(1))
         following = _COVERS_FOLLOWING_RE.match(text, following.end())
     return ids
+
+
+# TQ-100b-4-i/-ii: a marker counts only in a REAL comment or a docstring LED by it;
+# inside a string literal or embedded docstring text it is fixture text.
+_ANY_COVERS_MARKER_RE = re.compile(r"(?:#|//)\s*covers:")
+_ID_FULL_RE = re.compile(r"[A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*")
+_LEADING_MARKER_RE = re.compile(r"\s*(?:#|//)\s*(?:covers|angle):")
+
+
+class TagLines(NamedTuple):
+    """Where tag markers count in one Python file.
+
+    ``lines``: line number -> text of each real comment / marker-led docstring row.
+    ``malformed``: ``(lineno, function, value)`` of each covers marker in tag
+    position whose capture is not an AC id (reported, never dropped).
+    """
+
+    lines: dict[int, str]
+    malformed: list[tuple[int, str, str]]
+
+
+def _docstring_marker_rows(node: ast.AST) -> dict[int, str]:
+    """Return ``{lineno: row}`` of *node*'s docstring rows led by a marker (blank rows aside)."""
+    scopes = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    first = node.body[0] if isinstance(node, scopes) and node.body else None
+    if not (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)):
+        return {}
+    raw = first.value.value
+    if not isinstance(raw, str):
+        return {}
+    rows: dict[int, str] = {}
+    for offset, row in enumerate(raw.split("\n")):
+        if _LEADING_MARKER_RE.match(row):
+            rows[first.lineno + offset] = row.strip()
+        elif row.strip() or rows:
+            break
+    return rows
+
+
+def _malformed_in_function(
+    func: ast.FunctionDef | ast.AsyncFunctionDef,
+    comments: dict[int, str],
+    docrows: dict[int, str],
+    source_rows: list[str],
+) -> list[tuple[int, str, str]]:
+    """Return malformed covers captures at *func*'s tag positions (as check_test_ac_tags)."""
+    above = []
+    idx = func.lineno - 2
+    while idx >= 0 and source_rows[idx].lstrip().startswith("#"):
+        above.append(idx + 1)
+        idx -= 1
+    first_stmt = func.body[0].lineno if func.body else func.lineno
+    positions = {n: comments[n] for n in [*above, *range(func.lineno + 1, first_stmt + 1)] if n in comments}
+    positions.update(docrows)
+    found = []
+    for lineno, text in sorted(positions.items()):
+        found.extend((lineno, func.name, value) for value in _malformed_values(text))
+    return found
+
+
+def _malformed_values(text: str) -> list[str]:
+    """Return every value on a covers line that is not an id: a typo after valid ids
+    (``AA-1, TODO``) and an empty capture (bare ``# covers:``) included."""
+    marker = _ANY_COVERS_MARKER_RE.search(text)
+    if not marker:
+        return []
+    tokens = [t.strip() for t in text[marker.end():].split(",")]
+    tokens = [t.split()[0] if t else t for t in tokens]
+    return [t or "<empty>" for t in tokens if not _ID_FULL_RE.fullmatch(t)]
+
+
+def read_tag_lines(source: str) -> TagLines:
+    """Parse *source* once; return its :class:`TagLines`.
+
+    Raises:
+        SyntaxError: *source* is not valid Python.
+        tokenize.TokenError: *source* cannot be tokenized.
+    """
+    tree = ast.parse(source)
+    if "covers:" not in source and "angle:" not in source:
+        return TagLines({}, [])
+    comments = {
+        tok.start[0]: tok.string
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline)
+        if tok.type == tokenize.COMMENT
+    }
+    source_rows = source.split("\n")
+    lines = dict(comments)
+    malformed: list[tuple[int, str, str]] = []
+    for node in ast.walk(tree):
+        docrows = _docstring_marker_rows(node)
+        lines.update(docrows)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            malformed.extend(_malformed_in_function(node, comments, docrows, source_rows))
+    return TagLines(lines, sorted(malformed))
 
 
 # ---------------------------------------------------------------------------
