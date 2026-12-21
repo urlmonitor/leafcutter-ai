@@ -3,7 +3,7 @@ title: ACS-1700 — store connectedness, framing note
 type: reference
 status: active
 created: '2026-08-13'
-last_updated: '2026-12-16'
+last_updated: '2026-12-21'
 components:
 - ac_store
 description: PO framing note for the ACS-1700 tree. Covers its 2026-12-16 split with ACS-1400 (parent and child links), the per-record dispositions, the business-analyst hand-off, and Rule B's RM-200 upstream.
@@ -18,6 +18,9 @@ related_docs:
 > merges, add ACS-1700 to PROJECT_CONTEXT.md's governance map ("ACS-1700 = PLANNING
 > connectedness, record classification and finding ownership; parent and child links
 > are ACS-1400") with a link here.
+
+> **Parked 2026-12-21, with eight questions open.** Read
+> [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) before resuming work on this tree or ACS-1400.
 
 ## The split with ACS-1400 (user ruling, 2026-12-16)
 
