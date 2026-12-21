@@ -47,7 +47,8 @@ def _copied_project(base: Path, *, out_name: str = ".leafcutter", declare_root: 
         renamed = project / out_name
         out_root.rename(renamed)
         out_root = renamed
-    sink, ids = None, []
+    sink: Path | None = None
+    ids: list[str] = []
     if declare_root:
         h.declare(out_root, log_root)
         sink, ids = _seed(out_root, project, tmpdir, out_root, 2, _TAG)
