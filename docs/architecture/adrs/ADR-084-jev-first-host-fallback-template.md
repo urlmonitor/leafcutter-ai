@@ -176,7 +176,9 @@ configuration (`config/kernel_config.default.json`, validated by
 | `host` | Skip Jev and ask the host answerer directly. |
 
 A missing setting MUST mean `jev_then_host`. An unknown value MUST be rejected when the
-configuration is loaded. The setting MUST be recorded in the trace of every call (the kernel
+configuration is loaded. A key under `jev_fallback.nodes` that names no known node id (a typo
+such as `decision.asess`) MUST also be rejected at load, naming the key, so a typo can never
+leave the real node silently on the default (user decision, 2026-12-21). The setting MUST be recorded in the trace of every call (the kernel
 already records configuration in traces; `kernel/config.py`).
 
 If the host is disabled (`host.enabled: false` in `config/kernel_config.default.json`), a
@@ -278,6 +280,9 @@ Every answer the template returns MUST record:
 - `host_reason`: the §3 reason codes that sent the question to the host, or `null`;
 - `host_skipped`: the reason the host was not asked although Jev was unsure (`engine_setting=jev`,
   host disabled, host budget refused), or `null`;
+- `unsure_reasons`: the §3 reason codes for every unsure Jev answer, whether or not the host was
+  then asked (empty when Jev was sure or not asked), so a skipped fallback still shows why Jev
+  was unsure (user decision, 2026-12-21);
 - the batch `input_fingerprint`, the Jev answer (or its error code) when Jev was asked, and the
   usage of both engines.
 
