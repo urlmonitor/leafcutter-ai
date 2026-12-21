@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 change_target: code
 created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
@@ -179,7 +179,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 file_findings: []
 file_findings_opened_files: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: []
 implemented_by: []
