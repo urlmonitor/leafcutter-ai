@@ -23,7 +23,7 @@ import jsonschema
 
 from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.work import CapabilityInvocation
-from kernel.standalone_agent import output, schemas
+from kernel.standalone_agent import catalog, output, schemas
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext, load_flow, resolve_nodes
 from kernel.standalone_agent.invocation import BaInput, build_invocation
@@ -64,13 +64,19 @@ def proposal_files(result: CapabilityResult) -> list[str]:
     return cast(list[str], files)
 
 
-def _admit_role(assignment: _Assignment, install_root: Path) -> str:
-    """Confirm the requested role is both supported and installed; return it."""
-    role = assignment["role"]
+def _admit_role(role: object, install_root: Path) -> None:
+    """Discover the requested role before validating a specialist-specific assignment."""
+    if not isinstance(role, str) or not role:
+        fail_admission("A role name is required. No provider started.")
+    roles = catalog.load_catalog(install_root)["roles"]
+    if role not in roles:
+        fail_admission(f"Unknown role '{role}'. No provider started.")
     if role not in SUPPORTED_ROLES:
-        fail_admission(f"Unknown or unsupported role '{role}'. No provider started.")
-    schemas.require_role_definition(install_root, role)
-    return role
+        fail_admission(
+            f"Role '{role}' is recognized but has no runnable specialist in this build. "
+            "No provider started."
+        )
+    schemas.require_role_definition(install_root, role, relative=roles[role]["compiled_prompt"])
 
 
 def _build_ba_input(assignment: _Assignment, install_root: Path) -> BaInput:
@@ -120,9 +126,11 @@ def run_assignment(
     install_root = install_root.resolve()
     resolved_output = resolve_output_target(workspace, str(output_dir))
 
+    # The shipped assignment schema describes the BA. Discover and reject
+    # unavailable specialists before applying that role's narrower contract.
+    _admit_role(assignment.get("role") if isinstance(assignment, dict) else None, install_root)
     schemas.validate_against(install_root, "cli-assignment", assignment)
     request = cast(_Assignment, assignment)
-    _admit_role(request, install_root)
     if not request["goal"].strip():
         fail_admission("A non-empty goal is required")
     if "required_rule" in assignment:
@@ -171,3 +179,17 @@ def run_assignment(
     )
 
     return invocation, result
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-21 09:00 [python-coder]: Role admission now checks the
+#   build-generated catalog (kernel.standalone_agent.catalog.load_catalog)
+#   before applying the hardcoded SUPPORTED_ROLES membership check, so a
+#   role the catalog has never heard of is refused with a distinct
+#   "unknown role" message, while a role the catalog recognizes but this
+#   build has no runnable specialist for shares one generic
+#   "recognized but unavailable" template across every such role.
+#   (#DK-700a-5-i)
+# ====================================================================

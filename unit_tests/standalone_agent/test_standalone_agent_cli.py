@@ -357,6 +357,29 @@ def test_declared_runtime_dependencies(deployed):
         assert any(line.startswith(package) for line in requirements.splitlines())
 
 
+def test_launcher_discovers_catalog_entries_generically(deployed, workspace):
+    # covers: DK-700a-5-i
+    # angle: reachability
+    """Exercise all three outcomes through the same installed command."""
+    run_cli(deployed, workspace, role="business-analyst")
+    assignment = read(workspace / "assignment.json")
+    probe = workspace / "role-probe.json"
+    messages = {}
+    unknown = "definitely-not-a-real-role-xyz"
+    for role in ("python-coder", "pr-reviewer", unknown):
+        # Match the role in the command and input. Otherwise the mismatch
+        # would block admission before the installed catalog was consulted.
+        probe.write_text(json.dumps({**assignment, "role": role}), encoding="utf-8")
+        receipt, _ = run_cli(deployed, workspace, role=role, source=probe.name, code=2)
+        assert role in receipt["error"]
+        messages[role] = receipt["error"].replace(role, "<ROLE>")
+
+    assert messages["python-coder"] == messages["pr-reviewer"]
+    assert "recognized" in messages["python-coder"].lower()
+    assert "unknown" in messages[unknown].lower()
+    assert messages[unknown] != messages["python-coder"]
+
+
 @pytest.mark.parametrize("defect", ["orphan", "wrong_source", "missing_branch", "wrong_manifest", "schema"])
 def test_corrupt_provider_output_is_never_published(deployed, workspace, monkeypatch, defect):
     # covers: DK-700a-4
@@ -385,3 +408,50 @@ def test_corrupt_provider_output_is_never_published(deployed, workspace, monkeyp
     with pytest.raises(OutputRejectedError):
         run_direct(deployed, workspace)
     assert not list((workspace / "results").glob("*"))
+
+
+@pytest.mark.parametrize("kind", ["version", "prompt", "contract", "missing"])
+def test_invalid_role_catalog_blocks_before_execution(deployed, workspace, kind):
+    # covers: DK-700a-5-i
+    # angle: failure
+    path = deployed / "role_catalog.json"
+    original = path.read_bytes()
+    manifest = json.loads(original)
+    entry = manifest["roles"]["business-analyst"]
+    if kind == "version":
+        manifest["version"] = 999
+    elif kind == "prompt":
+        entry["compiled_prompt"] = "agents/python-coder.md"
+    elif kind == "contract":
+        entry["output_contract"] = "../outside.json"
+    try:
+        if kind == "missing":
+            path.unlink()
+        else:
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+        receipt, _ = run_cli(deployed, workspace, code=2)
+        assert "catalog" in receipt["error"]
+    finally:
+        path.write_bytes(original)
+
+
+def test_catalog_selects_the_installed_platform_prompt(deployed, workspace):
+    # covers: DK-700a-5-i
+    # angle: deployed
+    # A Gemini-only install has no Claude prompt to fall back to.
+    manifest = deployed / "role_catalog.json"
+    original = manifest.read_bytes()
+    data = json.loads(original)
+    role = "business-analyst"
+    prompt = deployed / "agents" / f"{role}.md"
+    gemini = deployed / "gemini" / "agents" / prompt.name
+    assert gemini.read_bytes() == prompt.read_bytes()
+    data["roles"][role]["compiled_prompt"] = gemini.relative_to(deployed).as_posix()
+    saved = prompt.with_suffix(".held")
+    prompt.rename(saved)
+    try:
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        run_cli(deployed, workspace)
+    finally:
+        manifest.write_bytes(original)
+        saved.rename(prompt)
