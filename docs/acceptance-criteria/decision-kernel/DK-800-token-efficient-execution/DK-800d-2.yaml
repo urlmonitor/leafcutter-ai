@@ -1,0 +1,86 @@
+id: DK-800d-2
+title: "Approving a stage continues the same planning run: the stage is saved and the next authoring step starts without a new session"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 for DK-800 is waiting at the business-analyst gate,
+    with the product-owner stage (DK-800 and DK-800a to DK-800d) already saved and 25
+    L2/L3 records drafted by the business analyst,
+  When the person approves at that gate,
+  Then the 25 drafted records are saved through the shared commit step, as DK-800b-3
+    defines, before the IT PO step starts,
+  And the IT PO step then runs in the same run, under run id wf_799e0215-411 and its
+    run thread, with no new orchestrating session started and no step dispatched by
+    the person,
+  And no step before the gate runs again: not triage, not classification, not a
+    product-truth stage and not the product-owner stage,
+  And the IT PO step starts fresh from the run's recorded state: the saved L0/L1 and
+    L2/L3 records and the saved product-truth references, and not from the business
+    analyst's conversation,
+  And no step called a model between the pause at the gate and the approval.
+depends_on:
+  - DK-800d
+  - DK-800d-1
+  - DK-800b-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: related
+    status: exists
+    relevance: "A gate pauses and persists instead of cancelling; the answer is applied at the same gate. Kept; this AC removes the model session that replays the run to reach the gate."
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-2.yaml
+    relationship: related
+    status: exists
+    relevance: "A run with a gate per stage is resumed through each gate in turn; this AC is one such continuation, at no model cost."
+  - path: docs/acceptance-criteria/build-orchestration/BO-1500-safe-ac-authoring-delivery/BO-1500b-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Each approved stage is committed before the next stage starts."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-3.yaml
+    relationship: related
+    status: exists
+    relevance: "Shared commit step used for the stage save; reused, not restated."
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "§RS resume by run id and gate id; §1-§3 commit-before-next-stage invariant."
+assigned_agent: python-coder
+delivers_to:
+  - agent: architecture-diagram-author
+    ac_id: DK-800d-4
+    contract: "The planning run's gate pause, continuation and stage save as observable steps."
+expects_from:
+  ac_id: DK-800d-1
+  contract: "Typed planning steps and their usage records."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800d-2-i
+  - DK-800d-2-ii
+  - DK-800d-2-iii
+implemented_by: []
+declares_side_effect: true
+change_target: code
+risk_surface: cost
+notes: |
+  EVIDENCE. Run wf_799e0215-411 itself: it stopped at its first gate with
+  pause_persist_failed, so the PO, BA and IT PO stages were each dispatched by hand
+  from an orchestrating model session. The scenario uses this run's real stages.
+
+  CITED, NOT RESTATED. ACD-2100c-1 / -4 (only the person answers; an answer that did
+  not come from the person is refused), ACD-2100c-3 / -3-iv (resume at the gate it
+  waited on, on the route it paused on), ACD-2100c-5 (work discarded only by the
+  person's choice), ACD-2100a-4 (pause record found from inside a worktree),
+  ACD-1300e-2 (several gates in turn), UXP-544..549 (product-truth order, surgical
+  commits, crash-resume). A specialist pause inside a planning step (question or
+  handback) continues as DK-800a defines, including its stale refusal.

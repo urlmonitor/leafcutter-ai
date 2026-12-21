@@ -1,0 +1,52 @@
+id: DK-800d-1-i
+title: "An authoring output that fails a format or limit check is shown at the gate with the check's result, and nothing asks a model to fix it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the business-analyst step of a planning run has written six L2 records under
+    the L1 DK-800b, whose limit is five L2 children,
+  When the check step runs on that output,
+  Then the check fails, naming DK-800b, its six L2 children and the limit of five,
+  And the check step calls no model and has no usage record,
+  And the run pauses at the business-analyst gate showing the drafted records together
+    with the check's result, and offers "edit" and "cancel" but not "approve",
+  And no stage save runs and no model step is started by the run to repair the draft,
+  And when the person chooses "edit", the check's result is passed to the fresh
+    business-analyst step as part of the feedback (DK-800d-3).
+depends_on:
+  - DK-800d-1
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "Record format rules and the tree limit (at most five L2 children per L1) the check step applies."
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "Gate choices approve / edit / cancel."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-1
+  contract: "Check steps typed as code steps that run on each authoring step's output before its gate."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ASSUMPTION: "approve" is withheld while a check fails, because the stage save would
+  run the same checks and fail. Risk if wrong: the person could approve a draft that
+  cannot be saved and meets the failure later, at the save step (DK-800d-2-iii).

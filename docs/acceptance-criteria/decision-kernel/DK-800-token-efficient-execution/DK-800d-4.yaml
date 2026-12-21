@@ -1,0 +1,51 @@
+id: DK-800d-4
+title: "Sequence diagram: one planning run, showing which steps call a model and where it waits for the person"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the planning run of DK-800d-1, DK-800d-2 and DK-800d-3,
+  When the sequence diagram is produced,
+  Then it shows one planning run in order: triage, route choice, product-truth
+    classification, stage choice, the mock-data author, the product owner, the
+    business analyst, the IT PO and the test designer, each authoring step followed by
+    its check, its approval gate and its stage save,
+  And it marks triage, classification and the five authoring steps as the only steps
+    that call a model, each starting from the run's recorded state,
+  And it shows each gate pausing the run, the person's answer continuing the same run,
+    the "edit" path re-running the authoring step fresh with the feedback, and a failed
+    stage save returning the run to its gate,
+  And it shows no orchestrating model session between the steps.
+depends_on:
+  - DK-800d-1
+  - DK-800d-2
+  - DK-800d-3
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-4.yaml
+    relationship: related
+    status: exists
+    relevance: "The build-run sequence diagram; this is its planning-run counterpart and should use the same notation."
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-2
+  contract: "Observable planning steps, gates and stage saves."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal

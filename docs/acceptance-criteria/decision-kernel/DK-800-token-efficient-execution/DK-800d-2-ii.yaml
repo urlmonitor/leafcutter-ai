@@ -1,0 +1,62 @@
+id: DK-800d-2-ii
+title: "A gate pause that cannot be recorded is reported as such, and starting the run again carries on from that gate instead of leaving the stages to be driven by hand"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 reaches its first approval gate, after the
+    mock-data author drafted the standalone-agent-runner dataset, and the pause record
+    cannot be written or does not read back as written,
+  When the run ends,
+  Then it reports that the pause could not be recorded, naming the gate and the reason,
+    and does not report itself as "waiting",
+  And the drafted dataset is still on disk and the run does not record the person as
+    having chosen to stop,
+  And when the run is started again for the same request in the same workspace, the
+    stages saved before that gate are skipped, the gate is presented again with the
+    drafted dataset found on disk, and the mock-data author does not run again,
+  And after the person approves there, the remaining stages run in that started run
+    as DK-800d-2 defines, with no stage dispatched by the person.
+depends_on:
+  - DK-800d-2
+doc_links:
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+    relationship: related
+    status: exists
+    relevance: "Fix for the cause (pause record handed to an agent whose role excludes it). This AC covers what the person gets when a record still cannot be written."
+  - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-549.yaml
+    relationship: related
+    status: exists
+    relevance: "Crash-resume recognises saved product-truth stages and skips them."
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-5.yaml
+    relationship: related
+    status: exists
+    relevance: "Drafted work is kept unless the person chooses to discard it."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-2
+  contract: "Gate pause and continuation steps of a planning run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  EVIDENCE. wf_799e0215-411 ended at its first gate with pause_persist_failed; the
+  PO, BA and IT PO stages were then dispatched by hand. ACD-1300e-3 removes that cause;
+  this AC makes the failure mode recoverable without a model session driving the run.
+  ASSUMPTION: an uncommitted draft is recognised from the files on disk the
+  authoring step reported. Risk if wrong: the author step would run again (model cost)
+  instead of re-presenting the gate.

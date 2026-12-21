@@ -1,0 +1,90 @@
+id: DK-800d-1
+title: "In a planning run only the classification and authoring steps call a model; routing, checks, gates and stage saves cost zero"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a strategic-route planning run whose product-truth classification outcome is
+    "mock-data-only", so that its authoring steps are, in order, the mock-data author,
+    the product owner, the business analyst, the IT PO and the test designer, with an
+    approval gate after each authoring step and every gate approved by the person,
+  When the run completes,
+  Then exactly seven steps call a model: request triage, product-truth
+    classification and the five authoring steps, and each of them has one usage record,
+  And every routing step (choosing the route from the triage result, choosing the
+    product-truth stages from the classification outcome), every check step (record
+    format and tree limits on an authoring step's output), every gate pause, every
+    gate continuation and every stage save calls no model, has no usage record and
+    sends a starting context of 0 tokens,
+  And the run's total model usage equals the sum of the seven usage records, with
+    nothing charged for deciding which step runs next,
+  And each of the seven model steps starts fresh from the run's recorded state within
+    its allowance, as DK-800b-2 defines for build runs: triage and classification from
+    the request text and the AC-store and product-truth indexes only, and each
+    authoring step from the request, the classification and the artifacts that
+    earlier stages saved, never from an earlier step's conversation.
+depends_on:
+  - DK-800d
+  - DK-800b-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "gr-plan-0201: a planning run whose context assembly is a code step (nr-0201-1, 0 tokens) and whose model steps start from graph state within a 40,000-token allowance."
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "§0 triage routes, §PT classification outcome to stage set (OUTCOME_TO_STAGES), §1-§3 stage pipeline: the steps this AC sorts into model and code steps."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-2.yaml
+    relationship: related
+    status: exists
+    relevance: "Fresh start from recorded run state within an allowance; reused here, not restated."
+  - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-544.yaml
+    relationship: related
+    status: exists
+    relevance: "Classifier dispatched once; the run-set is derived from its outcome. The derivation is the code routing step here."
+assigned_agent: python-coder
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800d-2
+    contract: "A planning run made of typed steps (model or code) that records each step's kind and usage."
+expects_from:
+  ac_id: DK-800b-2
+  contract: "Assembling a model step's starting context from recorded run state within an allowance."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800d-1-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES OPEN QUESTION 1 (classification). Request triage and product-truth
+  classification stay bounded model steps; everything after their structured result
+  (route table, outcome-to-stages mapping, gate order) is code. Why: both compare a
+  free-text request against existing criteria and artifacts (is this covered, which
+  L1 matches, does it need a flow) - that is judgement, and a rule-based classifier
+  would misroute requests silently, which costs more than two small fresh steps. The
+  L1's "choosing which stages to run follows fixed rules" is kept: the choice is a
+  fixed mapping from the classification result; the classification itself is not the
+  choice. A resumed run never re-runs triage (ACD-2100c-3-iv).
+  Risk if wrong: if the user wants classification rule-based, the count "seven" in
+  this AC becomes five and the classification clause moves to the code-step list.
+
+  ASSUMPTION: the test designer runs as the last authoring step of a planning run,
+  after the IT PO (ACD-2500c). Risk if wrong: only the step order in the Given changes.
+
+  EVIDENCE GAP: the product-truth dataset has no record of a full multi-stage planning
+  run (gr-plan-0201/0203/0205 are single-stage enrich or test-design runs). The
+  scenario values here are not yet mock records; a mock-data extension would let the
+  test writer use one.

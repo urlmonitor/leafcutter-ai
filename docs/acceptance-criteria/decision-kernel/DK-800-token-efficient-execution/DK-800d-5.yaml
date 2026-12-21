@@ -1,0 +1,49 @@
+id: DK-800d-5
+title: "Component diagram: the planning run, its code steps, its model steps and the shared steps it calls"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the planning run of DK-800d-1, DK-800d-2 and DK-800d-3,
+  When the component diagram is produced,
+  Then it shows the planning run with its code steps (route choice, stage choice,
+    check, gate pause, gate continuation, stage save) and its model steps (triage,
+    classification, mock-data author, mockup author, flow author, product owner,
+    business analyst, IT PO, test designer) as separate groups,
+  And it shows the recorded run state the model steps start from, the pause record the
+    gate steps write and read, the person who answers at a gate, and the shared commit
+    step the stage save calls,
+  And it shows no orchestrating model session between the steps.
+depends_on:
+  - DK-800d-1
+  - DK-800d-2
+  - DK-800d-3
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-5.yaml
+    relationship: related
+    status: exists
+    relevance: "The build-run component diagram; this is its planning-run counterpart."
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: related
+    status: exists
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-1
+  contract: "The split of planning steps into code steps and model steps."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal

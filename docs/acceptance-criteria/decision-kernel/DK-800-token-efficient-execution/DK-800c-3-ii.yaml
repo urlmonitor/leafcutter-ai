@@ -1,0 +1,95 @@
+id: DK-800c-3-ii
+title: "A session-driven baseline is captured from the session transcripts, counting each model reply once and each wake-up separately, and stored as a new fixed record"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the Claude Code session transcripts (JSONL) of this project in the user's
+    Claude Code projects folder, in which, for the window 2026-12-22T00:00:00Z to
+    2026-12-22T12:00:00Z:
+    - assistant message "msg_A" with request "req_1", served by claude-opus-5-5, with
+      usage input 1,200, output 300, cache-creation 5,000 and cache-read 0, is written
+      on two lines carrying the same message id and request id,
+    - a user turn whose content is a background-task notification, not text typed by
+      the person, is answered by assistant message "msg_B" with request "req_2",
+      served by claude-opus-5-5, with usage input 10, output 200, cache-creation 1,000
+      and cache-read 600,000,
+    - assistant message "msg_D" carries no usage counts,
+    - assistant message "msg_C" with usage input 50 and output 40 is dated
+      2026-12-22T13:05:00Z, outside the window,
+  And the person capturing the baseline gives the id gr-baseline-0400, that window and
+    2 fresh restarts,
+  When the baseline is captured,
+  Then msg_A is counted once, msg_C is not counted, and msg_D is not summed and is
+    listed in the record as 1 assistant message without usage counts,
+  And the record's totals are input 1,210, output 500, cache-write 6,000, cache-read
+    600,000 and total 607,710 tokens, with cache-creation stored as cache-write,
+  And the record counts 1 wake-up costing 601,210 tokens, the four counts of the
+    assistant messages answering the notification turn,
+  And the record names the model ids seen ("claude-opus-5-5"), the transcript files it
+    read and the window, has usage kind "session-transcript" and execution mode
+    "session-driven-baseline", and carries the 2 fresh restarts labelled as given at
+    capture, not measured from the transcripts,
+  And it is stored as a new fixed baseline record under gr-baseline-0400 as
+    DK-800c-3-i defines, with no existing baseline record changed.
+depends_on:
+  - DK-800c-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "GraphRun gr-baseline-0300: the shape a captured baseline takes (totals, baseline_observations with window, orchestration_wakeups, wakeup_tokens, avg_context_tokens_per_wakeup, fresh_session_restarts, source)."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: "A new measurement is a new fixed record; existing baselines and the runs naming them are unchanged."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-1.yaml
+    relationship: related
+    status: exists
+    relevance: "The four counts and their names (input_tokens, output_tokens, cache_write_tokens, cache_read_tokens) the baseline totals use."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-3
+  contract: "Baseline records stored by id with the session-transcript usage kind."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ORIGIN. User decision at the IT-PO gate of run wf_799e0215-411 (open gap 3, "how the
+  session baseline is captured and stored"): add it as an L3 under DK-800c-3.
+
+  WHY DEDUPLICATE BY MESSAGE ID AND REQUEST ID. A streamed reply is written as several
+  transcript lines that repeat the same usage; summing lines would multiply the
+  baseline. The pair identifies one model reply.
+
+  ASSUMPTIONS.
+  - Fresh restarts cannot be told apart from ordinary new sessions in the transcripts,
+    so the count is given by the person and labelled as given. Risk if wrong: if a
+    rule can derive them (e.g. sessions started for the same request), the label
+    changes to measured.
+  - A wake-up's tokens are all four counts of every assistant message answering the
+    notification turn, up to the next user turn. Risk if wrong: wakeup_tokens of
+    gr-baseline-0300 (68,000,000 of 72,000,000) may have been counted differently;
+    the existing record is not recomputed either way (DK-800c-3).
+  - avg_context_tokens_per_wakeup is wake-up tokens divided by wake-ups; not asserted
+    here.
+  - Reading transcripts is a local, offline operation on the user's machine; the
+    transcript content itself is never stored in the record, only counts, ids and file
+    names.

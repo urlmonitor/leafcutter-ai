@@ -1,0 +1,62 @@
+id: DK-800d-2-iii
+title: "A stage save that fails returns the run to the same gate showing the commit step's answer, and the next stage does not start"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the person approves the business-analyst stage of a planning run and the
+    shared commit step answers status "hook_failed", hook name
+    "check-glossary-coverage" and the failing file DK-800d-2.yaml, after that step's
+    own bounded fix-and-retries,
+  When the run reads that answer,
+  Then the IT PO step does not start,
+  And the run is "waiting" again at the business-analyst gate, showing the commit
+    step's answer unchanged (status, hook name and failing file) and naming the stage
+    that was not saved,
+  And the drafted records are still on disk, not committed and not discarded,
+  And the gate offers three choices: "retry save" after the person has fixed the
+    files, "edit" (a fresh business-analyst step with the answer as feedback, as
+    DK-800d-3 defines) and "cancel",
+  And no model step is started by the run to repair the failure.
+depends_on:
+  - DK-800d-2
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The shared commit step's answer is passed on unchanged and nothing repairs it by model inside the run; reused for stage saves."
+  - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-545b.yaml
+    relationship: related
+    status: exists
+    relevance: "Today a failed product-truth stage commit aborts the phase before the next agent runs; this AC keeps the stop and replaces the abort with a return to the gate."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-2
+  contract: "Stage save through the shared commit step and its single answer."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES OPEN QUESTION 3 (what the person sees when a stage save fails). Today the
+  pipeline aborts before the next stage and the person must re-run it. Decision: the
+  next stage still never starts on an unsaved stage (BO-1500b-1 holds), but the run
+  returns to the same gate as "waiting" with the commit step's answer, so the person
+  answers once more in the same run instead of restarting it. The same holds for the
+  answers "refused" and "nothing_to_commit".
+  Risk if wrong: if the user prefers today's abort, the run ends "failed" instead and
+  DK-800d-2-ii's restart path recovers it; the "waiting" clause and "retry save"
+  choice drop out.

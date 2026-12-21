@@ -1,0 +1,47 @@
+id: DK-800d-2-i
+title: "Waiting at an approval gate costs nothing, even when background notifications arrive"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a planning run that paused at its product-owner gate at 2026-12-21T09:00:00Z
+    with a usage total of 41,000 tokens, and the person has not answered,
+  When three background-task notifications unrelated to the gate arrive before
+    2026-12-21T17:00:00Z,
+  Then the run is still "waiting" at the product-owner gate and its pause record is
+    still open,
+  And no step of the run has called a model since the pause and no session has read
+    the run's earlier output again,
+  And the run's usage total is still 41,000 tokens.
+depends_on:
+  - DK-800d-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "gr-baseline-0300: 107 wake-ups on background-task notifications cost 68,000,000 tokens in the session-driven way; this is the cost this AC rules out for planning runs."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The same rule for an unanswered specialist question; this AC holds it for an approval gate between stages."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-2
+  contract: "A planning run waiting at a gate with a durable pause record."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost

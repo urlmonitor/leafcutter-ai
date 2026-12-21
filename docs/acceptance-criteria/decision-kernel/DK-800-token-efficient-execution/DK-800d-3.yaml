@@ -1,0 +1,68 @@
+id: DK-800d-3
+title: "Asking for changes at a gate runs the authoring step again fresh, from the recorded state plus your feedback"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a planning run waiting at the business-analyst gate with 25 drafted L2/L3
+    records, whose business-analyst step used 52,000 tokens,
+  When the person chooses "edit" with the feedback "Move the planning-run behaviour
+    into its own L1 DK-800d",
+  Then the business-analyst step runs again as a new step of the same run, with its
+    own usage record,
+  And its starting context is built only from the run's recorded state: the stage's
+    inputs, the 25 drafted records and the feedback text, and contains no part of the
+    first business-analyst step's conversation,
+  And its starting context stays within the step's allowance as DK-800b-2 defines,
+    and a context over the allowance stops the step before any model call as
+    DK-800b-2-i defines,
+  And after the step the run is "waiting" at the same business-analyst gate with the
+    revised draft,
+  And the first step's 52,000-token usage record is kept, and the run total counts
+    both steps.
+depends_on:
+  - DK-800d
+  - DK-800d-1
+  - DK-800b-2
+doc_links:
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "Gate behaviour: edit re-invokes the same agent with the person's feedback."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-2.yaml
+    relationship: related
+    status: exists
+    relevance: "Fresh start from recorded state within an allowance; reused, not restated."
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800b-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Over-allowance stop before the model call."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800d-1
+  contract: "Authoring steps that start from recorded run state."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES OPEN QUESTION 2. Edit at a gate is a fresh model step from recorded state
+  plus the feedback, not a continued conversation. Why: a continued conversation
+  re-sends the whole first attempt (the cost pattern this goal removes) and makes the
+  second attempt's cost depend on the first's length; the draft on disk already holds
+  everything the first attempt produced. The existing limit on edit retries per gate
+  is unchanged. A question or handback raised inside the step is DK-800a's, not this.
+  The feedback text in the scenario is the real BA-gate answer of run wf_799e0215-411.

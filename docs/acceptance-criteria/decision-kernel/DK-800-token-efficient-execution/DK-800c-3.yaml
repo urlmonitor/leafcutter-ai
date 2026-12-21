@@ -81,6 +81,7 @@ amended_by:
 superseded_by: null
 covered_by:
   - DK-800c-3-i
+  - DK-800c-3-ii
 implemented_by: []
 change_target: code
 risk_surface: cost
