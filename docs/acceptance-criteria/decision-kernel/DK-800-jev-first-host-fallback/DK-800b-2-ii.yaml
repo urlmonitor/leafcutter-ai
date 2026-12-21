@@ -1,0 +1,124 @@
+id: DK-800b-2-ii
+title: "An exhausted Jev budget sends the whole batch, never a partial Jev result"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.evaluate set to jev_then_host with a batch that needs 3 Jev calls,
+  And the run's Jev call budget cannot cover the batch before the first call, or runs out after
+    the first of the 3 calls,
+  When the template asks Jev,
+  Then the attempt is unsure with reason code jev_budget_exhausted,
+  And the host answerer receives the whole batch, not only the questions Jev left unanswered,
+  And no Jev answer from the part-completed batch appears in the node's result.
+depends_on:
+  - DK-800b-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/jev_support.py
+  state: existing
+it_requirements:
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-087
+  §4).
+- Usage of Jev calls that finished before the budget ran out is kept and reported, as ask_jev does today.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the attempt is unsure with reason code jev_budget_exhausted
+  needs_test: true
+  reason: Both the up-front refusal and the mid-batch exhaustion must map to the same reason code.
+- clause: the host answerer receives the whole batch, not only the questions Jev left unanswered
+  needs_test: true
+  reason: Sending only the unanswered questions would mix engines, which the whole-batch rule forbids.
+- clause: no Jev answer from the part-completed batch appears in the node's result
+  needs_test: true
+  reason: A leaked partial Jev answer would be a silent mix that only inspecting the result catches.
+notes: |
+  Source: ADR-087 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
+  kernel/providers/jev_errors.py) and §4 (host answers the whole batch, never a mix; user
+  confirmation 2026-12-21).
+test_spec:
+- name: test_budget_short_before_first_call_or_after_first_of_three_is_jev_budget_exhausted
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Budget with 2 calls left for a 3-call batch (refused up front) and a budget that refuses the second reserve after one call: both yield [jev_budget_exhausted]. Uses a counting budget double like _NoBudget in test_decision_graph.py.'
+  proves_clause: the attempt is unsure with reason code jev_budget_exhausted
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_host_gets_the_whole_batch_not_only_unanswered_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Part-completed batch: the host proposal lists all three question ids, not the two Jev left unanswered.'
+  proves_clause: the host answerer receives the whole batch, not only the questions Jev left unanswered
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_no_jev_answer_from_the_part_completed_batch_reaches_the_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host answers differ from the first Jev answer; the node result and provenance hold only host values, and the usage of the finished call is still reported.
+  proves_clause: no Jev answer from the part-completed batch appears in the node's result
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_budget_exhaustion_hand_off_runs_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke for research.evaluate under a tight budget returns WAITING with a host proposal.
+  proves_clause: the attempt is unsure with reason code jev_budget_exhausted
+  code_file: kernel/capabilities/research/collect.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/collect.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/jev_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines ask_jev with its budget reservation, cancellation and error-to-stop mapping that the template reuses for the Jev call.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/jev_support.py

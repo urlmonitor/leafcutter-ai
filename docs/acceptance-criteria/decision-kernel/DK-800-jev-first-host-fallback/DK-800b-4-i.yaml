@@ -1,0 +1,121 @@
+id: DK-800b-4-i
+title: "The host is asked at most once per Jev attempt and the engines never loop"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node set to jev_then_host whose Jev answer was unsure,
+  When the host answers and that answer is unsure, invalid or missing,
+  Then the host was asked exactly once for that Jev attempt,
+  And Jev is not asked again with the unchanged inputs,
+  And the node returns its existing uncertain or insufficient outcome without a further engine
+    call.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
+  §4, §8).
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-087 §5, ADR-053 §6).
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the host was asked exactly once for that Jev attempt
+  needs_test: true
+  reason: Asking the host twice is a loop the at-most-once rule forbids.
+- clause: Jev is not asked again with the unchanged inputs
+  needs_test: true
+  reason: Re-asking Jev with unchanged inputs would break ADR-053 §3.
+- clause: the node returns its existing uncertain or insufficient outcome without a further engine call
+  needs_test: true
+  reason: Ending in the node's own outcome without a further engine call is the terminal behaviour to
+    pin.
+notes: |
+  Source: ADR-087 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
+  engines") and §8 (no re-ask of Jev with unchanged inputs after the host answers; ADR-053 §3).
+test_spec:
+- name: test_host_is_asked_exactly_once_when_its_answer_is_unsure_invalid_or_missing
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Three resumes of the WAITING result (host low-confidence answer, malformed answer, no child payload): in each, the host proposal count over the whole run is 1.'
+  proves_clause: the host was asked exactly once for that Jev attempt
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+  must_catch:
+  - drop the host_not_yet_asked condition
+  - the gate always allows
+- name: test_jev_is_not_asked_again_after_the_host_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: ScriptedJev.call_count stays at its value after the first attempt across the resume.
+  proves_clause: Jev is not asked again with the unchanged inputs
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_node_returns_existing_uncertain_outcome_with_no_further_engine_call
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After an unusable host answer the result is the node's existing outcome (needs_synthesis / needs_human, or partial with limitation) and neither engine is called again.
+  proves_clause: the node returns its existing uncertain or insufficient outcome without a further engine call
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_host_once_rule_holds_through_the_real_executor_resume
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke, then ainvoke on the resumed invocation (support.resume), end to end.
+  proves_clause: the host was asked exactly once for that Jev attempt
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

@@ -1,0 +1,128 @@
+id: DK-800d-3-i
+title: "Provenance survives a pause on the durable host wait"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node that asked Jev, was unsure and paused on the durable host wait,
+  When the run resumes with the host answer,
+  Then the provenance on the resumed result carries the Jev answer, the unsure reason codes and
+    the Jev usage spent before the pause,
+  And the input fingerprint on the resumed result equals the fingerprint recorded before the
+    pause.
+depends_on:
+  - DK-800d-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+it_requirements:
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
+- The Jev answer, unsure reason codes and Jev usage spent before the pause are restored from continuation_state,
+  never recomputed on resume.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the provenance on the resumed result carries the Jev answer, the unsure reason codes and the
+    Jev usage spent before the pause
+  needs_test: true
+  reason: Losing the pre-pause Jev answer on resume would break the record and is only visible across
+    a resume.
+- clause: the input fingerprint on the resumed result equals the fingerprint recorded before the pause
+  needs_test: true
+  reason: An unchanged fingerprint across the pause is what makes pairing possible.
+notes: |
+  Source: ADR-087 §4 (continuation_state holds the batch, fingerprint, engine setting, unsure
+  reason codes and Jev usage already spent) and §6.
+test_spec:
+- name: test_resumed_result_restores_pre_pause_jev_answer_reasons_and_usage
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: research.evaluate through ResearchExecutor with ScriptedJev unsure (confidence 0.30). Take result.continuation_state of the WAITING result, push it through json.dumps/json.loads (a restart), build a brand-new make_context with a NEW empty ScriptedJev (any Jev call would raise JevInvalidResponse because nothing is scripted) and resume with the host child. Assert the resumed provenance carries the first context's Jev answer, ['low_confidence'] and the first Jev usage. A template that recomputes instead of restoring fails because the new fake cannot answer.
+  proves_clause: the provenance on the resumed result carries the Jev answer, the unsure reason codes and the Jev usage spent before the pause
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_fingerprint_is_unchanged_across_the_pause
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same restart flow. Fingerprint on the resumed result equals the pre-pause span fingerprint and ScriptedJev(first).batches[0].input_fingerprint(); a second run on different evidence gives a different fingerprint (guards a constant).
+  proves_clause: the input fingerprint on the resumed result equals the fingerprint recorded before the pause
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_pause_and_resume_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: both invocations go through ResearchExecutor().ainvoke, the real entry point the scheduler uses on resume.'
+  proves_clause: the provenance on the resumed result carries the Jev answer, the unsure reason codes and the Jev usage spent before the pause
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

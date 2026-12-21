@@ -1,0 +1,133 @@
+id: DK-800e-4
+title: "Answers are scored against expected answers authored outside both engines"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given each held-out question has an expected answer authored outside both engines and kept
+    with the set, with its author or source named,
+  When the paired answers are scored,
+  Then each engine's answer counts as correct only when it matches the expected answer,
+  And a question without an expected answer is excluded from scoring and listed.
+depends_on:
+  - DK-800e
+  - DK-800e-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/scoring.py
+  state: to_be_created
+it_requirements:
+- Expected answers are read from the held-out set's own files, authored outside both engines, with author
+  or source named; the scorer never derives an expected answer from either engine (ADR-083 §6).
+delivers_to: null
+expects_from:
+  ac_id: DK-800e-3
+  contract: Paired eval answers per held-out question id and engine (jev|host_llm) with repeat answers and
+    input_fingerprint, plus the unpaired question ids.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by:
+  - DK-800e-4-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: each engine's answer counts as correct only when it matches the expected answer
+  needs_test: true
+  reason: Correctness only on a match with the expected answer is the scoring rule.
+- clause: a question without an expected answer is excluded from scoring and listed
+  needs_test: true
+  reason: Excluding and listing unscored questions keeps the score honest.
+notes: |
+  Source: ADR-087 §7 fourth bullet ("Scored against expected answers written outside both
+  engines (as ADR-083 §6 requires for its evals), never by agreement between the engines").
+test_spec:
+- name: test_answer_is_correct_only_when_it_matches_expected_answer
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Expected-answer file (author/source named) outside both engines. Cases: engine matches -> correct; engine differs from expected but equals the other engine -> incorrect; an expected-answer file with no author or source is refused.'
+  proves_clause: each engine's answer counts as correct only when it matches the expected answer
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_question_without_expected_answer_is_excluded_and_listed
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'One question has no expected answer: it is absent from both engines'' scores and listed by id as unscored; the other scores are unchanged.'
+  proves_clause: a question without an expected answer is excluded from scoring and listed
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_expected_answer_scoring_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public eval entry reading expected answers from the held-out set''s own files.'
+  proves_clause: each engine's answer counts as correct only when it matches the expected answer
+  code_file: kernel/jev_eval/scoring.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

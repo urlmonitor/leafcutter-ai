@@ -1,0 +1,129 @@
+id: DK-800g-3-i
+title: "A real 'none' retrieval-needs choice is an answer; a technical 'uncertain' is not"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs set to jev_then_host,
+  And Jev confidently picks a "none" choice that the node offers as a real answer,
+  When the node completes,
+  Then no host request is issued and the node uses "none" as its decided answer,
+  And a Jev answer that the node's normaliser classifies as uncertain for a technical reason is
+    sent to the host with reason code technical_unresolved.
+depends_on:
+  - DK-800g-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/capabilities/research/needs_assessment.py
+  state: to_be_created
+it_requirements:
+- The real-none versus technical-uncertain line is read from the node's _uncertain_choice and normaliser,
+  not re-implemented in the template.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: no host request is issued and the node uses "none" as its decided answer
+  needs_test: true
+  reason: A real none must stay decided.
+- clause: a Jev answer that the node's normaliser classifies as uncertain for a technical reason is sent
+    to the host with reason code technical_unresolved
+  needs_test: true
+  reason: A technical uncertain must go to the host with technical_unresolved.
+notes: |
+  Source: ADR-087 §3 ("Retrieval-needs _uncertain_choice already draws this line"; technical_unresolved
+  uncertain.*).
+test_spec:
+- name: test_real_none_choice_stays_decided_without_host_request
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'PublicNeedsHarness: Jev confidently picks a choice the node offers as a real answer (the node''s _uncertain_choice returns False for it; on the unmerged retrieval-interpretation-truth worktree that classifier lives in needs_assessment.py). No WAITING_HOST, the decided needs use the choice. Catches a template that sends every unknown-like label to the host.'
+  proves_clause: no host request is issued and the node uses "none" as its decided answer
+  code_file: kernel/capabilities/research/needs.py
+  must_catch:
+  - drop the real_none_choice condition
+  - the gate always allows
+- name: test_technical_uncertain_goes_to_host_with_technical_unresolved
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Jev answers needs_outside_catalog at probability 0.50 (catalog_coverage_uncertain) with good confidence: a host packet is opened and provenance host_reason == [''technical_unresolved''].'
+  proves_clause: a Jev answer that the node's normaliser classifies as uncertain for a technical reason is sent to the host with reason code technical_unresolved
+  code_file: kernel/capabilities/research/needs.py
+  must_catch:
+  - drop the technical_unresolved condition
+  - the gate always allows
+- name: test_real_none_versus_technical_line_reachable_through_public_start_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: public start_run for both Jev scripts.'
+  proves_clause: no host request is issued and the node uses "none" as its decided answer
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the node that must keep a real none decided; the real-none versus technical-uncertain classifier (_uncertain_choice) is not in this file or on this branch but in the unmerged needs_assessment.py, which is to_be_created here.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/needs.py
