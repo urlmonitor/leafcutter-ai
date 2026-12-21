@@ -199,8 +199,9 @@ def read_tag_lines(source: str) -> TagLines:
 def build_ac_work_status_cache(ac_store_root: str | Path) -> dict[str, str]:
     """Walk *ac_store_root* and return a mapping of AC id → work_status.
 
-    Only YAML files that can be parsed and contain both an ``id`` and a
-    ``work_status`` field are included.  Files that cannot be read or parsed
+    Every YAML file that can be parsed and has an ``id`` is included, so the
+    keys are the ACs that exist. An AC without a ``work_status`` maps to
+    ``""``, which :func:`classify_by_work_status` enforces.  Files that cannot be read or parsed
     are logged to stderr and skipped (no KeyError, no crash).
 
     Args:
@@ -253,9 +254,9 @@ def build_ac_work_status_cache(ac_store_root: str | Path) -> dict[str, str]:
             continue
 
         ac_id = data.get("id")
-        work_status = data.get("work_status")
-        if ac_id and work_status is not None:
-            cache[str(ac_id)] = str(work_status)
+        if ac_id:
+            work_status = data.get("work_status")
+            cache[str(ac_id)] = "" if work_status is None else str(work_status)
 
     return cache
 
@@ -268,7 +269,7 @@ def classify_by_work_status(ac_id: str, cache: dict[str, str]) -> str:
     * ``"informational"`` — the AC exists in *cache* and its work_status is
       anything other than ``"done"`` (e.g. ``"todo"``, ``"in_progress"``).
     * ``"enforced"`` — the AC's work_status is ``"done"``, OR the AC is
-      absent from *cache* (fail-safe: unknown ACs are treated as enforced so
+      absent from *cache* or has no work_status (fail-safe: unknown ACs are treated as enforced so
       regressions are never silently swallowed).
 
     Args:
@@ -280,8 +281,8 @@ def classify_by_work_status(ac_id: str, cache: dict[str, str]) -> str:
         ``"informational"`` when the AC is not done; ``"enforced"`` otherwise.
     """
     work_status = cache.get(ac_id)
-    if work_status is None:
-        # AC not in store — treat as enforced (fail-safe)
+    if not work_status:
+        # AC not in store, or in it without a work_status — enforced (fail-safe)
         return "enforced"
     if work_status == "done":
         return "enforced"
