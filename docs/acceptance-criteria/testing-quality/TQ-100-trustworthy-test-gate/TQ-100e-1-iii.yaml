@@ -28,12 +28,41 @@ doc_links:
   - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100e.yaml
     relationship: describes
     status: exists
-assigned_agent: test-runner
+assigned_agent: python-coder
 estimated_complexity: S
 it_requirements:
   - "Verification must run the suite once per mode value (and across the three modes in multiple orders), changing ONLY the config/env mode value between runs, and assert enforcement behavior changes accordingly with no test-file or code edit — config is the sole control surface for the rollout stage."
   - "Drive the mode via the same source the implementation reads (the commit_guardian.json `testing_quality.enforcement_mode` key or the LEAFCUTTER_TEST_ENFORCEMENT_MODE env override); for CI-style verification the env override is the convenient lever."
   - "This is an execution/verification AC (run-per-mode-and-compare), not source authoring."
+test_spec:
+  - name: test_only_the_mode_value_changes_and_the_outcome_follows_it
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    description: >-
+      Write one fixed suite on disk (a failing test covering a done AC) and one
+      fixed AC store. Run real pytest with the repository pytest.ini twice,
+      changing only LEAFCUTTER_TEST_ENFORCEMENT_MODE between the runs:
+      report-only gives a non-blocking run (exit 0), blocking gives a blocking
+      run (exit 1). Hash every test file before and after and assert no byte
+      changed, so the outcome change can only come from the mode value.
+  - name: test_every_order_of_the_three_modes_gives_each_mode_its_own_outcome
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      Over the same fixed suite and store, run the three modes (report-only,
+      exclude-unbuilt, blocking) in at least two different orders and assert
+      each mode yields the same outcome whatever ran before it, again with the
+      test files unchanged. Catches a mode that leaks state from the previous
+      run or is read once and cached.
+test_rationale: |
+  Both entries run real pytest sessions and compare outcomes; none inspects
+  source. The file hashes make "no test edit" an asserted fact rather than an
+  assumption, and the order permutation separates a mode read per run from one
+  that sticks.
 delivers_to: null
 expects_from:
   ac_id: TQ-100e-1
@@ -45,6 +74,10 @@ amended_by:
     by: it-po
     at: 2026-06-24
     note: "Added it_requirements (run-per-mode comparison changing only config/env; drive via the settled config key / env override; framed as verification). Confirmed test-runner / S — the run-twice-across-config-values leaf, correctly NOT python-coder."
+  - reason: owner-reassigned-for-fast-lane
+    by: user
+    at: '2026-12-21'
+    note: "assigned_agent test-runner -> python-coder by user decision. The leaf needs a written test that runs the suite under two modes and compares outcomes; test-runner cannot write code, so a build lane stalls on it (same reassignment as TQ-100b-1-iii in #1526). Criteria unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
