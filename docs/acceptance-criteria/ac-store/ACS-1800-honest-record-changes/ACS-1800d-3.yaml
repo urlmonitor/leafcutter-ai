@@ -80,6 +80,13 @@ it_requirements:
     until one ships every readiness approved request through the writer is refused. This
     is intended (no new self-declared path) and is surfaced as a sequencing caveat for
     ACS-1800g-2.
+  - >-
+    IT PO HANDBACK DECISION 1, KEY SEAM FOR APPROVAL GRANTS. The approval tests install
+    their key exactly as ACS-1800d-2 defines: assign _ac_record_authority.answer_key_path
+    to a function that returns a temporary key file, and sign the person_approval grant
+    with _ac_record_authority.sign_grant. They never write to the user's real key
+    directory, and no environment variable or request input names the key in production.
+    Reason: one seam for both grant kinds keeps verification a single code path.
 test_intent:
   - clause: the answer is a refusal that names readiness, the value approved and the missing person's approval
     needs_test: true
@@ -123,7 +130,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Same copy, set readiness reviewed with no evidence; outcome landed. Then on a fresh copy readiness approved with a valid person_approval grant naming ACS-1700e-3-i (channel terminal, key installed through the in-process key-location injection point) lands too.
+    description: Same copy, set readiness reviewed with no evidence; outcome landed. Then on a fresh copy readiness approved with a valid person_approval grant naming ACS-1700e-3-i (channel terminal, signed with _ac_record_authority.sign_grant under a temporary key installed by assigning _ac_record_authority.answer_key_path, through the test-owned seam runner) lands too.
     proves_clause: the answer reports the change landed
     code_file: scripts/ac_store/_ac_record_authority.py
     to_be_created: true
@@ -133,7 +140,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: A correctly signed person_approval grant whose record_id is another id is passed for ACS-1700e-3-i; refused_no_authority and the bytes are unchanged. A bad signature would also refuse, so the test signs it validly to prove the record_id binding.
+    description: A correctly signed person_approval grant whose record_id is another id is passed for ACS-1700e-3-i; refused_no_authority and the bytes are unchanged. A bad signature would also refuse, so the test signs it validly with sign_grant under the answer_key_path temporary key to prove the record_id binding.
     proves_clause: the answer is a refusal and the file is byte-identical to before
     code_file: scripts/ac_store/_ac_record_authority.py
     to_be_created: true

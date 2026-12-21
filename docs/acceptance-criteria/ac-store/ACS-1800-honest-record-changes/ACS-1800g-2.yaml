@@ -91,6 +91,16 @@ it_requirements:
     An amended_by entry appended before a later failure stays (it is an audit trail of the
     attempt); the step's report says the approval did not complete so the record is not
     mistaken for approved.
+  - >-
+    IT PO HANDBACK DECISION 1, TEST SEAMS FOR THE APPROVAL STEP. The evidence of a
+    person's approval in the tests is a person_approval grant signed with
+    _ac_record_authority.sign_grant under a temporary key. The key is installed by
+    assigning _ac_record_authority.answer_key_path (ACS-1800d-2), never in the user's
+    real key directory. The priority-call fault is injected by wrapping
+    ac_record.set_field so that the call for field priority returns the failed_write answer
+    while the other calls pass through. approve_acs therefore calls the writer through the
+    module attribute (ac_record.set_field), never a from-import. Reason: the fault must hit
+    the second of three real writer calls without changing the writer itself.
 test_intent:
   - clause: 'it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved'
     needs_test: true
@@ -119,7 +129,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: reachability
-    description: Run the real `approve_acs.py --ids GE-123a-4 --priority high --json` as a subprocess (the CLI exercised in test_acd_300c_4.py) in a temporary consumer-style repository holding the frozen real GE-123a-4 (LF and CRLF) and a person-approval grant installed through the in-process key-location injection point; a test-only sitecustomize on PYTHONPATH records each ac_record call (function, field) to a file; the recorded order is add_item amended_by, set_field priority, set_field readiness.
+    description: Run the real `approve_acs.py --ids GE-123a-4 --priority high --json` as a subprocess (the CLI exercised in test_acd_300c_4.py) in a temporary consumer-style repository holding the frozen real GE-123a-4 (LF and CRLF) and a person-approval grant signed with _ac_record_authority.sign_grant under a temporary key that a test-only sitecustomize installs by assigning _ac_record_authority.answer_key_path; the same sitecustomize sitecustomize on PYTHONPATH records each ac_record call (function, field) to a file; the recorded order is add_item amended_by, set_field priority, set_field readiness.
     proves_clause: >-
       it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved
     code_file: scripts/ac_store/approve_acs.py
@@ -154,7 +164,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: failure
-    description: In-process fault makes the priority writer call fail; readiness is never written (the call recorder shows no readiness call) and the loaded readiness is not approved.
+    description: The test wraps ac_record.set_field (approve_acs must call it through the module attribute, never a from-import) so that the call for field priority returns the failed_write answer and the other calls pass through; readiness is never written (the call recorder shows no readiness call) and the loaded readiness is not approved.
     proves_clause: readiness is not written and does not read approved
     code_file: scripts/ac_store/approve_acs.py
     convention_test_file: unit_tests/ac_store/test_acd_300c_4.py

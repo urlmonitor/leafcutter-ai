@@ -74,6 +74,22 @@ it_requirements:
     key it made. A missing or unreadable key refuses every protected change
     (refused_no_authority, reason "no person-channel key on this install").
   - >-
+    IT PO HANDBACK DECISION 1, THE KEY-LOCATION SEAM. scripts/ac_store/_ac_record_authority.py
+    has answer_key_path() -> Path, the only function that decides where the key is. It
+    implements the production rule above: the account database or the known-folder API,
+    never an environment variable or a request input. load_answer_key() -> bytes reads the
+    file at answer_key_path(), looking the function up through the module attribute at call
+    time; a missing or unreadable file is refused_no_authority. A test assigns
+    _ac_record_authority.answer_key_path to a function that returns a key file under the
+    test's temporary directory, in process or in the child through the test-owned seam
+    runner (ACS-1800b-1). The test then signs its grant with the shared
+    sign_grant(payload: Mapping[str, str], key: bytes) -> str from the same module, the
+    function every issuer uses, which returns the proof value. Expiry is checked against
+    utc_now() -> datetime in the same module, which a test may replace to reach the
+    expired and not-yet-valid cases. Reason: replacing the path rather than load_answer_key
+    keeps the real file read and the missing-key refusal under test, and it never touches
+    the user's real key directory.
+  - >-
     ONE DEFINITION OF THE GRANT. The canonical serialisation, the protected-content hash
     and the HMAC verification are one function set in _ac_record_authority.py that every
     issuer imports; no issuer or verifier carries a copy (the "keep them in sync" failure of
@@ -129,7 +145,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Issue a grant with the shared grant functions (kind requirement_defining, record_id ACS-200e, field title, role product-owner, channel graph_stage, fresh lifetime, content_sha256 of the record's protected content, HMAC under a test key) and pass it as evidence; outcome landed. The key path is not caller-controlled, so the test installs the key through the in-process key-location injection point; see the anomaly about this seam.
+    description: Issue a grant with the shared grant functions (kind requirement_defining, record_id ACS-200e, field title, role product-owner, channel graph_stage, fresh lifetime, content_sha256 of the record's protected content, HMAC under a test key) and pass it as evidence; outcome landed. The grant is signed with _ac_record_authority.sign_grant under a temporary key file, which the test installs by assigning _ac_record_authority.answer_key_path to return that file, in process or in the child through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py). The test never touches the user's real key directory. Expired and not-yet-valid grants are reached by replacing _ac_record_authority.utc_now.
     proves_clause: the answer reports the change landed
     code_file: scripts/ac_store/_ac_record_authority.py
     to_be_created: true

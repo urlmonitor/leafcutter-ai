@@ -71,7 +71,7 @@ declared_files:
 it_requirements:
   - >-
     DECISION 4: mark_ac_done.py becomes a THIN CALLER, not retired. It keeps its CLI
-    (--ac, and --test-root accepted for compatibility but ignored for the verdict, with a
+    (--ac or --ticket, and --test-root accepted for compatibility but ignored for the verdict, with a
     one-line notice on stderr that the writer obtains its own verdict), calls
     ac_record.set_field for work_status, prints the writer's JSON answer unchanged on
     stdout and exits with the writer's exit status. It keeps no read-modify-write path of
@@ -89,6 +89,32 @@ it_requirements:
     The finalize close step (_fcs_close.py) reads the outcome from the parsed JSON answer
     and treats anything other than landed or already_set as not closed, reporting the
     writer's reason; the "marked <id> work_status=done" text match is deleted.
+  - >-
+    IT PO HANDBACK DECISION 4, THE THIN CALLER KEEPS --ticket. build-ac.md Steps 3 and 4
+    run mark_ac_done.py --ticket <path>, and that option stays. The CLI is --ac <id> |
+    --ticket <path> (exactly one) plus --test-root, which is accepted and ignored as stated
+    above. --ticket reads the ticket's single source_ac frontmatter value with the tool's
+    existing reader and then makes the same single ac_record.set_field call as --ac, so
+    there is one writer call and one JSON answer either way. A ticket that cannot be read
+    or has no source_ac produces one answer in the writer's answer shape, built with the
+    writer's answer builder: outcome refused_input_not_accepted, id null, a reason naming
+    the ticket problem, exit status 2. Nothing is written. The old --dry-run option is
+    removed: the writer has no dry-run path, and no template or script passes it. build-ac.md keeps its command
+    line, and ACS-1800g-4 changes only how the step reads the output. Reason: a
+    build-ac-generated ticket carries exactly one source_ac, so keeping the option costs
+    one lookup and avoids changing a command that the user types by hand.
+  - >-
+    HOW THE build-ac HALF OF THE CALLER CLAUSE IS TESTED, given that the user runs Step 4.
+    The test executes the command line exactly as the template states it, not a
+    restatement. It reads templates/agents/build-ac.md, takes the mark_ac_done.py --ticket
+    command from Step 4, renders {{config.output_root}} to the temporary repository's
+    install, and runs it as a subprocess against a ticket whose source_ac is the frozen
+    ACS-200e. With the tagged test failing, stdout must be one writer answer with outcome
+    refused_done_proof and the file must be unchanged. With the test passing, the answer
+    must be landed and the file must read done. A template edit that drops the command or
+    changes its options breaks the test. The agent's reading of that answer is prompt
+    behaviour, owned by ACS-1800g-4. Reason: this runs the real user-run step end to end
+    without a person, and it fails on template drift, which a text match would not catch.
   - >-
     Call-site audit (CLAUDE.md "Function Signature Extension"): every caller of
     mark_ac_done (the finalize close step, the build-ac and ac-fulfillment-gate agent
@@ -159,7 +185,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: For the finalize close step, the ac-fulfillment-gate command and the build-ac command, run the migrated command line exactly as its template instructs against a temporary store with the in-process call-counting injection point on ac_record.set_field; each marks done only through the writer (counter at least 1) and surfaces the writer's JSON outcome. The mark_ac_done thin caller never writes a record file itself (a read-only store directory yields the writer's failed_write answer, not a traceback).
+    description: For the finalize close step, the ac-fulfillment-gate command and the build-ac command, run the migrated command line exactly as its template instructs against a temporary store, counting writer calls with the test-only sitecustomize counter on ac_record.set_field in the spawned process. For build-ac read templates/agents/build-ac.md, take the mark_ac_done.py --ticket command from Step 4, render {{config.output_root}} to the temp repo's install and run it as a subprocess against a ticket whose source_ac is frozen ACS-200e; with the tagged test failing the one writer answer is refused_done_proof and the file is unchanged, with it passing the answer is landed and the file reads done. The thin caller keeps --ticket (exactly one of --ac or --ticket, plus an accepted and ignored --test-root); an unreadable ticket or one without source_ac gives one writer-shaped answer refused_input_not_accepted with id null and exit 2. Each marks done only through the writer (counter at least 1) and surfaces the writer's JSON outcome. The mark_ac_done thin caller never writes a record file itself (a read-only store directory yields the writer's failed_write answer, not a traceback).
     proves_clause: the change goes through the writer and each caller reads the writer's answer, in the same change that migrates it
     code_file: scripts/ac_store/mark_ac_done.py
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py

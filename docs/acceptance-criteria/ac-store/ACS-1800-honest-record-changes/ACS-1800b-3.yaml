@@ -100,6 +100,20 @@ it_requirements:
     read under the lock, (ii) after the pre-swap check and immediately before the rename,
     and (iii) after the rename and before the read-back. They are not reachable from any
     request input, command-line option or environment variable.
+  - >-
+    IT PO HANDBACK DECISION 2, THE NAMED PAUSE SEAM. scripts/ac_store/_ac_record_guard.py
+    has one module attribute STAGE_HOOK: Callable[[str, Path], None] | None = None and the
+    stage-name constants STAGE_AFTER_READ = "after_read" (pause point i),
+    STAGE_BEFORE_SWAP = "before_swap" (pause point ii: the temporary copy is fully written
+    and fsynced and the pre-swap check has passed) and STAGE_AFTER_SWAP = "after_swap"
+    (pause point iii: the record has been replaced and not yet read back). At each point
+    the writer calls _ac_record_guard.at_stage(stage, record_path), which calls STAGE_HOOK
+    when it is set and does nothing when it is None. The lock is held at all three points.
+    A hook pauses by blocking (for example until the test creates a release file), acts as
+    a tool that bypasses the writer by writing the record file, or raises. An exception
+    the hook raises is an unexpected error and is answered internal_error. Reason: one
+    hook with three named stages serves every pause, bypass and internal-error case in
+    ACS-1800b-1-i, b-3, c-1, c-1-i and c-2, and costs one None check in production.
 test_intent:
   - clause: >-
       in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
@@ -135,7 +149,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: Writer A (forked child, in-process pause points i and ii) sets work_status in_progress on the frozen real ACS-200e (LF and CRLF), B is the real command setting readiness reviewed started at the pause. Run pause point (i) and pause point (ii) as two cases and assert one of the four allowed outcomes holds. Case (ii) is the lying interleaving where both read, A renames and answers landed, B renames over A from the original.
+    description: Writer A runs the real command through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK set to block at STAGE_AFTER_READ (point i) or STAGE_BEFORE_SWAP (point ii) until a release file appears; it sets work_status in_progress on the frozen real ACS-200e (LF and CRLF). B is the real command setting readiness reviewed started while A is blocked, with a short --wait-limit. Run pause point (i) and pause point (ii) as two cases and assert one of the four allowed outcomes holds. Case (ii) is the lying interleaving where both read, A renames and answers landed, B renames over A from the original.
     proves_clause: >-
       in cases (i) and (ii), one of these holds: B waited for A; B was refused because the record changed after B read it, or B answered busy because it could not obtain the record within the writer's stated wait limit; A was refused because the record changed after A read it
     code_file: scripts/ac_store/_ac_record_guard.py
@@ -151,7 +165,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: criterion
-    description: Pause A after its rename and before its read-back; B is started and finishes or blocks; A answers landed and B either waited or was refused or answered busy.
+    description: Block A with STAGE_HOOK at STAGE_AFTER_SWAP (rename done, read-back not yet run, lock held) through the seam runner; B is started and finishes or blocks; A answers landed and B either waited or was refused or answered busy.
     proves_clause: in case (iii), either B waited for A, or B was refused or answered busy, and A's answer reports its change landed
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -191,7 +205,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Pause A at (i); a plain file write sets readiness reviewed in the file (a tool that bypasses the writer); resume A; A answers refused_changed_after_read.
+    description: Run the real command through the seam runner with STAGE_HOOK at STAGE_AFTER_READ that writes readiness reviewed into the record file (a tool that bypasses the writer) and returns; A answers refused_changed_after_read and exits 2.
     proves_clause: A's answer is a refusal because the record changed after A read it
     code_file: scripts/ac_store/ac_record.py
     to_be_created: true

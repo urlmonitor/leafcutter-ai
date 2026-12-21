@@ -53,6 +53,17 @@ it_requirements:
   - >-
     The oracle child has a bounded run time: done_proof's own pytest budget plus a fixed
     margin; exceeding it is a proof check error refusal and the child is terminated.
+  - >-
+    IT PO HANDBACK DECISION 3, HOW "THE DONE-PROOF CHECK RAISES AN ERROR" IS INJECTED. End
+    to end, the test replaces _ac_record_done.start_oracle_child (ACS-1800e-1) with a
+    function that returns subprocess.CompletedProcess(argv, 3, stdout='{"error":
+    "RuntimeError: injected"}', stderr=""), the exact output a raising oracle produces. In
+    process, the child entry _ac_record_done.oracle_child_main is called with
+    done_proof.verify_done_eligible replaced by a function that raises, and it must print
+    that error object and return 3. The other three states (failing test, no linked test,
+    test tree not found) use the real launcher and the real oracle, with no seam. Reason:
+    the raising oracle lives in a child process that no in-process patch can reach, so the
+    child's error contract is tested on its own and the writer is tested on that contract.
 test_intent:
   - clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
     needs_test: true
@@ -69,7 +80,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: reachability
-    description: Real command in a temporary git repository holding the frozen real ACS-200e (LF and CRLF), parametrised over four states - tagged test failing, no test tagged, the store in a directory no git work tree holds, and the in-process fault making the oracle child raise; each answer is refused_done_proof and its reason names failing test, no linked test, test tree not found, or proof check error respectively.
+    description: Real command in a temporary git repository holding the frozen real ACS-200e (LF and CRLF), parametrised over four states - tagged test failing, no test tagged, the store in a directory no git work tree holds, and the oracle child failing. The proof check error state replaces _ac_record_done.start_oracle_child (through the test-owned seam runner) with a function returning a CompletedProcess with returncode 3 and stdout holding the JSON error object for a RuntimeError with message injected; the other three states use the real launcher and oracle. A separate in-process case calls _ac_record_done.oracle_child_main with done_proof.verify_done_eligible replaced by a raising function and asserts it prints the error object and returns 3; each answer is refused_done_proof and its reason names failing test, no linked test, test tree not found, or proof check error respectively.
     proves_clause: each answer is a refusal whose reason names the state (failing test, no linked test, test tree not found, proof check error)
     code_file: scripts/ac_store/_ac_record_done.py
     to_be_created: true

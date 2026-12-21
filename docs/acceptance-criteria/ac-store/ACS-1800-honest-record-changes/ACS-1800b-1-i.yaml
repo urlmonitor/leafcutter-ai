@@ -58,6 +58,15 @@ it_requirements:
   - >-
     The writer's lock is an operating-system lock that is released when the process dies
     (ACS-1800b-3), so a killed run never leaves the record locked for the next run.
+  - >-
+    IT PO HANDBACK DECISION 2, THE KILL POINT. The kill happens at
+    _ac_record_guard.STAGE_HOOK for the stage STAGE_BEFORE_SWAP ("before_swap"), the point
+    where the temporary copy is fully written and fsynced and replace_record has not run
+    (the seam defined on ACS-1800b-3). The killed process runs the real command through
+    the test-owned seam runner defined on ACS-1800b-1. Its hook signals arrival, for
+    example by creating a marker file, and then blocks until the test sends SIGKILL.
+    Reason: this is the only point at which a complete temporary copy exists beside an
+    unreplaced record, which is the state the criteria describe.
 test_intent:
   - clause: the record is byte-identical to before
     needs_test: true
@@ -80,7 +89,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Start the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) with the in-process pause point after the temporary copy is fully written and before the rename, SIGKILL it there, then compare the record bytes with the original and keep the leftover temporary copy for the next cases.
+    description: Start the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK set so that at STAGE_BEFORE_SWAP (the temporary copy is fully written and fsynced, replace_record has not run) it creates a marker file and blocks; when the marker appears the test sends SIGKILL, then compare the record bytes with the original and keep the leftover temporary copy for the next cases.
     proves_clause: the record is byte-identical to before
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true

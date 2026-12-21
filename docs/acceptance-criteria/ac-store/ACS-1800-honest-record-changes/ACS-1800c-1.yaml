@@ -56,6 +56,17 @@ it_requirements:
     other top-level field equals the candidate's. Anything else is
     not_landed_read_back_mismatch with differing_fields (ACS-1800c-1-i owns what happens
     to the file then). The read-back runs while the lock is still held (ACS-1800b-3).
+  - >-
+    IT PO HANDBACK DECISION 2, THE TWO FAULTS OF THIS RECORD use the seams named on
+    ACS-1800b-1 and ACS-1800b-3. (1) "The swap puts the original bytes back": the test
+    replaces _ac_record_guard.replace_record with a wrapper that calls the real function
+    and then writes the original bytes, captured before the run, to the record path. (2)
+    "After the swap and before the read-back a tool changes the file": the test sets
+    _ac_record_guard.STAGE_HOOK so that at STAGE_AFTER_SWAP it writes the file with
+    work_status done. The read-back must use _ac_record_guard.read_record_bytes, so neither
+    fault can be hidden by bytes held in memory. Reason: both faults then act on the real
+    file between the real swap and the real read-back, which is exactly the window the
+    criteria test.
 test_intent:
   - clause: the answer reports the change landed
     needs_test: true
@@ -98,7 +109,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: In process fault makes the swap put the original bytes back; outcome not_landed_read_back_mismatch, exit status 5, and the answer says the change did not land.
+    description: Through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) _ac_record_guard.replace_record is replaced by a wrapper that calls the real function and then writes the original bytes (captured before the run) to the record path; the read-back goes through _ac_record_guard.read_record_bytes; outcome not_landed_read_back_mismatch, exit status 5, and the answer says the change did not land.
     proves_clause: the answer reports the change did not land
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -125,7 +136,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: In process fault between the swap and the read-back sets work_status done in the file; the answer is not landed and value_after is done (neither requested nor original).
+    description: Through the seam runner _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP writes the record file with work_status done (between the swap and the read-back); the answer is not landed and value_after is done (neither requested nor original).
     proves_clause: the answer reports the change did not land
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true

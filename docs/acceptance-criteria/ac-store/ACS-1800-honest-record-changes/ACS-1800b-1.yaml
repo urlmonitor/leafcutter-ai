@@ -64,6 +64,36 @@ it_requirements:
     in process; no command-line option, request input or environment variable enables a
     fault or a pause.
   - >-
+    IT PO HANDBACK DECISION 2, THE NAMED FILE-OPERATION SEAMS (stable names, the test
+    interface of scripts/ac_store/_ac_record_guard.py). Every file operation on a record
+    goes through one of four module-level functions, and the writer always calls them
+    through the module attribute at call time (_ac_record_guard.write_all(...), never a
+    from-import), so a test that assigns the attribute replaces the real operation:
+    read_record_bytes(path: Path) -> bytes, used for the first read, the pre-swap re-read,
+    the read-back and the done recheck; create_temp_copy(record_path: Path) -> tuple[int,
+    Path], which creates the dot-prefixed temporary copy exclusively in the record's
+    directory and returns its descriptor and path; write_all(fd: int, data: bytes) ->
+    None, which writes every byte and fsyncs; replace_record(temp_path: Path, record_path:
+    Path) -> None, the one os.replace swap. The permission fault of this record replaces
+    create_temp_copy with a function raising PermissionError(errno.EACCES, ...). The
+    injected partial write replaces write_all with a function that writes a prefix with
+    os.write and then raises OSError(errno.EFBIG, ...); the real RLIMIT_FSIZE case is still
+    run as well. A failed rename replaces replace_record with a function raising OSError.
+    The same module also holds the two hook attributes STAGE_HOOK (pause points, defined on
+    ACS-1800b-3) and CANDIDATE_HOOK (candidate tampering, defined on ACS-1800b-2); both
+    default to None. Reason: four narrow functions are the smallest surface that reaches every fault in
+    ACS-1800b and ACS-1800c, and they keep the production path identical to the tested
+    one.
+  - >-
+    SUBPROCESS CASES INSTALL SEAMS IN THE CHILD, NOT THROUGH THE ENVIRONMENT.
+    ac_record.main(argv: list[str] | None = None) -> int returns the exit status and never
+    calls sys.exit itself; only the module's __main__ guard does. A test that runs the
+    real command with a seam uses a runner script that the test-writer owns and that is
+    never deployed (suggested name unit_tests/ac_store/ac_record_seam_runner.py). The
+    runner imports the store modules, assigns the seam attribute named by its own
+    arguments, and exits with ac_record.main(argv). Reason: the request path stays free
+    of any fault switch, and the child still runs the real command code.
+  - >-
     REGRESSION PARITY. test_bo2400e_3_durable_write.py and
     test_bo2400e_3_i_unwritable_store.py are pointed at the writer as ACS-1800a-2's notes
     define; the root-user substitution is the permitted adaptation (4).
@@ -89,7 +119,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Run the set-field command as a subprocess on the frozen real ACS-200e (LF and CRLF) in a directory made unwritable with chmod (when running as root the in-process permission-fault injection point stands in and the case is never skipped); outcome failed_write, reason names the permission cause, exit status 4.
+    description: Run the set-field command as a subprocess on the frozen real ACS-200e (LF and CRLF) in a directory made unwritable with chmod (when running as root, where chmod has no effect, the test-owned seam runner unit_tests/ac_store/ac_record_seam_runner.py runs the real ac_record.main with _ac_record_guard.create_temp_copy replaced by a function raising PermissionError(errno.EACCES, ...), and the case is never skipped); outcome failed_write, reason names the permission cause, exit status 4.
     proves_clause: the answer reports the change failed and names the cause
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -99,7 +129,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: failure
-    description: In a forked child set RLIMIT_FSIZE so writing the new content fails part-way (same technique as test_bo2400e_3_durable_write.py); the writer answers failed_write naming the file size limit.
+    description: Two runs. (1) In a forked child set RLIMIT_FSIZE so writing the new content fails part-way (same technique as test_bo2400e_3_durable_write.py). (2) Through the seam runner replace _ac_record_guard.write_all with a function that writes a prefix with os.write and then raises OSError(errno.EFBIG, ...). Both answer failed_write naming the file size limit; a third run replaces _ac_record_guard.replace_record with a function raising OSError and also answers failed_write.
     proves_clause: the answer reports the change failed and names the cause
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true

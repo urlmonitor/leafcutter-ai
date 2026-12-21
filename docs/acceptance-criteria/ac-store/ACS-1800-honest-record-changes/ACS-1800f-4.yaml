@@ -48,6 +48,17 @@ it_requirements:
     stage is non-empty only for landed: the changed record's repository-relative path,
     then the parent's when the parent outcome is found. already_set, every refused_*,
     failed_write and not_landed_read_back_mismatch return stage [].
+  - >-
+    IT PO HANDBACK DECISION 3, SUBPROCESS OBSERVATION. The writer starts processes only
+    through _ac_record_done.start_oracle_child (ACS-1800e-1), and none of its modules
+    imports subprocess elsewhere or calls os.system, os.popen, os.exec* or os.spawn*. The
+    observation is therefore made in the process that runs the writer (through the
+    test-owned seam runner of ACS-1800b-1). The test wraps start_oracle_child to record
+    every argv, and it also replaces subprocess.Popen with a recording subclass so that a
+    process started by any module the writer imports (for example ac_parent_id) is seen
+    too. For a work_status in_progress change both records must be empty, and no recorded
+    argv may start with git in any run. Reason: the launcher count proves the writer's own
+    behaviour, and the Popen record catches a git call hidden in a helper.
 test_intent:
   - clause: the answer names both the changed record's location and the parent's location as the files to stage
     needs_test: true
@@ -80,7 +91,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: discrimination
-    description: git diff --cached --name-only is empty and git rev-parse HEAD is the pre-run commit after the landed change; no git process is started by the writer (the in-process subprocess injection point sees none).
+    description: git diff --cached --name-only is empty and git rev-parse HEAD is the pre-run commit after the landed change; no git process is started by the writer. Observation is made in the process running the writer, through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py), which wraps _ac_record_done.start_oracle_child to record its argv and replaces subprocess.Popen with a recording subclass; for a work_status in_progress change both records are empty and no argv starts with git.
     proves_clause: the git index is unchanged and no commit was made
     code_file: scripts/ac_store/_ac_record_answer.py
     to_be_created: true
@@ -103,7 +114,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: discrimination
-    description: Three requests on the child (the value already set, a refused unknown field, a failed write by the in-process permission fault); each answer has stage equal to the empty list.
+    description: Three requests on the child (the value already set, a refused unknown field, a failed write by _ac_record_guard.create_temp_copy replaced through the seam runner with a function raising PermissionError(errno.EACCES, ...)); each answer has stage equal to the empty list.
     proves_clause: none of the three answers names any file to stage
     code_file: scripts/ac_store/_ac_record_answer.py
     to_be_created: true

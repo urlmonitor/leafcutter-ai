@@ -92,6 +92,33 @@ it_requirements:
   - >-
     An unavailable verdict is never a pass: oracle start failure, crash, timeout, non-JSON
     output or a missing test tree is refused_done_proof with the cause (ACS-1800e-2).
+  - >-
+    IT PO HANDBACK DECISION 3, THE ONE ORACLE LAUNCHER (stable names in
+    scripts/ac_store/_ac_record_done.py). obtain_verdict(ac_id: str, *, ac_root: Path,
+    test_root: Path) -> dict is the only function the writer calls for a done candidate.
+    It builds the child's argument list and environment and calls start_oracle_child(argv:
+    list[str], *, env: dict[str, str], cwd: Path, timeout_s: float) ->
+    subprocess.CompletedProcess[str]. That launcher is the ONLY place in the writer's six
+    modules that starts a process: no other writer module imports subprocess or calls
+    os.system, os.popen, os.exec* or os.spawn*. The writer calls both functions through the
+    module attribute at call time. The child is <writer interpreter> -E -s <path of
+    _ac_record_done.py> --oracle-child --ac-id <id> --ac-root <store> --test-root <root>,
+    run in the decision 2 environment (ACS-1800e-3). Its entry, oracle_child_main(argv:
+    list[str]) -> int, calls done_proof.verify_done_eligible and prints exactly one JSON
+    object {"eligible": bool, "reason": str, "unfinished_children": [str]}. If the oracle
+    raises, it prints {"error": "<ExceptionType>: <message>"} and exits 3. The timeout is
+    the module constant ORACLE_TIMEOUT_S, which is done_proof's own pytest budget plus a
+    fixed margin (ACS-1800e-2); no caller can set it. Tests wrap
+    start_oracle_child to count calls and read the argv (which carries the id, the store
+    and the test root), replace it to return a canned CompletedProcess, or replace it with
+    a function that fails the test if it is ever called. Reason: a single launcher gives
+    one seam for counting, observing and replacing the oracle, and keeps the real child
+    path the one that production runs.
+  - >-
+    THE TEST ROOT IS FOUND WITHOUT STARTING A PROCESS. The git work-tree root is located by
+    walking up from the store for a .git directory or .git file, never by running git, so
+    the done path starts exactly one process, the oracle child, and no git process at all
+    (ACS-1800f-4).
 test_intent:
   - clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
     needs_test: true
@@ -117,7 +144,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: discrimination
-    description: In a temporary git repository (git init, store with the frozen real ACS-200e, a test tree with one passing test tagged covers ACS-200e) run set-field work_status done; observe through the in-process oracle-launcher injection point that done_proof.verify_done_eligible was asked for ACS-200e with ac_root the store and test_root the git work-tree root. Then flip the tagged test to fail and ask again; the second verdict differs, so no verdict is cached or computed by a copy of the rule.
+    description: In a temporary git repository (git init, store with the frozen real ACS-200e, a test tree with one passing test tagged covers ACS-200e) run set-field work_status done; wrap _ac_record_done.start_oracle_child (in process or in the child through the test-owned seam runner unit_tests/ac_store/ac_record_seam_runner.py) to record its argv and call the real launcher; the argv of the oracle child (interpreter -E -s, _ac_record_done.py --oracle-child) must carry --ac-id ACS-200e, --ac-root the store and --test-root the git work-tree root, found by walking up for .git, and _ac_record_done.obtain_verdict is the only caller. Then flip the tagged test to fail and ask again; the second verdict differs, so no verdict is cached or computed by a copy of the rule.
     proves_clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
     code_file: scripts/ac_store/_ac_record_done.py
     to_be_created: true

@@ -68,6 +68,15 @@ it_requirements:
     The candidate is built and checked in memory; the temporary file is written only after
     the check passes, so a rejected candidate never touches the directory.
   - >-
+    IT PO HANDBACK DECISION 2, THE CANDIDATE SEAM. The cut-off candidate and the candidate
+    that also changes title are injected through _ac_record_guard.CANDIDATE_HOOK:
+    Callable[[bytes], bytes] | None = None (listed with the file-operation seams on
+    ACS-1800b-1). When it is set, the writer passes the built candidate bytes through it
+    immediately before the candidate check, and the returned bytes are the ones checked
+    and, if they pass, written. Reason: the check must be proven on bytes the writer did
+    not build itself, and this is the only point where that can be done without touching
+    the builder.
+  - >-
     REGRESSION PARITY. test_acd_1200b_5_ii.py (KI-ACS-017) is pointed at the writer as
     ACS-1800a-2's notes define, with no assertion weakened.
 test_intent:
@@ -95,7 +104,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Run the real command as a subprocess on the frozen real GE-123a-4 (LF and CRLF) with the in-process fault that cuts the new notes content off after the amended_by key; outcome refused_candidate_check, reason says the new content did not read back as a valid record, non-zero exit.
+    description: Run the real command as a subprocess on the frozen real GE-123a-4 (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py, which assigns _ac_record_guard.CANDIDATE_HOOK to a function returning the built candidate bytes cut off after the amended_by key); outcome refused_candidate_check, reason says the new content did not read back as a valid record, non-zero exit.
     proves_clause: the answer reports the change failed because the new content did not read back as a valid record
     code_file: scripts/ac_store/ac_record.py
     to_be_created: true
@@ -129,7 +138,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: Inject a candidate that sets notes and also changes title; refused_candidate_check, reason says a field other than notes would have changed, differing_fields lists title.
+    description: Set _ac_record_guard.CANDIDATE_HOOK (in process, or in the child through the seam runner) to return the candidate bytes with the title value also changed, for a notes request; refused_candidate_check, reason says a field other than notes would have changed, differing_fields lists title.
     proves_clause: the answer reports the change failed because a field other than notes would have changed
     code_file: scripts/ac_store/ac_record.py
     to_be_created: true

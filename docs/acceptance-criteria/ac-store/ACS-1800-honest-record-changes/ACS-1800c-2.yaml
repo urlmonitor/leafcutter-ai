@@ -116,6 +116,19 @@ it_requirements:
   - >-
     The answer carries no absolute path and no timestamp, so two runs of the same request
     on two copies of a store produce equal answers (ACS-1800c-3).
+  - >-
+    IT PO HANDBACK DECISION 2, HOW EACH INJECTED CASE OF THE FOURTEEN IS PRODUCED, all
+    through the test-owned seam runner (ACS-1800b-1) running the real command:
+    changed-after-read and busy use _ac_record_guard.STAGE_HOOK at STAGE_AFTER_READ (pause
+    point i, ACS-1800b-3), one hook writing the file as a bypassing tool and the other
+    blocking while a second command runs with a short --wait-limit; the candidate-check
+    failure uses _ac_record_guard.CANDIDATE_HOOK (ACS-1800b-2); the failed write replaces
+    _ac_record_guard.create_temp_copy with a function raising
+    PermissionError(errno.EACCES, ...) when the tests run as root and chmod has no effect,
+    and uses a real unwritable directory otherwise; the internal error sets STAGE_HOOK to
+    raise RuntimeError at STAGE_AFTER_READ, before anything is written. Reason: every
+    non-natural outcome is reached through the same four named seams, so the test-writer
+    invents none.
 test_intent:
   - clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
     needs_test: true
@@ -138,7 +151,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Parametrised over the fourteen requests (landed, already_set, unknown id, unknown field, duplicate key, value not allowed, unreadable record, changed after read, busy, no authority for criteria, done without proof, candidate check failure, failed write, internal error) in a temporary git repository holding frozen real ACS-200e and BO-202 (LF and CRLF) and a test tree with nothing tagged for ACS-200e; run the real command as a subprocess and parse stdout with json.loads in strict mode; stdout holds exactly one document and nothing else.
+    description: Parametrised over the fourteen requests (landed, already_set, unknown id, unknown field, duplicate key, value not allowed, unreadable record, changed after read, busy, no authority for criteria, done without proof, candidate check failure, failed write, internal error) in a temporary git repository holding frozen real ACS-200e and BO-202 (LF and CRLF) and a test tree with nothing tagged for ACS-200e; run the real command as a subprocess through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) and parse stdout with json.loads in strict mode; stdout holds exactly one document and nothing else. Injected cases = changed after read via STAGE_HOOK at STAGE_AFTER_READ writing the file, busy via a blocking STAGE_AFTER_READ hook plus a second command with a short --wait-limit, candidate check failure via CANDIDATE_HOOK, failed write via create_temp_copy raising PermissionError(errno.EACCES, ...) when running as root, internal error via STAGE_HOOK raising RuntimeError at STAGE_AFTER_READ.
     proves_clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
     code_file: scripts/ac_store/ac_record.py
     to_be_created: true
@@ -181,7 +194,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: real_artifact
-    description: First invocation paused at pause point (i) holds ACS-200e; a second command with a short --wait-limit answers refused_busy (exit 3); read_bytes of the file equals the bytes the first invocation left once it finishes.
+    description: First invocation, run through the seam runner with STAGE_HOOK blocking at STAGE_AFTER_READ until a release file appears, holds ACS-200e; a second command with a short --wait-limit answers refused_busy (exit 3); read_bytes of the file equals the bytes the first invocation left once it finishes.
     proves_clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
     code_file: scripts/ac_store/ac_record.py
     to_be_created: true

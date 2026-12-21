@@ -47,6 +47,14 @@ it_requirements:
   - >-
     The lock is released only after the read-back and the answer's values are computed,
     so a second writer invocation can never be the cause of a mismatch (ACS-1800b-3).
+  - >-
+    IT PO HANDBACK DECISION 2, SEAMS USED HERE. The bypassing tool and the pause both use
+    _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP ("after_swap", pause point iii, named
+    on ACS-1800b-3). For the first scenario the hook writes readiness reviewed into the
+    file and takes the snapshot the test compares against. For the second scenario the
+    hook blocks until the test releases it, while the second invocation runs as the real
+    command with a short --wait-limit. Reason: the lock is still held at that stage, so
+    the test shows that the second invocation cannot act before the read-back.
 test_intent:
   - clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
     needs_test: true
@@ -69,7 +77,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: reachability
-    description: Run the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) with the in-process fault that sets readiness reviewed between the swap and the read-back; outcome not_landed_read_back_mismatch, reason says a field other than work_status differs, exit status 5.
+    description: Run the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP writing readiness reviewed into the record; outcome not_landed_read_back_mismatch, reason says a field other than work_status differs, exit status 5.
     proves_clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -91,7 +99,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: Final bytes equal the file as the bypassing tool left it (readiness reviewed plus the writer's work_status line), compared with a snapshot taken inside the fault hook. Guards the removed KI-ACS-017 restore-the-original behaviour.
+    description: Final bytes equal the file as the bypassing tool left it (readiness reviewed plus the writer's work_status line), compared with a snapshot the STAGE_AFTER_SWAP hook takes right after its own write. Guards the removed KI-ACS-017 restore-the-original behaviour.
     proves_clause: the file afterwards is byte-identical to the file as the bypassing tool left it
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -105,7 +113,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: Pause A after its swap and before its read-back (in-process pause point iii); start B as a real command; resume A; A answers landed.
+    description: Through the seam runner block A with STAGE_HOOK at STAGE_AFTER_SWAP (lock held, read-back not run) until a release file appears; start B as the real command with a short --wait-limit; release A; A answers landed.
     proves_clause: the first writer's read back happened before the second writer could change the record, so the first answer reports its change landed
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
@@ -117,7 +125,7 @@ test_spec:
     framework: pytest
     type: behavioral
     angle: criterion
-    description: The second invocation finishes landed after A resumes (it waited) or answers refused_busy within a short wait limit; it never changes the file while A is paused.
+    description: The second invocation finishes landed after A resumes (it waited) or answers refused_busy within a short wait limit; it never changes the file while A is blocked in the STAGE_AFTER_SWAP hook.
     proves_clause: the second writer either waited for the first or was refused
     code_file: scripts/ac_store/_ac_record_guard.py
     to_be_created: true
