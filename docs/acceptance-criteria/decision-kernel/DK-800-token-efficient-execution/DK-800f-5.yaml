@@ -278,6 +278,18 @@ file_findings:
   line_range: null
   found_in: null
   decision: null
+- file: kernel/interaction/__init__.py
+  verdict: consistent
+  reason: "It imports ledger and submissions eagerly today, which pulls kernel.capabilities into every graph-run import, so it must re-export lazily for kernel.interaction.core to load neither adapter."
+  line_range: null
+  found_in: null
+  decision: null
+- file: kernel/persistence/base.py
+  verdict: consistent
+  reason: "SubmissionRecord has accepted_at but no channel or answerer, so those optional fields are added here (None on older entries) without a second time field."
+  line_range: null
+  found_in: null
+  decision: null
 file_findings_opened_files:
 - kernel/interaction/ledger.py
 - kernel/interaction/submissions.py

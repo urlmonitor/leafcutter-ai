@@ -181,7 +181,9 @@ test_spec:
     angle: reachability
     description: "Same file: a subprocess (sys.executable, argv list, no shell) calls the public entry of kernel.graphs.runtime to run a route to its pause; a second subprocess re-opens kernel.persistence.checkpointer.open_checkpointer(run_dir) with thread_id equal to the run id and finds the pending interrupt. Exit code 0; the pause is visible only through checkpoint and run-store files. The launcher CLI is DK-800e's surface and is not built here, so the library entry is the nearest production entry."
     proves_clause: "the step's result is the same \"waiting\" result with continuation state that a mid-run request for more context returns, carrying pause kind \"handback\" and the handback id \"handback-itpo-0201\" among its pending requests"
-    code_file: kernel/persistence/checkpointer.py
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_pause_files_land_in_the_run_directory_and_read_back
     target_dir: tests/kernel/integration/
     framework: pytest
@@ -222,13 +224,27 @@ file_findings:
     found_in: null
     reason: "It is the one run store (FileRunStore, layout runs/<id>/{run.json,events.jsonl,interactions/,submissions/}) but its interaction packets accept only HostWorkRequest or HumanQuestion with no status or attempts field and RunRecord.status is a RunStatus enum without 'waiting', so the pause record and the waiting status must be added here and mirrored in RunStorePort (kernel/persistence/base.py) and MemoryRunStore (kernel/persistence/memory.py), neither of which is declared, or the shared contract mixin in tests/kernel/persistence/test_run_store.py breaks."
     decision: null
-  - file: kernel/persistence/checkpointer.py
+  - file: kernel/contracts/interaction.py
     verdict: consistent
     line_range: null
     found_in: null
-    reason: "It already offers open_checkpointer(run_root, extra_types=...) and build_serializer(extra_types), so new graph state types must be passed through extra_types with thread_id equal to the run id, without editing the strict allowlist, opening a second saver or adding a serializer."
+    reason: "It defines HostWorkRequest, HumanQuestion and InteractionSubmission but no pause record, so the one PauseRecord model (status open, resumed or refused_stale, fingerprints, resume attempts) is added here."
+    decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunStorePort declares save_interaction for HostWorkRequest and HumanQuestion only, so save_pause, load_pause, compare_and_update_pause, append_step_run and read_step_runs are declared here as the one store contract."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore mirrors the port with dicts and has none of the pause or step-run methods, so each new port method must be implemented here for the shared contract mixin to pass."
     decision: null
 file_findings_opened_files:
   - kernel/contracts/work.py
   - kernel/persistence/run_store.py
-  - kernel/persistence/checkpointer.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py

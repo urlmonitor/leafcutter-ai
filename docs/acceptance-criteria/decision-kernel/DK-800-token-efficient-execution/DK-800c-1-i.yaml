@@ -124,5 +124,12 @@ test_design_opened_files:
   - kernel/contracts/capability.py
   - kernel/standalone_agent/ba/claude_host.py
   - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
-file_findings: []
-file_findings_opened_files: []
+file_findings:
+  - file: kernel/standalone_agent/ba/claude_host.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _usage calls fail_provider_unavailable when the reply has no usage block, whereas the criteria need a Usage with None counts so a graph model step records unknown."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/ba/claude_host.py

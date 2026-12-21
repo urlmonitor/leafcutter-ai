@@ -215,6 +215,34 @@ file_findings:
     found_in: null
     reason: "It is the right surface (run directory layout, safe_component paths, atomic and first-write-wins writers) but holds no generic per-run file read/write, so usage records need new methods on FileRunStore and MemoryRunStore together (test_run_store.py runs one contract mixin against both) and RunRecord in kernel/persistence/base.py carries no usage field."
     decision: null
+  - file: kernel/contracts/capability.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Usage holds only input_tokens and output_tokens with no cache counts, so optional cache_write_tokens and cache_read_tokens (None means unknown) are added to this model."
+    decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunStorePort has no usage methods, so write_usage (first write wins) and read_usages are declared here."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore must implement write_usage and read_usages so the shared contract mixin covers both stores."
+    decision: null
+  - file: kernel/standalone_agent/ba/claude_host.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _usage adds cache reads and cache writes into input_tokens and rejects a reply without a usage block, so it must report new input and the two cache counts separately."
+    decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
   - tests/kernel/persistence/test_run_store.py
+  - kernel/contracts/capability.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/standalone_agent/ba/claude_host.py

@@ -153,6 +153,12 @@ file_findings:
     found_in: null
     reason: "_check_intra_package_closure_guard only walks the .py deploy paths of _get_source_deployable_scripts, which enumerates scripts/ families and no kernel/ file, so the graph-run entry modules need a manifest helper there and scripts/build_closure_guard.py (not declared) needs a kernel/ prefix in _phase_for_deploy_path and _source_file_for_deploy_path, while scripts/build_referential_integrity.py already detects open/read_text/read_bytes and Path-division data reads and needs no change."
     decision: null
+  - file: scripts/build_closure_guard.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _phase_for_deploy_path and _source_file_for_deploy_path map only scripts/ families and no kernel/ prefix, so a kernel/ mapping to the graph-run phase is added here for the guard to name the right phase."
+    decision: null
 file_findings_opened_files:
   - scripts/build.py
   - scripts/build_closure_guard.py

@@ -169,6 +169,20 @@ file_findings:
     found_in: null
     reason: "It is the right surface for baselines as run directories, but RunRecord (kernel/persistence/base.py, extra=forbid) has no execution_mode field, so a session-driven-baseline run needs a new RunRecord field or a baseline file beside run.json, with write-once refusal of an existing id on both store implementations."
     decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunRecord has no baseline marker field, so the optional field that marks a run directory as a baseline is added here (None default, extra=forbid kept)."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore stores RunRecord as given and must stay in step with the extended record and any new port method for the contract mixin."
+    decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
   - tests/kernel/persistence/test_run_store.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py

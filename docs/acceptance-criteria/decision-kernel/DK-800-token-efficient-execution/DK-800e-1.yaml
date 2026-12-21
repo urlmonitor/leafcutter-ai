@@ -215,6 +215,12 @@ file_findings:
       choice: assignment stands
       reason: base.py is Python in the same kernel package, so it is added to declared_files and the work stays with python-coder
       by: it-po
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunRecord is frozen to its current fields with extra=forbid, so route, subject_ids, started_at and started_via must be added there as optional fields."
+    decision: null
 file_findings_opened_files:
   - kernel/standalone_agent/cli.py
   - kernel/persistence/run_store.py

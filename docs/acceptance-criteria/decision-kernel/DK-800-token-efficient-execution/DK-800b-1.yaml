@@ -178,7 +178,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_build_run_is_reachable_through_the_graph_node_seam_in_a_subprocess
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability
@@ -215,12 +215,19 @@ file_findings:
     found_in: null
     reason: "It is the one run store but has no step-run files and RunRecord.status (RunStatus in kernel/contracts/enums.py) has no 'waiting' or step records, so the step-run records and the waiting status must be added here and mirrored in RunStorePort (kernel/persistence/base.py) and MemoryRunStore (kernel/persistence/memory.py), neither declared, or the shared contract mixin in tests/kernel/persistence/test_run_store.py breaks."
     decision: null
-  - file: kernel/persistence/checkpointer.py
+  - file: kernel/persistence/base.py
     verdict: consistent
     line_range: null
     found_in: null
-    reason: "It already provides open_checkpointer(run_root, extra_types=...), so graph state types go in through extra_types with thread_id equal to the run id and no second saver or serializer."
+    reason: "RunStorePort has no step-run methods, so append_step_run and read_step_runs are declared here (whichever of DK-800a-1 and DK-800b-1 is built first adds them), and RunStatus already holds waiting_host for the merge-watch wait."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore must implement the new step-run port methods so the shared contract mixin runs against both stores."
     decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
-  - kernel/persistence/checkpointer.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py

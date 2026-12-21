@@ -223,7 +223,20 @@ file_findings:
     found_in: null
     reason: "It holds get_run (RunStoreCorrupt), list_run_ids (skips a directory without run.json) and the interaction files, but the statuses it stores are the eight RunStatus values (waiting_host, waiting_human, partial, blocked among them) so run_states.json must map all eight, not one 'waiting' split by addressee."
     decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunStorePort has no way to list a run's interaction files, so list_interactions(run_id) is declared here for status, wait and answer."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore keeps interactions in a dict and must implement list_interactions for the shared contract mixin."
+    decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
   - kernel/persistence/base.py
   - kernel/contracts/enums.py
+  - kernel/persistence/memory.py

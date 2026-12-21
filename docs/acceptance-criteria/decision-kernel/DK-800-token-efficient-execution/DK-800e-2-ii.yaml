@@ -144,5 +144,19 @@ file_findings:
     found_in: null
     reason: "get_run raises RunStoreCorrupt for an empty or truncated run.json while list_run_ids silently skips a directory without run.json, so the unreadable marker must come from run_control enumerating run directories itself and catching RunStoreCorrupt, with no write or lock in that directory."
     decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "list_run_ids skips a directory without a readable run.json, so list_run_dirs is declared on the port for run control to list unreadable runs."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore must implement list_run_dirs so the contract mixin covers both stores."
+    decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py

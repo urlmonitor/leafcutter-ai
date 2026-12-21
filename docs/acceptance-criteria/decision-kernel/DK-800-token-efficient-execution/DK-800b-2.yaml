@@ -134,7 +134,7 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_model_step_starts_a_fresh_provider_process_through_the_graph_node_seam
-    target_dir: unit_tests/standalone_agent/
+    target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability
@@ -156,5 +156,12 @@ test_design_opened_files:
   - kernel/persistence/base.py
   - kernel/persistence/memory.py
   - tests/kernel/persistence/test_run_store.py
-file_findings: []
-file_findings_opened_files: []
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _dispatch routes the scripted and claude providers and offers no pre-call token count, so the count seam the allowance check needs (scripted returns its recorded count) is added here."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
