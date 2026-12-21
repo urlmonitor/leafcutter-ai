@@ -53,6 +53,7 @@
       "step_audit_inspected_nothing",
       "step_vcs_error",
       "step_index_locked",
+      "step_committed_tree_lost_shared_content",
       "step_config_unreadable"
     ],
     "conflict": ["conflict_unmerged_paths", "conflict_markers_remain"],

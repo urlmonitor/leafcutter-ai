@@ -354,3 +354,47 @@ def test_count_subtraction_fixture_leaves_the_merge_in_progress_with_no_commit(t
     answer = w.run()
     assert w.head() == before and w.merge_head() == w.m2
     assert answer["merge_in_progress"] is True
+
+
+def _duplicate_text(tmp_path) -> S.World:
+    """Review M-2: F1 removes the line 'common'; main later adds a different 'common' line elsewhere in
+    f.txt; the earlier merge resolution drops only main's new 'common'; origin then moves to M2 (src/d.py)."""
+    w = S.World(tmp_path, files={**S.DEFAULT_FILES, "f.txt": "head\ncommon\ntail\n"})
+    w.seed({"f.txt": "head\ntail\ncommon\n"}, "M1 drops the base common and adds another one")
+    w.commit({"f.txt": "head\ntail\n"}, "F1 removes common")
+    w.merge_in({"f.txt": "head\ntail\n"}, "earlier merge dropping main's common")
+    w.seed({"src/d.py": "d2\n"}, "M2")
+    return w
+
+
+def test_duplicate_line_text_is_not_matched_to_the_branchs_own_removal(tmp_path):
+    # covers: BO-4500d-3
+    # angle: discrimination
+    """Wrong version caught: match own deletions by line text, ignoring which occurrence."""
+    answer = _duplicate_text(tmp_path).run()
+    assert answer["status"] == "deletions_found", answer.ans
+    assert answer["deleted_shared_content"] == [entry("f.txt", 1)], answer.ans
+    assert answer["own_deletions"] == [], answer.ans
+
+
+def _ambiguous_repeat(tmp_path) -> S.World:
+    """D1 ambiguity: F1 removes the line 'dup' of f.txt; main keeps it and adds a second 'dup' at the end;
+    the earlier merge result holds one 'dup' (at the base place), so main's added occurrence is the one
+    lost, but the tip has more 'dup' lines than were lost and text alone cannot say which went."""
+    w = S.World(tmp_path, files={**S.DEFAULT_FILES, "f.txt": "head\ndup\ntail\n"})
+    w.seed({"f.txt": "head\ndup\ntail\ndup\n"}, "M1 adds a second dup")
+    w.commit({"f.txt": "head\ntail\n"}, "F1 removes dup")
+    w.merge_in({"f.txt": "head\ndup\ntail\n"}, "earlier merge losing main's added dup")
+    w.seed({"src/d.py": "d2\n"}, "M2")
+    return w
+
+
+def test_ambiguous_repeated_line_loss_counts_as_shared(tmp_path):
+    # covers: BO-4500d-3
+    # angle: discrimination
+    """Wrong version caught: credit a lost line to the branch when its text occurs more often in the tip
+    than was lost (equal origin of one occurrence is not proof that this one went)."""
+    answer = _ambiguous_repeat(tmp_path).run()
+    assert answer["status"] == "deletions_found", answer.ans
+    assert answer["deleted_shared_content"] == [entry("f.txt", 1)], answer.ans
+    assert answer["own_deletions"] == [], answer.ans

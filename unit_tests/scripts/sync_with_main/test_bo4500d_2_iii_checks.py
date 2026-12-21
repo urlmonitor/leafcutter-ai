@@ -168,3 +168,67 @@ def test_locked_index_is_a_step_refusal_not_hook_failed(tmp_path):
     answer = w.run()
     assert answer["status"] == "refused" and answer["reason_code"] == "step_index_locked", answer.ans
     assert answer["status"] != "hook_failed"
+
+
+def _install_check(w: S.World, body: str) -> None:
+    """Install a workspace pre-commit check that edits the index (the way a real formatter does)."""
+    w.install_hook("record")
+    hook = w.hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\n" + body + "exit 0\n")
+    hook.chmod(0o755)
+
+
+def _lossy_commit(tmp_path) -> tuple[S.World, S.Run, str]:
+    """Review M-1: main has b.txt (3 lines) and adds c.txt; the branch has its own commit; the workspace
+    check runs `git rm --cached b.txt`, so the committed tree lacks shared content. Returns the pre-call head."""
+    w = S.World(tmp_path, files={**S.DEFAULT_FILES, "b.txt": S.lines("b", 3)})
+    w.m1 = w.seed({"c.txt": "c\n"}, "M1 adds c.txt")
+    w.f1 = w.commit({"src/own.py": "own\n"}, "F1")
+    _install_check(w, "git rm -q --cached b.txt\n")
+    return w, w.run(), w.f1
+
+
+def test_check_that_drops_shared_content_from_the_commit_is_refused(tmp_path):
+    # covers: BO-4500d-3
+    # angle: discrimination
+    """Wrong versions caught: audit only the index before the commit; reset the recorded merge commit."""
+    w, answer, _before = _lossy_commit(tmp_path)
+    assert answer["status"] == "refused", answer.ans
+    assert answer["reason_code"] == "step_committed_tree_lost_shared_content", answer.ans
+    assert "b.txt" in answer["reason"], answer.ans
+    assert answer["merge_sha"] is None and answer["merge_commits"] == [w.head()], answer.ans
+    assert w.parents() == [w.f1, w.m1], "HEAD must stay on the recorded merge commit"
+
+
+def test_lossy_commit_is_listed_in_merge_commits_and_kept(tmp_path):
+    # covers: BO-4500d-3
+    # angle: criterion
+    """merge_commits lists the commit that was recorded, and the step never resets it."""
+    w, answer, before = _lossy_commit(tmp_path)
+    assert answer["reason_code"] == "step_committed_tree_lost_shared_content", answer.ans
+    assert answer["merge_commits"] == [w.head()], answer.ans
+    assert w.head() != before and w.parents() == [before, answer["judged_against"]], answer.ans
+    assert w.rev("feature/x") == w.head()
+
+
+def test_lossy_commit_is_never_answered_merged(tmp_path):
+    # covers: BO-4500d-3
+    # angle: criterion
+    """The committed tree lost b.txt (git diff --numstat origin/main HEAD shows 0 3 b.txt): not merged."""
+    w, answer, _before = _lossy_commit(tmp_path)
+    assert S.out(w.ws, "diff", "--numstat", "origin/main", "HEAD").count("b.txt") == 1
+    assert answer["status"] != "merged" and answer["merge_sha"] is None, answer.ans
+
+
+def test_check_that_edits_the_index_without_loss_still_merges(tmp_path):
+    # covers: BO-4500d-3
+    # angle: failure
+    """Wrong version caught: report the pre-hook index tree as result_tree."""
+    w = S.World(tmp_path)
+    w.seed({"src/b.py": "b1\n"}, "M1")
+    w.commit({"own.txt": "own\n"}, "F1")
+    _install_check(w, "echo hook >> own.txt\ngit add own.txt\n")
+    answer = w.run()
+    assert answer["status"] == "merged", answer.ans
+    assert w.show("HEAD", "own.txt") == "own\nhook\n"
+    assert answer["audit"].get("result_tree") == S.out(w.ws, "rev-parse", "HEAD^{tree}"), answer.ans

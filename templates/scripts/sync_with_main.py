@@ -220,7 +220,8 @@ class Step:
     def finish_merge(self, tip: str, tip_tree: str) -> None:
         """Conflicts, then the audit, then the merge commit with the workspace's checks."""
         self.refuse_unresolved(tip)
-        self.audit_result(tip, tip_tree, self.git.ok("write-tree"))
+        audited = self.git.ok("write-tree")
+        self.audit_result(tip, tip_tree, audited)
         self.answer["check_sources_changed"] = self.sources(tip)
         self.require_checks()
         res = self.git.run("commit", "-m", self.message(tip), merge_err=True)
@@ -230,6 +231,21 @@ class Step:
         self.commits.append(self.head)
         self.pending = False
         state.remove_record(self.gitdir)
+        self.reaudit_committed(tip, tip_tree, audited)
+
+    def reaudit_committed(self, tip: str, tip_tree: str, audited: str) -> None:
+        """A commit check may edit the index: audit the tree actually committed when it differs."""
+        committed = self.git.ok("rev-parse", "HEAD^{tree}")
+        if committed == audited:
+            return
+        found = audit.run(self.git, tip, tip_tree, committed)
+        self.answer.update(audit=found.figures, own_deletions=found.own)
+        if found.shared:
+            self.answer["deleted_shared_content"] = found.shared
+            raise Refuse("step_committed_tree_lost_shared_content",
+                         f"The merge commit {self.head} lost content of {self.shared} as just fetched: "
+                         f"{checks.describe_entries(found.shared)}. The commit is kept (the step never resets or "
+                         "amends); restore that content in a new commit.")
 
     def commit_failed(self, output: str) -> None:
         """Classify a refused merge commit: a locked index or git failure is a refusal, a check is hook_failed."""

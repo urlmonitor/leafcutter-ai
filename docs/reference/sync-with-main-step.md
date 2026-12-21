@@ -198,6 +198,7 @@ Caller action: stop. The step could not finish; neither the step nor the reader 
 | <a id="step_audit_inspected_nothing"></a>`step_audit_inspected_nothing` | The comparison reported zero differing files while the two tree ids differ; a zero count is clean only when the ids are equal. |
 | <a id="step_vcs_error"></a>`step_vcs_error` | A git operation failed, git could not run, the committer identity is missing, or the step hit an unexpected error. |
 | <a id="step_index_locked"></a>`step_index_locked` | Another process holds the index lock and the merge commit could not be recorded for a reason that is not a check. |
+| <a id="step_committed_tree_lost_shared_content"></a>`step_committed_tree_lost_shared_content` | A workspace commit check changed the index, and the tree of the recorded merge commit lacks content of the fetched shared line although the audited index did not. The commit is kept and listed in `merge_commits`; the step never resets or amends it, and the answer is never `merged`. |
 | <a id="step_config_unreadable"></a>`step_config_unreadable` | `config/sync_step.json` is missing or does not match its schema. The reason names the file; no fetch or merge happens. There is no fallback vocabulary. |
 
 ### conflict_ (status `conflict`)

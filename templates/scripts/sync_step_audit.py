@@ -8,10 +8,12 @@ GOAL: The additive-only audit of the catch-up step: compare the result with the 
 BUSINESS CONTEXT: BO-4500d-3: the 2026-07-23 and 2026-09-07 incidents lost main's content in a
     textually clean merge. When the step cannot prove a removal was the branch's own, it is
     shared loss (fail closed): a removal made inside a merge commit is never the branch's own,
-    and a removed line is only own as often as an ordinary commit removed that very text.
+    and a removed line is only own when an ordinary commit removed that very occurrence (equal text
+    alone is no match).
 ARCHITECTURE: One `git diff --numstat -z` finds the files; one `git cat-file --batch` reads the
     tip and result versions; one `git log -p` over only the lost paths lists what ordinary
-    (non-merge, no rename detection) commits of tip..HEAD removed. A comparison that fails is
+    (non-merge, no rename detection) commits of tip..HEAD removed; `git blame` gives each removed and
+    each tip line its origin, and only equal origins are one occurrence. A comparison that fails is
     refused (step_audit_unreadable) and one that reads nothing while the trees differ is
     refused (step_audit_inspected_nothing), never reported as clean.
 
@@ -22,13 +24,13 @@ DECISION HISTORY:
 from __future__ import annotations
 
 import re
-from collections import Counter
 from typing import NamedTuple
 
 from sync_step_git import Git, Refuse, quote
 
 _CHUNK = 200
-_HUNK = re.compile(rb"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+_HUNK = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+_BLAME = re.compile(rb"^([0-9a-f]{40}) (\d+) \d+")
 
 
 class Audit(NamedTuple):
@@ -76,16 +78,6 @@ def _batch(git: Git, specs: list[str]) -> dict[str, bytes | None]:
     return found
 
 
-def _lines(blob: bytes | None) -> Counter:
-    """Multiset of the lines of a blob (a trailing newline adds no empty line)."""
-    if not blob:
-        return Counter()
-    parts = blob.split(b"\n")
-    if parts and parts[-1] == b"":
-        parts.pop()
-    return Counter(parts)
-
-
 def _diff_path(line: bytes) -> str:
     """The path of a 'diff --git a/P b/P' header (no renames, so both sides are the same)."""
     rest = line[len(b"diff --git "):]
@@ -93,56 +85,99 @@ def _diff_path(line: bytes) -> str:
     return rest[2:2 + length].decode("utf-8", "surrogateescape")
 
 
-def _read_hunk(lines: list[bytes], at: int, removed: Counter) -> int:
-    """Consume one hunk starting at its '@@' line; add its removed lines to *removed*; return next index."""
+def _hunk(lines: list[bytes], at: int) -> tuple[int, int, int]:
+    """Read the '@@' line at *at* and skip its body; return (next index, old start, removed-line count)."""
     match = _HUNK.match(lines[at])
-    minus = int(match.group(1)) if match and match.group(1) is not None else 1
-    plus = int(match.group(2)) if match and match.group(2) is not None else 1
+    start = int(match.group(1)) if match else 0
+    minus = int(match.group(2)) if match and match.group(2) is not None else 1
+    removed = minus
+    plus = int(match.group(3)) if match and match.group(3) is not None else 1
     at += 1
     while at < len(lines) and (minus > 0 or plus > 0 or lines[at].startswith(b"\\")):
         line = lines[at]
         if line.startswith(b"-") and minus > 0:
-            removed[line[1:]] += 1
             minus -= 1
         elif line.startswith(b"+") and plus > 0:
             plus -= 1
         elif not line.startswith(b"\\"):
             break
         at += 1
-    return at
+    return at, start, removed
 
 
-def _removed_by_ordinary_commits(git: Git, tip: str, paths: list[str]) -> tuple[dict[str, Counter], dict[str, list]]:
-    """(removed-line multiset per path, binary (old, new) blob pairs per path) over tip..HEAD, merges excluded."""
-    removed: dict[str, Counter] = {}
+def _removed_by_ordinary_commits(git: Git, tip: str, paths: list[str]) -> tuple[dict[str, list], dict[str, list]]:
+    """(removal hunks (commit, old start, count) per path, binary (old, new) blob pairs per path), merges excluded."""
+    removals: dict[str, list] = {}
     binary: dict[str, list] = {}
     for start in range(0, len(paths), _CHUNK):
         rc, out, err = git.run_bytes("--literal-pathspecs", "log", f"{tip}..HEAD", "--no-merges", "--no-renames",
                                      "-p", "-U0", "--full-index", "--format=%x01%H", "--", *paths[start:start + _CHUNK])
         if rc != 0:
             raise Refuse("step_audit_unreadable", f"The comparison could not be read: {quote(err)}")
-        _parse_log(out.split(b"\n"), removed, binary)
-    return removed, binary
+        _parse_log(out.split(b"\n"), removals, binary)
+    return removals, binary
 
 
-def _parse_log(lines: list[bytes], removed: dict[str, Counter], binary: dict[str, list]) -> None:
-    """Fold one `git log -p` output into the per-path removed multiset and binary blob pairs."""
-    path, at = None, 0
+def _parse_log(lines: list[bytes], removals: dict[str, list], binary: dict[str, list]) -> None:
+    """Fold one `git log -p` output into the per-path removal hunks and binary blob pairs."""
+    path, commit, at = None, "", 0
     while at < len(lines):
         line = lines[at]
-        if line.startswith(b"diff --git "):
+        if line.startswith(b"\x01"):
+            commit = line[1:].decode()
+        elif line.startswith(b"diff --git "):
             path = _diff_path(line)
         elif line.startswith(b"index ") and path is not None:
             old, _, rest = line[6:].partition(b"..")
             binary.setdefault(path, []).append((old.decode(), rest.split(b" ")[0].decode()))
         elif line.startswith(b"@@ ") and path is not None:
-            at = _read_hunk(lines, at, removed.setdefault(path, Counter())) - 1
+            at, start, count = _hunk(lines, at)
+            at -= 1
+            if count:
+                removals.setdefault(path, []).append((commit, start, count))
         at += 1
 
 
-def _own_text(deleted: int, lost: Counter, removed: Counter) -> int:
-    """How many of the *deleted* lines ordinary commits removed (as often as they removed that text)."""
-    return min(deleted, sum(min(count, removed[text]) for text, count in lost.items()))
+def _blame(git: Git, rev: str, path: str, span: tuple[int, int] | None = None) -> list[tuple[tuple, bytes]]:
+    """(occurrence key, text) per line of *path* at *rev*; the key is where git blame says the line came from."""
+    window = ["-L", f"{span[0]},{span[1]}"] if span else []
+    rc, out, err = git.run_bytes("--literal-pathspecs", "blame", "--line-porcelain", *window, rev, "--", path)
+    if rc != 0:
+        raise Refuse("step_audit_unreadable", f"The comparison could not be read: {quote(err)}")
+    rows, key, name = [], None, b""
+    for line in out.split(b"\n"):
+        header = _BLAME.match(line)
+        if line.startswith(b"\t"):
+            rows.append((key, line[1:]))
+        elif line.startswith(b"filename "):
+            name = line[9:]
+            key = (key[0], key[1], name)
+        elif header:
+            key = (header.group(1), header.group(2), name)
+    return rows
+
+
+def _lost_numbers(git: Git, tip_tree: str, result_tree: str, path: str) -> list[int]:
+    """Tip-side line numbers of the lines the result lacks in *path* (exact occurrences, not counts)."""
+    rc, out, err = git.run_bytes("--literal-pathspecs", "diff", "-U0", "--no-renames", tip_tree, result_tree,
+                                 "--", path)
+    if rc != 0:
+        raise Refuse("step_audit_unreadable", f"The comparison could not be read: {quote(err)}")
+    found: dict[str, list] = {}
+    _parse_log(out.split(b"\n"), found, {})
+    return [n for _c, start, count in found.get(path, []) for n in range(start, start + count)]
+
+
+def _own_text(git: Git, tip: tuple[str, str, str], path: str, hunks: list) -> int:
+    """How many exact lost tip lines an ordinary commit removed (same blame origin; anything else is shared)."""
+    tip_rev, tip_tree, result_tree = tip
+    lost = _lost_numbers(git, tip_tree, result_tree, path) if hunks else []
+    if not lost:
+        return 0
+    removed = {key for commit, start, count in hunks
+               for key, _text in _blame(git, f"{commit}^", path, (start, start + count - 1))}
+    rows = _blame(git, tip_rev, path)
+    return sum(1 for number in lost if number <= len(rows) and rows[number - 1][0] in removed)
 
 
 def _entry(path: str, count: object, whole: bool) -> dict:
@@ -158,7 +193,7 @@ def _classify(git: Git, tip: str, tip_tree: str, result_tree: str, rows: list) -
         return [], []
     specs = [f"{tree}:{p}" for p in paths for tree in (tip_tree, result_tree)]
     blobs = _batch(git, specs)
-    removed, binary = _removed_by_ordinary_commits(git, tip, paths)
+    removals, binary = _removed_by_ordinary_commits(git, tip, paths)
     ids = _blob_ids(git, tip_tree, result_tree, [p for a, d, p in candidates if d == "-"])
     shared, own = [], []
     for _a, deleted, path in sorted(candidates, key=lambda row: row[2]):
@@ -171,7 +206,7 @@ def _classify(git: Git, tip: str, tip_tree: str, result_tree: str, rows: list) -
             (own if is_own else shared).append(_entry(path, "binary", whole))
             continue
         count = int(deleted)
-        mine = _own_text(count, _lines(old) - _lines(new), removed.get(path, Counter()))
+        mine = min(count, _own_text(git, (tip, tip_tree, result_tree), path, removals.get(path, [])))
         if mine:
             own.append(_entry(path, mine, whole))
         if count - mine:

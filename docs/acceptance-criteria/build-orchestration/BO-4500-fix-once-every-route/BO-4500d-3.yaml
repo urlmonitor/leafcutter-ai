@@ -44,6 +44,21 @@ criteria: |
   Then the answer is deletions_found,
   And deleted_shared_content lists src/a.py with 3 deleted lines,
   And own_deletions lists src/a.py with 1 deleted line, the line "L5" that F1 removed.
+
+  Given feature/x behind origin's main, where origin's main has b.txt with 3 lines,
+  And the workspace's pre-commit check removes b.txt from the index while the merge commit is
+    being recorded, so the committed tree lacks b.txt although the audited result had it,
+  When the step is called and the merge is clean,
+  Then the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason
+    naming b.txt,
+  And merge_commits lists the merge commit that was recorded, which stays on feature/x because the
+    step never resets,
+  And merge_sha is null and the answer is never merged.
+
+  Given the same workspace, where the pre-commit check changes the index but the committed tree
+    still holds every line of origin's main,
+  When the step is called and the merge is clean,
+  Then the answer is merged with audit.result_tree equal to the tree of the recorded merge commit.
 depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2]
 doc_links:
   - path: CLAUDE.md
@@ -64,6 +79,12 @@ package_surface: false
 declared_files:
   - path: templates/scripts/sync_with_main.py
     state: to_be_created
+  - path: templates/scripts/sync_step_audit.py
+    state: existing
+  - path: config/sync_step.json
+    state: existing
+  - path: docs/reference/sync-with-main-step.md
+    state: existing
 it_requirements:
   - >-
     TWO-DOT, AGAINST THE FRESH TIP. The audit compares the result tree with the tree of the commit
@@ -91,6 +112,17 @@ it_requirements:
     deletions_found leaves the fresh merge in progress (merge_in_progress true) with HEAD unchanged
     and no merge commit. The step never aborts (gate-BA decision). The audit runs on every outcome
     that reaches a judgement: merged, up_to_date, deletions_found, and every continuation.
+  - >-
+    RE-AUDIT THE COMMITTED TREE (independent review M-1, user decision 2026-12-21). A pre-commit
+    check may change the index while the merge commit is recorded, and git commits the changed
+    index. So after recording a merge commit, the step compares that commit's tree with the audited
+    result tree. When they differ, the commit's tree is audited against judged_against by the same
+    D1 rule. Shared loss in it answers refused with step_committed_tree_lost_shared_content (family
+    step_, action stop), the reason naming each file and its lost line count, and merge_commits
+    listing the commit, which stays because the step never resets, reverts or amends. Otherwise the
+    answer is merged and audit describes the committed tree. Add the code to
+    config/sync_step.json and the reference page's step_ table; adding a code is not a breaking
+    change, so answer_version stays 1.
   - >-
     Deterministic: both lists are sorted by path, and two calls over the same repository state give
     byte-identical answers. Performance: for a repository the size of this package, the audit adds
@@ -138,6 +170,18 @@ test_intent:
   - clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
     needs_test: true
     reason: The own count must come from matching the line F1 removed, and a count-subtraction rule gives the same figure while attributing the wrong lines.
+  - clause: "the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason naming b.txt"
+    needs_test: true
+    reason: Without a check of the committed tree, a check that edits the index makes the step answer merged with origin's lines gone, as the independent review reproduced.
+  - clause: "merge_commits lists the merge commit that was recorded, which stays on feature/x because the step never resets"
+    needs_test: true
+    reason: A caller must find the recorded commit in the answer, and a reset to hide it would break the step's never-reset limit.
+  - clause: "merge_sha is null and the answer is never merged"
+    needs_test: true
+    reason: merged is the one status consumers push on, so it must never cover a lossy commit.
+  - clause: "the answer is merged with audit.result_tree equal to the tree of the recorded merge commit"
+    needs_test: true
+    reason: A check that edits the index without losing shared content must not stop every catch-up, and the audit block must describe what was committed, not the pre-check index.
 test_spec:
   - name: test_own_ordinary_deletion_does_not_stop_the_catch_up
     target_dir: unit_tests/scripts/
@@ -253,6 +297,69 @@ test_spec:
     must_catch:
       - list own deletions by count without matching the line F1 removed
       - match own deletions by line text, ignoring which occurrence
+  - name: test_duplicate_line_text_is_not_matched_to_the_branchs_own_removal
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "Independent review M-2. Real history: f.txt has a line 'common'; F1 (ordinary commit) deletes it; origin's main later adds a different 'common' line elsewhere in f.txt; the conflict resolution drops only main's new 'common'. Asserts deletions_found with deleted_shared_content f.txt 1 line and no own entry covering it, so equal line text alone never matches the branch's removal."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_step_audit.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_3_audit.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+  - name: test_ambiguous_repeated_line_loss_counts_as_shared
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "D1 fail-closed case left open by the M-2 fix. Real history: the shared line's f.txt holds the same text 'x' several times, one occurrence from a commit F1 of the branch later removed, others the shared line added; the result loses one of the shared line's own occurrences of 'x' while the tip still holds more 'x' lines than were lost. Asserts deletions_found with that occurrence in deleted_shared_content, never in own_deletions."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_step_audit.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_3_audit.py
+    must_catch:
+      - count an ambiguous lost line as the branch's own
+  - name: test_check_that_drops_shared_content_from_the_commit_is_refused
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "Independent review M-1. Workspace pre-commit hook runs git rm --cached b.txt; origin's main has b.txt with 3 lines and the branch is behind; runs the step. Asserts refused with step_committed_tree_lost_shared_content, reason naming b.txt, merge_commits holding HEAD (a merge commit whose second parent is the fetched tip), merge_sha null, and HEAD not reset."
+    proves_clause: "the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason naming b.txt"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+    must_catch:
+      - audit only the index before the commit
+      - reset the recorded merge commit
+  - name: test_lossy_commit_is_listed_in_merge_commits_and_kept
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts merge_commits equals [HEAD], HEAD's parents are the pre-call head and judged_against, and the branch still points at it after the call."
+    proves_clause: "merge_commits lists the merge commit that was recorded, which stays on feature/x because the step never resets"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+  - name: test_lossy_commit_is_never_answered_merged
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts status is not merged and merge_sha is null."
+    proves_clause: "merge_sha is null and the answer is never merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+  - name: test_check_that_edits_the_index_without_loss_still_merges
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: failure
+    description: "Workspace pre-commit hook appends a line to a branch-own file and stages it; asserts merged, and audit.result_tree equals HEAD^{tree} of the recorded merge commit (which differs from the pre-hook index tree)."
+    proves_clause: "the answer is merged with audit.result_tree equal to the tree of the recorded merge commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+    must_catch:
+      - report the pre-hook index tree as result_tree
 test_design_authorship:
   step: test-designer
   date: "2026-12-21"
@@ -267,6 +374,8 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-21'
+  - reason: user-decision-2026-12-21-reaudit-committed-tree-and-duplicate-line-test
+    by: user
 superseded_by: null
 covered_by: [BO-4500d-3-i, BO-4500d-3-ii, BO-4500d-3-iii, BO-4500d-3-iv, BO-4500d-3-v, BO-4500d-3-vi, BO-4500d-3-vii, BO-4500d-3-viii]
 implemented_by: []
