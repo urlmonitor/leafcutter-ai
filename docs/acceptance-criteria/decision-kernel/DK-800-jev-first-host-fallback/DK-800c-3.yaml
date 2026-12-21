@@ -16,7 +16,7 @@ criteria: |
   Then no Jev call is made and no Jev budget is reserved,
   And the host answerer receives the question batch Jev would have received, with its input
     fingerprint,
-  And the provenance records engine host, engine setting host and host_reason null.
+  And the provenance records engine host_llm, engine setting host and host_reason null.
 depends_on:
   - DK-800c
   - DK-800b-4
@@ -42,11 +42,17 @@ declared_files:
 it_requirements:
 - Host budget is reserved through the existing budget port before a host request is issued.
 - Under host no Jev budget is reserved and no Jev call is made.
+- The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
+  engine field; the engine setting value stays host (ADR-084 §2, §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -59,7 +65,7 @@ test_intent:
 - clause: the host answerer receives the question batch Jev would have received, with its input fingerprint
   needs_test: true
   reason: The host must still get the same batch and fingerprint as Jev would have.
-- clause: the provenance records engine host, engine setting host and host_reason null
+- clause: the provenance records engine host_llm, engine setting host and host_reason null
   needs_test: true
   reason: host_reason null distinguishes a configured host call from an unsure hand-off.
 notes: |

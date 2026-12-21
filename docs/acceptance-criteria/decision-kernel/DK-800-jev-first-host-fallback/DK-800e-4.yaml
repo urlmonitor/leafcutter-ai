@@ -43,11 +43,15 @@ it_requirements:
 delivers_to: null
 expects_from:
   ac_id: DK-800e-3
-  contract: Paired eval answers per held-out question id and engine (jev|host) with repeat answers and
+  contract: Paired eval answers per held-out question id and engine (jev|host_llm) with repeat answers and
     input_fingerprint, plus the unpaired question ids.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by:
   - DK-800e-4-i

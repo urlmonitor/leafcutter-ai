@@ -37,6 +37,8 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/provenance.py
   state: to_be_created
 it_requirements:
+- The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
+  engine field; the engine setting value stays host (ADR-084 §2, §6).
 - host_skipped takes exactly engine_setting_jev, host_disabled or host_budget_refused (the BA's names
   for the ADR-084 §6 reasons, kept by the IT PO).
 - unsure_reasons holds the ADR-084 §3 codes of every unsure Jev answer whether or not the host was asked,
@@ -47,6 +49,10 @@ origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
     date: '2026-12-21'
     by: it-po
     run_id: plan-feature-jev-first-host-fallback

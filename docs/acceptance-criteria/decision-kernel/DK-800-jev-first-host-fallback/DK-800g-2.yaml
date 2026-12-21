@@ -17,7 +17,7 @@ criteria: |
   When the host answers with a valid, decided interpretation,
   Then the node returns the host's interpretation as its retrieval needs instead of a partial
     "unresolved" result,
-  And the output's engine field reads host and the provenance host_reason reads low_confidence.
+  And the output's engine field reads host_llm and the provenance host_reason reads low_confidence.
 depends_on:
   - DK-800g
   - DK-800g-1
@@ -49,7 +49,11 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by:
   - DK-800g-2-i
@@ -61,14 +65,10 @@ test_intent:
     result
   needs_test: true
   reason: Returning the host's interpretation instead of unresolved is the value this feature delivers.
-- clause: the output's engine field reads host and the provenance host_reason reads low_confidence
+- clause: the output's engine field reads host_llm and the provenance host_reason reads low_confidence
   needs_test: true
   reason: The engine field and host_reason are computed per call.
 notes: |
   Source: ADR-084 Context (Jev-only node returns "unresolved" where a host answer was available;
   tuning Jev 0/16, host 16/16) and Consequences/Positive; §3, §6 (engine compatibility,
   DK-800d-4). The confidence gate is the retrieval-needs _choice gate (routing.min_confidence).
-
-  IT PO 2026-12-21 (caveat): the clause "the output's engine field reads host" conflicts with the
-  output contract, which spells the host value host_llm (kernel/contracts/retrieval_needs.py). See
-  DK-800d-4.

@@ -275,7 +275,9 @@ MUST name its outcome; the table above is the starting mapping, not a new outcom
 
 Every answer the template returns MUST record:
 
-- `engine`: `jev` or `host` (which engine produced the answer the node used);
+- `engine`: `jev` or `host_llm` (which engine produced the answer the node used; spelled
+  `host_llm` to match the existing retrieval-needs `engine` field, so saved outputs stay valid;
+  the §2 setting value stays `host`; user decision, 2026-12-21);
 - `engine_setting`: the node's configured value (§2);
 - `host_reason`: the §3 reason codes that sent the question to the host, or `null`;
 - `host_skipped`: the reason the host was not asked although Jev was unsure (`engine_setting=jev`,
@@ -286,8 +288,11 @@ Every answer the template returns MUST record:
 - the batch `input_fingerprint`, the Jev answer (or its error code) when Jev was asked, and the
   usage of both engines.
 
-The record MUST appear in the trace span and in the node's result diagnostics, so an eval can
-pair Jev and host answers to the same fingerprint. The retrieval-needs output already carries an
+The full record (lists and the Jev answer included) MUST appear in the trace span. The node's
+result diagnostics MUST carry its flat scalar part (`engine`, `engine_setting`, `host_skipped`,
+the fingerprint, and the reason lists joined into comma-separated strings), because
+`CapabilityResult.diagnostics` accepts only flat scalars and is not widened (user decision,
+2026-12-21). Either place lets an eval pair Jev and host answers to the same fingerprint. The retrieval-needs output already carries an
 `engine` field (`kernel/contracts/retrieval_needs.py`); the template's provenance MUST be
 compatible with it, not a second field with a different meaning.
 

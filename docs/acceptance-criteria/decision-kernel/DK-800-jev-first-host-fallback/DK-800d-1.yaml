@@ -41,14 +41,20 @@ declared_files:
 it_requirements:
 - 'Provenance field names are exactly those of ADR-084 §6: engine, engine_setting, host_reason, host_skipped,
   unsure_reasons, input_fingerprint, the Jev answer or error code, and per-engine usage.'
-- Provenance is written to the existing trace span and result diagnostics only; no new store or file is
-  created (ADR-084 §6).
+- The full provenance record (including the host_reason and unsure_reasons lists and the Jev answer) is
+  written to the existing trace span; CapabilityResult.diagnostics gets only its flat scalar part
+  (engine, engine_setting, host_skipped, input fingerprint, and the reason lists joined as
+  comma-separated strings) and is not widened; no new store or file is created (ADR-084 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
   - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
     date: '2026-12-21'
     by: it-po
     run_id: plan-feature-jev-first-host-fallback

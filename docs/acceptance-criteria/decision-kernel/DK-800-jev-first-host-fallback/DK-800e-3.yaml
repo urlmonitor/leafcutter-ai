@@ -44,15 +44,19 @@ it_requirements:
   batches.
 delivers_to:
   agent: python-coder
-  contract: 'Paired eval answers: per held-out question id and engine (jev|host), the list of repeat answers
+  contract: 'Paired eval answers: per held-out question id and engine (jev|host_llm), the list of repeat answers
     with their input_fingerprint, plus the unpaired question ids; scored by DK-800e-4.'
 expects_from:
   ac_id: DK-800d-3
-  contract: Provenance records carrying input_fingerprint (str), engine (jev|host) and the engine's answer,
-    as written to the trace span and result diagnostics; pairs are joined on input_fingerprint.
+  contract: Full provenance records carrying input_fingerprint (str), engine (jev|host_llm) and the engine's
+    answer, as written to the trace span; pairs are joined on input_fingerprint.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by:
   - DK-800e-3-i

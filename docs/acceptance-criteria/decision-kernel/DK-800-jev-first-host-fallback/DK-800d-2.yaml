@@ -15,7 +15,7 @@ criteria: |
   And Jev answers one question with confidence 0.30 and another with probability 0.55 inside the
     undecided band,
   When the host answers the batch and the template returns the host's answer,
-  Then the provenance carries engine host, engine setting jev_then_host, host_reason
+  Then the provenance carries engine host_llm, engine setting jev_then_host, host_reason
     [low_confidence, undecided_band] and host_skipped null,
   And its unsure_reasons list holds the same two codes, low_confidence and undecided_band,
   And it carries the batch input fingerprint, the Jev answer, the Jev usage and the host usage,
@@ -40,6 +40,8 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/provenance.py
   state: to_be_created
 it_requirements:
+- The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
+  engine field; the engine setting value stays host (ADR-084 §2, §6).
 - host_reason and unsure_reasons list codes without duplicates in the fixed ADR-084 §3 order.
 - When Jev failed, its error code (as ask_jev names it today, for example provider_unavailable) replaces
   the Jev answer.
@@ -52,6 +54,10 @@ amended_by:
     date: '2026-12-21'
     by: it-po
     run_id: plan-feature-jev-first-host-fallback
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by:
   - DK-800d-2-i
@@ -59,7 +65,7 @@ implemented_by: []
 change_target: code
 risk_surface: internal
 test_intent:
-- clause: the provenance carries engine host, engine setting jev_then_host, host_reason [low_confidence,
+- clause: the provenance carries engine host_llm, engine setting jev_then_host, host_reason [low_confidence,
     undecided_band] and host_skipped null
   needs_test: true
   reason: Collecting every reason code across the batch is computed behaviour.
