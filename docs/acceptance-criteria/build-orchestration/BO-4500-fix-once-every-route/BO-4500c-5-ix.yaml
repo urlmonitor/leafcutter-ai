@@ -1,0 +1,115 @@
+id: BO-4500c-5-ix
+title: "Component diagram: the shared review step, the routes and graph nodes that call it, and the shrunk pull-request agent"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a reader who needs to know who delivers branches for review after this change,
+  When they open the build-orchestration component diagram,
+  Then it shows the shared review step as one component, with the install configuration and its
+    contract file as the things it reads and gh and the remote as the things it calls,
+  And it shows every caller as a separate element with an arrow to the step: the plan-feature,
+    finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery
+    node, and the pull-request agent,
+  And it shows the pull-request agent's role as writing the description file and relaying the
+    step's answer,
+  And it shows merging as belonging to finalize, outside the step,
+  And it shows the quick-fix JS route as the one caller with its own path to gh and the remote,
+    labelled as kept until the tier-3 quick-fix graph route replaces it,
+  And no other caller is drawn with a path to gh or the remote that does not pass through the
+    step.
+depends_on: [BO-4500c-5, BO-4500c-5-v]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: component-diagram ('a new shared step plus a shrunk pull-request agent role')."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: modifies
+    status: exists
+    relevance: "The component's architecture doc; the diagram lands here or is linked from it."
+assigned_agent: architecture-diagram-author
+risk_surface: internal
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - The diagram is drawn with the write-c4-diagram skill after the migrations land; its id is allocated at publish time and it is placed in or linked from docs/architecture/components/build-orchestration.md (a new diagram file is added to declared_files when published).
+  - The callers drawn are exactly the census of BO-4500c-5 as built, with the quick-fix JS route labelled as kept until the tier-3 quick-fix graph route replaces it.
+test_intent:
+  - clause: it shows the shared review step as one component, with the install configuration and its contract file as the things it reads and gh and the remote as the things it calls
+    needs_test: false
+    reason: It is a depiction judged by review; the step's reads and calls are proven by its own records.
+  - clause: 'it shows every caller as a separate element with an arrow to the step: the plan-feature, finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery node, and the pull-request agent'
+    needs_test: true
+    reason: The drawn callers can be compared with the census BO-4500c-5 derives, which changes when a route is added.
+  - clause: it shows the pull-request agent's role as writing the description file and relaying the step's answer
+    needs_test: false
+    reason: A role label in a drawing is a review judgement with no behaviour to execute.
+  - clause: it shows merging as belonging to finalize, outside the step
+    needs_test: false
+    reason: Placement of a box is checked by the reviewer; the no-merge behaviour is proven by BO-4500c-4.
+  - clause: it shows the quick-fix JS route as the one caller with its own path to gh and the remote, labelled as kept until the tier-3 quick-fix graph route replaces it
+    needs_test: false
+    reason: The label is prose in the diagram, reviewed against BO-4500c-5-iv rather than tested.
+  - clause: no other caller is drawn with a path to gh or the remote that does not pass through the step
+    needs_test: false
+    reason: An absence of edges is read by the reviewer; the census test proves the real callers have no such path.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-5
+  contract: "The migrated set of callers as built (the BO-4500c-5 census): each caller and its path to the step, and the quick-fix JS route as the one caller keeping its own path until retired."
+test_spec:
+  - name: test_diagram_callers_equal_the_census_of_callers_with_an_arrow_to_the_step
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Finds the component diagram linked from the build-orchestration component page, parses its mermaid nodes and edges, and asserts that the plan-feature, finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery node and the pull-request agent are separate nodes each with an arrow to the step, matching the census BO-4500c-5 derives; a damaged copy missing one caller must make the checker name it.
+    proves_clause: "it shows every caller as a separate element with an arrow to the step: the plan-feature, finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery node, and the pull-request agent"
+    code_file: docs/architecture/components/build-orchestration.md
+    convention_test_file: unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/architecture/components/build-orchestration.md
+  - unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the build-orchestration component page whose frontmatter children list links the component's diagrams, so the new component diagram is linked from it.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500c's documentation trigger component-diagram. An L3 rather than an L2 (five-L2
+  cap; BO-4500a-4-vi precedent). Drawn after the migrations it depicts land; the diagram id is
+  allocated at publish time by the diagram tooling.
+
+  BA GATE Q3 (option B, BrainCandy 2026-12-21): quick-fix delivers through the step from its
+  tier-3 graph node (BO-4500c-5-iv); its JS route keeps its own recipe, without the hard-coded
+  account, until it is retired, so the diagram shows both.

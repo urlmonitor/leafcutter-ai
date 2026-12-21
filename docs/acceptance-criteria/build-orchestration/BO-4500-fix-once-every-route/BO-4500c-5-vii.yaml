@@ -1,0 +1,221 @@
+id: BO-4500c-5-vii
+title: "This repository sets its GitHub account in its own untracked install configuration like any adopter, and its test proves the step reads that key and the shipped default names no account"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [config, code]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a test install whose own untracked install configuration sets the account key to
+    octo-maintainer,
+  When the shared review step runs in that install,
+  Then it reads octo-maintainer from that key and switches gh to it,
+  And with the key removed from that configuration it makes no switch.
+
+  Given the package's shipped default install configuration,
+  When it is read,
+  Then it names no GitHub account and no repository for delivery,
+  And no install built from the package, this repository's included, starts with an account it
+    did not set.
+
+  Given the test that today asserts the pull-request agent's project-local context file names this
+    repository's account and an account-switch command,
+  When the suite runs after this change,
+  Then it asserts instead the two facts above -- the step reads the account key, and the shipped
+    default names no account --
+  And it asserts that no tracked file in the repository sets a value for the account key,
+  And it no longer asserts that any tracked file names an account.
+
+  Given this repository's own install,
+  When reviews are to be delivered under its account,
+  Then that account is set in the install's own untracked configuration key, exactly as an
+    adopter sets theirs, and in no tracked file.
+depends_on: [BO-4500c-5, BO-4500c-2-ii]
+doc_links:
+  - path: tests/test_pull_request_project_context.py
+    relationship: modifies
+    status: exists
+    relevance: "TestProjectContextContent.test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present assert the personal account and the switch in PROJECT_CONTEXT.md. BA GATE Q1: they become assertions that the step reads the key and that the shipped default names no account."
+  - path: config/skills_config.default.json
+    relationship: related
+    status: exists
+    relevance: "The package's shipped default install configuration; the second scenario asserts it names no account and no repository."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "PO GATE (a) as refined by BA GATE Q1 (BrainCandy, 2026-12-21): this repo sets its account in its own UNTRACKED install config, like any adopter; no tracked file carries the value."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: tests/test_pull_request_project_context.py
+    state: existing
+it_requirements:
+  - >-
+    test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present are replaced by:
+    (a) a run of the built step in a test install whose untracked skills_config.json sets
+    github_delivery.account to octo-maintainer (switch made) and then omits it (no switch), against
+    a stand-in gh; (b) config/skills_config.default.json has no github_delivery key, or one with
+    neither account nor repository; (c) no git-tracked file in the repository sets a value for
+    github_delivery.account. test_title_length_limit_70_present and
+    test_pr_summary_structure_present are kept unchanged.
+  - The tracked-file check enumerates tracked files through git, so an untracked install configuration (this repository's own) is never read or asserted on; no test fixture or CI value carries a real account.
+  - This repository's maintainers setting their own key is an operational step (fourth scenario), not a CI assertion.
+test_intent:
+  - clause: it reads octo-maintainer from that key and switches gh to it
+    needs_test: true
+    reason: Reading the key from a test install's untracked config is the end-to-end proof that the key is the account's only source.
+  - clause: with the key removed from that configuration it makes no switch
+    needs_test: true
+    reason: The no-key path must make zero switch calls, which a recording stand-in gh shows.
+  - clause: it names no GitHub account and no repository for delivery
+    needs_test: true
+    reason: The shipped default reaches every adopter, so a value added to it later must fail a test.
+  - clause: no install built from the package, this repository's included, starts with an account it did not set
+    needs_test: true
+    reason: A build from the shipped default followed by reading the resulting configuration shows whether an account appears that nobody set.
+  - clause: it asserts instead the two facts above -- the step reads the account key, and the shipped default names no account --
+    needs_test: true
+    reason: The rewritten tests are themselves the deliverable, and they must run and pass against the built step.
+  - clause: it asserts that no tracked file in the repository sets a value for the account key
+    needs_test: true
+    reason: A tracked file carrying the account would give the repository two sources for one account.
+  - clause: it no longer asserts that any tracked file names an account
+    needs_test: true
+    reason: The old assertions would fail once PROJECT_CONTEXT.md becomes a pointer, so their removal is part of the suite staying green.
+  - clause: that account is set in the install's own untracked configuration key, exactly as an adopter sets theirs, and in no tracked file
+    needs_test: false
+    reason: It is an operational step a maintainer takes in their own install, which CI cannot see by design.
+delivers_to:
+  agent: llm-expert
+  contract: "The install-configuration key that holds this repository's account, github_delivery.account in the install's untracked skills_config.json (found in the order of BO-4500c-2-ii), for the PROJECT_CONTEXT.md pointer (BO-4500c-5-viii)."
+expects_from:
+  ac_id: BO-4500c-2-ii
+  contract: "The install configuration the step reads in a real layout (derived_skills_config.json, then <workspace>/<d>/skills_config.json, then the enclosing install's) and its github_delivery key."
+test_spec:
+  - name: test_step_reads_the_account_key_from_a_test_installs_untracked_config_and_switches
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Builds a scratch install whose untracked skills_config.json sets github_delivery.account to octo-maintainer, runs open_pr.py against a stand-in gh and asserts the recorded switch names octo-maintainer; no real account appears in any fixture.
+    proves_clause: "it reads octo-maintainer from that key and switches gh to it"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_with_the_key_removed_the_step_makes_no_switch
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The same install with the key deleted yields zero auth switch calls in the stand-in gh record.
+    proves_clause: "with the key removed from that configuration it makes no switch"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_shipped_default_install_config_names_no_account_and_no_repository
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Reads config/skills_config.default.json and asserts github_delivery is absent or holds neither account nor repository (the file today carries only default_branch main).
+    proves_clause: "it names no GitHub account and no repository for delivery"
+    code_file: config/skills_config.default.json
+  - name: test_an_install_built_from_the_package_starts_with_no_account_it_did_not_set
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); reads the install configuration the build deployed and asserts no github_delivery account or repository is present.
+    proves_clause: "no install built from the package, this repository's included, starts with an account it did not set"
+    code_file: config/skills_config.default.json
+  - name: test_rewritten_tests_assert_the_step_reads_the_key_and_the_default_names_no_account
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Wrong-version proof for the rewritten tests, with a copy of the default config that gains an account, or a step copy that ignores the key, the rewritten assertions fail by name.
+    proves_clause: "it asserts instead the two facts above -- the step reads the account key, and the shipped default names no account --"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the account key read
+      - add an account to the shipped default
+  - name: test_no_git_tracked_file_sets_a_value_for_the_account_key
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Enumerates tracked files through git ls-files (an untracked install config is never read) and asserts none holds github_delivery with an account value; a planted tracked fixture proves the check can fail.
+    proves_clause: "it asserts that no tracked file in the repository sets a value for the account key"
+    code_file: config/skills_config.default.json
+  - name: test_the_old_assertions_that_a_tracked_file_names_an_account_are_gone
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Parses tests/test_pull_request_project_context.py and asserts it no longer holds test_emu_guard_urlmonitor_present or test_gh_auth_switch_instruction_present, while test_title_length_limit_70_present and test_pr_summary_structure_present remain unchanged.
+    proves_clause: "it no longer asserts that any tracked file names an account"
+    code_file: tests/test_pull_request_project_context.py
+  - name: test_open_pr_cli_reads_the_install_key_end_to_end
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv in the scratch install and asserts the answer's account is octo-maintainer.
+    proves_clause: "it reads octo-maintainer from that key and switches gh to it"
+    code_file: tests/test_pull_request_project_context.py
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - config/skills_config.default.json
+  - tests/test_pull_request_project_context.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings:
+  - file: tests/test_pull_request_project_context.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present (lines 84-106) that assert a tracked file names the account, the two tests the criteria replace.
+    decision: null
+file_findings_opened_files:
+  - tests/test_pull_request_project_context.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  USER DECISION (do not reopen): PO GATE (a), refined by BA GATE Q1 (BrainCandy, 2026-12-21).
+  This repo sets its account in its own UNTRACKED install configuration, like any adopter. No
+  tracked file carries the value. The test asserts that the step reads the key and that the shipped
+  config/skills_config.default.json names no account. .agents/agents/pull-request/PROJECT_CONTEXT.md
+  points to the key (BO-4500c-5-viii).
+
+  WHY UNTRACKED. `git ls-files` finds no tracked install configuration in this package repo
+  (.leafcutter/config/ and skills_config.json are untracked; this repo's own install is build output
+  in the untracked workspace parent, repo CLAUDE.md "Repository Structure"), and the shipped default
+  reaches every adopter. Putting this repo's value in an untracked install config makes it exactly
+  one adopter among others: one source per install, and nothing personal ships.
+
+  The first scenario uses a test install with octo-maintainer, not this repo's real account, so the
+  test runs in CI without any personal value. Whether this repo's maintainers actually set the key
+  in their own install is an operational step, recorded in the fourth scenario and in the
+  PROJECT_CONTEXT.md pointer, not asserted by a CI test.
+
+  The repository key (BO-4500c-4-v) is covered by the same rule: the shipped default names none,
+  and an install sets its own when it wants the REST fallback to skip the origin-remote parse.
