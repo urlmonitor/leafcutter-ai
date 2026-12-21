@@ -41,7 +41,7 @@ if str(_HERE) not in sys.path:
 
 import _rt_request as rq  # noqa: E402
 from _rt_outcomes import EXIT_STATUS, compute_run_outcome  # noqa: E402
-from project_python import resolve_for_files  # noqa: E402
+import _rt_environment as env  # noqa: E402
 
 logger = logging.getLogger("run_tests")
 _PLUGIN_FILES = ("_rt_plugin.py", "_rt_outcomes.py")
@@ -68,19 +68,6 @@ def _git(root: Path, *args: str) -> str | None:
         logger.warning("git probe failed in %s: %s", root, exc)
         return None
     return proc.stdout.strip() if proc.returncode == 0 else None
-
-
-def _version_of(argv: tuple[str, ...]) -> str | None:
-    """Python version of the interpreter command *argv* (None when it cannot be asked)."""
-    if argv == (sys.executable,):
-        return platform.python_version()
-    try:
-        proc = subprocess.run([*argv, "-c", "import platform;print(platform.python_version())"],
-                              capture_output=True, text=True, timeout=60, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        logger.warning("cannot read the version of %s: %s", argv, exc)
-        return None
-    return proc.stdout.strip() or None
 
 
 def _read_results(path: Path) -> dict | None:
@@ -133,21 +120,25 @@ def _prepare_plugin(workdir: Path) -> None:
 
 
 def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[int | None, bool, dict | None]:
-    """Start the pytest session for *request*; fill command and interpreter facts."""
-    judge = resolve_for_files([request.test_root])
-    answer["interpreter"] = {"path": judge.display, "version": _version_of(judge.argv)}
+    """Start the pytest session for *request*; fill command, interpreter and rootdir facts."""
+    judge, warnings = env.resolve_interpreter(request.test_root)
+    answer["interpreter"] = {"path": judge.display, "version": env.version_of(judge.argv)}
     answer["interpreter_source"] = judge.source
+    answer["warnings"].extend(warnings)
+    cwd, args = env.anchor(request.test_root, selected)
+    answer["rootdir"] = str(cwd)
+    answer["selected_rel"] = args
     cmd = [*judge.argv, "-m", "pytest", "-p", "_rt_plugin", "-p", "no:cacheprovider",
-           "--tb=short", "-q", *rq.opt_in_args(request, selected), *selected]
+           "--tb=short", "-q", *rq.opt_in_args(request, selected), *args]
     answer["command"] = cmd
     with tempfile.TemporaryDirectory(prefix="rt_step_") as tmp:
         workdir = Path(tmp)
         _prepare_plugin(workdir)
         results_file = workdir / "results.json"
         old = os.environ.get("PYTHONPATH")
-        env = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
+        env_vars = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
                "PYTHONPATH": str(workdir) + (os.pathsep + old if old else "")}
-        exit_code, completed = _launch(cmd, env, request.test_root, answer["budget_seconds"])
+        exit_code, completed = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
         return exit_code, completed, _read_results(results_file)
 
 
@@ -155,7 +146,9 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
             results: dict | None) -> None:
     """Fill tests, collected, outcome and reason from the session's end state."""
     tests = list(results["tests"]) if results else []
-    missing = _missing_requested(request.paths, tests)
+    rebased = answer.pop("selected_rel", [])  # requested paths as seen from the anchored rootdir
+    wanted = rebased if request.paths else []
+    missing = _missing_requested(wanted, tests)
     tests.extend(_not_run_entry(n) for n in missing)
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
