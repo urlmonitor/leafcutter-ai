@@ -1,0 +1,70 @@
+id: BO-2300e-2
+components:
+  - build_orchestration
+title: "Every pause record plan-feature writes names plan-feature as its workflow"
+component: build-orchestration
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a /plan-feature run with run id "run-0001" reaches the "gate-ba" gate
+    with no answer supplied for it,
+  When the run pauses at that gate,
+  Then the pause record that is written to the paused-runs store for "run-0001"
+    carries a top-level field "workflow" with the exact string value
+    "plan-feature",
+  And that field sits alongside the record's existing run_id, gate_id,
+    question, context, status and created_at fields, none of which is removed
+    or renamed,
+  And the same holds for a pause at every other plan-feature gate (for example
+    "final-gate"): no plan-feature gate produces a pause record without
+    "workflow": "plan-feature",
+  And the field is not derived from context.route, which keeps holding the
+    triage category (for example "behavioral") unchanged.
+depends_on: [BO-2300e, BO-2300e-1]
+assigned_agent: llm-expert
+estimated_complexity: S
+declares_side_effect: true
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/workflow-constraints.md
+    relationship: describes
+    status: exists
+delivers_to:
+  agent: python-coder
+  contract: "Every pause record written by a plan-feature pause carries top-level \"workflow\": \"plan-feature\" (exact string). Consumed by the workflow listing and legacy classification in BO-2300e-4."
+expects_from:
+  ac_id: BO-2300e-1
+  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json with run_id, gate_id, question, context, status, created_at."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-2300e-2-i]
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Why: ADR-086 §8.2 requires the retirement change for a JS route to name every
+  remaining pause record for that route by run id. Today nothing in a record
+  names the workflow (ADR-086 open question 4); context.route is the triage
+  category, not the workflow, so it must not be reused as the workflow name.
+
+  Freeze note for the IT PO (ADR-086 §7.1 / §7.4): the writer path for
+  plan-feature runs through the shared pause-store block. §7.1 freezes new work
+  in E2-only mechanisms; §7.4 keeps that block plan-feature-only. The behaviour
+  here can be met either in the JS writer or in the framework-neutral Python
+  pause store (which §7.1 still allows), for example by the store stamping the
+  field at write time. The criteria are deliberately silent on which.

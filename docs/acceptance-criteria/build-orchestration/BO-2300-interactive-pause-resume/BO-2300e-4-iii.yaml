@@ -1,0 +1,50 @@
+id: BO-2300e-4-iii
+components:
+  - build_orchestration
+title: "A record's own workflow field outranks the gate-id table"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the paused-runs store holds a pause record "run-0005" carrying
+    "workflow": "finalize" and gate_id "gate-ba",
+  And the fixed gate-id table assigns "gate-ba" to "plan-feature",
+  When a person asks the pause store for the records of workflow "finalize",
+    and then for the records of workflow "plan-feature",
+  Then "run-0005" is listed under "finalize" with its workflow stated as
+    "recorded",
+  And "run-0005" is not listed under "plan-feature",
+  And the answer for "finalize" flags "run-0005" as a disagreement between its
+    recorded workflow "finalize" and the table's "plan-feature" for gate
+    "gate-ba".
+depends_on: [BO-2300e-4]
+assigned_agent: python-coder
+estimated_complexity: XS
+declares_side_effect: false
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-4
+  contract: "The per-workflow listing with recorded-versus-classified attribution."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  The table is only a fallback for records written before the field existed.
+  If it were consulted for every record, a gate id reused or moved between
+  workflows would silently re-attribute records that state their own workflow.
+  Each record appears under exactly one workflow; the disagreement flag makes a
+  stale table visible instead of hiding it.

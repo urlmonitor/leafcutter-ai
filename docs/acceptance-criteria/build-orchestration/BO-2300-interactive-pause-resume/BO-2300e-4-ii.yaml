@@ -1,0 +1,52 @@
+id: BO-2300e-4-ii
+components:
+  - build_orchestration
+title: "A record file that cannot be read is still named in the listing, and the listing does not stop"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the paused-runs store holds three record files:
+    - "run-0001.json", a valid record with "workflow": "plan-feature"
+    - "run-0003.json", whose content is not valid JSON
+    - "run-0004.json", which is empty
+  When a person asks the pause store for the records of workflow "plan-feature",
+  Then the answer lists "run-0001" as attributed to "plan-feature",
+  And the answer reports "run-0003" and "run-0004" separately as unreadable,
+    each identified by the run id taken from its file name and each with the
+    reason it could not be read,
+  And the request completes and returns its answer instead of failing on the
+    first unreadable file,
+  And all three record files are unchanged.
+depends_on: [BO-2300e-4]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: false
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-4
+  contract: "The per-workflow listing over every record file in the paused-runs store."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Same §8.2 completeness argument as BO-2300e-4-i: a record nobody can parse is
+  still a record a person may want to resume, so the retirement notice must name
+  it. Reading the store is external I/O and falls under the project
+  error-handling policy (typed except, WARNING+ log, no silent swallow); the
+  unreadable entry in the answer is what keeps a logged-and-skipped file from
+  being a silent omission.

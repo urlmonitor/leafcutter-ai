@@ -1,0 +1,52 @@
+id: BO-2300e-4-i
+components:
+  - build_orchestration
+title: "An old record whose gate id is in no workflow's table is reported as unclassified, never dropped or guessed"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the paused-runs store holds a pause record "run-0009" with no
+    "workflow" field and gate_id "retired-gate-x",
+  And "retired-gate-x" appears under no workflow in the fixed gate-id table,
+  When a person asks the pause store for the records of workflow "plan-feature",
+    and then for the records of workflow "finalize",
+  Then "run-0009" appears in neither answer,
+  And both answers report "run-0009" separately as unclassified, naming its
+    gate_id "retired-gate-x" as the reason it could not be attributed,
+  And "run-0009" is not attributed to any workflow by a default, by its run id
+    prefix, or by its context.route value,
+  And the record file for "run-0009" is unchanged.
+depends_on: [BO-2300e-4]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: false
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-4
+  contract: "The per-workflow listing with gate-id-table fallback for records without the field."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  ADR-086 §8.2 forbids deleting a record silently and requires every remaining
+  record to be named. A listing that quietly omits a record it cannot attribute
+  would let that record vanish from every retirement notice; one that guesses
+  would name it under the wrong route. Gate ids get renamed over time, so an old
+  record carrying a gate id the current table does not know is a realistic case,
+  not a theoretical one. Reporting it on both listings means whichever route
+  retires second still sees it.

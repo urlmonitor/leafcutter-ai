@@ -1,0 +1,69 @@
+id: BO-2300e-3
+components:
+  - build_orchestration
+title: "Every pause record finalize writes names finalize as its workflow"
+component: build-orchestration
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a /finalize-feature run with run id
+    "finalize-ac/pause-record-workflow-field" reaches its merge gate with no
+    answer supplied for it,
+  When the run pauses at that gate,
+  Then the pause record that is written to the paused-runs store for that run
+    id carries a top-level field "workflow" with the exact string value
+    "finalize",
+  And that field sits alongside the record's existing run_id, gate_id,
+    question, context, status and created_at fields, none of which is removed
+    or renamed,
+  And no pause record written by finalize carries the value "plan-feature" or
+    lacks the "workflow" field.
+depends_on: [BO-2300e, BO-2300e-1]
+assigned_agent: llm-expert
+estimated_complexity: S
+declares_side_effect: true
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/workflow-constraints.md
+    relationship: describes
+    status: exists
+delivers_to:
+  agent: python-coder
+  contract: "Every pause record written by a finalize pause carries top-level \"workflow\": \"finalize\" (exact string). Consumed by the workflow listing and legacy classification in BO-2300e-4."
+expects_from:
+  ac_id: BO-2300e-1
+  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json with run_id, gate_id, question, context, status, created_at."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Split from BO-2300e-2 because finalize writes its pause record through its
+  own pause step, not through plan-feature's shared pause-store block, and
+  ADR-086 §7.4 forbids giving that block a second consumer. The two writers are
+  separately testable and can land separately.
+
+  The value is "finalize" (the route name used throughout ADR-086), not
+  "finalize-feature" (the file name). Finalize run ids already start with
+  "finalize-" (ADR-086 open question 4); the criteria do not rely on that
+  prefix, because the field must stand on its own.
+
+  Freeze note for the IT PO: same as BO-2300e-2 — the field may be stamped by
+  the JS pause step or by the framework-neutral Python pause store.

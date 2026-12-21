@@ -1,0 +1,56 @@
+id: BO-2300e-2-i
+components:
+  - build_orchestration
+title: "A record keeps its workflow name through every later rewrite of the same run"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a pause record for run "run-0001" carries "workflow": "plan-feature"
+    and gate_id "gate-ba",
+  When the same run's record is rewritten in each of these ways in turn:
+    - the person's answer for "gate-ba" is recorded on it,
+    - the run resumes and pauses again at "final-gate", replacing the record,
+    - the run's status changes to "completed" (or to "cancelled"),
+  Then after every one of those rewrites the record that is written to the
+    paused-runs store for "run-0001" still carries "workflow": "plan-feature",
+  And no rewrite drops the field, sets it to null or an empty string, or
+    replaces it with a different workflow name,
+  And the same holds for a finalize record carrying "workflow": "finalize".
+depends_on: [BO-2300e-2, BO-2300e-3]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: true
+doc_links:
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-2
+  contract: "Pause records carrying a top-level \"workflow\" field at first write."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Non-obvious failure mode: a multi-decision plan-feature run overwrites its own
+  record at each new pause (ACD-1300e-2 "record overwrite"), and status and
+  answer updates rewrite it again. A writer that stamps the field only on the
+  first pause, or an update path that rebuilds the record from a fixed key list,
+  would leave a long-lived paused run without its workflow name — exactly the
+  record a retirement change most needs to name. A record that lost the field
+  would fall back to the gate-id table and be reported as "classified by gate
+  id" instead of "recorded", which is wrong.
