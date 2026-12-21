@@ -49,6 +49,12 @@ def test_selection_that_finds_no_tests_is_error_empty_selection_collected_zero(
     assert answer["reason"] == "empty_selection", answer
     assert answer["collected"] == 0
     assert status == S.EXIT_STATUS["error"]
+    # the same answer when the selection reaches pytest and pytest collects nothing: a path
+    # request to a file that holds no tests must also say empty_selection, not nothing_ran
+    bare = S.make_project(tmp_path / "bare", {"test_none.py": S.NO_TESTS})
+    by_path, _ = _answer(shared_reference_layout, S.path_request(bare, "tests/test_none.py"))
+    assert (by_path["outcome"], by_path["reason"], by_path["collected"]) == (
+        "error", "empty_selection", 0), by_path
     # control row: a request that does reach a test is NOT an empty selection
     control = S.path_request(tmp_path / "proj", "tests/test_other.py")
     ok, _ = _answer(shared_reference_layout, control)

@@ -63,6 +63,11 @@ def _record(report) -> None:
     if report.outcome == "failed" and report.nodeid not in _MESSAGES:
         crash = getattr(getattr(report, "longrepr", None), "reprcrash", None)
         _MESSAGES[report.nodeid] = getattr(crash, "message", None) or str(report.longrepr)
+    elif report.outcome == "skipped" and wasxfail is None and report.nodeid not in _MESSAGES:
+        # A skip's longrepr is (file, line, "Skipped: <reason>"); keep the reason (TQ-700e-1-i).
+        longrepr = report.longrepr
+        text = longrepr[2] if isinstance(longrepr, tuple) and len(longrepr) == 3 else str(longrepr)
+        _MESSAGES[report.nodeid] = text.removeprefix("Skipped: ")
 
 
 def pytest_runtest_logreport(report):
@@ -86,8 +91,10 @@ def pytest_sessionfinish(session, exitstatus):
         meta = _META.get(nodeid, {"file": nodeid.split("::")[0], "function": None,
                                   "case_id": None, "covers": []})
         outcome = fold_test_outcome(reports)
+        # A failed collection report (when == "collect") means no test of the file was reached.
+        collect_failed = any(when == "collect" for when, _, _ in reports)
         tests.append({"nodeid": nodeid, **meta, "outcome": outcome,
-                      "kind": "not-run" if outcome == "not-run" else "assertion",
+                      "kind": "not-run" if outcome == "not-run" or collect_failed else "assertion",
                       "message": _MESSAGES.get(nodeid)})
     collected = max(len(_META), len(_REPORTS))
     try:

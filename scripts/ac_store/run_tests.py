@@ -165,7 +165,8 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
         return
     answer["outcome"], answer["reason"] = compute_run_outcome(
         outcomes, completed=completed, exit_code=exit_code, collected=answer["collected"],
-        missing_requested=bool(missing))
+        missing_requested=bool(missing),
+        collection_error=any(t["outcome"] == "error" and t.get("kind") == "not-run" for t in tests))
 
 
 def execute(request: rq.Request, answer: dict) -> dict:

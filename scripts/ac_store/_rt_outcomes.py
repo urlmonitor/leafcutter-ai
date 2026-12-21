@@ -29,7 +29,8 @@ RESULT_OUTCOMES = frozenset({"passed", "failed", "xfailed", "xpassed", "known_fa
 
 # Reasons the step itself gives; pytest's own exit codes 3 and 4 keep their own names.
 REASONS = (
-    "empty_selection", "nothing_ran", "requested_test_not_collected", "test_error",
+    "empty_selection", "nothing_ran", "requested_test_not_collected", "collection_error",
+    "test_error",
     "test_failed", "timeout", "interrupted", "killed", "internal_error", "usage_error",
     "results_unavailable", "exit_code_unexplained", "request_invalid", "ac_store_unreadable",
     "step_internal_error",
@@ -67,7 +68,8 @@ def fold_test_outcome(reports: list[tuple[str, str, str | None]]) -> str:
     return "not-run"
 
 
-def _decide_error(exit_code: int | None, outcomes: list[str], missing: bool) -> str | None:
+def _decide_error(exit_code: int | None, outcomes: list[str], missing: bool,
+                  collection_error: bool = False) -> str | None:
     """Return the reason for an error outcome, or None when the run is not an error."""
     if missing:
         return "requested_test_not_collected"
@@ -75,6 +77,8 @@ def _decide_error(exit_code: int | None, outcomes: list[str], missing: bool) -> 
         return "internal_error"
     if exit_code == 4:
         return "usage_error"
+    if collection_error:
+        return "collection_error"
     if "error" in outcomes:
         return "test_error"
     return None
@@ -88,6 +92,7 @@ def compute_run_outcome(
     collected: int,
     missing_requested: bool = False,
     incomplete_reason: str = "timeout",
+    collection_error: bool = False,
 ) -> tuple[str, str | None]:
     """Decide the run outcome and reason; the only place a run outcome is set.
 
@@ -98,6 +103,7 @@ def compute_run_outcome(
         collected: Number of tests the session collected.
         missing_requested: True when a requested node id was not collected.
         incomplete_reason: Reason used when ``completed`` is False.
+        collection_error: True when a test file failed to collect (reason collection_error).
 
     Returns:
         ``(outcome, reason)``; reason is None only for ``passed``.
@@ -106,7 +112,7 @@ def compute_run_outcome(
         return "incomplete", incomplete_reason
     if exit_code is not None and exit_code not in _PYTEST_EXIT_CODES:
         return "incomplete", "killed"
-    reason = _decide_error(exit_code, outcomes, missing_requested)
+    reason = _decide_error(exit_code, outcomes, missing_requested, collection_error)
     if reason is None and exit_code == 2 and "error" not in outcomes:
         return "incomplete", "interrupted"
     if reason is not None:
