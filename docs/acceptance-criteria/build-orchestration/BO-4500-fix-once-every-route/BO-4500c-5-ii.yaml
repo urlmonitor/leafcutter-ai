@@ -1,0 +1,93 @@
+id: BO-4500c-5-ii
+title: "finalize opens or reuses its review through the shared step, halts before merging origin/main when the answer is not opened or reused, and reads its account from the one install key"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, prompt]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a finalize run for the branch feature/bo-9999-demo under the workflow-engine harness,
+  When it reaches Step 1,
+  Then its one delivery dispatch instructs the shared review step to be run once with the workspace,
+    a title and a description file, and its answer relayed unchanged,
+  And no separate look-up dispatch, account-switch dispatch or account-check dispatch is made for
+    the review.
+
+  Given the scripted answer is reused with pr_number 42,
+  When finalize reads it,
+  Then Step 1 is recorded as skipped because review 42 is already open, and the run goes on to
+    Step 2.
+
+  Given the scripted answer is opened with pr_number 57,
+  When finalize reads it,
+  Then Step 1 is recorded as done with review 57,
+  And review 57 is the one Step 4 later merges.
+
+  Given the scripted answer is refused or failed, or the reply cannot be read as the step's answer,
+  When finalize reads it,
+  Then the run halts at Step 1, before origin/main is merged into the workspace, reporting the
+    answer's status, reason_code and reason,
+  And it never records Step 1 as done with no review number.
+
+  Given the change that migrates this route,
+  When it is reviewed,
+  Then finalize no longer reads the account or the repository from a settings file,
+  And wherever its Step 4 merge still needs the account or the repository, it reads them from the
+    same install configuration key the shared step reads,
+  And the merge itself, and its confirmation, are unchanged by this migration,
+  And the change adds no shell-runner routing and no new or newly adopted shared JS block,
+  And the tests that script finalize's former account-configuration reply script the step's answer
+    instead.
+depends_on: [BO-4500c-5]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "Pre-flight 2 (:594-658): settings.json read through a model (:602-611), model-read active account (:617-628), shell-runner switch and verify (:633-656). Step 1 (:729-778): model probe (:735-744, malformed = not found), pull-request agent create with base main and inline REST body (:753-768), unparseable create counted done (:770-777). Step 4 merge (:1666-1679) uses GH_REPO from Pre-flight 2."
+  - path: unit_tests/test_finalize_feature_preflight_branch_detection.py
+    relationship: modifies
+    status: exists
+    relevance: "Scripts a gh-config reply {gh_target_account, gh_repo} (:31). Moves to scripting the step's answer."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: finalize is tier 2 and needs open_pr.py (:754-767, :1678 -- push/open only; merge out of scope). 7.1 / 7.2 / 7.3."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (pr_number feeds Step 4)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ADR-086 SECTION 7 -- WHICH APPLIES: JS MIGRATION APPLIES. Step 1 already dispatches the
+  pull-request agent; the migration rewrites that prompt and REMOVES Pre-flight 2's two shell-runner
+  dispatches and two status-checker dispatches for the review (7.1 forbids adding shell-runner
+  routing, not removing it). No shared block. Justified under 7.2 by KI-BO-20260925 (high): in this
+  repo finalize never switches because the settings file it reads exists nowhere. If the build
+  cannot stay within 7.1, these criteria move to the tier-2 graph route's delivery node (7.3
+  precedent) and this record is amended.
+
+  SEAM WITH THE MERGE (out of scope, recorded so it is not broken by accident). Step 4's merge
+  (:1666-1679) relies on the account Pre-flight 2 left active and on GH_REPO for its REST merge
+  fallback. After this migration the account is left active by the step's Step 1 call, and the
+  repository comes from the same install key. USER DECISION (BA GATE Q2, BrainCandy 2026-12-21):
+  the step does not switch back, so Step 4 keeps working on the account Step 1 left active and
+  needs no account handling of its own.
+
+  ORDER CHANGE. The account problem is found at Step 1 (after the Step 0 baseline) instead of at
+  Pre-flight 2. Halting before Step 2 keeps the guarantee that nothing has been merged into the
+  workspace when delivery fails.

@@ -1,0 +1,65 @@
+id: BO-4500c-4-ii
+title: "Only this repository's open review for the branch is reused; a merged or closed one, or a fork's, is not, and a review opened in between is reused, not duplicated"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the only review ever opened for feature/bo-9999-demo, number 17, has been merged,
+  When the step is called for feature/bo-9999-demo,
+  Then it opens a new review and answers opened with a number other than 17,
+  And it never answers reused with review 17.
+
+  Given an open review number 51 whose head branch is also named feature/bo-9999-demo but lives in
+    another owner's fork of the repository,
+  And no open review for feature/bo-9999-demo exists in the repository itself,
+  When the step is called,
+  Then it does not reuse review 51 and opens a review of its own.
+
+  Given two open reviews, numbers 42 and 43, both have head feature/bo-9999-demo, against the bases
+    trunk and release/2.0,
+  When the step is called with no base named,
+  Then it answers reused with pr_number 42, the one whose base is the base the step would use,
+  And with neither review's base matching, or with both matching, it answers failed with
+    reason_code step_probe_ambiguous naming 42 and 43 and creates no review.
+
+  Given the look-up found no open review,
+  And the creation then fails because a review for feature/bo-9999-demo against trunk was opened
+    by someone else in between, as number 44,
+  When the step handles that failure,
+  Then it looks again and answers reused with pr_number 44,
+  And it answers neither failed nor opened, and no second review is created.
+depends_on: [BO-4500c-4, BO-4500c-4-i]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml
+    relationship: parent
+    status: exists
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Pre-Drive Checklist: once the epic PR exists, the pull-request phase 'should detect it via gh pr list --head EPIC-<name> and push to the existing branch without re-opening'."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The fourth scenario (a race between look-up and creation) matters for epic drives, where several
+  ticket routes deliver the same epic branch: two routes can both see "no review" and both try to
+  create. The loser must reuse, not report a failure or a second review.
+  The fork scenario: a look-up by branch name alone can return a fork's review with the same
+  branch name; the head must be this repository's branch.

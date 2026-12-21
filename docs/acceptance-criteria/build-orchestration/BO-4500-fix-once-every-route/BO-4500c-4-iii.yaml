@@ -1,0 +1,91 @@
+id: BO-4500c-4-iii
+title: "The review's description is the caller's file, character for character, on the command-line and REST paths alike, and the step adds no text of its own"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given a body file of 6 lines holding a backticked identifier `open_pr`, the text $(whoami), a
+    pair of double quotes, a line holding only EOF, and a trailing newline,
+  And the title "Fix `parse` for \"quoted\" names",
+  When the step opens a review through the command line, and in a second repository through the
+    REST fallback,
+  Then in both runs the review's description, read back from the repository, equals the file's
+    text exactly,
+  And in both runs the review's title, read back, equals the title exactly,
+  And no command named in the description or title was run,
+  And in both runs the description reached gh by file, never as a value written into the command
+    line, a heredoc or a REST field given inline.
+
+  Given a call with no body file, with a body file path that does not exist, with a body file that
+    cannot be read, or with a body file that is empty,
+  When the step checks its inputs,
+  Then it answers refused with reason_code policy_body_file_missing, policy_body_file_not_found,
+    policy_body_file_unreadable or policy_body_file_empty respectively,
+  And nothing is sent to the remote and no review is looked up or opened.
+
+  Given a call with no title, or a title made only of spaces,
+  When the step checks its inputs,
+  Then it answers refused with reason_code policy_title_missing and nothing is sent.
+
+  Given any review the step opens,
+  When its title and description are compared with what the caller gave,
+  Then the step has added, removed or reworded nothing -- no footer, no prefix, no trailer.
+depends_on: [BO-4500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (3): body from a file, always -- CLI path and REST path alike; never inline, never a heredoc, never -f body=. The caller writes the file; the step never authors text."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: related
+    status: exists
+    relevance: "Hardened source (:933-938): write the body to a file and pass --body-file; 'a body containing a backticked identifier has been published as \"<identifier>: command not found\"'."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: heredoc body (:676) and inline REST body with escaped quotes and newlines (:691)."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: 'a body read from this text' handed to an agent inline (:1889) and REST body=\"<body>\" (:1897)."
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: gh pr create --body \"$(cat <<'EOF' ...)\" (:356)."
+  - path: templates/skills/build-single-ticket/SKILL.md
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY (not in the L1's list; found on verification): REST fallback with -f body=\"<PR body>\" (:162)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for KI-BO-20260925's body divergence and quick-fix's backtick incident, run
+  against the step. The fixture text is chosen so every known inline-body failure shows: backticks
+  and $(...) are shell substitution, double quotes break inline quoting, a line holding only EOF
+  ends a heredoc early, and a trailing newline is what escaping usually drops.
+
+  OUT OF SCOPE (L1), as a criterion here (fourth scenario): writing title or body text. The title
+  is taken as given; whether it arrives as an argument or a second file is the IT PO's choice, but
+  it is never passed through a shell.
+
+  "Read back from the repository" makes the check observable: a stand-in gh that records its
+  arguments proves how the description was passed; a read-back proves what was published. The
+  test needs both.

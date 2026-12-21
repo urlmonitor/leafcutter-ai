@@ -1,0 +1,78 @@
+id: BO-4500c-3
+title: "The step sends the workspace's own branch to the remote, and never main, master or the repository's default branch"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+declares_side_effect: true
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml"
+criteria: |
+  Given a workspace on the branch feature/bo-9999-demo holding two commits the remote does not
+    have,
+  And a repository whose default branch is trunk,
+  When the step is called with no base named,
+  Then the branch is pushed to the remote with its upstream set, without force,
+  And afterwards the remote branch feature/bo-9999-demo points at the workspace's head commit,
+  And the answer names feature/bo-9999-demo in head and trunk in base.
+
+  Given the same repository, with the workspace on the branch main, on master, or on trunk,
+  When the step is called,
+  Then it answers refused with reason_code policy_protected_branch and a reason naming the branch,
+  And the branch is not sent to the remote and no review is looked up or opened,
+  And the set of protected branches is main, master and the default branch the repository itself
+    reports, so trunk is protected in this repository and would not be in one whose default is main.
+
+  Given the caller names release/2.0 as the review's base,
+  When the step opens or reuses a review,
+  Then the review's base is release/2.0,
+  And with no base named the base is the repository's default branch, never an assumed main.
+depends_on: [BO-4500c, BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (5) PROTECTED BRANCHES: refused, policy_*; default branch read from the repository, not assumed."
+  - path: templates/scripts/commit_step_base.py
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for the branch refusal: refuse_protected_branch (:134-148) refuses no branch, main, master and origin's recorded default. It reads only the LOCALLY recorded origin/HEAD and falls back to main/master when none is recorded -- this step must read the default from the repository (BO-4500c-3-i)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The commit step's protected-branch refusal (same family of rule, committed rather than delivered)."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Implementation Conventions, 'In-Place Workflow Specs -- Protected-Branch AC Required'."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (refused + policy_protected_branch / policy_detached_head; failed + step_push_*)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500c-3-i, BO-4500c-3-ii, BO-4500c-3-iii, BO-4500c-3-iv]
+implemented_by: []
+notes: |
+  WHY TRUNK IN THE FIXTURE. Every copy today hard-codes base main (finalize-feature.js :760, :764;
+  fast-lane-ship.js :1879, :1888; plan-feature.js :661, :673; quick-fix.js :929, :935). A fixture
+  whose default branch is trunk is the cheapest way to make "read from the repository, not
+  assumed" fail on any implementation that assumes main.
+
+  NO PUSH/PR COPY REFUSES A PROTECTED HEAD TODAY. quick-fix.js:911 pushes HEAD as it stands; its
+  main guard (BP-600f) lives elsewhere in the route. The hardened rule therefore comes from the
+  commit step, not from a delivery copy (recorded for BO-4500c-5's provenance clause).
+
+  OUT OF SCOPE (L1): this step never merges. A route that must not deliver from main also has its
+  own line of work to begin with (BO-4300); not restated.

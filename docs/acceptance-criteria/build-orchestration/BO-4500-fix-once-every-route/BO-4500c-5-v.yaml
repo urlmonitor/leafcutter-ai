@@ -1,0 +1,90 @@
+id: BO-4500c-5-v
+title: "The pull-request agent runs the shared review step and relays its answer, and never halts for confirmation inside a route's dispatch"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - llm_authoring
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given the pull-request agent is dispatched by a route with a branch's workspace, a title and a
+    description file,
+  When it carries out the dispatch,
+  Then it runs the shared review step once with that workspace, that title and that file, unchanged,
+  And its reply contains the step's answer exactly as the step printed it, with no key added,
+    removed or reworded,
+  And it does not stop to ask for confirmation, because the route's own gate has already been
+    passed before the dispatch.
+
+  Given the agent is dispatched with a workspace and no description file,
+  When it carries out the dispatch,
+  Then it writes the title and description following the project's review-writing standards to a
+    file before running the step, and passes that file.
+
+  Given a person invokes the agent directly, outside any route,
+  When it has drafted the title and description,
+  Then it shows the draft and runs the step only after the person's yes.
+
+  Given the step answers failed with reason_code step_push_rejected,
+  When the agent continues,
+  Then it follows its existing conflict path at most once and then makes one fresh call of the
+    step, and never sends the branch to the remote by hand.
+
+  Given the agent's instructions after this change,
+  When they are read,
+  Then they contain no account switch, no literal account name, no command that sends a branch to
+    the remote, no review-creation command and no heredoc description,
+  And they name the shared step as the only way this agent delivers a branch for review.
+depends_on: [BO-4500c-5]
+doc_links:
+  - path: templates/agents/pull-request.md
+    relationship: modifies
+    status: exists
+    relevance: "Confirmation Contract (:122-131) -- the halt KI-BO-007 records; Step 2 Push (:214-221); Step 3 gh pr create (:223-226); Conflict Detection (:322-346); heredoc body (:348-362). The Merge-State Poll Gate and gh pr merge (:282-320) are out of scope and stay as they are, taking the review number from the step's answer."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "'Give the pull-request phase a pre-authorisation it can act on inside a drive' -- the first scenario's last clause."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-5-v.yaml
+    relationship: related
+    status: exists
+    relevance: "The commit agent's equivalent shrink: run the step, relay the answer verbatim, keep the person's gate on the interactive path."
+  - path: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    relationship: related
+    status: exists
+    relevance: "PR Writing Standards (title <= 70 chars, Summary + Test plan) stay agent work; its EMU account section becomes a pointer (BO-4500c-5-viii)."
+assigned_agent: llm-expert
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "Agent reply carrying the step's answer verbatim (envelope shape for the IT PO to fix, mirroring BO-4500a-5-v's {status, commit_answer, earlier_answers}), read by BO-4500c-5-i..-iv."
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract the agent relays verbatim."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  THE ONLY LLM CONSUMER (L1 CONSUMERS). Its brief shrinks to "write the description file if none
+  was given, run the step, relay its answer", as the commit agent's did in BO-4500a-5-v. Drafting
+  text stays agent work because the step never authors text.
+
+  CONFIRMATION SPLIT -- USER DECISION (BA GATE Q4, BrainCandy 2026-12-21): inside a route's
+  dispatch the agent never halts for confirmation (removes KI-BO-007's halt shape); invoked
+  directly by a person (/pull-request) it keeps showing the draft and waiting for yes. That mirrors
+  BO-4500a-5-v keeping the commit agent's person gate.
+
+  Template-text tests are the strongest unit-level proof for an LLM surface (BO-2400a-1-i
+  precedent); the behavioural half is each route's test that consumes the relayed answer
+  (BO-4500c-5-i..-iv).

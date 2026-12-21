@@ -85,7 +85,7 @@ origin_agent: BrainCandy
 created: 2026-12-21
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by: [BO-4500c-1, BO-4500c-2, BO-4500c-3, BO-4500c-4, BO-4500c-5]
 implemented_by: []
 documentation_triggers:
   - component-diagram
@@ -241,6 +241,22 @@ notes: |
   becomes a pointer to it and tests/test_pull_request_project_context.py asserts the config
   value -- one source for one account. (b) risk_surface: the IT PO decides (safety or auth)
   from the guardrail selection rules and records why.
+
+  BA GATE (BrainCandy, 2026-12-21): approved, with these decisions on the BA's open questions:
+    Q1 (account source): this repo sets its account in its own UNTRACKED install config, like
+       any adopter. No tracked file carries the value; the test asserts that the step reads the
+       key and that the shipped config/skills_config.default.json names no account.
+       .agents/agents/pull-request/PROJECT_CONTEXT.md points to the key. This refines PO GATE (a).
+    Q2 (switch back): no. The step leaves the configured account active.
+    Q3 (quick-fix JS route): option B. BO-4500c-5-iv's criteria move to the tier-3 graph node
+       (ADR-086 7.3 precedent); the JS route only loses the hard-coded account.
+    Q4 (pull-request agent): it never halts for confirmation inside a route dispatch; a person
+       running /pull-request directly still sees the draft and says yes.
+    Q5 (contract additions): accepted -- GITHUB_TOKEN cleared too; answer keys head, base,
+       account, detail; step_* codes under status failed; codes policy_nothing_to_deliver,
+       policy_base_is_head, step_probe_ambiguous, step_default_branch_unreadable.
+  The 9 producer/consumer contract-symmetry findings of the BA-stage rule check (expects_from
+  set, producer delivers_to empty) are left to the IT PO, who owns those fields.
 
   DOCUMENTATION TRIGGERS. component-diagram: a new shared step plus a shrunk pull-request
   agent role. sequence-diagram: caller -> step -> account check -> push -> find-or-open ->

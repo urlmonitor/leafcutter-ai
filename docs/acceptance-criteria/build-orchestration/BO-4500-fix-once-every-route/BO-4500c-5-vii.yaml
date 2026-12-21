@@ -1,0 +1,88 @@
+id: BO-4500c-5-vii
+title: "This repository sets its GitHub account in its own untracked install configuration like any adopter, and its test proves the step reads that key and the shipped default names no account"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [config, code]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a test install whose own untracked install configuration sets the account key to
+    octo-maintainer,
+  When the shared review step runs in that install,
+  Then it reads octo-maintainer from that key and switches gh to it,
+  And with the key removed from that configuration it makes no switch.
+
+  Given the package's shipped default install configuration,
+  When it is read,
+  Then it names no GitHub account and no repository for delivery,
+  And no install built from the package, this repository's included, starts with an account it
+    did not set.
+
+  Given the test that today asserts the pull-request agent's project-local context file names this
+    repository's account and an account-switch command,
+  When the suite runs after this change,
+  Then it asserts instead the two facts above -- the step reads the account key, and the shipped
+    default names no account --
+  And it asserts that no tracked file in the repository sets a value for the account key,
+  And it no longer asserts that any tracked file names an account.
+
+  Given this repository's own install,
+  When reviews are to be delivered under its account,
+  Then that account is set in the install's own untracked configuration key, exactly as an
+    adopter sets theirs, and in no tracked file.
+depends_on: [BO-4500c-5, BO-4500c-2-ii]
+doc_links:
+  - path: tests/test_pull_request_project_context.py
+    relationship: modifies
+    status: exists
+    relevance: "TestProjectContextContent.test_emu_guard_urlmonitor_present and test_gh_auth_switch_instruction_present assert the personal account and the switch in PROJECT_CONTEXT.md. BA GATE Q1: they become assertions that the step reads the key and that the shipped default names no account."
+  - path: config/skills_config.default.json
+    relationship: related
+    status: exists
+    relevance: "The package's shipped default install configuration; the second scenario asserts it names no account and no repository."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "PO GATE (a) as refined by BA GATE Q1 (BrainCandy, 2026-12-21): this repo sets its account in its own UNTRACKED install config, like any adopter; no tracked file carries the value."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: llm-expert
+  contract: "The install configuration file and key that hold this repository's account, for the PROJECT_CONTEXT.md pointer (BO-4500c-5-viii)."
+expects_from:
+  ac_id: BO-4500c-2-ii
+  contract: "The install configuration location the step reads in a real layout."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  USER DECISION (do not reopen): PO GATE (a), refined by BA GATE Q1 (BrainCandy, 2026-12-21).
+  This repo sets its account in its own UNTRACKED install configuration, like any adopter. No
+  tracked file carries the value. The test asserts that the step reads the key and that the shipped
+  config/skills_config.default.json names no account. .agents/agents/pull-request/PROJECT_CONTEXT.md
+  points to the key (BO-4500c-5-viii).
+
+  WHY UNTRACKED. `git ls-files` finds no tracked install configuration in this package repo
+  (.leafcutter/config/ and skills_config.json are untracked; this repo's own install is build output
+  in the untracked workspace parent, repo CLAUDE.md "Repository Structure"), and the shipped default
+  reaches every adopter. Putting this repo's value in an untracked install config makes it exactly
+  one adopter among others: one source per install, and nothing personal ships.
+
+  The first scenario uses a test install with octo-maintainer, not this repo's real account, so the
+  test runs in CI without any personal value. Whether this repo's maintainers actually set the key
+  in their own install is an operational step, recorded in the fourth scenario and in the
+  PROJECT_CONTEXT.md pointer, not asserted by a CI test.
+
+  The repository key (BO-4500c-4-v) is covered by the same rule: the shipped default names none,
+  and an install sets its own when it wants the REST fallback to skip the origin-remote parse.

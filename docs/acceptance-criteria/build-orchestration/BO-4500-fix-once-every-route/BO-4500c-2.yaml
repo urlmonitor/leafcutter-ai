@@ -1,0 +1,82 @@
+id: BO-4500c-2
+title: "The step works under the account the project's install configuration names, or makes no switch when it names none, and proves a switch took"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml"
+criteria: |
+  Given the project's install configuration names the GitHub account octo-maintainer,
+  And gh's active account is octo-emu-corp, with octo-maintainer also logged in,
+  When the step is called for the branch feature/bo-9999-demo,
+  Then it switches gh to octo-maintainer before any gh call that reads or creates a review,
+  And after the switch it reads gh's own report of the active account and finds octo-maintainer,
+  And the answer names octo-maintainer in account,
+  And after the step returns, gh's active account is still octo-maintainer: the step does not
+    switch back to octo-emu-corp.
+
+  Given the project's install configuration names no account,
+  When the step is called,
+  Then it makes no account switch,
+  And the answer names in account the account gh reports as active.
+
+  Given the configuration names octo-maintainer and gh still reports octo-emu-corp as the active
+    account after the switch,
+  When the step checks the active account,
+  Then it answers refused with reason_code policy_account_mismatch and a reason naming both
+    octo-maintainer and octo-emu-corp,
+  And the branch is not sent to the remote and no review is looked up or opened.
+
+  Given the step as built,
+  When its own code and text are searched for a GitHub account name,
+  Then none is found: the install configuration is the only source of the account.
+depends_on: [BO-4500c, BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (1) ACCOUNT; PO GATE decision (a): the account lives in the install config key the step reads."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "Five templates hard-code the switch; finalize reads keys from a settings.json no layout has. Fix direction: account from install config, absent -> no switch."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for the switch-then-verify: Pre-flight 2 (:633-656) switches, re-reads gh auth status and takes the account named on the line before 'Active account: true', halting gh_login_required on a mismatch. DO NOT CARRY its settings.json read (:602-611) or its model-read first probe (:617-628)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (account key; refused + policy_account_*)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500c-2-i, BO-4500c-2-ii, BO-4500c-2-iii]
+implemented_by: []
+notes: |
+  ORDER. The account is settled before anything leaves the workspace: a mismatch refuses with
+  nothing sent to the remote (third scenario). The full order is in BO-4500c-4's notes.
+
+  WHICH FILE AND KEY. The criteria say "the project's install configuration" on purpose; the IT PO
+  names the file and key. The KI's fix direction says skills_config.json; finalize today reads
+  gh_target_account / gh_repo from a settings.json that exists in no layout (KI Divergences; DO NOT
+  CARRY). The same key must also hold the repository used by the REST fallback (BO-4500c-4-v), so a
+  project names both once. Where THIS repo keeps its own value is decided (BA GATE Q1, BrainCandy
+  2026-12-21): in its own untracked install configuration, like any adopter, and in no tracked
+  file (BO-4500c-5-vii).
+
+  ACCOUNT LEFT ACTIVE -- USER DECISION (BA GATE Q2, BrainCandy 2026-12-21): the step leaves the
+  configured account active and does not switch back. gh auth switch changes gh's stored active
+  account for the whole machine, not only for this call; no copy switches back, and finalize's
+  Step 4 merge relies on the account left active.

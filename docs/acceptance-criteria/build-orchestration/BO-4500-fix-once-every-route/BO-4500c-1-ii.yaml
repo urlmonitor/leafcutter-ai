@@ -1,0 +1,62 @@
+id: BO-4500c-1-ii
+title: "The step's answer vocabulary is read from a contract file, so it is extended by a data edit, and a missing file stops the step before it touches anything"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given the step's contract file lists the four statuses, the reason codes in their policy_ and
+    step_ families, the answer keys with their empty values, answer_version, the number of
+    confirmation re-reads and the time limit,
+  When a disposable copy of that file gains the code step_example_added in the step_ family and
+    the answer key example_key with the empty value null, and the step is run against the copy,
+  Then every answer the step prints carries example_key with the value null,
+  And the step accepts step_example_added as a member of the step_ family,
+  And no line of the step's code was changed to make that happen.
+
+  Given the contract file is missing, or present but not valid against its schema,
+  When the step is called for the branch feature/bo-9999-demo,
+  Then it answers failed with reason_code step_config_unreadable and a reason naming the file,
+  And it makes no gh call and does not send the branch to the remote,
+  And it does not fall back to a vocabulary of its own.
+depends_on: [BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (6): 'vocabulary, answer keys and answer_version in a config file, not code.'"
+  - path: config/commit_step.json
+    relationship: related
+    status: exists
+    relevance: "The precedent file (+ config/commit_step.schema.json): answer_keys with empty values, reason_codes by family, answer_version, ceilings."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
+    relationship: related
+    status: exists
+    relevance: "it_requirements 'THE CONTRACT'S VOCABULARY IS CONFIGURATION, NOT CODE' -- the same rule, decided by BrainCandy at the BO-4500a final gate (2026-10-14)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The file name and location are the IT PO's (precedent: config/commit_step.json +
+  config/commit_step.schema.json, deployed beside the other package config; the build's closure
+  guard must see it as a non-code dependency, repo CLAUDE.md "New Hook / Gate Dependencies Must Be
+  in the Build Deploy-Manifest"). Adding a code or key is additive; renaming or removing a code, or
+  moving it between families, is breaking and changes answer_version in the same file (BO-4500a-4
+  rule, carried unchanged). The second scenario's failed answer is the one answer the step can
+  print without its vocabulary; how it is composed is the IT PO's call.

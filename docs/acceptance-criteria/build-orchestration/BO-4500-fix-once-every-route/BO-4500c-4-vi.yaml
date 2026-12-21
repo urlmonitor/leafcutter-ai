@@ -1,0 +1,67 @@
+id: BO-4500c-4-vi
+title: "Opened or reused is only answered once the remote branch and the review can both be seen, and the answer's number and address come from that check"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the creation of a review for feature/bo-9999-demo reported success with review number 42,
+  When the step confirms the result,
+  Then it reads the remote branch feature/bo-9999-demo and finds it at the workspace's head commit,
+  And it looks up the open reviews whose head is feature/bo-9999-demo and finds number 42 with the
+    expected base,
+  And only then does it answer opened, with pr_number and pr_url taken from that look-up.
+
+  Given the creation reported success,
+  And the look-up does not list the review within the number of re-reads the contract file sets,
+    for example 3 re-reads 2 seconds apart,
+  When the step confirms the result,
+  Then it answers failed with reason_code step_unconfirmed and a reason naming the number the
+    creation reported,
+  And it never answers opened.
+
+  Given the send of the branch reported success,
+  And the remote branch is then absent, or points at a commit other than the workspace's head,
+  When the step confirms the result,
+  Then it answers failed with reason_code step_unconfirmed,
+  And this holds on the reuse path too: reused is answered only when the remote branch is at the
+    workspace's head and the reused review is still open with head feature/bo-9999-demo.
+depends_on: [BO-4500c-4, BO-4500c-1-ii]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction: assert completion against an observable side effect -- 'the remote branch exists and gh pr list --head <branch> is non-empty' (git ls-remote --heads origin <branch> and gh pr list --head <branch>)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (6): opened and reused are asserted against observable state before being reported; the PO reframing makes this the one promise a cheap implementation would skip."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "The number of confirmation re-reads and their spacing, read from the step's contract file."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for the KI-BO-007 review half (completion side), run against the step: a reply
+  that looks clean is not evidence. The re-reads absorb GitHub's short lag between creating a
+  review and listing it; their count and spacing are configuration, not code (BO-4500c-1-ii).
+
+  NEIGHBOUR. BO-3100e-1 / BO-3100b-2 are the drive-side half (a phase verdict is checked against
+  observable state by the drive). This record makes the step's own answer trustworthy; it does not
+  replace the drive's check.

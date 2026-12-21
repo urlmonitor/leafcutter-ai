@@ -1,0 +1,49 @@
+id: BO-4500c-3-ii
+title: "A workspace on no branch, or with no remote to send to, is refused before anything is sent"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given a workspace whose checkout is on no branch (a detached checkout of commit abc1234),
+  When the step is called,
+  Then it answers refused with reason_code policy_detached_head and a reason saying the workspace
+    is on no branch,
+  And nothing is sent to the remote and no review is looked up or opened.
+
+  Given a workspace on the branch feature/bo-9999-demo with no remote named origin,
+  When the step is called,
+  Then it answers refused with reason_code policy_no_remote and a reason naming origin,
+  And no gh call that reads or creates a review is made.
+depends_on: [BO-4500c-3]
+doc_links:
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: "Step 0 Remote Precondition Check (:100-120): an empty git remote -v stops the agent with a blocker -- the hardened source for the no-remote refusal."
+  - path: templates/scripts/commit_step_base.py
+    relationship: related
+    status: exists
+    relevance: "refuse_protected_branch refuses a detached checkout as policy_detached_head (:139-142)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The remote is origin, as every copy assumes today. Whether a project may name another remote in
+  its install configuration is not asked for by the L1 and is left out.

@@ -1,0 +1,81 @@
+id: BO-4500c-5-iii
+title: "The fast lane delivers through the shared review step, keeps its declined-step and halt-on-anything-else reading, and its EMU fallback test is re-proven by running the step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, prompt]
+declares_side_effect: true
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a fast-lane run for BO-9999a-1 that has committed and reaches its pull-request phase, under
+    the workflow-engine harness,
+  When it delivers,
+  Then its one delivery dispatch instructs that the description the lane composed is written to a
+    file and the shared review step is run once with the lane's workspace, its title and that file,
+    and its answer relayed unchanged,
+  And the dispatch carries no account name, no account switch, no "continue anyway", no push
+    command and no inline description.
+
+  Given the scripted answer is opened or reused,
+  When the lane reads it,
+  Then the run ends done with the answer's pr_url.
+
+  Given the scripted reply is a declined step, an answer with status refused or failed, or a reply
+    that cannot be read as the step's answer,
+  When the lane reads it,
+  Then a declined step halts as declined exactly as before this migration,
+  And every other case halts with failing_phase pull-request, the branch and the workspace path,
+    plus the answer's status, reason_code and reason when there is one.
+
+  Given the test that today only searches the lane's text for "gh pr create" and an EMU fallback
+    phrase,
+  When the suite runs after this migration,
+  Then it is replaced by a test that runs the shared step against a stand-in gh refusing
+    command-line creation with the EMU createPullRequest error and asserts a review was created
+    through REST from the body file,
+  And a test that asserts the lane's pull-request phase consumes that answer in its control flow,
+  And the change adds no shell-runner routing and no new or newly adopted shared JS block.
+depends_on: [BO-4500c-5]
+doc_links:
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: modifies
+    status: exists
+    relevance: "PR phase (:1873-1932): push before any account handling (:1880-1882), hard-coded switch with 'continue anyway' (:1883-1885), inline body (:1889), broad 'GraphQL' trigger (:1891), inline REST body (:1897), no look-up for an existing PR. Hardened and kept: classifyStepReply declined halt (:1912-1917) and halt on any non-ok reply (:1919-1932)."
+  - path: unit_tests/workflows/test_fast_lane_ship_structure.py
+    relationship: modifies
+    status: exists
+    relevance: "test_ac4_pr_uses_gh_and_emu_fallback (:143-152): grep-only (# covers: BO-2400f-4). Re-proven behaviourally per ADR-086 5.2 / repo CLAUDE.md 'Verify Behaviorally, Not by Grep'."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: fast-lane-ship / AC-driven build graph stage A is tier 3 and needs open_pr.py (:1887-1902). 7.3 moved BO-4500a-5-i's commit criteria to the graph."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ADR-086 SECTION 7 -- WHICH APPLIES: JS MIGRATION APPLIES, unlike the lane's commit migration.
+  7.3 moved BO-4500a-5-i to the graph because it would have inlined COMMIT-ANSWER; this migration
+  needs no shared block -- it rewrites the existing pull-request dispatch (:1873) and extends the
+  existing non-ok halt (:1919) with the answer's fields. Justified under 7.2 by KI-BO-20260925
+  (high). If the build cannot stay within 7.1, the criteria move to the tier-3 graph's delivery node
+  and this record is amended.
+
+  BO-2400f-4 is the AC the old grep test covers; after the re-proof its `# covers:` tag stays on the
+  behavioural replacement so BO-2400f-4 does not lose its covering test.

@@ -1,0 +1,85 @@
+id: BO-4500c-5-i
+title: "plan-feature delivers its authoring branch through the shared review step and reports undelivered whenever the answer is not opened or reused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, prompt]
+declares_side_effect: true
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a plan-feature run that reaches delivery of its authoring branch ac/bo-9999-demo, run
+    under the workflow-engine harness with a scripted delivery reply,
+  When it delivers the branch,
+  Then its one delivery dispatch instructs that the description plan-feature composed is written to
+    a file and the shared review step is run once with the authoring workspace, the title and that
+    file, and its answer relayed unchanged,
+  And the dispatch carries no account name, no account switch, no push command, no heredoc and no
+    inline description.
+
+  Given the scripted delivery reply carries an answer with status opened or reused,
+  When plan-feature reads it,
+  Then it reports the branch as delivered with the answer's pr_number and pr_url.
+
+  Given the scripted reply carries an answer with status refused or failed, or a reply that cannot
+    be read as the step's answer,
+  When plan-feature reads it,
+  Then it reports the branch as not delivered, with the answer's status, reason_code and reason
+    when there is one,
+  And it never reports delivery on a reply it could not read.
+
+  Given the change that migrates this route,
+  When it is reviewed against ADR-086 section 7,
+  Then it changes only the existing delivery dispatch and the reading of its reply,
+  And it adds no shell-runner routing and no new or newly adopted shared JS block,
+  And the plan-feature site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved
+    closed by a test that runs the migrated route's delivery path against the step.
+depends_on: [BO-4500c-5]
+doc_links:
+  - path: templates/workflows-js/plan-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "deliverAuthoringBranch (:636-721): hard-coded 'gh auth switch --user urlmonitor' with 'continue anyway' (:667-669), heredoc body (:676), inline REST body (:691), broad 'GraphQL' fallback trigger (:679-680), no look-up for an existing PR, unparseable reply returned as status ok (:712-718)."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). Section 3: plan-feature is tier 1 and needs open_pr.py (PR at :700). 7.1 freeze; 7.2 blocker-fix exception; 7.3 precedent."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (continue only on opened or reused)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ADR-086 SECTION 7 -- WHICH APPLIES (stated per leaf, as the L1 requires): JS MIGRATION APPLIES.
+  The route already dispatches the pull-request agent for delivery (:700), so moving onto the step
+  rewrites that one prompt and the reply reading; it needs no shell-runner dispatch (7.1) and no
+  shared block (7.1, unlike BO-4500a-5's COMMIT-ANSWER). It qualifies under 7.2: KI-BO-20260925 is
+  an open high KI that makes delivery unusable in any adopter, and plan-feature authors every
+  migration AC until tier 1 cuts over (ADR-086 9). If the build finds the change cannot stay within
+  7.1, its criteria move to the tier-1 graph route's delivery node instead (7.3 precedent for
+  BO-4500a-5-i / -iii), and this record is amended to say so.
+
+  The reading of the answer is written in this route only. ADR-086 7.1 forbids a new shared block,
+  so the duplication across the three JS routes that call the step (plan-feature, finalize,
+  fast-lane; quick-fix's JS route does not, BA GATE Q3) is accepted for their remaining life; the graph
+  nodes branch on the same typed status (ADR-084 section 3).
+
+  Who writes the description file: the dispatched agent (the E2 workflow body has no filesystem).
+  The text is the one plan-feature already composes (:641-650); the step never authors it.

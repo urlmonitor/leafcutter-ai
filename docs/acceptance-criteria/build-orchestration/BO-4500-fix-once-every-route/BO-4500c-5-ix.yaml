@@ -1,0 +1,61 @@
+id: BO-4500c-5-ix
+title: "Component diagram: the shared review step, the routes and graph nodes that call it, and the shrunk pull-request agent"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a reader who needs to know who delivers branches for review after this change,
+  When they open the build-orchestration component diagram,
+  Then it shows the shared review step as one component, with the install configuration and its
+    contract file as the things it reads and gh and the remote as the things it calls,
+  And it shows every caller as a separate element with an arrow to the step: the plan-feature,
+    finalize and fast-lane routes, the graph route nodes including the tier-3 quick-fix delivery
+    node, and the pull-request agent,
+  And it shows the pull-request agent's role as writing the description file and relaying the
+    step's answer,
+  And it shows merging as belonging to finalize, outside the step,
+  And it shows the quick-fix JS route as the one caller with its own path to gh and the remote,
+    labelled as kept until the tier-3 quick-fix graph route replaces it,
+  And no other caller is drawn with a path to gh or the remote that does not pass through the
+    step.
+depends_on: [BO-4500c-5, BO-4500c-5-v]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: component-diagram ('a new shared step plus a shrunk pull-request agent role')."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: modifies
+    status: exists
+    relevance: "The component's architecture doc; the diagram lands here or is linked from it."
+assigned_agent: architecture-diagram-author
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-5
+  contract: "The migrated set of callers as built."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500c's documentation trigger component-diagram. An L3 rather than an L2 (five-L2
+  cap; BO-4500a-4-vi precedent). Drawn after the migrations it depicts land; the diagram id is
+  allocated at publish time by the diagram tooling.
+
+  BA GATE Q3 (option B, BrainCandy 2026-12-21): quick-fix delivers through the step from its
+  tier-3 graph node (BO-4500c-5-iv); its JS route keeps its own recipe, without the hard-coded
+  account, until it is retired, so the diagram shows both.

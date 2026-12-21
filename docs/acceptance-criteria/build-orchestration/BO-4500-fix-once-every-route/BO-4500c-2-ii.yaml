@@ -1,0 +1,71 @@
+id: BO-4500c-2-ii
+title: "An install configuration the step cannot read is never taken to mean 'no account named', and the configuration is found in every real install layout"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-2.yaml"
+criteria: |
+  Given the install configuration file exists but cannot be read, or is not valid JSON,
+  When the step is called for feature/bo-9999-demo,
+  Then it answers failed with reason_code step_config_unreadable and a reason naming the file,
+  And it makes no account switch, does not send the branch to the remote and opens no review.
+
+  Given the install configuration holds the account key with the value "" (an empty string), 42,
+    or ["octo-maintainer"],
+  When the step reads it,
+  Then it answers refused with reason_code policy_account_config_invalid and a reason naming the
+    key and the value it found,
+  And it does not treat that value as "no account named".
+
+  Given a consumer project installed from the package, whose layout does not contain the package's
+    own source tree,
+  And its install configuration names octo-maintainer,
+  When the step is called from that install,
+  Then it reads octo-maintainer from the configuration and switches to it,
+  Because the place the step reads must exist in a real install, unlike the settings file
+    finalize reads today, which no layout has.
+depends_on: [BO-4500c-2]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: Pre-flight 2 reads settings.json or config/settings.json (:604), which exist in no layout, through a model that cats the file, and an unreadable reply means 'proceeding with no account constraint' (:611)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "'finalize reads gh_target_account from a settings.json no layout has' -- in this repo finalize never switches."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest': verify from a consumer layout, not the package workspace."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ABSENT vs UNREADABLE vs MALFORMED are three different answers:
+    - file present and readable, key absent or null -> no account named, no switch (BO-4500c-2);
+    - file unreadable or not JSON -> failed + step_config_unreadable (here);
+    - key present with a value that is not a non-empty account name -> refused +
+      policy_account_config_invalid (here).
+  Whether a MISSING install configuration file counts as "names none" (no switch) or as
+  unreadable is for the IT PO to decide from how the install configuration is defined; the BA
+  default is "names none", matching the KI's "absent -> no switch".
+  The third scenario is the real-artifact check repo CLAUDE.md asks for: run from a consumer
+  layout built by the package, never from the package's own workspace, which holds every file by
+  construction.

@@ -1,0 +1,135 @@
+id: BO-4500c-5
+title: "Every route delivers for review through the one shared step, built from the hardened copy, with every replaced fix still proven against the step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, prompt]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml"
+criteria: |
+  Given the package as shipped, with its workflows plan-feature, finalize-feature, fast-lane-ship
+    and quick-fix, its pull-request agent, its quick-fix and build-single-ticket skills, and any
+    graph route it ships that delivers a branch for review,
+  When every place that sends a branch for review, switches the GitHub account or opens a review
+    is enumerated, by running each workflow's delivery path against a test repository with a
+    stand-in gh and by listing every such instruction in the agent and skill text,
+  Then every one of them delivers by calling the shared review step,
+  And none of them pushes for review, switches the account or creates a review by a recipe of its
+    own,
+  Except a JS route whose migration record moves its delivery criteria to its graph route's
+    delivery node (ADR-086 7.3) -- today only quick-fix, its workflow and its skill -- which keeps
+    its own recipe until it is retired, names no GitHub account and switches no account, while
+    that graph node delivers by calling the shared step,
+  And every site the enumeration finds is accounted for by a migration record, so a route added
+    later with a delivery of its own fails the enumeration until it is migrated too.
+
+  Given each piece of logic the step carries -- the account choice and its check, the clearing of
+    environment tokens, the body file, find-or-reuse, branch protection, the REST fallback, the one
+    answer and the observable confirmation,
+  When the change that builds the step is reviewed,
+  Then for each piece it names the existing copy the step's version was taken from and the known
+    issues that copy was fixed for,
+  And no piece was taken from a copy that a sibling copy had already fixed and it had not,
+  And none of the weaknesses BO-4500c's notes list under "DO NOT CARRY" is present in the step:
+    a configuration path no layout has, a malformed look-up read as "no review", an unreadable
+    creation reply counted as done, an unreadable reply returned as success, a hard-coded account
+    switch that continues on failure, and a description passed inline.
+
+  Given every known issue whose fix lived in a copy the step replaces --
+    KI-BO-20260925-templates-hardcode-a-personal-gh-account, the review half of KI-BO-007, and the
+    EMU fallback the repository's pre-drive checklist records,
+  When the test suite runs,
+  Then each such issue's regression test exercises the shared step itself,
+  And a test that only searched a workflow's text for a command is replaced by one that runs the
+    step against a stand-in gh and asserts what was created,
+  And no regression test is left pointing only at a retired copy.
+depends_on: [BO-4500c, BO-4500c-1, BO-4500c-2, BO-4500c-3, BO-4500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: parent
+    status: exists
+    relevance: "STANDING RULE (:84-92): (1) start from the hardened copy, (2) the replaced KIs' regression tests run against the shared step."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "HARDENED COPY comparison, DO NOT CARRY list, KNOWN ISSUES, CONSUMERS (ADR-064 applicability), BUILD ORDER."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-5.yaml
+    relationship: related
+    status: exists
+    relevance: "Shape mirrored: a derived census (not a hard-coded site list), provenance per piece, KI regression tests against the step, one migration leaf per route."
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: "Cluster C6 (:152-172): six push/PR copies, five hard-coding a personal account. Cite; do not re-derive."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      NOT IN THIS TREE (commit fdc0feca8). 4.2 standing rule per step; 5.1-5.2 parity (grep-only
+      tests re-proven behaviourally); 5.3 JS route stays installed until its graph route passes a
+      real run; 7.1 freeze (no new shell-runner routing, no new or newly adopted _shared/ block);
+      7.2 blocker-fix exception; 7.3 precedent for moving a migration's criteria to the graph node.
+  - path: unit_tests/workflows/test_fast_lane_ship_structure.py
+    relationship: modifies
+    status: exists
+    relevance: "test_ac4_pr_uses_gh_and_emu_fallback (:143-152) is grep-only; re-proven behaviourally (BO-4500c-5-iii)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500c-1
+    contract: "One-answer contract every migrated site reads (continue only on opened or reused)."
+  - ac_id: BO-4500c-4
+    contract: "The find-or-open behaviour, the body file and the REST fallback every route stops doing by hand."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500c-5-i, BO-4500c-5-ii, BO-4500c-5-iii, BO-4500c-5-iv, BO-4500c-5-v, BO-4500c-5-vi, BO-4500c-5-vii, BO-4500c-5-viii, BO-4500c-5-ix]
+implemented_by: []
+notes: |
+  THIS L2 IS THE CENSUS AND THE STANDING RULE (BO-4500 :84-92, ADR-086 4.2 and 5), as explicit
+  criteria rather than a note. Each consumer's migration is one L3 below and repeats the rule for
+  its own site.
+
+  BUILD ORDER (BO-4500a, unchanged; L1 BUILD ORDER). depends_on [BO-4500c-1..-4] makes the step's
+  own leaves come before every migration leaf, and every migration leaf depends on this record.
+  Each route keeps its old recipe until its own migration passes; under ADR-086 5.3 a JS route
+  stays installed until its graph route passes a real run.
+
+  HARDENED COPY, PER PIECE (verified 2026-12-21 against this branch; line numbers are hints):
+    - account choice and check: finalize-feature.js Pre-flight 2 switch-then-verify (:633-656);
+    - environment tokens: no copy clears them (new; KI-BO-20260925 Divergences);
+    - body: quick-fix.js --body-file (:933-938);
+    - find-or-reuse: finalize-feature.js Step 1 probe and skip (:735-751);
+    - branch protection: the commit step's refuse_protected_branch (commit_step_base.py:134-148),
+      strengthened to read the default from the repository; no push/PR copy refuses a protected
+      head today;
+    - REST fallback trigger: finalize-feature.js's EMU-only trigger and configured-repo gate
+      (:754-760); repository from the origin remote when not configured, as fast-lane-ship.js
+      (:1895) and plan-feature.js (:684-686) parse it;
+    - reply handling: fast-lane-ship.js reply schema, declined-step classification and halt on any
+      non-ok reply (:1912-1932);
+    - one answer: the commit step's contract (config/commit_step.json);
+    - observable confirmation: no copy (new; KI-BO-007 fix direction).
+
+  EXISTING TESTS THAT PIN CURRENT BEHAVIOUR (L1 notes): test_ac4_pr_uses_gh_and_emu_fallback ->
+  BO-4500c-5-iii; test_finalize_feature_preflight_branch_detection.py (scripts a gh-config reply
+  carrying gh_target_account) -> BO-4500c-5-ii; tests/test_pull_request_project_context.py (asserts
+  the personal account in PROJECT_CONTEXT.md) -> BO-4500c-5-vii and -viii.
+
+  QUICK-FIX (BA GATE Q3, option B, BrainCandy 2026-12-21): its delivery criteria move to the
+  tier-3 quick-fix graph node (BO-4500c-5-iv, ADR-086 7.3 precedent); the quick-fix JS route and
+  skill only lose their hard-coded account (BO-4500c-5-iv, -vi). The census's "Except" clause is
+  that decision, scoped to records that say so, not a general escape.
+
+  NOT IN THE CENSUS: the pull-request agent's merge-state poll and gh pr merge
+  (pull-request.md:282-320) and finalize's Step 4 merge (:1666-1679) -- merging is out of scope.
+  The census counts delivery for review only.

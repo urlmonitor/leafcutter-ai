@@ -1,0 +1,78 @@
+id: BO-4500c-4-v
+title: "The REST path targets the repository the install configuration names, else the one origin points at, SSH host aliases included"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the install configuration names the repository acme/widgets,
+  And origin points at git@github.com:someone-else/widgets-fork.git,
+  When the step falls back to the REST path,
+  Then the REST creation is made against acme/widgets.
+
+  Given the install configuration names no repository,
+  When the step falls back to the REST path with origin set, in turn, to
+    git@github.com-urlmonitor:acme/widgets.git,
+    https://github.com/acme/widgets.git,
+    https://github.com/acme/widgets, and
+    ssh://git@github.com/acme/widgets.git,
+  Then in every case the REST creation is made against acme/widgets.
+
+  Given the install configuration names no repository,
+  And origin is the local path /srv/git/widgets.git, from which no owner and name can be read,
+  When the step falls back to the REST path,
+  Then it answers failed with reason_code step_repo_unresolved and a reason naming origin's address,
+  And it makes no REST call.
+
+  Given the install configuration holds the repository key with a value that is not owner/name,
+    for example "widgets",
+  When the step reads it,
+  Then it answers refused with reason_code policy_account_config_invalid naming the key and value,
+  And nothing is sent to the remote.
+depends_on: [BO-4500c-4, BO-4500c-2-ii]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (7): 'Repo comes from config or the origin remote; body still from the file.'"
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Gates the fallback on a configured gh_repo and omits it otherwise (:757-761). The L1 widens that to config-or-origin."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "Parses org/repo from the origin remote URL (:1895) -- by a model, from prose; the step does it in code."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Repository Structure: this repo's own origin is git@github.com-urlmonitor:urlmonitor/leafcutter-ai.git, an SSH host alias -- the first case of the second scenario."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to:
+  agent: python-coder
+  contract: "The resolved owner/name the REST creation (BO-4500c-4-iv) targets."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The SSH host-alias case is the one a hand parse misses: the host part is github.com-urlmonitor,
+  not github.com, and this repository's own origin has that shape. The owner/name is what follows
+  the colon (or the host in a URL form), with a trailing .git removed.
+
+  The fourth scenario reuses policy_account_config_invalid for a malformed repository value; the
+  IT PO may prefer a separate policy_repo_config_invalid in the contract file. Either way it is a
+  policy_ refusal, never "no repository named".

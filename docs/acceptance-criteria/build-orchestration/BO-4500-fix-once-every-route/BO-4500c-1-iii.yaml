@@ -1,0 +1,70 @@
+id: BO-4500c-1-iii
+title: "The step never asks a person anything and never waits for an answer -- a gh call that would ask ends the call failed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given the step is run with no terminal attached and its standard input closed,
+  When a gh call it makes would ask a question -- for example gh asking which remote to use, or
+    asking to log in --
+  Then that gh call ends without waiting,
+  And the step answers failed with reason_code step_awaited_input and the question gh printed in
+    detail.
+
+  Given a gh or git call that neither finishes nor asks, for example a push to a remote that
+    accepts the connection and never replies,
+  When the time limit the contract file sets passes,
+  Then the step ends that call and answers failed with reason_code step_timed_out,
+  And the whole call has ended by the time limit plus 10 seconds.
+
+  Given any call of the step, whichever of its four statuses it ends in,
+  When everything it wrote and read is recorded,
+  Then it asked no confirmation question of a person and read nothing from its standard input,
+  Because a person's gate belongs to the route's graph and to Atlas, never to the step.
+depends_on: [BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "OUT OF SCOPE: 'The person's confirmation. Gates belong to the graph and Atlas (ADR-085); the step never prompts.'"
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). Person gates are satisfied through the run-control path, never inside a step."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "The pull-request agent's Confirmation Contract halts inside a dispatch that has no user turn and is then credited as done. A step that cannot ask cannot produce that halt."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-iv.yaml
+    relationship: related
+    status: exists
+    relevance: "The commit step's equivalent: a supervised call never waits for a person (no terminal input, time limit from config)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "The time limit, read from the step's contract file."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  USER DECISION (do not reopen): the person's confirmation is not part of the step. This record is
+  the explicit criterion for that boundary. quick-fix's prose confirmation (quick-fix.js:921)
+  becomes a graph gate; for the JS route see BO-4500c-5-iv.
+
+  Unlike the commit step there is no separate "supervised mode": the step is always unattended,
+  because it has nothing a person could be asked.

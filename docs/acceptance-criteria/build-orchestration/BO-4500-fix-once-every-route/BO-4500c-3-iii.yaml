@@ -1,0 +1,49 @@
+id: BO-4500c-3-iii
+title: "A rejected send is never forced or merged around: the call ends failed with the remote branch as it was"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given the remote branch feature/bo-9999-demo holds a commit the workspace does not have,
+  When the step sends the workspace's branch and the remote rejects it as not a fast-forward,
+  Then it answers failed with reason_code step_push_rejected and git's rejection message in detail,
+  And the remote branch still points at the commit it pointed at before the call,
+  And the step made no forced send, no merge, no rebase and no conflict resolution in the workspace,
+  And no review is looked up or opened.
+
+  Given sending the branch fails for any other reason, for example the remote refuses the
+    credentials or cannot be reached,
+  When the step reads the failure,
+  Then it answers failed with reason_code step_push_failed and git's message in detail,
+  And no review is looked up or opened.
+depends_on: [BO-4500c-3]
+doc_links:
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: "Conflict Detection and Resolver Delegation (:322-346): on a rejected push the agent fetches, test-merges and spawns conflict-resolver. That stays agent / route work after the step answers step_push_rejected (BO-4500c-5-v); the step resolves nothing."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Divergence resolution is a neighbour, not this step: catching up with the shared line is the
+  reserved sync_with_main.py slot (BO-4500 notes) and conflict-resolver for the agent path. The
+  step's job is to report the rejection so the route can decide, and to leave the remote exactly as
+  it found it.

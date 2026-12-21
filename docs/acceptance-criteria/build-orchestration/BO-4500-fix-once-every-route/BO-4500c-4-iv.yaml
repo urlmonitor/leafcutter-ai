@@ -1,0 +1,80 @@
+id: BO-4500c-4-iv
+title: "The REST path is tried once, and only when command-line creation fails with the EMU createPullRequest error"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given no open review exists for feature/bo-9999-demo,
+  And command-line creation fails with "Unauthorized: As an Enterprise Managed User, you cannot
+    access this content (createPullRequest)",
+  When the step handles the failure,
+  Then it makes exactly one creation attempt through the REST endpoint, with the same head, base,
+    title and body file,
+  And when that attempt succeeds and is confirmed it answers opened with path_used rest.
+
+  Given command-line creation fails with an error that is not the EMU createPullRequest error --
+    "GraphQL: Head sha can't be blank (createPullRequest)" is not, nor is "HTTP 401: Bad
+    credentials", nor "could not resolve to a Repository" --
+  When the step handles the failure,
+  Then it makes no REST attempt,
+  And it answers failed with reason_code step_create_failed and gh's output in detail.
+
+  Given command-line creation fails with the EMU createPullRequest error and the REST attempt also
+    fails,
+  When the step handles the second failure,
+  Then it answers failed with reason_code step_rest_fallback_failed and both outputs in detail,
+  And it makes no third attempt.
+depends_on: [BO-4500c-4, BO-4500c-4-iii]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Pre-Drive Checklist, REST API fallback: try the CLI first and fall back to gh api only on the EMU error."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened trigger: only 'createPullRequest' or 'Enterprise Managed User' (:754-759)."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: also falls back on any error containing 'GraphQL' (:1891), which every gh pr create error does."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: the same broad 'GraphQL' trigger (:679-680)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-4-v
+  contract: "The repository the REST attempt targets."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for the EMU REST fallback (repo CLAUDE.md "Pre-Drive Checklist"), run against
+  the step with a stand-in gh. This is what re-proves
+  unit_tests/workflows/test_fast_lane_ship_structure.py::test_ac4_pr_uses_gh_and_emu_fallback
+  behaviourally (BO-4500c-5-iii).
+
+  WHY "GraphQL" IS NOT A TRIGGER. gh pr create goes through the GraphQL createPullRequest mutation,
+  so its errors are routinely prefixed "GraphQL:". A trigger on that word sends every creation
+  failure, including a bad head or a missing repository, down the REST path and hides the real
+  error. The trigger is the EMU denial: "Enterprise Managed User" together with
+  "createPullRequest" in the same error. finalize matches either word alone (:755, :759); the
+  second scenario's first example carries "createPullRequest" without the EMU denial and must NOT
+  trigger, so the either-word rule is not carried as-is. The IT PO pins the exact match against a
+  captured real EMU error (CLAUDE.md quotes one verbatim).

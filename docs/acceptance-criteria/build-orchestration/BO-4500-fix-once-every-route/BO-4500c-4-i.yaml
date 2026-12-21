@@ -1,0 +1,55 @@
+id: BO-4500c-4-i
+title: "A look-up for an existing review that fails or cannot be read is never taken to mean 'no review', so no duplicate is opened"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the repository holds the open review number 42 whose head is feature/bo-9999-demo,
+  And the look-up for open reviews with that head exits non-zero with "HTTP 502: Bad Gateway",
+  When the step reads the look-up,
+  Then it answers failed with reason_code step_probe_failed and the look-up's output in detail,
+  And no review is created, so the repository still holds exactly one open review for the branch.
+
+  Given the look-up exits 0 but prints text that is not the list of reviews it asked for, for
+    example "Welcome to GitHub CLI!",
+  When the step reads the look-up,
+  Then it answers failed with reason_code step_probe_failed,
+  And no review is created.
+
+  Given the look-up exits 0 and prints an empty list,
+  When the step reads the look-up,
+  Then and only then does it go on to create a review.
+depends_on: [BO-4500c-4]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: 'AC-4: a malformed probe means \"not found\" -- a duplicate PR is rejected by GH; a skipped one is silent' (:743-744). GitHub does not reject a second PR on the same head when the first was opened against another base, and the step must not rely on it."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "The review half: completion asserted on observable state; an unreadable probe is not evidence of absence."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for the KI-BO-007 review half (look-up side), run against the step itself.
+  The third scenario pins the only reading that allows creation: an explicit, well-formed empty
+  list.

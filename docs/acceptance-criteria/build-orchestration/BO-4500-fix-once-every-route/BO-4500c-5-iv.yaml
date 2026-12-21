@@ -1,0 +1,107 @@
+id: BO-4500c-5-iv
+title: "quick-fix delivers through the shared review step from its tier-3 graph delivery node, and its JS route only loses the hard-coded account"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, prompt]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given a tier-3 quick-fix graph run for AC BP-9999a-1 on the branch quick-fix/bp-9999a-1 that has
+    committed its fix and changelog entry,
+  When it reaches its delivery node after the graph's confirmation gate was answered yes,
+  Then the delivery node runs the shared review step once, as a subprocess with no shell, with
+    the workspace, the title and a description file, and reads its answer,
+  And the node carries no account name, no account switch, no push command and no inline
+    description,
+  And neither the node nor the step asks a person anything; the confirmation is the graph's own
+    gate, answered through Atlas.
+
+  Given the scripted answer is opened with pr_number 61,
+  When the delivery node reads it,
+  Then the run's final result carries pr_opened true and review 61's address in pr_url.
+
+  Given the scripted answer is reused with pr_number 42,
+  When the delivery node reads it,
+  Then the run's final result carries pr_opened false and review 42's address in pr_url, with no
+    outstanding action.
+
+  Given the graph's confirmation gate was answered no,
+  When the run reaches delivery,
+  Then the step is not run,
+  And the final result carries pr_opened false, an empty pr_url and an outstanding action of type
+    pr_not_opened whose command runs the shared step for this branch.
+
+  Given the scripted answer is refused or failed, or the reply cannot be read as the step's answer,
+  When the delivery node reads it,
+  Then the run ends blocked with halt_reason push_failed and the answer's status, reason_code and
+    reason when there is one.
+
+  Given the quick-fix JS route, migrated for this record,
+  When its Close phase dispatch is read and its terminal payload tests are run,
+  Then the dispatch names no GitHub account and switches no account,
+  And it is otherwise unchanged: the branch is still sent before the person is asked, the review
+    is still looked up and the person still asked by the route, and the description is still
+    passed as a file,
+  And the existing tests of its terminal payload (pr_opened true with pr_url, the review already
+    existing, the person declining) pass with their scripted replies unchanged.
+
+  Given the change that migrates this route,
+  When it is reviewed,
+  Then the quick-fix site of KI-BO-20260925-templates-hardcode-a-personal-gh-account is proved
+    closed by a test that runs the JS route's Close phase and finds no account name or switch in
+    what it dispatches,
+  And the change adds no shell-runner routing and no new or newly adopted shared JS block.
+depends_on: [BO-4500c-5]
+doc_links:
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "BA GATE Q3 (option B): the ONLY change here is removing the hard-coded account switch and literal account name (:914). Push of HEAD (:911), look-up (:918), prose confirmation (:921-931), --body-file (:933-938) and the pr_opened / outstanding_action result (:951-975) stay as they are until the JS route is retired."
+  - path: unit_tests/workflows/test_quick_fix_commit_changelog_and_delivery.py
+    relationship: related
+    status: exists
+    relevance: "BP-600d-4 tests of the JS route's terminal payload (pr_opened true / false with pr_url / declined). They keep passing unchanged, scripted replies included; the graph node's own tests script the step's answer instead."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). 7.3 precedent: this record's delivery criteria move to the tier-3 graph node; 7.1 freeze: the JS route gets no shell-runner routing and no shared block; 5.3: the JS route stays installed until the graph route passes a real run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: constrains
+    status: planned
+    relevance: "NOT IN THIS TREE (commit fdc0feca8). The confirmation is a gate of the tier-3 graph, through Atlas, never of the step or the delivery node."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  USER DECISION (BA GATE Q3, option B, BrainCandy 2026-12-21): this leaf's delivery criteria move
+  to the tier-3 quick-fix graph's delivery node, on the ADR-086 7.3 precedent. The quick-fix JS
+  route only loses its hard-coded account (the KI-BO-20260925 site at :914); it is NOT moved onto
+  the step and its confirm-then-deliver order is NOT changed. The earlier BA draft (route asks,
+  then runs the step, so a decline leaves the branch unpushed) is withdrawn with it.
+
+  Consequence, recorded not reopened: with no switch, the JS route delivers under whatever account
+  gh has active. The account-correct path is the graph node through the step (BO-4500c-2). The JS
+  route keeps its old recipe until the graph route passes a real run (ADR-086 5.3), then retires.
+
+  In the graph, the confirmation gate comes before the step, so the step pushes and opens in one
+  call only after a yes; a no leaves the branch unpushed and the outstanding action's command is
+  the step itself. This is the graph route's first behaviour, not a change to an existing one.
+
+  The reused case (pr_opened false, pr_url set) is the BP-600d-4 "PR already existed" shape.

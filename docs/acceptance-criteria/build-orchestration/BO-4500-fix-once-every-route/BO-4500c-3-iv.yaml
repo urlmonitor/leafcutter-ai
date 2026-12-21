@@ -1,0 +1,49 @@
+id: BO-4500c-3-iv
+title: "A branch with nothing the base lacks gets no new review, and the answer says so instead of a gh error"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given the branch feature/bo-9999-demo holds no commit that the base trunk does not already have,
+  And no open review exists whose head is feature/bo-9999-demo,
+  When the step is called,
+  Then it answers refused with reason_code policy_nothing_to_deliver and a reason naming both
+    branches,
+  And no review is created.
+
+  Given the same branch with nothing the base lacks,
+  And an open review number 42 whose head is feature/bo-9999-demo,
+  When the step is called,
+  Then it answers reused with pr_number 42, because a review that already exists is still the one
+    the branch is under.
+depends_on: [BO-4500c-3, BO-4500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  UNASKED-FOR BOUNDARY (BA addition, accepted at BA GATE Q5, BrainCandy 2026-12-21). Without it, gh's own "no commits between" error falls under
+  "any other CLI error" and the caller gets failed + step_create_failed, which reads as "may
+  retry" for a request that will never succeed. A policy_ refusal says "stop, there is nothing to
+  deliver". Kept because quick-fix and fast-lane routes can reach delivery with an empty diff after
+  an origin/main merge.

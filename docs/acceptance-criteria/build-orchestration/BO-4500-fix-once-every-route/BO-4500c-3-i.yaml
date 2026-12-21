@@ -1,0 +1,61 @@
+id: BO-4500c-3-i
+title: "The default branch is the one the repository reports now, never a stale local record or an assumed main, and a base equal to the head is refused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given the workspace's local record says the remote's default branch is main,
+  And the repository itself now reports trunk as its default branch,
+  And the workspace is on the branch trunk,
+  When the step is called,
+  Then it answers refused with reason_code policy_protected_branch naming trunk,
+  And with the workspace on feature/bo-9999-demo instead, the review's base is trunk.
+
+  Given a workspace with no local record of the remote's default branch, on the branch
+    feature/bo-9999-demo,
+  When the step is called and the repository cannot be asked for its default branch, for example
+    because the remote does not answer,
+  Then it answers failed with reason_code step_default_branch_unreadable,
+  And it does not assume main, does not send the branch to the remote and opens no review.
+
+  Given the workspace is on feature/bo-9999-demo and the caller names feature/bo-9999-demo as the
+    base,
+  When the step is called,
+  Then it answers refused with reason_code policy_base_is_head,
+  And no review is looked up or opened.
+depends_on: [BO-4500c-3]
+doc_links:
+  - path: templates/scripts/commit_step_base.py
+    relationship: related
+    status: exists
+    relevance: "refuse_protected_branch (:134-148) reads only the locally recorded refs/remotes/origin/HEAD and silently protects only main/master when none is recorded. Start from it; do not carry the local-only read."
+  - path: config/skills_config.default.json
+    relationship: related
+    status: exists
+    relevance: "Carries a configured default_branch: main (:25). The step reads the default from the repository, not from this configured value."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY THE STALE-RECORD SCENARIO. A repository whose default was renamed (main -> trunk) after the
+  clone keeps the old local record until someone refreshes it. The commit step's rule reads that
+  local record only (by design: no network before a commit). Delivery needs the network anyway,
+  so this step asks the repository. How (a remote symref query or gh's repository view) is the IT
+  PO's choice; both must run with environment tokens cleared if they go through gh (BO-4500c-2-i).

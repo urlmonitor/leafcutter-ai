@@ -1,0 +1,63 @@
+id: BO-4500c-2-i
+title: "An environment token can never override the account: GH_TOKEN and GITHUB_TOKEN are cleared for every gh call the step makes"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-2.yaml"
+criteria: |
+  Given the process that calls the step has GH_TOKEN set to a token of the account octo-emu-corp,
+    and GITHUB_TOKEN set to another token of that account,
+  And the install configuration names octo-maintainer, which gh holds a stored login for,
+  When the step delivers feature/bo-9999-demo and opens a review,
+  Then the review is created under octo-maintainer, not octo-emu-corp,
+  And after the call the calling process still has both variables, with the values it had before.
+
+  Given a stand-in gh that records the environment of every call made to it,
+  When the step runs once on each of four paths -- a review opened through the command line, a
+    review opened through the REST fallback, an open review reused, and a refusal for an account
+    mismatch --
+  Then no recorded call on any path carries GH_TOKEN or GITHUB_TOKEN,
+  And that includes the account switch, the active-account check, the default-branch read, the
+    look-up, the creation, the REST creation and the confirming read-back.
+depends_on: [BO-4500c-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (2): GH_TOKEN cleared for EVERY gh call (an environment GH_TOKEN overrides the stored account, so a switch alone has no effect)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "Divergences: 'None handles an environment GH_TOKEN, which overrides stored accounts in gh; gh auth switch then has no effect on the push/PR call.'"
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  GITHUB_TOKEN extends item (2) -- USER DECISION (BA GATE Q5, BrainCandy 2026-12-21): accepted,
+  GITHUB_TOKEN is cleared too. gh reads GITHUB_TOKEN as well as GH_TOKEN for github.com, so
+  clearing GH_TOKEN alone leaves the same override in place.
+  If the IT PO finds gh's precedence differs on the pinned gh version, the second scenario's list
+  is the one to adjust, not the rule. Enterprise-host tokens (GH_ENTERPRISE_TOKEN) are out of the
+  L1's scope; named here so nobody assumes they were considered and covered.
+
+  No copy clears either variable today (KI Divergences), so there is no hardened source; this is
+  new logic, recorded in BO-4500c-5's provenance clause as such.
+
+  Tokens are removed only from the environment of the child processes the step starts; the
+  caller's environment is not changed (first scenario, last clause).

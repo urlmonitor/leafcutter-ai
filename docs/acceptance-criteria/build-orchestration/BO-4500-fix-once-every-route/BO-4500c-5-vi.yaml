@@ -1,0 +1,67 @@
+id: BO-4500c-5-vi
+title: "The build-single-ticket skill points at the shared review step with no delivery recipe of its own, and the quick-fix skill only loses its hard-coded account"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - llm_authoring
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given the deployed build-single-ticket skill after this change,
+  When its text is read,
+  Then it contains no account switch, no literal GitHub account name, no review-creation command,
+    no REST review-creation recipe and no inline description,
+  And it tells its reader that a branch is delivered for review by running the shared review
+    step, and that the account comes from the project's install configuration,
+  And it no longer instructs the pull-request phase to apply account steps of its own.
+
+  Given the deployed quick-fix skill after this change,
+  When its text is read,
+  Then it contains no account switch and no literal GitHub account name,
+  And its Close-phase delivery guidance is otherwise unchanged, matching the quick-fix JS route,
+    whose delivery criteria moved to the tier-3 graph node.
+
+  Given an adopter project whose install configuration names no account,
+  When a reader follows either skill to deliver a branch,
+  Then nothing in the skill asks them to switch to an account the adopter does not have.
+depends_on: [BO-4500c-5, BO-4500c-5-v]
+doc_links:
+  - path: templates/skills/quick-fix/SKILL.md
+    relationship: modifies
+    status: exists
+    relevance: "BA GATE Q3 (option B): only the hard-coded 'gh auth switch --user urlmonitor' (:900) is removed; the --body-file guidance (:946-964) stays as is, matching the JS route."
+  - path: templates/skills/build-single-ticket/SKILL.md
+    relationship: modifies
+    status: exists
+    relevance: "Step 3.5 EMU steps (:129-197): hard-coded switch (:139), active-account check that skips to REST (:145-149), REST recipe with inline -f body= (:158-162), a literal repository slug example (:165)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "'build-single-ticket tells the pull-request phase agent to apply the EMU steps, but pull-request.md contains no gh auth instructions and does not load that skill.'"
+assigned_agent: llm-expert
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-5-v
+  contract: "The pull-request agent delivers through the step, so the skills can point at it."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Prose consumers (L1 CONSUMERS: APPLICABLE). The KI's quick-fix and build-single-ticket sites are
+  closed here. These are skill bodies, so the test is over the deployed text (no runtime); the
+  behavioural proof of delivery is the step's own tests and BO-4500c-5-v.
+
+  BA GATE Q3 (option B, BrainCandy 2026-12-21): the quick-fix skill follows its JS route
+  (BO-4500c-5-iv) and only loses its hard-coded account; it is not pointed at the step.

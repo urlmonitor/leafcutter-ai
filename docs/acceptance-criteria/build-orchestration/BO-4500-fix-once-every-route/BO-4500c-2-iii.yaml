@@ -1,0 +1,59 @@
+id: BO-4500c-2-iii
+title: "A named account that is not logged in, or an active-account report the step cannot read, stops the call before anything leaves the workspace"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-2.yaml"
+criteria: |
+  Given the install configuration names octo-maintainer and gh holds no stored login for it,
+  When the step tries to switch to it,
+  Then it answers refused with reason_code policy_account_not_logged_in and a reason naming
+    octo-maintainer and telling a person to log that account in to gh,
+  And the branch is not sent to the remote and no review is looked up or opened.
+
+  Given gh's report of the active account cannot be read -- the report command exits non-zero, or
+    exits 0 and names no active account --
+  When the step checks the active account,
+  Then it answers failed with reason_code step_auth_status_unreadable and gh's output in detail,
+  And it does not assume the configured account is active.
+
+  Given gh reports octo-maintainer as the active account on ghe.example.com and octo-emu-corp as
+    the active account on github.com,
+  And the repository lives on github.com and the configuration names octo-maintainer,
+  When the step checks the active account after the switch,
+  Then it reads the active account for github.com, finds octo-emu-corp, and answers refused with
+    reason_code policy_account_mismatch naming both accounts.
+depends_on: [BO-4500c-2]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened source: the switch-then-verify parse (:639-646) and the gh_login_required halt naming the login command (:648-655). Its first active-account read goes through a model and an unreadable reply becomes active_account null (:617-628) -- do not carry."
+  - path: templates/skills/build-single-ticket/SKILL.md
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: when gh auth status does not show the account as active it skips the CLI and goes straight to the REST fallback (:145-149) instead of stopping."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The third scenario is the non-obvious one: gh prints one block per host and one "Active
+  account: true" per host, so a parse that takes the first active marker it sees can read another
+  host's account as this one's. finalize's parse (:639-646) breaks at the first active marker
+  whatever its host. The host to read is the one the repository's remote lives on.

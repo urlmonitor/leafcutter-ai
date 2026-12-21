@@ -1,0 +1,94 @@
+id: BO-4500c-4
+title: "The step reuses the open review for the branch or opens exactly one from the caller's title and body file, and never merges it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml"
+criteria: |
+  Given the branch feature/bo-9999-demo has been sent to the remote,
+  And the repository holds the open review number 42 whose head is feature/bo-9999-demo in this
+    repository,
+  When the step looks for a review,
+  Then it answers reused with pr_number 42 and review 42's address in pr_url,
+  And no second review is created,
+  And the title and description of review 42 are left exactly as they were.
+
+  Given no open review exists whose head is feature/bo-9999-demo,
+  And the caller passed the title "Add widget export" and a body file it wrote,
+  When the step opens a review through the gh command line,
+  Then exactly one review is created with head feature/bo-9999-demo, the base settled by
+    BO-4500c-3, the title "Add widget export" and the body file's text as its description,
+  And the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has
+    found that review.
+
+  Given any call of the step, whichever way it ends,
+  When the repository's reviews are read afterwards,
+  Then no review has been merged, set to merge automatically, closed, reopened or marked ready or
+    draft by the step,
+  Because merging stays with finalize and its merge step, outside this step.
+depends_on: [BO-4500c, BO-4500c-1, BO-4500c-2, BO-4500c-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED items (3) BODY FROM A FILE, (4) FIND-OR-REUSE, (6) observable state, (7) REST FALLBACK; OUT OF SCOPE: merging, writing the title or body."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for find-or-reuse: Step 1 probes gh pr list --head and skips when a PR is open (:735-751). DO NOT CARRY its 'malformed probe means not found' (:743-744) or 'unparseable open counted done' (:770-777)."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for the body: written to a file and passed with --body-file after the backtick-interpolation incident (:933-938)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "The PR half: completion asserted on observable state (remote branch exists, gh pr list --head non-empty)."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Pre-Drive Checklist, 'REST API fallback (when gh pr create is EMU-blocked)': CLI first, REST only on the EMU error."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500c-2
+    contract: "gh calls run under the settled account with environment tokens cleared."
+  - ac_id: BO-4500c-3
+    contract: "The head branch is on the remote at the workspace's head commit; the base is settled."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500c-4-i, BO-4500c-4-ii, BO-4500c-4-iii, BO-4500c-4-iv, BO-4500c-4-v, BO-4500c-4-vi, BO-4500c-4-vii]
+implemented_by: []
+notes: |
+  ORDER OF ONE CALL (also the sequence diagram's content, BO-4500c-4-vii):
+    1. read the contract file and the install configuration; check the inputs (title, body file);
+    2. check gh is present;
+    3. settle the account (BO-4500c-2), every gh call with environment tokens cleared (-2-i);
+    4. read the default branch from the repository and refuse a protected or detached head
+       (BO-4500c-3);
+    5. send the branch to the remote (BO-4500c-3, -3-iii);
+    6. look for an open review for the head (this record, -4-i, -4-ii);
+    7. if none: create through the CLI; on the EMU createPullRequest error only, through REST
+       (-4-iv, -4-v);
+    8. confirm against observable state (-4-vi);
+    9. print the one answer (BO-4500c-1).
+  Steps 1-4 change nothing outside the workspace, so every refusal they produce leaves the remote
+  and the reviews untouched.
+
+  SCOPE BOUNDARIES as criteria, not notes: no merge (third scenario here); no text authored
+  (BO-4500c-4-iii); no question asked of a person (BO-4500c-1-iii).
+
+  "IN THIS REPOSITORY" in the first scenario excludes a review from another owner's fork whose
+  branch happens to share the name (BO-4500c-4-ii).

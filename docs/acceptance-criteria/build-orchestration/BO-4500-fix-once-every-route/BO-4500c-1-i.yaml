@@ -1,0 +1,64 @@
+id: BO-4500c-1-i
+title: "A gh result the step cannot read, or one that contradicts itself, ends the call failed and never opened or reused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given a call in which the gh command-line creation of the review exits 0 but prints no review
+    address,
+  When the step reads that result,
+  Then it answers failed with reason_code step_gh_output_unreadable and the printed output in detail,
+  And it does not answer opened.
+
+  Given a call in which a gh call that should print JSON prints a truncated object, for example
+    the first 200 characters of a review list,
+  When the step reads that result,
+  Then it answers failed with reason_code step_gh_output_unreadable,
+  And it neither opens a review nor answers reused on the strength of the part it could read.
+
+  Given a workspace in which no gh command can be found,
+  When the step is called,
+  Then it answers failed with reason_code step_gh_unavailable,
+  And the branch is not sent to the remote, so no branch is left on the remote without a review.
+depends_on: [BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (6): 'An unreadable, partial or contradictory gh result is never opened or reused.'"
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: an unparseable reply is returned as status ok, 'verify PR manually' (:712-718)."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: an unparseable open reply continues and counts Step 1 done with pr_number null (:770-777)."
+assigned_agent: python-coder
+estimated_complexity: null
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (failed + step_gh_*)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The contradiction case "creation said yes, the repository says no" is BO-4500c-4-vi
+  (step_unconfirmed); the unreadable look-up case is BO-4500c-4-i (step_probe_failed). This record
+  covers what is left: a gh answer that cannot be read at all, and gh being absent. The third
+  scenario fixes the order (gh checked before anything is sent) so a missing gh never strands a
+  pushed branch with no review.
