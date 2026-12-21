@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -46,7 +46,9 @@ amended_by:
     note: "Added it_requirements (both ticket_ref+expiry required; malformed entry never exempts; unparseable expiry counts as missing). Confirmed python-coder / S."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/known_failing_tests.py
+  - config/known_failing_tests.yaml
 notes: |
   Required-fields enforcement keeps every exemption accountable (who tracks the
   fix, when it expires). No nameless, undated entries.

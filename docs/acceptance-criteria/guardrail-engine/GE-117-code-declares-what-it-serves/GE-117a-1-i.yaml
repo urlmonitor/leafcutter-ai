@@ -79,12 +79,16 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/02_TICKET-20261117-GE-117a-1-i.md
 notes: |
   Pins the VALIDITY dimension the PO called out on GE-117a: a garbage or unknown
   component name does not satisfy the requirement. Keeping invalid distinct from
   missing matters for the actionable message (GE-117e can suggest the closest
   registered id on invalid, whereas missing prompts for any component) and for the
   autofix path (invalid = correct the name; missing = infer/prompt).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

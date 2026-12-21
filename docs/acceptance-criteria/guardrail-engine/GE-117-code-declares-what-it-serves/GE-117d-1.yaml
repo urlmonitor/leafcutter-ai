@@ -120,9 +120,12 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Pinned the block-report item shape in delivers_to, required stable ordering, pointed configuration at the real templates/scripts/commit_guardian/commit_guardian.json, and added change_target, declared_files, test_spec and test_rationale. Corrected the source path (ADR-001). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/13_TICKET-20261117-GE-117d-1.md
 notes: |
   Owns the FAIL-CLOSED headline guarantee (user-confirmed, do NOT re-litigate): the
   DEFAULT action on any missing/invalid in-scope declaration is BLOCK. Aggregates
@@ -132,3 +135,4 @@ notes: |
   here as the block report; GE-117e renders the routes OUT of the block. Scope of
   what triggers the block is diff-only, inherited from a/b/c — not redefined here.
   Warn tier is a deliberate opt-in only (GE-117d-3), never the default.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

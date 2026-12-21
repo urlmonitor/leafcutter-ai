@@ -1,0 +1,40 @@
+id: RM-100d-2-i
+title: "The hierarchy stops at lanes and phases — a phase holds no sub-phases"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap structure is lanes containing phases and nothing deeper
+  When a phase declares a nested list of child phases
+  Then the roadmap is rejected and the message names the offending phase and states
+    that phases cannot contain phases
+  And when a lane declares a nested list of child lanes, the roadmap is rejected with
+    the equivalent message
+  And every grouping and roll-up view is confirmed to be exactly two levels deep —
+    lane then phase, or area kind then area then phase — with no third structural level
+depends_on:
+  - RM-100d-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

@@ -1,0 +1,70 @@
+id: RM-100e-5
+title: "Each active lane reports the one phase it can move on, started or not"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" (active) owns phase_1 (complete), phase_2 (active),
+    phase_3 (planned) in array order
+  And track "technical" (active) owns phase_4 (complete), phase_5 (planned) in array
+    order, where phase_5 declares depends_on: ["phase_2"] and phase_2 is not complete
+  And track "data" (active) owns phase_9 (planned) with no prerequisites
+  And track "platform" (paused) owns phase_8 (planned) with no prerequisites
+  When a reader asks each active lane for the one phase it can move on
+  Then the answer is defined as, per active lane, that lane's earliest not-complete
+    phase whose prerequisites are all complete — WHETHER OR NOT that phase has already
+    started — and this definition is what the question means, not an approximation of
+    a narrower one
+  And "product" reports phase_2, and the entry says phase_2 is already under way
+  And "data" reports phase_9, and the entry says phase_9 has not started yet
+  And a reader who wants only the not-yet-started ones can tell the two apart from the
+    entries themselves, without asking a second question and without re-deriving
+    anything
+  And "technical" reports nothing, because its earliest not-complete phase is waiting
+    on phase_2
+  And "platform" is absent entirely, because only active lanes are considered
+  And each returned entry names the lane it belongs to, so at most one phase per lane
+    is ever reported
+depends_on:
+  - RM-100e
+  - RM-100a-8
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The per-lane movable-phase determination — at most one phase per active lane, each flagged as already under way or not yet started — aggregated by the parallelism finding"
+expects_from:
+  ac_id: RM-100a-8
+  contract: "The per-phase startable determination derived from prerequisite completion"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: title and criteria sharpened to resolve a review finding that the query's name promised 'ready to start' while its behaviour returned phases that had already started. The behaviour is unchanged and is now stated as the definition; each entry additionally reports whether the phase has already started, so the two notions are distinguishable in one answer."
+superseded_by: null
+covered_by:
+  - RM-100e-5-i
+implemented_by: []
+notes: >-
+  Review finding resolved by stating the intent, not by splitting the query. Splitting
+  was rejected: in a healthy lane the earliest not-complete phase IS the active one, and
+  RM-100e-5-i fixes that a later phase is never offered ahead of it, so a strictly
+  "not yet started and unblocked" query would answer nothing for every lane that is
+  working normally — the least useful possible answer to "what can move". The overlap
+  with the in-flight view (RM-100e-4) is therefore real but benign and carries
+  information: the in-flight view answers "what IS moving in each lane", this query
+  answers "what CAN move in each lane", and the two coincide exactly when a lane is
+  healthy. That coincidence is the signal RM-100f-2 aggregates. The per-entry started
+  flag added here is what lets a reader see the two notions apart without a second
+  query. This is a dependency-capability query attached to RM-100e because RM-100e is
+  the query-and-views L1; the gate semantics it reads are specified by RM-100a-8.

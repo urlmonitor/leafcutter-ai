@@ -1,0 +1,63 @@
+id: TQ-500g-1-xx
+components:
+  - testing_quality
+  - build_orchestration
+title: "A wrong-version step whose relayed reply carries no readable answer is asked once more, then reported as a relay failure, never as a gate refusal"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a heavy-lane build route (build-feature.js or build-ticket.js)
+    dispatching a wrong-version command step (recover, list or finish) to the
+    command-step-runner,
+  When the executor's reply holds no readable JSON answer on stdout (empty,
+    prose, a decline, or the dispatch itself failing),
+  Then the same command is dispatched once more under the same label,
+    And a readable second answer is used exactly as a first one would be,
+    And a second unreadable reply halts the ticket at that step with
+      wrong_version_relay_failure true, a message that says relay failure
+      (not "did not pass"), and the executor's exit status and stderr in the
+      detail,
+    And a readable answer that refuses (gate_passed false, ok false) is the
+      step's own answer: it is never retried and never marked a relay failure.
+depends_on:
+  - TQ-500g-1-vi
+doc_links:
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    relationship: modifies
+    status: exists
+    relevance: "wvStep retries an unreadable relay once; wvMessage/wvHaltFields name a relay failure. Filled into build-feature.js and build-ticket.js at build."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik Henze
+created: 2026-12-10
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_empty_relay_reply_is_retried_once_and_then_reported_as_relay_failure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: failure
+    must_catch:
+      - "an empty executor reply read as the gate's refusal (halt \"did not pass: null\") without asking again"
+    description: "Both twins: a lost first reply then a passing one commits; two lost replies halt marked as a relay failure carrying exit status and stderr; a readable refusal is asked once and not marked."
+notes: |
+  FOUND IN THE DIAGRAPH ADOPTER (2026-12-10), run wf_c290db75-e62, tickets
+  08/10/11: the command-step-runner returned exit 1 with empty stdout and the
+  gate's own log line on stderr for wrong_version_gate.py finish; the same
+  command run by hand prints its JSON. wvStep parsed null and the ticket halted
+  "Wrong-version finish step did not pass: null", which read as a gate refusal
+  and dropped the stderr. Re-running finish repeats nothing harmful: the sweep
+  check is read-only and the runner restores every alteration through its
+  journal before it answers.

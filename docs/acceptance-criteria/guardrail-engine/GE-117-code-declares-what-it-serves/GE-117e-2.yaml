@@ -96,10 +96,13 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Pinned that a module-docstring marker exempts only the module-component surface and that the hook never rewrites the marker; added change_target, declared_files, test_spec and test_rationale; corrected the source path to templates/scripts/commit_guardian/ (ADR-001). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by:
   - GE-117e-2-i
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/20_TICKET-20261117-GE-117e-2.md
 notes: |
   ENCODES the deferred opt-out mechanism decision (resolution #3): an INLINE,
   PER-ITEM, REASON-BEARING marker placed in the item's own docstring/entry so it
@@ -114,3 +117,4 @@ notes: |
   IT-PO ENRICHMENT NOTE (2026-07-02, user-confirmed): the concrete wire-format is the
   inline sentinel `AC-EXEMPT: <reason>` in the item's own docstring/entry. Pinned in
   it_requirements; the behavioral guarantees from the criteria text are unchanged.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

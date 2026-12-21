@@ -34,6 +34,10 @@ except ImportError:
 _DEFAULT_PORT_RANGE_START = 8200
 _DEFAULT_PORT_RANGE_END = 8210
 
+# The free-port probe binds the loopback address the dev server is reached on
+# (http://localhost:<port>), never "" (every network interface).
+_PROBE_HOST = "127.0.0.1"
+
 # Default registry location (relative to config_path directory)
 _DEFAULT_REGISTRY_SUBDIR = ".live_surface_testing"
 _REGISTRY_FILENAME = "port_registry.json"
@@ -215,11 +219,15 @@ class PortRegistry:
 
     def _probe_port_free(self, port: int) -> bool:
         """
-        Return True if the given port is not bound by any process on the host.
+        Return True if the given port is free on the loopback interface.
 
         Uses a non-blocking SO_REUSEADDR bind probe. This is the OS-level
         check that confirms the port is truly free, regardless of what the
-        registry says.
+        registry says. It binds 127.0.0.1, where the live surface tester
+        reaches the dev server (http://localhost:<port>), not every network
+        interface: the probe has no reason to be reachable from outside the
+        host, even for the instant it is open. A listener on all interfaces
+        still occupies 127.0.0.1, so it is still reported as in use.
 
         Args:
             port: Port number to probe.
@@ -230,7 +238,7 @@ class PortRegistry:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind(("", port))
+            sock.bind((_PROBE_HOST, port))
             return True
         except OSError:
             return False

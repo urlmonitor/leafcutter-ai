@@ -74,7 +74,11 @@ import sys
 import tempfile
 import types
 import unittest
+from importlib.abc import Loader
+from importlib.machinery import ModuleSpec
 from pathlib import Path
+
+from unit_tests._standalone_package_sources import copy_runtime_sources
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _TEMPLATES_DIR = _REPO_ROOT / "templates"
@@ -219,6 +223,7 @@ def _build_synthetic_full_package(workspace: Path) -> Path:
         shutil.copytree(
             _REPO_ROOT / rel, pkg_root / rel, ignore=shutil.ignore_patterns("__pycache__")
         )
+    copy_runtime_sources(_REPO_ROOT, pkg_root)
     return pkg_root
 
 
@@ -431,9 +436,11 @@ def _load_fresh_module(module_path: Path) -> types.ModuleType:
     _UNIQUE_COUNTER[0] += 1
     unique_name = f"_bp100k2_{module_path.stem}_{_UNIQUE_COUNTER[0]}"
     spec = importlib.util.spec_from_file_location(unique_name, module_path)
+    assert isinstance(spec, ModuleSpec)
+    assert isinstance(spec.loader, Loader)
     module = importlib.util.module_from_spec(spec)
     sys.modules[unique_name] = module
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    spec.loader.exec_module(module)
     return module
 
 

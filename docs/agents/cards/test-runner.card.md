@@ -119,6 +119,7 @@ flowchart TD
 | Key | Required | Description |
 |-----|----------|-------------|
 | `test_command_live_trader` | No | Command to run the fast unit test suite |
+| `testing_context.test_command` | No | The project's test command; a named test file runs as <test_command> <file> |
 | `test_output_dir` | No | Folder for test output; empty means the scratch home (scratch.py test-output-dir) |
 ---
 

@@ -1,0 +1,45 @@
+id: RM-100g-5
+title: "Every new field is optional and declared, and stray fields are still refused"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap format description already refuses any field it does not know
+    about, at both the top level and on a phase
+  When each newly introduced field is examined — the lane list, the primary lane, the
+    owning lane on a phase, the prerequisite list on a phase, and the list of
+    requirement roots a phase names as its work
+  Then each one is described explicitly in the format description and each one is
+    optional, so a file omitting all of them is accepted
+  And a file that uses all of them at once is also accepted
+  And a top-level field named "labels" is refused, naming the offending field, because
+    no separate tagging mechanism is being introduced
+  And the same refusal applies to any other unrecognised field added to the top level
+    or to a phase
+depends_on:
+  - RM-100g
+doc_links:
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100g-5-i
+implemented_by: []

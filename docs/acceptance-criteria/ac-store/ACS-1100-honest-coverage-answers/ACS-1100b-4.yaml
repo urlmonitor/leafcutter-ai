@@ -51,13 +51,13 @@ doc_links:
   - path: docs/components.json
     relationship: related
     status: exists
-    relevance: "BINDING in-component grounding failure. Counted directly against the file on 2026-08-25: 45 entries, 9 declaring agent_affinity, 9 declaring exposed_interfaces, so 36 of 45 break each rule."
+    relevance: "BINDING in-component grounding failure. Re-counted directly against the file on 2026-08-25 during IT-PO enrichment: 45 entries, 9 declaring agent_affinity, 9 declaring exposed_interfaces, so 36 of 45 break each rule. Re-checked 2026-12-16: the registry now holds 48 entries and still only about a dozen declare either field, so the grandfathered population is about the same size; re-count at build time rather than trusting either figure."
   - path: templates/scripts/commit_guardian/check_components_integrity.py
-    relationship: related
+    relationship: modifies
     status: exists
-    relevance: "The validator whose stated posture this criterion rules out: it checks only components appearing in the diff and records that existing components with no diff are not checked, legacy state accepted."
+    relevance: "THE EDIT SURFACE. The validator whose stated posture this criterion rules out. The grandfathering is written in three places in this one file — the module docstring rule 5 (:23), the validate_component_entry docstring (:78), and the failure-output line (:772 on 2026-12-16) reading 'Existing components (no diff) are not checked -- legacy state is accepted.' All three must change together or the printed rule keeps contradicting the enforced one."
   - path: docs/known-issues/commit-guardian.md
-    relationship: related
+    relationship: describes
     status: exists
     relevance: "KI-CG-001 is the class (a guardrail evaluating the change rather than the population); KI-CG-007 point 3 records the consequence of grandfathering — zero of the pre-existing entries carry the validated fields, so a new author has no precedent to copy."
   - path: docs/acceptance-criteria/ac-store/ACS-300-component-governance/ACS-300h-1.yaml
@@ -65,16 +65,83 @@ doc_links:
     status: exists
     relevance: "Cited as the worked example ONLY. Repairing the registry is owned there and by ACS-300i-2, not here — this criterion governs the ground list, not the backfill."
   - path: docs/reference/false-green-mechanisms.md
-    relationship: related
+    relationship: describes
     status: exists
     relevance: "M3, the change-scoped blind spot this ground list closes off as a laundering channel."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/build_phases.py
+    relationship: related
+    status: exists
+    relevance: "The build deploy manifest. check_components_integrity runs from the DEPLOYED layout at scripts/commit_guardian/; a templates-only edit leaves the running gate reporting the old verdict (M2)."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE NEGATIVE GROUNDS ARE DATA, NOT PROSE. This criterion adds an entry to the negative side of ACS-1100b-1's published grounds list. That list must have exactly one machine-readable source that the code reads at runtime; the prose section ACS-1100e-1 writes must cite that source rather than restate it. A rule enforced from a second copy is free to drift from the published one and nothing would notice — the KI-CG-010 shape."
+  - "THE REJECTION MUST BE BY PROPERTY, NEVER BY STRING. Blocking the literal phrases 'pre-dates the rule' and 'legacy state is accepted' is a bypass waiting to be renamed. The rule is that a ground whose whole content is the record's age or its position relative to the rule's introduction is not a ground — a new wording of the same idea must fail on the same terms and inherit the rule automatically."
+  - "EDIT SURFACE: templates/scripts/commit_guardian/check_components_integrity.py, and the grandfathering statement appears there three times — the module docstring rule 5 (:23), the validate_component_entry docstring (:78), and the operator failure output (:772 on 2026-12-16). Changing the enforcement while leaving the printed rule intact reproduces KI-CG-007 point 2, where following the printed remedy exactly still fails the gate."
+  - "DIFF-SCOPING IS NOT REPEALED AND MUST NOT BE WIDENED. This AC does not ask the validator to scan the whole registry on every commit — ACS-200g-2 records why a whole-store per-pull-request gate gets switched off. It asks the validator to state how wide its scan was and to report the registry total alongside it. An implementation that widens the scan has solved a different problem and will be reverted."
+  - "The registry total must be counted at run time from docs/components.json, not carried as a constant. A hardcoded 45 is the hand-typed figure this whole L0 exists to remove, and the registry is actively growing."
+  - "The out-of-scope exclusion must never assert compliance for the records it excludes. The same 36 must still be reported as unexamined on the next run and every run after it, until a run actually examines them — that self-limiting property is the entire distinction between this ground and the age ground being removed."
+  - "DEPLOYED-LAYOUT VERIFICATION: the hook that gates a commit is the copy under scripts/commit_guardian/ produced by build.py, not the templates/ source. Acceptance must run the deployed hook against a real staged diff. Note also KI-CG-009: this specific hook resolves its repo root through the .leafcutter symlink and can read the wrong checkout entirely, so a verification run must confirm which tree it examined before believing the verdict."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, JSON and git I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must assert on the REPORTED FIGURES, never on exit status alone. An honest scoped verdict and a silent one both legitimately exit 0 — the AC's own coverage note says so, and a test that checks only the status would pass unchanged against today's grandfathering behaviour."
+test_spec:
+  - name: test_ungrounded_legacy_entries_are_reported_as_an_unexplained_shortfall
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Executing the validator over a fixture registry of 45 entries — 1 compliant entry in the change, 36 non-compliant unchanged entries — reports those 36 as an unexplained shortfall carrying no legitimate ground, naming the count."
+  - name: test_an_age_ground_is_rejected_by_property_not_by_matching_a_known_phrase
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Supplying a freshly worded age-based ground that matches none of the known phrases — for example 'these entries were added before the field existed' — is rejected on the same terms as 'legacy state is accepted', proving the rule is a property test rather than a blocklist of strings."
+  - name: test_a_scoped_run_reports_both_the_scope_total_and_the_registry_total
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A run over the single entry appearing in the change emits both figures — 1 of 1 in scope with the scope named, and a registry total of 45 with 44 declared as outside the requested scope — with the registry total counted by the test itself."
+  - name: test_a_run_naming_only_the_examined_entry_fails_regardless_of_exit_status
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "A verdict reporting only that the examined entry complies, with no registry total and no unexamined count, fails this criterion — asserted on the emitted figures, with the test recording that the exit status alone was 0 in both the honest and the silent case."
+  - name: test_the_out_of_scope_exclusion_never_asserts_compliance_for_what_it_excluded
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Two consecutive runs over different single-entry changes each still report the remaining unchanged entries as unexamined, so the exclusion shrinks only when a run genuinely examines those entries."
+  - name: test_the_registry_total_is_counted_at_run_time_not_hardcoded
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "Adding an entry to the fixture registry between two runs changes the reported registry total, proving the denominator is measured rather than a constant."
+  - name: test_the_printed_rule_matches_the_enforced_rule
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "The validator's own failure output no longer states that existing entries are unchecked and legacy state accepted, and a caller following the printed remedy exactly produces a run that this criterion accepts — closing the KI-CG-007 point 2 gap where compliance with the message was not compliance with the gate."
+  - name: test_the_deployed_hook_reports_the_registry_figures_after_build
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: behavioral
+    description: "After build.py deploys, the copy under scripts/commit_guardian/ invoked against a real staged diff emits the scope and registry totals, and the test asserts which repository root the hook resolved — proving the running gate changed and that it read the tree under test rather than another checkout (KI-CG-009)."
+test_rationale: "The AC's own coverage note states the difficulty: an honest scoped verdict and a silent one both exit 0, so exit status is uninformative and every descriptor asserts on emitted figures. Three descriptors exist to catch a passing no-op. The rejected-by-property descriptor catches a blocklist of known phrases, which would pass a naive test and be defeated by any rewording. The deployed-hook descriptor catches a templates-only edit — and additionally pins the repo root, because this specific hook is known to resolve it through the .leafcutter symlink into a different checkout (KI-CG-009), which would make a green run prove nothing about the tree being committed. The printed-rule descriptor catches the half-fix where enforcement changes but the operator message still advertises grandfathering."
+delivers_to:
+  - agent: python-coder
+    contract: "Two things. (1) A negative entry on ACS-1100b-1's published grounds list: any ground whose whole content is a record's age or its position relative to a rule's introduction, rejected as a property rather than as a string match. Consumed by every answer that validates a ground. (2) A scoped-answer verdict from check_components_integrity carrying the scope total, the registry total counted at run time, and the count of entries carried as unexamined — consumed by ACS-1100c-1 as reconciliation input and by ACS-1100d-2 as the cap on what a verdict over it may claim."
+expects_from:
+  - ac_id: ACS-1100b-1
+    contract: "The method record and its single machine-readable published grounds list. This AC adds an entry to the negative side of that list and supplies a worked scoped answer; it does not define the list's shape."
+declared_files:
+  - path: templates/scripts/commit_guardian/check_components_integrity.py
+    state: existing
 origin_agent: business-analyst
 created: 2026-08-25
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, nine it_requirements, eight test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100b-1), check_components_integrity.py promoted to modifies, three doc_link relationships tightened and one doc_link added (scripts/build_phases.py). Re-checked against main: the grandfathering text is still in check_components_integrity.py at :23, :78 and now :772 (was :767); docs/components.json now holds 48 entries, so the 'figures are current' remark was replaced. declared_files added. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by:
   - ACS-1100b-4-i
@@ -134,3 +201,23 @@ notes: |
   records (ACS-300), so the grounding stays in-component as ACS-1100's notes
   require. Repairing the 36 entries is owned by ACS-300h-1 and ACS-300i-2 and is
   not a completion condition for this criterion.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — THE ONE CONSTRAINT MOST LIKELY TO BE MISSED.
+  ==========================================================================
+  REJECT BY PROPERTY, NOT BY PHRASE. The criteria name two wordings — "the record
+  pre-dates the rule" and "legacy state is accepted" — because those are the two the
+  validator actually uses today. An implementation that matches those strings and
+  rejects them would pass every obvious test and would be defeated the first time
+  someone writes "these entries were added before the field existed". The rule is a
+  property of the ground's CONTENT: if its whole justification is the record's age or
+  its position relative to when the rule arrived, it is not a ground. A new wording
+  must inherit the rejection without anyone editing a list — the same data-driven
+  reasoning this repo applies to exemptions, pointed the other way.
+
+  THREE COPIES OF THE GRANDFATHERING STATEMENT. Verified in the file (2026-08-25,
+  re-checked 2026-12-16): the module docstring rule 5 (:23), the validate_component_entry
+  docstring (:78), and the printed failure output (now :772, "Existing components (no diff) are not checked -- legacy state is
+  accepted."). Changing enforcement and leaving the message is not a partial fix; it is
+  KI-CG-007 point 2 recreated, where an author who reads the message and complies is
+  still blocked and only reading the source resolves it.

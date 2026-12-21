@@ -60,8 +60,11 @@ class TestPersonGate(_GateCase):
         run = H.resume_run(BRANCH, self.root, record, "confirm", derive=self.derived, close=self.closed,
                            commit=H.committed_answer())
         self.assertEqual(len(H.calls(run, H.CLOSE)), 1, H.labels(run))
-        self.assertGreaterEqual(len(H.calls(run, H.MERGE)), 1, H.labels(run))
-        self.assertEqual(H.calls(run, "pause-persist"), [], "the confirmed run paused again")
+        # BO-3200c-2-i: the run proceeds to Step 4 and pauses at the merge gate, which only the person's own
+        # answer for that gate settles; the closure gate itself is not paused again.
+        self.assertTrue(H.paused_at_merge_gate(run), f"{H.labels(run)} {run.result}")
+        self.assertEqual(len(H.calls(run, "pause-persist")), len(H.merge_gate_pauses(run)),
+                         "the confirmed run paused at the closure gate again")
 
     def test_decline_closes_nothing_and_halts_before_merge(self):
         # covers: BO-400e-3-vii

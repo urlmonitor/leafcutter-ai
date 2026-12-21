@@ -1,0 +1,45 @@
+id: RM-200e
+title: "Adopt it when you are ready, not before"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  A plan that has claimed no work behaves exactly as it does today.
+
+  Nothing is demanded of an existing plan on day one: until a phase states the work it
+  contains, every existing view, check and report answers exactly as it did before, no
+  new complaint appears, and no phase is treated as empty or behind. Phases can start
+  claiming their work one at a time, at whatever pace suits the team.
+documentation_triggers:
+  - reference-doc
+depends_on:
+  - RM-200
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  No port source — this is new. Distinct from RM-100g ("existing roadmaps keep working
+  untouched"), which guarantees compatibility for the parallel-tracks schema; this one
+  guarantees that stating the work a phase contains is optional and incremental, and
+  that a plan which states nothing produces no delivery signal, no product areas from
+  this route, and no findings. RM-100g is at its seven-child cap and could not host it
+  in any case.

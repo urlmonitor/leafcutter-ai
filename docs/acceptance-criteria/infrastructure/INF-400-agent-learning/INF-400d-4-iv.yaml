@@ -1,0 +1,180 @@
+id: INF-400d-4-iv
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "Having read yesterday's guide is not having read today's"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a session in which `unit_tests/README.md` has been read and a substantive
+    edit under `unit_tests/` is consequently permitted,
+  When the text of `unit_tests/README.md` changes — by so much as one character —
+    and the same edit payload is handed to the read-guard process again in the same
+    session,
+  Then the process terminates with the status that refuses the tool call and names
+    `unit_tests/README.md`,
+  And after the changed text has been read, the same payload terminates with the
+    status that permits the call,
+  And when only the file's timestamp changes and its text does not, the payload
+    continues to terminate with the permitting status.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The marker is a content digest, not a filename, so this behaviour is a
+      consequence of the existing design rather than something to add. The AC exists
+      to make the consequence a stated obligation rather than an accident that a
+      later performance change could remove.
+  - path: templates/hooks/readme_marker_recorder.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      Writes the digest on Read, and declines to record a partial read of a file
+      over 800 lines. The rewritten `unit_tests/README.md` approaches that length,
+      so a re-read of only part of the changed guide may record nothing at all and
+      leave the edit refused. That is correct, and it needs to be a stated outcome
+      rather than a puzzling one.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      This guide is the one that gains a new entry every time a check turns out not
+      to be able to fail. An agent holding a marker for the pre-revision text has
+      not read the entry that would have stopped it.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `seam` angle: the digest key is a vocabulary shared between the
+      recorder (producer) and the guard (consumer), and both sides must be exercised
+      together rather than against a hand-written cache.
+assigned_agent: python-coder
+estimated_complexity: XS
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "The marker key must remain a content digest of the README. Neither the filename
+     alone, the modification time, nor a per-session cache of a previously computed
+     digest may substitute for it. This is a standing constraint on future
+     performance work, not a change to make now: the behaviour is already correct
+     and this AC exists so it cannot be optimised away as redundant work."
+  - "The digest computation runs on every gated Edit and Write, so it must stay
+     cheap enough that the hook's per-call wall time remains in the tens of
+     milliseconds and never approaches the 10-second PreToolUse timeout."
+  - "The recorder's coverage rule for files over 800 lines is part of this
+     behaviour, not a detail beside it: a partial re-read of a revised oversized
+     README must record no marker, and the resulting continued refusal is the
+     correct outcome and must be stated in any operator-facing message rather than
+     left puzzling."
+  - "The guard must remain fail-open: an unreadable README, or a digest that cannot
+     be computed, must exit 0."
+test_spec:
+  - name: test_edit_refused_after_readme_content_changes_under_stale_marker
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      With unit_tests/README.md marked read and the payload permitted, change one
+      character of the README and re-run the same payload in the same session; the
+      guard exits 2 and names unit_tests/README.md.
+  - name: test_edit_permitted_after_rereading_changed_readme
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      After the changed text is recorded, the same payload exits 0.
+  - name: test_touch_only_does_not_invalidate_the_marker
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Advancing the README's mtime without changing its bytes leaves the same
+      payload exiting 0.
+  - name: test_touch_clause_red_when_marker_keyed_on_mtime
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      NAMED MUTATION (third clause). Key the marker on the README's modification
+      time instead of its content digest in the copy under test, then touch the file
+      without editing it. test_touch_only_does_not_invalidate_the_marker must go
+      RED, and green again on revert. It is green on arrival once the second clause
+      works, so without the injection it asserts nothing.
+  - name: test_recorder_and_guard_agree_on_the_digest_key
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: seam
+    description: >-
+      Run readme_marker_recorder.py as a process with a real Read payload for the
+      README, then readme_read_guard.py with the edit payload; exit flips 2 -> 0.
+      Change one byte of the README and repeat without re-recording; exit is 2
+      again. Proves the two hooks share one {abs_path: sha256} vocabulary and one
+      cache location, rather than each agreeing with a fixture.
+  - name: test_partial_read_of_the_real_oversized_readme_records_no_marker
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Against the repository's actual unit_tests/README.md (which approaches the
+      recorder's 800-line threshold), a Read payload carrying a `limit` below the
+      0.90 coverage ratio at offset 0 records no marker, and the subsequent
+      substantive edit still exits 2.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` present in GATED_PREFIXES and a decision path in which a recorded
+    marker for the root README's current sha256 turns a substantive edit's exit
+    status from 2 to 0. This AC varies only the README's content and timestamp and
+    asserts the marker key follows the content.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  MEASURED 2026-09-01: with the roots gated and the marker recorded, changing the
+  README's text flips the same payload from the permitting status back to the
+  refusing one. The behaviour is already right. What is missing is anyone having
+  said it should be, which is how a correct behaviour gets optimised away by
+  someone who reads the digest computation as redundant work on every hook call.
+
+  WHY IT IS WORTH AN AC OF ITS OWN. This guide is the one that will be revised most,
+  because it is the one that accumulates a new entry every time a check turns out
+  not to be able to fail. An agent that read the version from before the revision
+  has not read the entry that would have stopped it. Keying on the filename, or
+  caching the digest for the life of the session, would make every such agent look
+  compliant.
+
+  THE COST, NAMED. A long-running session that revises the guide pays a re-read for
+  the next test edit. That is the intended price and it is charged once per
+  revision. If it becomes a nuisance, the answer is the declared bypass covered by
+  INF-400d-4-vi, not a looser key.
+
+  THE THIRD CLAUSE ASSERTS AN ABSENCE — that a touch alone does not invalidate.
+  NAMED MUTATION: key the marker on the README's modification time instead of its
+  content digest, then touch the file without editing it. The clause must go red.
+  It is green on arrival once the second clause works, so without this injection it
+  is asserting nothing.

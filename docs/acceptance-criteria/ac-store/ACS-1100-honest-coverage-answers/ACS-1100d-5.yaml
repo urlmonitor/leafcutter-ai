@@ -60,13 +60,21 @@ doc_links:
     status: exists
     relevance: "The sibling instance, same shape and same count: its criteria say the validator rejects ANY entry with exposed_interfaces absent or null, and 36 absent entries are accepted."
   - path: scripts/ac_store/done_proof.py
+    relationship: modifies
+    status: exists
+    relevance: "THE EDIT SURFACE and the authoritative oracle. verify_done_eligible asks whether a covering test exists and passes; it never compares that test's scope against what the record claims. This is where the claim-versus-evidence comparison belongs, because it is the function the CI backstop calls."
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    relationship: modifies
+    status: exists
+    relevance: "The SECOND enforcement point, and the two already disagree. Per KI-CG-006 the pre-commit path (check_staged_done_proofs) uses its own flat regex scan, never reads test_required and has no composite path, while the CI path (--mode ci-changed, backing the required 'Proof-of-done coverage check' status check) is the authoritative one. A comparison added only to the pre-commit half can be bypassed; added only to CI it will not fire locally. Both, or the rule is partial."
+  - path: scripts/ac_store/mark_ac_done.py
     relationship: related
     status: exists
-    relevance: "The surface that today answers whether a record may be recorded as finished. It asks whether a covering test exists and passes; it does not compare that test's scope against what the record claims."
+    relevance: "The durable write this criterion caps — the surface that records work_status: done. Named so the closing decision has an identified write point rather than being an abstract 'put forward as finished'."
   - path: docs/known-issues/commit-guardian.md
-    relationship: related
+    relationship: describes
     status: exists
-    relevance: "KI-CG-001 is the mechanism that produces the narrow verdict; this criterion governs what may be concluded from one."
+    relevance: "KI-CG-001 is the mechanism that produces the narrow verdict; this criterion governs what may be concluded from one. KI-CG-006 is why both enforcement points must be changed together."
   - path: docs/acceptance-criteria/testing-quality/TQ-400-durable-done-proof/TQ-400.yaml
     relationship: related
     status: exists
@@ -75,13 +83,93 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The nearest neighbour and deliberately not duplicated: it flags a finished record with zero covering tests. This one flags a finished record whose covering test exists, passes, and is narrower than the record's claim."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - "THERE ARE TWO ENFORCEMENT POINTS AND ONLY ONE OF THEM GATES A MERGE. scripts/ac_store/done_proof.py::verify_done_eligible is the oracle the CI backstop calls, and it backs the required 'Proof-of-done coverage check' status check — that is the load-bearing gate. templates/scripts/commit_guardian/check_done_proof.py is the fast local approximation. Per KI-CG-006 the two already define proof differently in both directions. Add the claim-versus-evidence comparison to the ORACLE first, and mirror it into the pre-commit path; a comparison in the pre-commit half alone is bypassable with SKIP=, and one in CI alone lets the local gate wave through what CI will refuse."
+  - "THE COMPARISON BITES ONLY WHERE THE REQUIREMENT CLAIMS A POPULATION. A requirement about one named record must close exactly as it does today. This is the constraint that keeps the fix from eating the store: most records in the store state their claim in prose Gherkin, and a rule that refuses whenever it cannot confirm a population would make a large share of the store unclosable and be switched off within a week."
+  - "AN UNREADABLE POPULATION IS ACS-1100d-5-i'S REFERRAL, NEVER A REFUSAL AND NEVER A CLOSE. Do not infer a population from the record's component, its parent, or its file location — a guessed denominator is the number nobody computed that this whole L0 exists to remove. The abstain path must be built alongside this one, not after it."
+  - "THE REFUSAL MUST NAME FOUR THINGS: the claimed population, the covered count, the count no evidence speaks for, and both closing routes. A refusal that says only that the evidence is too narrow leaves the author with no action, and the two routes are not interchangeable — one preserves the guarantee, the other admits a weaker one, and the closed record must say which was taken."
+  - "THE COVERED COUNT COMES FROM ACS-1100d-2'S CAPPED VERDICT, not from a fresh measurement taken here. Recomputing it starts a second measurement that can disagree with the verdict being consumed — the divergence shape recorded three times over in KI-CG-006, KI-CG-013 and KI-ACS-006."
+  - "THE ALREADY-FINISHED CASE IS A SWEEP, AND THE SWEEP IS NOT THIS AC. This criterion requires a standing record whose evidence is later measured as narrower to be REPORTED in the same terms. Establishing how many such records exist store-wide belongs to ACS-200h and TQ-400a; two instances are named here because both were verified against the file. Do not widen this ticket into a store-wide audit."
+  - "DEPLOYED-LAYOUT REACH: check_done_proof runs from scripts/commit_guardian/ and imports done_proof, which is in the build deploy manifest with its own warning that it MUST deploy or the required CI check crashes with ModuleNotFoundError. Any new module either half imports must be added to that manifest, and acceptance must run the deployed hook after build.py (M2)."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, YAML and subprocess I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must assert on the REFUSAL TEXT and on the recorded outcome, never on exit status alone — the AC's own coverage note says a narrow verdict that found no violation returns success, so the status is precisely what cannot distinguish the cases."
+test_spec:
+  - name: test_a_population_claim_closed_on_a_single_entry_verdict_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Putting forward a requirement whose wording claims a property of all 45 registry entries, with evidence covering 1, produces a refusal — executed against the real oracle, not a stub."
+  - name: test_the_refusal_names_the_claimed_population_the_covered_count_and_the_shortfall
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The refusal text states 45 claimed, 1 covered and 44 no evidence speaks for — three distinct figures, not a single 'evidence too narrow' message."
+  - name: test_the_refusal_names_both_closing_routes
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The refusal names widening the evidence to 45 and rewording the requirement to the narrower claim, so the author is left with an action rather than a rejection."
+  - name: test_the_closed_record_states_which_route_was_taken
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Closing the requirement by either route records which route was used, so a later reader can tell a widened guarantee from an admitted-weaker one."
+  - name: test_a_successful_narrow_verdict_does_not_close_the_requirement
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A validator run that examined 1 of 45, found no violation and exited 0 still fails to close the requirement — the exit status is captured by the test and shown to carry no weight."
+  - name: test_a_single_record_requirement_closes_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A requirement whose wording claims a property of one named record closes on evidence covering that record, proving the comparison did not make the store unclosable."
+  - name: test_a_requirement_with_an_unreadable_population_is_referred_not_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A requirement stating no readable population is routed to ACS-1100d-5-i's referral, distinguishable from a shortfall refusal, and no population is inferred from its component, parent or file location."
+  - name: test_a_standing_finished_record_with_narrower_evidence_is_reported
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A record already marked finished whose evidence is measured as narrower than its claim is reported in the same terms rather than left standing — exercised against a fixture pair mirroring ACS-300h-1 and ACS-300i-2."
+  - name: test_the_covered_count_is_the_inherited_capped_verdict_not_a_fresh_measurement
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Supplying a verdict whose capped covered count differs from what a fresh measurement would produce makes the refusal quote the INHERITED figure, proving no second measurement was started here."
+  - name: test_both_enforcement_points_reach_the_same_conclusion_on_one_fixture_set
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The pre-commit path and the CI oracle classify an identical fixture set identically — including the population-claim case — so the rule cannot be satisfied in one half and bypassed in the other (KI-CG-006)."
+  - name: test_the_deployed_gate_enforces_the_comparison_after_build
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "After build.py deploys, the hook under scripts/commit_guardian/ refuses the population-claim case when invoked as the pre-commit runner invokes it, proving the change reached the running gate and that its imports are in the deploy manifest."
+test_rationale: "The AC's own coverage note states the difficulty: the narrow verdict this criterion rejects is one that found no violation and returned success, so exit status is exactly the signal that cannot separate the cases, and every descriptor asserts on refusal text and recorded outcome instead. Three descriptors exist to catch a passing no-op. The single-record descriptor catches an over-broad implementation that would make most of the store unclosable and be switched off — the failure mode d-5-i's notes name explicitly. The both-enforcement-points descriptor catches a comparison added to only one of two gates that already disagree about what proof is (KI-CG-006), where the local half can be skipped and the CI half never fires locally. The deployed-gate descriptor catches a templates-only edit whose imports never reached the deploy manifest, which is the failure that once threatened to crash the required CI check with ModuleNotFoundError."
+delivers_to:
+  - agent: python-coder
+    contract: "A closing decision on a requirement: closed with the route recorded, refused with the claimed population, the covered count, the count no evidence speaks for and both closing routes named, or referred under ACS-1100d-5-i when the population cannot be read. Enforced at both proof-of-done points — scripts/ac_store/done_proof.py::verify_done_eligible (the oracle behind the required CI check) and templates/scripts/commit_guardian/check_done_proof.py (the local approximation) — reaching identical conclusions on identical inputs."
+expects_from:
+  - ac_id: ACS-1100d-2
+    contract: "The capped verdict and the coverage figure it was capped at. This AC compares that covered count against the population the requirement's own wording claims; it does not measure coverage itself."
+declared_files:
+  - path: scripts/ac_store/done_proof.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    state: existing
 origin_agent: business-analyst
 created: 2026-08-25
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity L, nine it_requirements, eleven test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100d-2), done_proof.py promoted to modifies, check_done_proof.py added as modifies, mark_ac_done.py named as the durable write point, and the commit-guardian register retyped to describes. Re-checked against main: verify_done_eligible and check_staged_done_proofs both still exist. declared_files added from the two modifies links. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by:
   - ACS-1100d-5-i
@@ -132,3 +220,31 @@ notes: |
   wider count has not been measured and is deliberately not asserted here.
   Establishing it is a sweep, and a sweep belongs to ACS-200h and TQ-400a, not to
   this record.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — ENFORCE ON THE GATE THAT ACTUALLY RUNS.
+  ==========================================================================
+  The criteria say a requirement "is put forward as finished" without naming where
+  that happens. In this codebase it happens in two places and they are not equal:
+
+    - scripts/ac_store/done_proof.py::verify_done_eligible is the oracle. The CI job
+      behind the required "Proof-of-done coverage check" status check calls it, and CI
+      stages the branch's whole diff, so it sees records a local run never will.
+    - templates/scripts/commit_guardian/check_done_proof.py is the fast local
+      approximation, and per KI-CG-006 it already defines a valid proof differently
+      from the oracle in BOTH directions — stricter on test_required and composites,
+      laxer on where a covers tag may sit.
+
+  Consequence for this AC: a claim-versus-evidence comparison added only to the
+  pre-commit half is bypassable with SKIP= and never runs in CI; added only to the
+  oracle, it will not fire until a pull request, so authors discover it late and the
+  local gate keeps waving the same records through. Both, and a test asserting the two
+  agree on one fixture set. That test is in the test_spec.
+
+  THE OVER-BROAD IMPLEMENTATION IS THE REAL RISK, NOT THE UNDER-BROAD ONE. Most records
+  in the store state their claim in prose. An implementation that tries to infer a
+  population everywhere and refuses wherever it cannot would make a large share of the
+  store unclosable overnight, and this repository's own history says such a gate is
+  disabled within a week. The single-record descriptor and the referral descriptor
+  together pin the boundary: the comparison bites only on a stated population claim, and
+  an unreadable claim abstains into d-5-i rather than guessing in either direction.

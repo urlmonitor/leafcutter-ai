@@ -1,0 +1,59 @@
+id: RM-100d-5
+title: "Work generated from a requirement claims that requirement's phase"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement that records phase_3 as its phase
+  When a unit of work is generated from that requirement
+  Then the generated work records phase_3, taken from the requirement it was generated
+    from
+  And given one generation run over three requirements recording phase_2, phase_3 and
+    phase_6, the three generated units record phase_2, phase_3 and phase_6 respectively,
+    so the value can never be a fixed constant written into every unit
+  And given a requirement that records no phase at all, the generated work records no
+    phase — it is left unset rather than quietly becoming the first phase or whichever
+    phase is currently under way
+  And whether the generated work is marked as advancing the roadmap's current outcome is
+    decided from the requirement and the roadmap, so a requirement outside the current
+    outcome does not produce work marked as advancing it
+depends_on:
+  - RM-100d
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  agent: python-coder
+  contract: "Generated work whose phase attribution is trustworthy, so per-phase work listings report what actually belongs to each phase"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - action: superseded
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Ported to RM-200c-1 under the dedicated phase-attribution feature RM-200c. All four criteria clauses and the origin note carried across verbatim; nothing dropped."
+superseded_by: RM-200c-1
+covered_by:
+  - RM-100d-5-i
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the port; its criteria are live in RM-200c-1
+  and its child is superseded by RM-200c-1-i. Plumbing defect rolled into RM-100 at the
+  user's request: work generated from a requirement currently claims a hardcoded phase
+  and a hardcoded advances-the-outcome flag, which silently corrupts every per-phase
+  listing. It was parked under RM-100d until the phase-attribution feature (RM-200c)
+  existed.

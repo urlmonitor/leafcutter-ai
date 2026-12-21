@@ -1,0 +1,84 @@
+id: ACS-1700d-7
+title: "The plan-claim rule is switched on by its own setting, and cannot be switched to blocking over an uncleared backlog"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given the plan-claim rule has a recorded enforcement setting that is one of off,
+    report-only, or blocking, and it starts at report-only,
+  When the approval-claim check runs while the rule is set to report-only and there
+    are approved feature records no plan phase claims,
+  Then those records are reported in full and named, and the commit is not blocked
+    on the rule's account,
+  And when the rule is set to blocking and there are such records,
+  Then the commit is blocked,
+  And when it is set to off, Then the rule is neither evaluated nor reported and
+    the run says so, so an unenforced rule is never mistaken for a clean one,
+  And the rule's setting is its own and independent of the parent-link check's
+    posture, so either one can block while the other still only reports,
+  And given the rule is being changed to blocking while the store still contains
+    unclaimed approvals,
+  When the change is made, Then it is refused, and the refusal states how many
+    unclaimed approvals are still outstanding and that the sweep must clear them
+    first,
+  And given the same change is made over a store with no unclaimed approvals,
+    Then it is accepted.
+depends_on: [ACS-1700d, ACS-1700d-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-4.yaml
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "THE GAP THIS CLOSES: 'do not switch it on yet' turned into a mechanism a person cannot forget. Tooling does not read notes."
+  - "The setting is recorded configuration read by the check, not a code edit and not an environment variable an individual can set for themselves. A per-developer switch produces a rule that blocks in CI and passes locally."
+  - "This setting is Rule B's own. The parent-link check's posture and its earned promotion are ACS-1400b-4's. Do not share one setting between them: their backlogs clear at different times, and Rule B also waits on the plan's declared work list (RM-200a) landing."
+  - "The refusal must be computed from a live whole-store run of the approval-claim detection (ACS-1700b-1), not from a stored count. A stored count is stale the moment anyone commits."
+  - "report-only is the DEFAULT and the safe landing state. The rule can ship, be observed through its telemetry entry (ACS-1700c-1-ii), and be switched to blocking later without a code change."
+  - "Coverage must EXECUTE the check at each of the three settings over the same fixture store and assert the three outcomes, then attempt the promotion to blocking over a store with unclaimed approvals and assert the refusal names the outstanding count."
+delivers_to:
+  agent: python-coder
+  contract: "The plan-claim rule's enforcement setting (off / report-only / blocking), read by the approval-claim check and by the promotion check"
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The whole-store unclaimed-approval finding the promotion check counts before allowing blocking"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Narrowed to Rule B per the ACS-1700 / ACS-1400 split. The parent-link rule's
+      posture and earned switch to blocking are ACS-1400b-4's. Criteria now govern
+      the plan-claim rule only, and the "two rules carry their own settings"
+      clause becomes "independent of the parent-link check's posture". The off
+      state is KEPT as written: whether it survives is an open question for the
+      user (ACS-1400b-4 has no off). expects_from moves from ACS-1700d-1 to
+      ACS-1700b-1, and ACS-1700a-1 (retired) is dropped from depends_on.
+      ACS-1700b-1 is not added to depends_on, because ACS-1700b-1 depends on this
+      record and the edge would close a cycle.
+superseded_by: null
+covered_by: [ACS-1700d-7-i]
+implemented_by: []
+notes: |
+  Placed under ACS-1700d because that L1 owns Rule B's adoption: the earned switch
+  is the other half of the plan sweep, not a property of the rule.
+  ACS-1700b-1 carries depends_on edges to this AC and to ACS-1700d, so the ordering
+  is expressed in the graph.
+  OPEN FOR THE USER (2026-12-17): ACS-1400b-4 gives the parent-link check two
+  postures, reporting and blocking, with no off. This record keeps a three-state
+  setting with off. Whether Rule B keeps off, or drops it to match ACS-1400, is not
+  decided here.
+change_target: code
+risk_surface: contract_boundary

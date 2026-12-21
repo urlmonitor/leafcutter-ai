@@ -1,0 +1,171 @@
+id: BO-100e-1-ii
+components:
+  - build_orchestration
+  - supervisor_system
+title: "A prerequisite named the way the ticket schema says to name it is actually found"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an epic whose members name their prerequisites the way the ticket schema
+    permits -- either as a bare sibling filename, or as a path relative to the
+    repository root that ends inside this same epic folder,
+  When the run decides which members are eligible,
+  Then a prerequisite written either way resolves to the member it names,
+    And a member whose prerequisite has finished is released, whether it finished
+      earlier in this run or was already finished when the run began,
+    And a member is never withheld on the grounds that its prerequisite is absent
+      when that prerequisite is present in the epic under the other spelling,
+  And given a prerequisite that genuinely names no member of this epic,
+  When eligibility is decided,
+  Then the dependant is withheld and the report names the unresolved reference as
+    unresolved -- not as merely absent from this run -- so a misspelling is
+    distinguishable from work that is simply not scheduled,
+  So the two spellings the schema accepts mean the same thing to the run that
+    reads them, and a correctly authored epic is never stopped at its second
+    member by a reference the writer was told to write that way.
+depends_on:
+  - BO-100e-1
+doc_links:
+  - path: templates/workflows-js/build-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "Carries `toWorktreePath()`, whose Case 3 joins any non-absolute path to the WORKTREE ROOT. A bare sibling filename matches none of its anchors (tickets/, templates/, docs/, unit_tests/) and so resolves to a path that cannot exist. TWIN of build-ticket.js."
+  - path: templates/workflows-js/build-ticket.js
+    relationship: modifies
+    status: exists
+    relevance: "The single-ticket twin, carrying the same resolver. Both must agree or the two drivers disagree about whether an epic member's prerequisite exists."
+  - path: templates/hooks/ticket_frontmatter_guard.py
+    relationship: describes
+    status: exists
+    relevance: "The authority for what a depends_on entry may look like. Its own refusal message lists BOTH accepted spellings -- 'a bare sibling filename (e.g. 06_TICKET-....md), or a repo-relative path whose parent directory names this same epic folder'. The bare form is listed FIRST and is what the generator emits."
+  - path: scripts/goal_to_epic.py
+    relationship: describes
+    status: exists
+    relevance: "Emits the bare sibling form when it translates depends_on during epic assembly (TKT-017). Every epic generated since that landed carries the spelling the driver cannot resolve, which is why this is not specific to one epic."
+  - path: docs/acceptance-criteria/build-orchestration/BO-100-smart-sequencing/BO-100e-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The complement of this record on the same parent: -i says a prerequisite that did NOT finish must not release the work behind it; this says a prerequisite that DID finish must be findable so it can. A run can satisfy -i perfectly and still never release anything."
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  config_schema_fragment: null
+  reference_file_path: templates/workflows-js/build-feature.js
+  n_location_rule: "2 -- the prerequisite-path resolution in build-feature.js and its twin in build-ticket.js. BO-400a-2-ii's standing twin constraint applies: a one-sided landing leaves epic drives and single-ticket drives disagreeing about whether a member's prerequisite exists."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/prompt_assembly/ -v"
+  constraints:
+    - "RESOLVE AGAINST THE DEPENDANT'S OWN FOLDER, NOT THE WORKTREE ROOT. A bare sibling filename is relative to the folder the dependant itself lives in -- that is what 'sibling' means. Joining it to the worktree root is the defect. Do not 'fix' this by making the generator stop emitting bare filenames: the schema guard lists that spelling first and blesses it, so the reader is what is wrong."
+    - "BOTH ACCEPTED SPELLINGS MUST KEEP WORKING. The repo-relative form resolves correctly today. Whatever you change must leave it resolving to exactly the same path it does now -- this record widens what is understood, it does not trade one spelling for the other."
+    - "AN UNRESOLVED REFERENCE IS NOT THE SAME AS UNSCHEDULED WORK. Today a reference that resolves nowhere is reported as `not_in_run_set`, which reads as 'that ticket was not part of this run' and sends the reader looking for a scheduling problem. A reference that names no member of the epic must be reported as unresolved, naming the raw string, so a typo is distinguishable from a dependency that is merely waiting."
+    - "DO NOT WEAKEN THE ELIGIBILITY GATE. The fix is that a correctly-named prerequisite is FOUND. It must not become 'release the dependant when the prerequisite cannot be found' -- that would let a genuine typo release work whose real prerequisite never ran, which is BO-100e-1-i's defect reintroduced from the other side."
+    - "VERIFY BY EXECUTION, NEVER BY GREP. The resolver, the eligibility gate and the withheld report are all already present in the source, so a test that finds any of them passes on the broken driver. Drive real epics through the real workflow scripts via unit_tests/prompt_assembly/harness_build_ticket_guard.mjs and assert on which members the run released."
+    - "BOTH TWINS IN ONE CHANGE, per BO-400a-2-ii."
+delivers_to: null
+expects_from:
+  ac_id: BO-100e-1
+  contract: "The prerequisite chain the run must carry to the end -- this record makes the references that chain is expressed in resolvable"
+test_spec:
+  - name: test_bare_sibling_filename_prerequisite_resolves
+    target_dir: unit_tests/prompt_assembly/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: "An epic whose second member names its prerequisite as a bare sibling filename, with that prerequisite already done. Assert the second member is RELEASED, not withheld. This is the observed defect and must fail before the fix."
+  - name: test_repo_relative_prerequisite_still_resolves
+    target_dir: unit_tests/prompt_assembly/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: "REQUIRED regression guard. The same epic with the prerequisite written in the repo-relative form that works today. Assert it still resolves to the same member and the dependant is still released -- proving the fix widened the reader rather than swapping one spelling for the other."
+  - name: test_unresolvable_prerequisite_withholds_and_says_so
+    target_dir: unit_tests/prompt_assembly/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: "A prerequisite naming no member of the epic. Assert the dependant is WITHHELD and the reported state distinguishes an unresolved reference from work merely absent from the run set. Guards against fixing the deadlock by releasing whatever cannot be found."
+  - name: test_prerequisite_done_before_the_run_began_still_releases
+    target_dir: unit_tests/prompt_assembly/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: "The resume case: the prerequisite's own frontmatter already read status: done when the run started, so it is in no batch. Assert the dependant is released via the prior-completed path rather than withheld — the exact scenario the driver's own priorCompletedPaths set exists to serve and cannot reach while the path is built wrong."
+  - name: test_both_drivers_resolve_prerequisites_identically
+    target_dir: unit_tests/prompt_assembly/
+    framework: unittest
+    type: behavioral
+    angle: seam
+    description: "Run the same epic records through the epic driver and the single-ticket driver and assert identical eligibility decisions across every case above — the twin seam BO-400a-2-ii holds closed."
+origin_agent: BrainCandy
+created: 2026-09-21
+amended_by:
+- reason: implemented
+  by: BrainCandy
+  date: '2026-12-15'
+superseded_by: null
+covered_by:
+  - unit_tests/prompt_assembly/test_bo_100e_1_ii.py
+implemented_by:
+  - templates/workflows-js/build-feature.js
+  - templates/workflows-js/build-ticket.js
+  - templates/workflows-js/_shared/prerequisite-gate.js
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  OBSERVED, AND NOT SPECIFIC TO ONE EPIC. On 2026-09-21 the BO-400e drive halted
+  with its second member withheld:
+
+    withheld_by: [".../EPIC-WorkIsOnlyEverMarkedFinishedThroughThe/01_TICKET-20260914-BO-400e-1.md"]
+    prerequisite_states: { "...": "not_in_run_set" }
+
+  The path in that report is the WORKTREE ROOT plus the bare filename. The real
+  file lives at tickets/00_inbox/epics/EPIC-.../01_TICKET-...; the path the run
+  built has never existed. The first member was `status: done` at the time.
+
+  THE MECHANISM, exactly. `toWorktreePath()` Case 3 reads "repo-relative (no
+  leading slash) -- join directly" and returns `worktreePath + "/" + path`. A bare
+  sibling filename has no leading slash and contains none of the function's
+  anchors (tickets/, templates/, docs/, unit_tests/), so it takes that branch and
+  lands at the worktree root.
+
+  WHY IT IS BROADER THAN THIS EPIC. `ticket_frontmatter_guard` accepts two
+  spellings and lists the bare sibling filename FIRST. `goal_to_epic.py` emits
+  that form for every epic member since TKT-017 landed. So every multi-ticket
+  epic the generator has produced since then will withhold its second member
+  permanently, and everything queued behind it. The drive reports `blocked` with
+  zero phase agents dispatched.
+
+  THE MACHINERY FOR THE DONE CASE ALREADY EXISTS AND CANNOT BE REACHED. The
+  driver carries a `priorCompletedPaths` set whose own comment says it exists so
+  that a prerequisite already done on disk is not read as `not_in_run_set`,
+  "turning a correctly resumed drive into a spurious blocked, which is the exact
+  inverse of the error BO-100e-1-i exists to prevent". That set is keyed by path.
+  It can never match a path that was built wrong, so the guard it provides is
+  dead on exactly the input it was written for.
+
+  PLACEMENT. BO-100e is at its five-child cap and this is a technical constraint
+  on an existing L2 rather than a new behaviour, so it is a Roman-suffix L3 on
+  BO-100e-1 -- the record that says a four-deep chain is carried to the end by one
+  start. It sits beside BO-100e-1-i as its complement: that one keeps an
+  unfinished prerequisite from releasing work, this one makes a finished
+  prerequisite findable so it can.
+
+  RESOLUTION (2026-12-15). The resolver half had already landed with BO-3900e
+  (resolveDependsOnPath in build-feature.js searches beside the dependant's own
+  folder); the bare-sibling, repo-relative and done-before-the-run tests were
+  green on origin/main 9a88a0a3 before any change. Two gaps were red and are
+  closed here: build-feature.js now reports an entry that resolves to no file as
+  `unresolved_reference` instead of `not_in_run_set` (it still withholds), and
+  build-ticket.js, which had no prerequisite logic at all, now runs the shared
+  PREREQUISITE-GATE block (templates/workflows-js/_shared/prerequisite-gate.js)
+  after its planner, reaching the same release/withhold decision and state names
+  as build-feature.js. The single-ticket gate lives in a shared block rather than
+  inline because both drivers are past the file-size ratchet.

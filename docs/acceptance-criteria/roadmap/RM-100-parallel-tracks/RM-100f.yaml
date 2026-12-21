@@ -1,0 +1,52 @@
+id: RM-100f
+title: "Know whether your parallel streams can actually move"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  See which parallel streams can really move — and which only look busy.
+
+  When the roadmap is audited, it tells you how many of your running streams have
+  work that could start right now, and warns about the ones that cannot move —
+  waiting on a paused stream, blocked for a long time, caught in circular
+  prerequisites, or all converging on one crunch point — so stalled delivery is
+  visible before it costs you time.
+documentation_triggers:
+  - how-to
+depends_on:
+  - RM-100
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-12
+amended_by: []
+superseded_by: null
+child_limit_override: 8
+covered_by:
+  - RM-100f-1
+  - RM-100f-2
+  - RM-100f-3
+  - RM-100f-4
+  - RM-100f-5
+  - RM-100f-6
+  - RM-100f-7
+  - RM-100f-8
+implemented_by: []
+notes: >-
+  child_limit_override raises the 5-L2 cap to 8 because the converged design names nine
+  distinct health signals for this one L1 — five structural faults reported together by
+  RM-100f-1, then four judgement signals each needing its own behaviour — plus the
+  documentation AC its documentation_triggers requires, plus RM-100f-8 added 2026-08-13.
+  RM-100f-8 (plan-edit governance findings) is hosted here because an edit to the lanes
+  or to the claimed-work lists that strands an already-approved feature is an advisory
+  AUDIT finding, and the audit is this L1's surface. It is not a differentiation or a
+  query behaviour, and RM-100d sits at its own cap. Remove the override once a dedicated
+  L1 exists for plan governance.

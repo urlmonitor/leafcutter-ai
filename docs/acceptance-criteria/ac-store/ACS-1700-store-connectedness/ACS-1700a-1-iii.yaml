@@ -1,0 +1,70 @@
+id: ACS-1700a-1-iii
+title: "The schema reference documents parent derivation for root numbers of any length"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-1.yaml"
+criteria: |
+  Given a requirement author reads the parent-derivation section of the AC store
+    schema reference,
+  When they apply the rules it states to a top-level record whose root number has
+    four digits, and to a feature record beneath it,
+  Then the rules yield the four-digit top-level record as the feature record's
+    parent,
+  And they yield no parent for the four-digit top-level record,
+  And they do not yield the bare component prefix with the number removed for
+    either,
+  And the section states that a root number is a run of three or more digits, and
+    shows a four-digit family among its worked examples,
+  And the rules as documented agree with what the store's own derivation routine
+    does for the same ids.
+depends_on: [ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: XS
+it_requirements:
+  - "DOCUMENTATION-ONLY. Do NOT change scripts/ac_store/ac_parent_id.py — behaviourally verified on 2026-08-13, it already anchors on [0-9]{3,} and returns ACS-1700a -> ACS-1700, ACS-1700 -> None, ACS-1000 -> None. The defect is confined to docs/reference/ac-schema.md, whose derivation rules 1 and 2 still say ^[A-Z]{2,6}-[0-9]{3}$ and ^[A-Z]{2,6}-[0-9]{3}[a-z]+$."
+  - "Correct both rule statements to a three-or-more-digit run and add a four-digit worked example (ACS-1700a -> ACS-1700; ACS-1700 -> None) alongside the existing three-digit ones."
+  - "Do this in the same pass as ACS-1700a-5, which rewrites the neighbouring parent-link section of the same reference."
+  - "The regression test that pins the implemented behaviour is ACS-1700a-1-iv, assigned to a coder — one AC, one agent."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The parent-derivation step whose documented rules this corrects"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Folded into ACS-1400a-5-i, which
+      targets docs/reference/ac-id-hierarchy.md, where the derivation rules now
+      live. criteria and title unchanged.
+superseded_by: ACS-1400a-5-i
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400a-5-i. DO NOT BUILD.
+
+  RE-SCOPED 2026-08-13 during adversarial-review remediation. This AC previously
+  claimed a CODE defect: that four-digit families fall through to the generic
+  strip-the-last-segment rule and would be "reported as a parent-missing orphan the
+  moment Rule A goes fail-closed", and its it_requirements sent a coder to fix the
+  derivation routine. That claim was FALSE and is retracted. Verified behaviourally
+  against the real module: derive_parent_id('ACS-1700a') -> 'ACS-1700',
+  derive_parent_id('ACS-1700') -> None, derive_parent_id('ACS-1000') -> None. The
+  hook's inlined mirror in templates/scripts/commit_guardian/check_ac_limits.py
+  carries the same {3,} patterns and an explicit comment about four-digit families.
+  Only the reference documentation is out of date, so this is a docs change, and the
+  original blocking claim on ACS-1700a-2's adoption ordering does not apply.
+change_target: docs
+risk_surface: internal

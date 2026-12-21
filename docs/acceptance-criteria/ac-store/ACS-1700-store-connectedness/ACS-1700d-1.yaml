@@ -1,0 +1,60 @@
+id: ACS-1700d-1
+title: "The plan sweep and the approval check name the same unclaimed approvals"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given one store state and one plan, in which some approved feature records are
+    claimed by a plan phase and others are claimed by none,
+  When the plan sweep reports which records it would claim, and the approval-claim
+    check reports which records it finds unclaimed, over that same state,
+  Then both name the identical set of record ids,
+  And given the sweep then claims one of those records on the plan,
+  When the approval-claim check runs again, Then it no longer names that record,
+  And it still names every record the sweep did not claim.
+depends_on: [ACS-1700d]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "ONE detection of unclaimed approvals (ACS-1700b-1's) serves the sweep and the approval check. A second, separate sweep scanner will drift and produce 'clean in the sweep, unclaimed at approval'."
+  - "Coverage must EXECUTE both entry points over the same on-disk fixture store and plan and compare their two record sets directly. A test asserting that both call the same helper name does not satisfy this AC."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The single unclaimed-approval finding both the plan sweep and the approval check consume"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Narrowed to Rule B per the ACS-1700 / ACS-1400 split (README.md hand-off).
+      The record-side half (missing parents, parents that omit children) is
+      ACS-1400's: one detector (ACS-1400b-1-i) feeding the adjudicated pass
+      (ACS-1400c-1). Title and criteria now cover unclaimed approvals only, and the
+      rule label is dropped because one rule remains. expects_from moves from
+      ACS-1700a-1 (retired) to ACS-1700b-1. ACS-1700a-1 is dropped from depends_on
+      and ACS-1700b-1 is NOT added there: ACS-1700b-1 already depends on ACS-1700d,
+      ACS-1700d-6 and ACS-1700d-7 (adoption order), and ACS-1700d-6 depends on this
+      record, so the edge would close a cycle.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  This is the anti-drift AC for the plan side of this L1: the rest of ACS-1700d is
+  about how the plan repair is driven, this is about it being the same set the
+  approval check finds. The record-side equivalent is ACS-1400b-1-i's single
+  detector.
+change_target: code
+risk_surface: contract_boundary

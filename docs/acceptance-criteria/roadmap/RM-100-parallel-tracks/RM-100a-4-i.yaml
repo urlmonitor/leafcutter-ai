@@ -1,0 +1,38 @@
+id: RM-100a-4-i
+title: "A same-track prerequisite is rejected with a message that teaches the fix"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "product" owns phase_1, phase_2 and phase_3 in that array order
+  When phase_3 declares depends_on: ["phase_2"] — a phase in its own track
+  Then validation fails
+  And the message names the offending phase (phase_3), the prerequisite it declared
+    (phase_2) and the track they share ("product")
+  And the message states that intra-track order is set by array position and instructs
+    the author to reorder the phases array instead of declaring the prerequisite
+  And the same rejection occurs regardless of whether the prerequisite appears earlier
+    or later in the array than the declaring phase
+depends_on:
+  - RM-100a-4
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

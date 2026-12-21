@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-14'
 components:
   - ac_store
 related_docs:
@@ -22,10 +22,18 @@ related_docs:
 
 - **Severity:** high
 - **Status:** open
-- **Occurrences:** 1 observed directly; the exposure is every AC-store change ever verified locally
-- **First seen:** 2026-09-07 · **Last seen:** 2026-09-07
+- **Occurrences:** 2 observed directly; the exposure is every AC-store change ever verified locally
+- **First seen:** 2026-09-07 · **Last seen:** 2026-12-14
 - **Where:** `scripts/ac_store/validate_ac_schema.py` versus
-  `templates/scripts/commit_guardian/check_ac_schema.py:619`
+  `templates/scripts/commit_guardian/check_ac_schema.py:619` (as of 2026-12-14 the gate reaches
+  `validate_test_contract` through `_ac_test_rationale_validators.py:151`; the standalone validator
+  still has no call to it)
+
+**Second occurrence, 2026-12-14 (PR #1483).** After `approve_acs.py` set BP-900i-1 to
+`readiness: approved` with no `test_spec`, `validate_ac_schema.py` on that file printed
+`OK: .../BP-900i-1.yaml is valid.` check-ac-schema refused the commit on it and on BP-900i-2..5,
+which were in the same state: "approved code AC must declare a test contract". The approval tool's dry run missed it too; that half is
+recorded on KI-ACS-20261021-hold-report-releases-code-records-without-tests.
 
 **Symptom.** Two tools validate AC YAML. Everything in this repository — CLAUDE.md's own
 "AC-store hygiene" pre-flight, every agent instruction, every sign-off — reaches for the

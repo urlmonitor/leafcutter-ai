@@ -1,0 +1,45 @@
+id: DK-700b-4
+title: "How-to: call context preparation on its own as a readiness check"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a reader who wants a pre-flight readiness report for a task,
+  When they follow the how-to guide for calling preparation on its own,
+  Then the guide shows how to run preparation independently of any specialist
+  and read its budget-and-gap report,
+  And it explains how gathered, partial, unavailable and disabled differ.
+depends_on:
+  - DK-700b
+  - DK-700b-1
+  - DK-700b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: related
+    status: exists
+    relevance: "The preparation path the how-to documents."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 4 the how-to must stay consistent with."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700b documentation_triggers: how-to.

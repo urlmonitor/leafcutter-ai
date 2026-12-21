@@ -1,0 +1,57 @@
+id: ACS-1700a-4-i
+title: "The gate works when run from an installed project, not only from the development tree"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-4.yaml"
+criteria: |
+  Given the package has been built and installed into a consumer project, so that
+    the gate runs from its installed location rather than from the development
+    source tree,
+  And that project's AC store contains exactly one "parent missing" violation,
+  When the installed commit-time gate runs, and when the continuous-integration
+    gate runs,
+  Then each reports that violation and blocks,
+  And neither run ends by failing to load one of its own supporting components,
+  And every supporting component the gate loads is present in the installed layout.
+depends_on: [ACS-1700a-4]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Every module the hook or the CI gate imports must be added to the build deploy manifest in the same change. This is a known repeat failure mode: unit tests import from the source tree and stay green while the DEPLOYED hook raises ModuleNotFoundError, and once the gate is a required check that crash blocks every merge."
+  - "Coverage must run the gate from a built/installed layout — running it from the source tree cannot detect this defect."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-4
+  contract: "The two enforcement surfaces whose installed-layout behaviour this covers"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Folded into ACS-1400b-1-iii: every
+      file the store-wide run reads is deployed, verified from a consumer layout.
+      criteria and title unchanged.
+superseded_by: ACS-1400b-1-iii
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400b-1-iii. DO NOT BUILD.
+
+  Precedent for the failure this prevents: done_proof.py backed a required CI gate
+  but was omitted from the build deploy map, so the deployed hook crashed with
+  ModuleNotFoundError while all unit tests passed. Both the shared detection module
+  (ACS-1700a-1) and the parent-derivation routine it uses are new import edges here.
+change_target: code
+risk_surface: contract_boundary

@@ -5,6 +5,7 @@ ARCHITECTURE: CLI composition loads optional adapters only for database commands
 
 DECISION HISTORY
 ========================================
+- 2026-12-14 12:00 [python-coder]: Accept the repeatable --capacity-recorded-refusal NODES,RELATIONSHIPS on sync, status and reclaim, refusing a malformed value before any network access. (#KM-400f-3-i)
 - 2026-10-21 12:00 [python-coder]: Fail the sync job before connecting when the database name or writer username is unset, naming each, and report the requested database and its source on a backend rejection. (#KM-400e-8)
 - 2026-10-20 23:00 [python-coder]: Extend status with retained generations and capacity usage and add a sweep reclaim command that requires the declared bound. (#KM-400f-4)
 - 2026-10-20 18:00 [python-coder]: Run the read-only preflight before setup so a latched store reports the capacity condition, not a raw rejection. (#KM-400f-3/02)
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from knowledge.contracts import ProjectionSnapshot
 
 import asyncio
+import os
 from contextvars import ContextVar
 from pathlib import Path
 import subprocess
@@ -72,6 +74,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
             # The backend does not report its ceiling over Bolt: the operator declares all four or none.
             for flag in _CAPACITY_FLAGS:
                 parser.add_argument(flag, type=int, default=None)
+            # Usages (NODES,RELATIONSHIPS) at which this backend is recorded to have refused changes.
+            parser.add_argument("--capacity-recorded-refusal", action="append", default=None)
         if name in ("rollback", "cleanup"):
             parser.add_argument("--generation-id", required=True)
         if name == "cleanup":
@@ -208,7 +212,12 @@ async def sync(
         snapshot, expected_generation=active.generation_id if active else None, **extra
     )
     counts = getattr(backend, "publication_counts", None)
+    from knowledge.merge_correlation import merge_job_correlation
+
     return {
+        "correlation": merge_job_correlation(
+            os.environ, repository_id, snapshot.source_sha, snapshot.generation_id
+        ),
         "status": "ok" if published else "stale",
         "published": published,
         "counts": counts,
@@ -280,10 +289,11 @@ def _declared_capacity(args: argparse.Namespace) -> CapacityCeiling | None:
     """
     if args.command not in _DECLARING:
         return None
-    from knowledge.adapters.retention.capacity import resolve_capacity
+    from knowledge.adapters.retention.capacity import parse_recorded_refusals, resolve_capacity
 
     values = [getattr(args, flag[2:].replace("-", "_"), None) for flag in _CAPACITY_FLAGS]
-    return resolve_capacity(*values, source=_CAPACITY_SOURCE)
+    refusals = parse_recorded_refusals(getattr(args, "capacity_recorded_refusal", None))
+    return resolve_capacity(*values, source=_CAPACITY_SOURCE, recorded_refusals=refusals)
 
 
 async def run(args: argparse.Namespace) -> dict:

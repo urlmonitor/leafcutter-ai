@@ -1,0 +1,41 @@
+id: RM-100e-5-i
+title: "A gated lane reports nothing rather than skipping to a later phase"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given track "technical" (active) owns phase_5 then phase_6 in array order, both
+    not complete
+  And phase_5 declares depends_on: ["phase_2"], which is not complete, while phase_6
+    declares no prerequisites
+  When a reader asks what is ready to start
+  Then "technical" reports nothing at all
+  And phase_6 is NOT offered, even though it has no unmet prerequisite of its own,
+    because order inside a lane is the array order and phase_5 comes first
+  And when phase_2 is later completed, "technical" reports phase_5 and still not
+    phase_6
+  And when every phase of an active lane is complete, that lane reports nothing and
+    this is not an error
+depends_on:
+  - RM-100e-5
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

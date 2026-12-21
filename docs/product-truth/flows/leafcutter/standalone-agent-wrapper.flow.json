@@ -1,0 +1,1995 @@
+{
+  "id": "leafcutter/standalone-agent-wrapper",
+  "component": "decision-kernel",
+  "name": "Standalone specialist wrapper",
+  "level": "pipeline",
+  "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "standalone-runner",
+    "wrapper",
+    "offline",
+    "live",
+    "adr-083"
+  ],
+  "entities": [
+    "SpecialistInvocation",
+    "SpecialistResult"
+  ],
+  "mock_data_ref": "leafcutter/standalone-agent-runner",
+  "contract_definitions": {
+    "capability_invocation": {
+      "model": "capability_invocation",
+      "authority": "runtime",
+      "note": "Validated single-capability invocation of the decision kernel; projections remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_result": {
+      "model": "capability_result",
+      "authority": "runtime",
+      "note": "Normalised five-state capability result of the decision kernel; projections remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "ac": {
+      "schema": "config/ac_store_schema.json"
+    },
+    "ba_input": {
+      "schema": "docs/product-truth/schemas/standalone-ba-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload."
+    },
+    "ba_output": {
+      "schema": "docs/product-truth/schemas/standalone-ba-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Role-specific design applied inside the existing general kernel payload."
+    }
+  },
+  "steps": [
+    {
+      "id": "acceptInput",
+      "label": "Accept explicit input",
+      "description": "The wrapper validates the explicitly supplied invocation against its declared input contract and starts no scheduler, routing or planning the caller did not ask for.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "deterministic",
+      "order": 1,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "A complete explicitly supplied invocation accepted as-is",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          }
+        ]
+      },
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "runSpecialist",
+      "label": "Run one specialist",
+      "description": "The wrapper runs exactly one specialist through the single execution boundary, on either the offline scripted backend or a live host, and returns one typed result.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "llm",
+      "order": 2,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The accepted invocation",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "One completed typed result",
+            "value": {
+              "invocation_id": "inv-ba-decompose-0001",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "input_tokens": 8420,
+                  "output_tokens": 2160,
+                  "cost_usd": 0.0731,
+                  "cost_provenance": "reported",
+                  "duration_ms": 14880
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "emitArtifacts",
+      "label": "Emit proposed criteria",
+      "description": "The specialist's proposed acceptance-criteria are written as separate reviewable files that the store still has to accept, not applied silently.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/component",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The completed result whose output points at the proposed files",
+            "value": {
+              "invocation_id": "inv-ba-decompose-0001",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              }
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "One proposed acceptance-criterion file",
+            "value": {
+              "id": "UXP-920a-1",
+              "criteria": "Given an in-stock plant,\nWhen a shopper opens its detail page,\nThen the shopper can add it to the cart.",
+              "component": "ux-prototyping",
+              "title": "Add an available plant to the cart",
+              "level": "L2",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "draft",
+              "readiness": "draft",
+              "created": "2026-12-20",
+              "origin_agent": "business-analyst",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [
+                "UXP-920a"
+              ],
+              "covered_by": [
+                "UXP-920a-1-i"
+              ],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ],
+              "assigned_agent": "frontend-coder",
+              "estimated_complexity": "S",
+              "test_intent": [
+                {
+                  "clause": "the shopper can add it to the cart.",
+                  "needs_test": true,
+                  "reason": "The availability action is visible to the shopper."
+                }
+              ],
+              "product_truth": [
+                {
+                  "flow": "fern-and-fig/customer-buys-a-plant",
+                  "node": "detail",
+                  "node_kind": "step",
+                  "flow_kind": "user",
+                  "screen": "plant-detail",
+                  "mock_data": "fern-and-fig/catalog",
+                  "entities": [
+                    "Plant"
+                  ],
+                  "source": "mock",
+                  "asof": "2026-12-20"
+                }
+              ]
+            }
+          },
+          {
+            "contract": "ac",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Expected artifact projection for validation only. Keep out of the specialist input.",
+            "value": {
+              "id": "UXP-920a-1-i",
+              "criteria": "Given a plant with zero stock,\nWhen a shopper opens its detail page,\nThen Notify me replaces Add to cart.",
+              "component": "ux-prototyping",
+              "title": "Offer notification when stock is zero",
+              "level": "L3",
+              "components": [
+                "ux_prototyping"
+              ],
+              "example_product": "fern-and-fig",
+              "status": "active",
+              "priority": "medium",
+              "work_status": "todo",
+              "req_status": "draft",
+              "readiness": "draft",
+              "created": "2026-12-20",
+              "origin_agent": "business-analyst",
+              "implemented_by": [],
+              "amended_by": [],
+              "superseded_by": null,
+              "risk_surface": "internal",
+              "change_target": "code",
+              "depends_on": [
+                "UXP-920a-1"
+              ],
+              "covered_by": [],
+              "doc_links": [
+                {
+                  "path": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+                  "relationship": "implemented-by-step",
+                  "status": "exists"
+                }
+              ],
+              "assigned_agent": "frontend-coder",
+              "estimated_complexity": "S",
+              "test_intent": [
+                {
+                  "clause": "Notify me replaces Add to cart.",
+                  "needs_test": true,
+                  "reason": "The availability action is visible to the shopper."
+                }
+              ],
+              "product_truth": [
+                {
+                  "flow": "fern-and-fig/customer-buys-a-plant",
+                  "node": "notify",
+                  "node_kind": "branch",
+                  "flow_kind": "user",
+                  "screen": "notify-me",
+                  "mock_data": "fern-and-fig/catalog",
+                  "entities": [
+                    "Customer",
+                    "Plant"
+                  ],
+                  "source": "mock",
+                  "asof": "2026-12-20"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "writes": [
+        "SpecialistResult"
+      ],
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "produces": [
+        "ac/id: string (required)",
+        "ac/criteria: string (required)",
+        "ac/component: string (required)"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "unknownSchema",
+      "from": "acceptInput",
+      "condition": "the supplied input fails its declared schema",
+      "label": "Unknown or invalid input",
+      "description": "An unregistered assignment schema fails admission before the wrapper starts a provider.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "An unregistered input version rejected before provider startup",
+            "value": {
+              "work_item_id": "work-00000000000000b2",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.unknown",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:badschema0000",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Refused with a validation error, no backend started",
+            "value": {
+              "invocation_id": "inv-unknown-0002",
+              "work_item_id": "work-00000000000000b2",
+              "status": "failed",
+              "error": {
+                "code": "unknown_schema",
+                "message": "Unregistered ba.decompose-l1.unknown",
+                "retryable": false
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "liveBackend",
+      "from": "runSpecialist",
+      "condition": "the run targets a live Claude Code or Codex host",
+      "label": "Live backend",
+      "description": "The same contract runs on a live host instead of the offline stand-in, and a live pass is never reported as proof for what the offline suite asserts.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "llm",
+      "outcome_kind": "alternative",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The same invocation, driven live",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 1
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed on a live host with reported usage",
+            "value": {
+              "invocation_id": "inv-ba-decompose-0001",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "host",
+                  "input_tokens": 8420,
+                  "output_tokens": 2160,
+                  "cost_usd": 0.0731,
+                  "cost_provenance": "reported",
+                  "duration_ms": 14880
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "deniedWrite",
+      "from": "emitArtifacts",
+      "condition": "a proposed write falls outside the permitted scope",
+      "label": "Denied write",
+      "description": "A write outside the run's permitted scope is refused with a named disposition rather than silently dropped, so a denial is never mistaken for an empty result.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The produced result whose write target is checked",
+            "value": {
+              "invocation_id": "inv-ba-decompose-0001",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              }
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Blocked with the denied write named",
+            "value": {
+              "invocation_id": "inv-denied-0003",
+              "work_item_id": "work-00000000000000a1",
+              "status": "blocked",
+              "limitations": [
+                "write to an out-of-scope path refused by role write-scope"
+              ],
+              "error": {
+                "code": "write_scope_denied",
+                "message": "target path outside the permitted write scope",
+                "retryable": false
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "idempotentRetry",
+      "from": "runSpecialist",
+      "condition": "a run was interrupted part-way through writing",
+      "label": "Idempotent retry",
+      "description": "A retry after an interrupted write carries the same fingerprint and reconciles the earlier partial work once, rather than applying it a second time.",
+      "agent": "standalone-wrapper",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_version",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/context_refs",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/versions",
+                "types": [
+                  "object"
+                ],
+                "required": false,
+                "default": {}
+              },
+              {
+                "path": "/attempt",
+                "types": [
+                  "integer"
+                ],
+                "required": false,
+                "default": 1
+              },
+              {
+                "path": "/continuation",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_schema_id",
+                "types": [
+                  "string",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/evidence",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/requests",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/continuation_state",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/error",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              },
+              {
+                "path": "/limitations",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Second attempt with the same fingerprint and a retry continuation",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "capability_version": "1.4.0",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "versions": {
+                "registry_snapshot": "reg-2026-12-20-01",
+                "role_template": "business-analyst@7",
+                "input_schema": "ba.decompose-l1.input@3"
+              },
+              "attempt": 2,
+              "continuation": {
+                "capability_id": "ba.decompose-l1",
+                "capability_version": "1.4.0",
+                "resume_reason": "retry",
+                "state": {}
+              }
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed with the prior partial write reconciled, not duplicated",
+            "value": {
+              "invocation_id": "inv-ba-decompose-0001",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_schema_id": "ac.yaml-batch@2",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/capability_version: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)",
+        "capability_invocation/context_refs: array (optional; default [])",
+        "capability_invocation/versions: object (optional; default {})",
+        "capability_invocation/attempt: integer (optional; default 1)",
+        "capability_invocation/continuation: object|null (optional; default null)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_schema_id: string|null (optional; default null)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/evidence: array (optional; default [])",
+        "capability_result/findings: array (optional; default [])",
+        "capability_result/usage: array (optional; default [])",
+        "capability_result/requests: array (optional; default [])",
+        "capability_result/continuation_state: object|null (optional; default null)",
+        "capability_result/error: object|null (optional; default null)",
+        "capability_result/limitations: array (optional; default [])"
+      ],
+      "impl_asof": "2026-12-20",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "acceptInput",
+      "given": "an explicitly supplied invocation",
+      "when": "the wrapper accepts it",
+      "then": "it is validated against its declared input contract and no scheduler, routing or planning is started implicitly"
+    },
+    {
+      "for": "runSpecialist",
+      "given": "a valid accepted invocation",
+      "when": "the wrapper runs the specialist on the configured backend",
+      "then": "exactly one typed result is returned with echoed versions and usage whose cost provenance is never falsely unavailable"
+    },
+    {
+      "for": "emitArtifacts",
+      "given": "a completed result",
+      "when": "the wrapper emits the specialist's acceptance-criteria",
+      "then": "they are written as separate reviewable files the store still has to accept, not applied silently"
+    },
+    {
+      "for": "unknownSchema",
+      "given": "an input that fails its declared schema",
+      "when": "the wrapper validates it",
+      "then": "the run is refused with a validation error before any backend starts"
+    },
+    {
+      "for": "liveBackend",
+      "given": "the same contract",
+      "when": "the run targets a live Claude Code or Codex host",
+      "then": "it completes under one contract and the live pass is kept separate from the offline suite's claims"
+    },
+    {
+      "for": "deniedWrite",
+      "given": "a proposed write outside the permitted scope",
+      "when": "the wrapper checks the write target",
+      "then": "the write is refused with a named denied disposition rather than dropped silently"
+    },
+    {
+      "for": "idempotentRetry",
+      "given": "a run interrupted part-way through writing",
+      "when": "it is retried with the same fingerprint",
+      "then": "the earlier partial write is reconciled exactly once and never applied twice"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (plan-feature edit-after-review, ADR-083)",
+      "date": "2026-12-20",
+      "note": "Independent child process flow drilled out of leafcutter/standalone-agent-execution via expands_to. Reuses the parent runtime-model io_contracts and the standalone-agent-runner mock dataset; Proposed payload fields use illustrative design schemas. implements links left for the business-analyst after approval."
+    }
+  ],
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 7,
+    "total": 7,
+    "asof": "2026-12-20"
+  }
+}

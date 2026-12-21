@@ -1,0 +1,43 @@
+id: UXP-900f-1-i
+title: "Live mode with an unreadable plan shows an explicit empty state, not a blank board"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the site is run against live project data and the plan document is absent or
+    cannot be read,
+  When the plan surface is opened,
+  Then the page states that no plan could be read, rather than rendering an empty board
+    with no lanes and no explanation,
+  And the page does not present a zero in-flight count as if that were the plan's real
+    state,
+  And the page does not fail to load.
+depends_on:
+  - UXP-900f-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable by starting the app pointed at a project root with no plan document and
+  loading the page; assert the explicit empty-state text is present. Today an unreadable
+  plan yields an empty lane list and a suppressed header, which is indistinguishable from
+  a plan that genuinely has nothing in it.

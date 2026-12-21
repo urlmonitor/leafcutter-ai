@@ -1,0 +1,46 @@
+id: DK-700c-5
+title: "State diagram: the run's waiting and resumed states"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the lifecycle a retrieval request drives,
+  When the state diagram is produced,
+  Then it shows the running -> waiting -> resumed -> completed states and the
+  transitions a request, an authorization and a denial each cause,
+  And it marks that a denied, not-found or budget-dropped request returns a named
+  disposition rather than ending in an absent-evidence state.
+depends_on:
+  - DK-700c
+  - DK-700c-1
+  - DK-700c-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: related
+    status: exists
+    relevance: "The WAITING -> COMPLETED lifecycle the diagram depicts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3/4 — the five-state lifecycle and named non-result dispositions."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700c documentation_triggers: state-diagram.

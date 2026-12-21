@@ -1,0 +1,43 @@
+id: DK-700a-4-i
+title: "Prevent publication when any proposed file is missing or invalid"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a proposed batch in which one file is absent, fails the AC store schema,
+  or carries a broken parent or flow link,
+  When the runner validates the batch,
+  Then publication of the whole batch is prevented,
+  And the offending file and the reason are named.
+depends_on:
+  - DK-700a-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "validate step — a missing or invalid file prevents publication."
+  - path: config/ac_store_schema.json
+    relationship: related
+    status: exists
+    relevance: "The schema a proposed file must satisfy."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/validate (failure clause). Negative case: publish only after the whole batch passes.

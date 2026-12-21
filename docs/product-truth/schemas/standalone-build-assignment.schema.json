@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed CLI assignment for a standalone build specialist (test-writer or python-coder)",
+  "description": "Proposed outer assignment for the two most-used build roles on the installed command-line runner. The command validates the selected role, takes the intersection of its installed grants, the caller grant and role_policy, and forwards only the inner selection (ac, component, criteria, targets and any supplied_tests) as the specialist input; role, goal, role_policy and limits stay at the command surface. A design awaiting implementation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "goal",
+    "ac",
+    "component",
+    "criteria",
+    "targets",
+    "role_policy",
+    "limits"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "test-writer",
+        "python-coder"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ac": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*-[0-9]+[a-z]+(?:-[0-9]+)?(?:-[a-z]+)?$"
+    },
+    "component": {
+      "type": "string",
+      "minLength": 1
+    },
+    "criteria": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "supplied_tests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "role_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_roots",
+        "write_mode"
+      ],
+      "properties": {
+        "read_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "write_mode": {
+          "type": "string",
+          "const": "proposal-only"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reads",
+        "tokens",
+        "seconds"
+      ],
+      "properties": {
+        "reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

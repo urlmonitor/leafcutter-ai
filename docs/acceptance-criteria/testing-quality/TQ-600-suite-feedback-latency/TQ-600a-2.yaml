@@ -7,7 +7,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -55,10 +55,10 @@ doc_links:
       path is a change to _produce_private_copy (which currently derives one
       staging dir per call but not per test instance); the mis-routing detector
       that fails the run and names the offender by node id is a new check
-      alongside the existing routing log; and the count of tests routed
-      unshared, which TQ-600a-6's relational bound needs as its second term,
-      joins declared_mutator_count and undeclared_count in the same whole-run
-      emission rather than a per-worker tally.
+      alongside the existing routing log; and the declared_mutator_count
+      (TQ-600a-6's relational bound reads it as its second term) and the
+      separate undeclared_count are reported in the same whole-run emission
+      rather than a per-worker tally, never merged into one figure.
       Declared at `modifies` and not merely `constrains` because this AC really
       does edit the file. Note the generator derives files_touched from
       doc_links ONLY -- scripts/ac_store/_gtfa_files_touched.py has zero
@@ -100,17 +100,24 @@ it_requirements:
     own verdict is independently re-proved; the same reasoning that forbids
     sharing across tests applies inside them.
   - >-
-    The count of tests routed to the unshared path must be reported by the run.
-    TQ-600a-6's final clause is a relational bound and this is its second
-    figure; without it the bound is unassertable without a literal. The figure
-    must reach the same whole-run emission TQ-600a-6 aggregates, not a per-worker
-    tally, or the bound compares a whole-run left-hand side against a fraction.
+    The run must report two SEPARATE figures, never one merged total:
+    `declared_mutator_count` (tests that declared `shared_layout_mutator` and
+    were routed to a copy of their own) and `undeclared_count` (tests that took
+    the unshared path without declaring why). TQ-600a-6's final clause is a
+    relational bound whose second term is `declared_mutator_count` alone;
+    `undeclared_count` is reported beside it and EXCLUDED from it. A merged
+    "count routed unshared" figure is forbidden: it would absorb undeclared
+    tests into the bound's allowance and loosen it (TQ-600a-6, amended
+    2026-09-28). Both figures must reach the same whole-run emission TQ-600a-6
+    aggregates, not a per-worker tally, or the bound compares a whole-run
+    left-hand side against a fraction.
 delivers_to:
   - agent: python-coder
     ac_id: TQ-600a-6
     contract: >-
-      The run's count of tests routed to the unshared path, as the second term of
-      TQ-600a-6's relational bound `reported_deploys <= 1 + unshared_routed`.
+      The run's `declared_mutator_count`, as the second term of TQ-600a-6's
+      relational bound `reported_deploys <= 1 + declared_mutators`. The
+      undeclared figure is reported separately and is not part of the bound.
   - agent: python-coder
     ac_id: TQ-600a-5
     contract: >-
@@ -191,15 +198,17 @@ test_spec:
       it cannot reach the shared root even by asking. NAMED MUTATION: make the
       shared-layout fixture return its root unconditionally; this test must go
       RED.
-  - name: test_tq600a_2_the_run_reports_how_many_tests_took_the_unshared_path
+  - name: test_tq600a_2_the_run_reports_declared_mutators_and_undeclared_as_two_figures
     target_dir: unit_tests/suite_performance/
     framework: unittest
     type: integration
     angle: criterion
     description: >-
-      The figure is present in the run's own record and equals the number of
-      tests actually routed to the unshared path, so TQ-600a-6's relational bound
-      has a second measured term rather than a literal.
+      The run's own record carries `declared_mutator_count` and `undeclared_count`
+      as two separate figures, each equal to the number of tests actually routed
+      that way, and carries no merged "routed unshared" total. TQ-600a-6's
+      relational bound reads `declared_mutator_count` as its second measured term
+      rather than a literal.
 test_rationale: |
   This is the AC that stops the obvious wrong answer — "make every test reuse
   one deploy" — so its controls must be able to distinguish a correct carve-out
@@ -249,13 +258,24 @@ amended_by:
     a whole-run left-hand side. Added the delivers_to entry for TQ-600a-7, which already
     expected the mis-routing output from here. Agent and complexity unchanged (python-coder,
     M). criteria untouched.
+- reason: contradiction-with-TQ-600a-6
+  by: it-po
+  at: 2026-12-14
+  note: it_requirement 6, test_spec entry 6 and the matching delivers_to and doc_links
+    wording asked for one merged "count of tests routed to the unshared path" feeding
+    a bound `reported_deploys <= 1 + unshared_routed`. TQ-600a-6 (amended 2026-09-28)
+    forbids that merged figure, because the undeclared tests would widen the bound
+    instead of breaking it. They now require two separate figures, declared_mutator_count
+    and undeclared_count, with only declared_mutator_count in the bound. Same wording
+    as TQ-600a-6 and TQ-600a-5. Amendment approved by the user. criteria untouched.
 - action: approved
   agent: approve_acs
   date: '2026-09-21'
 superseded_by: null
 covered_by:
   - TQ-600a-2-i
-implemented_by: []
+implemented_by:
+  - scripts/suite_performance/pytest_shared_reference_layout.py
 change_target: pipeline
 risk_surface: internal
 notes: |

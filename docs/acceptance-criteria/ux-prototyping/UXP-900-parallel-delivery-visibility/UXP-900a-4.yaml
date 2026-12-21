@@ -1,0 +1,47 @@
+id: UXP-900a-4
+title: "The lead lane changes row order and nothing else — its current step is not privileged"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the bundled stand-in plan names "Product / Business" as its lead lane,
+  When the board renders,
+  Then "Product / Business" is the first lane row and carries a lead-lane marker inside
+    its lane header,
+  And exactly one lane row carries that marker,
+  And the current step of "Product / Business" carries the same current-step label and
+    the same emphasis treatment as the current step of "Platform / AC-Driven Build" and
+    of "Data / Insights",
+  And when the same plan is rendered with the lead-lane designation moved to
+    "Data / Insights", the only differences are the row order and which lane header
+    carries the marker: the headline in-flight number, the effective-parallelism figure,
+    and every step's label are unchanged.
+depends_on:
+  - UXP-900a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a two-render comparison test: render the board from the stand-in plan
+  document, then from the same document with the lead-lane field changed, and diff the
+  extracted (header text, parallelism text, per-step label) tuples — they must be equal.
+  This is the mechanical form of "co-equal currents"; a privileged lead lane fails it.

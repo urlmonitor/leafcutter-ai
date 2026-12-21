@@ -1,0 +1,323 @@
+{
+  "id": "fern-and-fig/customer-buys-a-plant",
+  "component": "ux-prototyping",
+  "example_product": "fern-and-fig",
+  "product": "Fern & Fig",
+  "name": "Customer buys a plant",
+  "level": "journey",
+  "summary": "See what a shopper can do on a plant detail page.",
+  "kind": "user",
+  "source": "mock",
+  "realization": "mock",
+  "status": "active",
+  "readiness": "approved",
+  "superseded_by": null,
+  "version": 4,
+  "tags": [
+    "checkout",
+    "catalog",
+    "purchase",
+    "auth"
+  ],
+  "entities": [
+    "Plant",
+    "Customer",
+    "Order"
+  ],
+  "mock_data_ref": "fern-and-fig/catalog",
+  "steps": [
+    {
+      "id": "detail",
+      "label": "Plant detail",
+      "description": "The customer opens one plant to see its photo, price and stock, and can add it to the cart.",
+      "actor_kind": "human",
+      "order": 1,
+      "screen": "plant-detail",
+      "reads": [
+        "Plant"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "Plant",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/price",
+                "types": [
+                  "number"
+                ],
+                "required": true
+              },
+              {
+                "path": "/currency",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stock",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "Plant",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Input: Plant mock record; stored sample, not live service data",
+            "value": {
+              "id": "zz-plant",
+              "name": "ZZ Plant",
+              "price": 28,
+              "currency": "EUR",
+              "stock": 15,
+              "status": "in-stock"
+            },
+            "source": {
+              "path": "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+              "pointer": "/entities/Plant/records/4"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "Plant/id: string (required)",
+        "Plant/name: string (required)",
+        "Plant/price: number (required)",
+        "Plant/currency: string (required)",
+        "Plant/stock: integer (required)",
+        "Plant/status: string (required)"
+      ],
+      "produces": []
+    }
+  ],
+  "branches": [
+    {
+      "id": "notify",
+      "from": "detail",
+      "condition": "plant is out of stock",
+      "label": "Notify me",
+      "description": "The shop replaces the 'Add to cart' button with a 'Notify me' button so the customer can be emailed when the plant is back.",
+      "actor_kind": "deterministic",
+      "screen": "notify-me",
+      "reads": [
+        "Plant",
+        "Customer"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "Plant",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/price",
+                "types": [
+                  "number"
+                ],
+                "required": true
+              },
+              {
+                "path": "/currency",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/stock",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "Customer",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/email",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/orders",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "Plant",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Input: Plant mock record; stored sample, not live service data",
+            "value": {
+              "id": "snake-plant",
+              "name": "Snake Plant",
+              "price": 22,
+              "currency": "EUR",
+              "stock": 0,
+              "status": "out-of-stock"
+            },
+            "source": {
+              "path": "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+              "pointer": "/entities/Plant/records/2"
+            }
+          },
+          {
+            "contract": "Customer",
+            "mode": "full",
+            "origin": "observed",
+            "label": "Input: Customer mock record; stored sample, not live service data",
+            "value": {
+              "id": "alex-green",
+              "name": "Alex Green",
+              "email": "alex@fernfig.shop",
+              "orders": 3
+            },
+            "source": {
+              "path": "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+              "pointer": "/entities/Customer/records/0"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "notification_subscription",
+            "direction": "produces",
+            "reason": "The mock design names a notify action but defines no subscription record or response fields.",
+            "source": "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json"
+          }
+        ]
+      },
+      "consumes": [
+        "Plant/id: string (required)",
+        "Plant/name: string (required)",
+        "Plant/price: number (required)",
+        "Plant/currency: string (required)",
+        "Plant/stock: integer (required)",
+        "Plant/status: string (required)",
+        "Customer/id: string (required)",
+        "Customer/name: string (required)",
+        "Customer/email: string (required)",
+        "Customer/orders: integer (required)"
+      ],
+      "produces": []
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "detail",
+      "given": "an in-stock plant",
+      "when": "the customer opens its detail page",
+      "then": "they can add it to the cart"
+    },
+    {
+      "for": "notify",
+      "given": "an out-of-stock plant",
+      "when": "the customer opens its detail page",
+      "then": "the add-to-cart button is replaced by a 'Notify me' action"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "Leafcutter fixture",
+      "date": "2026-12-20",
+      "note": "Consumer-only detail and notify excerpt. No generated AC links."
+    }
+  ],
+  "contract_definitions": {
+    "Customer": {
+      "schema": "docs/product-truth/schemas/fern-and-fig-customer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Mock-record shape transcribed from docs/product-truth/mock-data/fern-and-fig/catalog.mock.json; complete records and illustrative before/after states, not implemented service DTOs. Scalar/array containers shown are limited to the declared record boundary."
+    },
+    "Order": {
+      "schema": "docs/product-truth/schemas/fern-and-fig-order.schema.json",
+      "authority": "illustrative_design",
+      "note": "Mock-record shape transcribed from docs/product-truth/mock-data/fern-and-fig/catalog.mock.json; complete records and illustrative before/after states, not implemented service DTOs. Scalar/array containers shown are limited to the declared record boundary."
+    },
+    "Payment": {
+      "schema": "docs/product-truth/schemas/fern-and-fig-payment.schema.json",
+      "authority": "illustrative_design",
+      "note": "Mock-record shape transcribed from docs/product-truth/mock-data/fern-and-fig/catalog.mock.json; complete records and illustrative before/after states, not implemented service DTOs. Scalar/array containers shown are limited to the declared record boundary."
+    },
+    "Plant": {
+      "schema": "docs/product-truth/schemas/fern-and-fig-plant.schema.json",
+      "authority": "illustrative_design",
+      "note": "Mock-record shape transcribed from docs/product-truth/mock-data/fern-and-fig/catalog.mock.json; complete records and illustrative before/after states, not implemented service DTOs. Scalar/array containers shown are limited to the declared record boundary."
+    }
+  }
+}

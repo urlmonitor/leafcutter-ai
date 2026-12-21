@@ -1,0 +1,61 @@
+id: ACS-1700d-6-i
+title: "A plan edit touches one phase's work list and re-running changes nothing"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d-6.yaml"
+criteria: |
+  Given a plan describing several phases, one of which the operator has named for
+    this batch,
+  When a batch of plan-side repairs is accepted,
+  Then the only part of the plan that changes is the named phase's declared list of
+    the work it contains,
+  And every other phase, and every other statement in the plan, is left
+    byte-for-byte unchanged,
+  And the entries already on that phase's list are preserved in the order they were
+    in, with the new entries added,
+  And a record already on that list is not added a second time,
+  And given the bulk remediation run is started again over the resulting plan and
+    store,
+  When it computes what to repair, Then it proposes no plan change for the records
+    it already claimed.
+depends_on: [ACS-1700d-6]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "This is the plan-side counterpart of the record-side guarantees in ACS-1400c-3 (byte stability) and ACS-1400c-1-ii (idempotence), which absorbed the retired ACS-1700d-4. The plan document is a single shared file that everything in the repository reads, so a run that reformats it, reorders its keys, or rewrites unrelated phases produces an unreviewable diff on the one file nobody can afford to have churned."
+  - "Idempotence must be derived from the current plan contents, not from a record of what a previous run did — the same reasoning as ACS-1700d-2-i."
+  - "Coverage must execute a run against a real plan document and compare the untouched regions byte-for-byte before and after, then re-run and assert an empty proposal."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-6
+  contract: "The accepted plan-side repair whose write behaviour this constrains"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      it_requirements only, per the ACS-1700 / ACS-1400 split; criteria, title and
+      depends_on unchanged. The comparison with the retired ACS-1700d-4 now points
+      at ACS-1400c-3 and ACS-1400c-1-ii.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Authored during adversarial-review remediation (2026-08-13). Without it, the
+  no-collateral-change and idempotence guarantees existed only for the record side,
+  so the run could satisfy every stated criterion while rewriting the whole plan.
+change_target: code
+risk_surface: contract_boundary

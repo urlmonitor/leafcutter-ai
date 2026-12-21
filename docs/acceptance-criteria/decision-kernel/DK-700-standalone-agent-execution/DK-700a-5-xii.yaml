@@ -1,0 +1,213 @@
+id: DK-700a-5-xii
+title: "Report the shared outcome with a generated full-registry matrix that separates inventory, verified execution and semantic quality and keeps out-of-scope gaps informational"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_registry
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a coverage matrix generated from the installed catalog that enumerates
+  every active role in the registry,
+  When the shared outcome is evaluated,
+  Then the matrix reports three dimensions per role kept distinct from one another
+  and never conflated — inventory (the role has an installed catalog entry and a
+  resolvable prompt and result contract), verified execution (the role has an
+  admissible positive run with a meaningful role-specific check plus a denied run
+  through its installed prompt and result contract) and semantic quality (the
+  role's output has been scored by a grader) — so that a present catalog entry or a
+  scripted-only run is never counted as verified execution and verified execution is
+  never counted as semantic quality,
+  And a role that is unimplemented, a refusal-only stub or demonstrated by a
+  scripted response alone is reported honestly as not verified rather than covered,
+  And for the roles in a selected migration group the verified-execution dimension
+  is a gate: a selected role that fails its scoped contract/regression check fails
+  that role's own acceptance,
+  And missing evaluation coverage for any role outside the selected migration groups
+  is reported as an informational gap that neither blocks first delivery nor holds
+  the shared outcome open,
+  And a role newly added to the registry appears in the matrix immediately as an
+  uncovered inventory row,
+  And the matrix is run over any selected subset offline with no graph, network
+  or credentials, grants no role a blanket right, and excludes structural parent
+  roles from the production selector while still counting every executable role.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-x
+  - DK-700a-5-xi
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The catalog test enumerates every active ID; inventory / verified execution
+      / semantic quality are kept distinct; untested/stub/scripted-only roles stay
+      visible as not verified; selected-role contract/regression checks gate while
+      missing coverage elsewhere is informational and does not block first
+      delivery; a new registry role surfaces a gap; run any subset offline; no
+      blanket grants.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — planned cases stay distinguishable from runnable tests and recorded results; scored against independent evidence, not inter-arm consensus."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The active inventory the full-registry matrix enumerates."
+  - path: scripts/evals/coverage_matrix.py
+    relationship: modifies
+    status: planned
+    relevance: "New full-registry coverage matrix generated from the installed catalog that reports inventory, verified execution and semantic quality as distinct dimensions, gates the selected groups and keeps out-of-scope gaps informational."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-x
+    contract: "The per-role coverage verdicts for the nine planning roles."
+  - ac_id: DK-700a-5-xi
+    contract: "The per-role coverage verdicts for the test-writer and python-coder build pair."
+declared_files:
+  - path: scripts/evals/coverage_matrix.py
+    state: to_be_created
+it_requirements:
+  - "The three dimensions (inventory, verified execution, semantic quality) must never be conflated: a present catalog entry or a scripted-only run must not count as verified execution, and verified execution must not count as semantic quality."
+  - "Gating must be scoped, not universal: verified execution gates only the selected migration-group roles (DK-700a-5-x, DK-700a-5-xi); missing coverage elsewhere is informational and must neither block first delivery nor hold DK-700a-5 open."
+  - "The matrix must be generated from the installed catalog so a newly registered role appears immediately as an uncovered inventory row, with no second hand-authored role list."
+  - "The matrix must run over any selected subset offline with no graph, network or credentials, grant no blanket rights, and exclude structural parent roles from the production selector while still counting every executable role."
+test_intent:
+  - clause: "the matrix reports three dimensions per role kept distinct from one another and never conflated — inventory (the role has an installed catalog entry and a resolvable prompt and result contract), verified execution (the role has an admissible positive run with a meaningful role-specific check plus a denied run through its installed prompt and result contract) and semantic quality (the role's output has been scored by a grader) — so that a present catalog entry or a scripted-only run is never counted as verified execution and verified execution is never counted as semantic quality"
+    needs_test: true
+    reason: "Keeping the three dimensions distinct is the load-bearing honesty property, and conflating a catalog entry or scripted run with verified execution is exactly the defect a test must catch."
+  - clause: "a role that is unimplemented, a refusal-only stub or demonstrated by a scripted response alone is reported honestly as not verified rather than covered"
+    needs_test: true
+    reason: "Classifying stubs and scripted-only roles as not verified is computed behaviour an over-optimistic count would silently break."
+  - clause: "for the roles in a selected migration group the verified-execution dimension is a gate: a selected role that fails its scoped contract/regression check fails that role's own acceptance"
+    needs_test: true
+    reason: "Gating the selected roles on verified execution is executable behaviour a missing gate would let a failing migrated role pass."
+  - clause: "missing evaluation coverage for any role outside the selected migration groups is reported as an informational gap that neither blocks first delivery nor holds the shared outcome open"
+    needs_test: true
+    reason: "Treating out-of-scope gaps as informational and non-blocking is the reconciled 2026-12-21 behaviour a reintroduced universal gate would violate."
+  - clause: "a role newly added to the registry appears in the matrix immediately as an uncovered inventory row"
+    needs_test: true
+    reason: "A new registry role surfacing immediately as an uncovered row is computed behaviour a hand-authored list would fail to show."
+  - clause: "the matrix is run over any selected subset offline with no graph, network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role"
+    needs_test: true
+    reason: "Offline subset execution, no blanket grants and excluding structural parents while counting executable roles are observable behaviours a selector bug would break."
+test_spec:
+  - name: test_matrix_keeps_inventory_execution_and_semantic_quality_distinct
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For roles with only a catalog entry, only a scripted-only run, or a real verified run, the matrix reports inventory, verified execution and semantic quality as three distinct dimensions and never promotes a catalog entry or a scripted-only run to verified execution, nor verified execution to semantic quality."
+    proves_clause: "the matrix reports three dimensions per role kept distinct from one another and never conflated — inventory (the role has an installed catalog entry and a resolvable prompt and result contract), verified execution (the role has an admissible positive run with a meaningful role-specific check plus a denied run through its installed prompt and result contract) and semantic quality (the role's output has been scored by a grader) — so that a present catalog entry or a scripted-only run is never counted as verified execution and verified execution is never counted as semantic quality"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_unimplemented_stub_and_scripted_only_roles_report_not_verified
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "An unimplemented role, a refusal-only stub role and a role demonstrated only by a scripted response are each reported as not verified rather than covered."
+    proves_clause: "a role that is unimplemented, a refusal-only stub or demonstrated by a scripted response alone is reported honestly as not verified rather than covered"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_selected_group_role_failing_its_check_fails_its_own_acceptance
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "For a role in a selected migration group, failing its own scoped contract/regression check fails that role's acceptance in the matrix; the gate must not pass a selected role whose own check failed."
+    proves_clause: "for the roles in a selected migration group the verified-execution dimension is a gate: a selected role that fails its scoped contract/regression check fails that role's own acceptance"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+    must_catch:
+      - drop the scoped contract/regression check condition
+      - the gate always allows
+  - name: test_out_of_scope_coverage_gaps_are_informational_and_non_blocking
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Missing evaluation coverage for a role outside the selected migration groups is reported as an informational gap that does not fail the matrix run and does not block first delivery."
+    proves_clause: "missing evaluation coverage for any role outside the selected migration groups is reported as an informational gap that neither blocks first delivery nor holds the shared outcome open"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_newly_registered_role_appears_immediately_as_uncovered
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real coverage_matrix.py CLI against a freshly built, real installed catalog after adding a role to the registry shows that role immediately as an uncovered inventory row, with no second hand-authored role list to update."
+    proves_clause: "a role newly added to the registry appears in the matrix immediately as an uncovered inventory row"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_matrix_runs_offline_over_a_subset_with_no_blanket_grants
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The matrix runs over a selected subset of roles with no network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role."
+    proves_clause: "the matrix is run over any selected subset offline with no graph, network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_matrix_report_persists_classifications_to_a_real_artifact
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Writing the generated matrix to its real output location and reading it back shows the same not-verified classification for an unimplemented, stub or scripted-only role as the in-memory computation."
+    proves_clause: "a role that is unimplemented, a refusal-only stub or demonstrated by a scripted response alone is reported honestly as not verified rather than covered"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/evals/test_eval_selector.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  PO EDIT (2026-12-21), superseding the earlier universal-coverage gate: "if we
+  just move the status quo to LangGraph it's also fine if we do not evaluate
+  everything just now." This record is now the INFORMATIONAL reporting matrix, not a
+  universal blocking gate. Remaining roles are inventoried by the generated
+  full-registry matrix, not by a per-role acceptance file.
+
+  The matrix distinguishes three dimensions and never conflates them: inventory
+  (catalog entry + resolvable contract), verified execution (admissible positive +
+  denied run through the installed contract) and semantic quality (scored by a
+  grader). A present catalog entry or a scripted-only run is never counted as
+  verified execution, and verified execution is never counted as semantic quality.
+
+  Gating is scoped, not universal: for the roles in a selected migration group
+  (DK-700a-5-x, DK-700a-5-xi) the verified-execution dimension is a gate — a
+  selected role that fails its scoped contract/regression check fails that role's
+  own acceptance. Missing evaluation coverage for roles OUTSIDE the selected groups
+  is reported as an informational gap that does not block first delivery and does
+  not hold the shared outcome (DK-700a-5) open. New live runs, curated benchmarks,
+  semantic graders and full-registry execution are not first-delivery prerequisites.
+
+  The matrix remains honest about untested roles and failures. Structural parent
+  roles are excluded from the production selector; no blanket grants. Runs offline
+  over any subset.

@@ -1,0 +1,79 @@
+"""
+MODULE: build_phases_standalone_agent
+GOAL: Install the offline agent command in the consumer's private output root.
+BUSINESS CONTEXT: DK-700e-1 requires a movable install with no graph service.
+ARCHITECTURE: Deploy two small Python packages, their schemas and launchers.
+    The existing agent phase owns the compiled business analyst definition.
+"""
+from __future__ import annotations
+
+import shutil
+import stat
+from pathlib import Path
+from typing import Any
+
+# Explicit entry points ensure a missing package cannot turn into a successful empty glob.
+_REQUIRED = {
+    "kernel/__init__.py",
+    "kernel/contracts/__init__.py",
+    "kernel/contracts/work.py",
+    "kernel/contracts/capability.py",
+    "kernel/standalone_agent/__init__.py",
+    "kernel/standalone_agent/runner.py",
+    "kernel/standalone_agent/cli.py",
+}
+_SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
+
+
+def _runtime_files(root: Path) -> dict[str, str]:
+    """Map source names to install-relative names, excluding the graph runtime."""
+    required = _REQUIRED.copy()
+    for package in ("contracts", "standalone_agent"):
+        required.update(
+            path.relative_to(root).as_posix()
+            for path in (root / "kernel" / package).glob("*.py")
+        )
+    files = {path: path for path in sorted(required)}
+    for schema in _SCHEMAS:
+        name = f"standalone-{schema}.schema.json"
+        files[f"docs/product-truth/schemas/{name}"] = f"schemas/{name}"
+    files["config/ac_store_schema.json"] = "schemas/ac_store_schema.json"
+    files["templates/bin/requirements-standalone-agent.txt"] = "requirements-standalone-agent.txt"
+    files["templates/bin/leafcutter"] = "bin/leafcutter"
+    files["templates/bin/leafcutter.cmd"] = "bin/leafcutter.cmd"
+    return files
+
+
+def build_standalone_agent_runtime(
+    target_root: Path, config: dict[str, Any], dry_run: bool, force: bool,
+) -> int:
+    """Deploy the offline runtime using the normal overwrite and failure rules."""
+    import build_phases as bp
+
+    written = 0
+    for source, target in _runtime_files(bp.PACKAGE_ROOT).items():
+        src = bp.PACKAGE_ROOT / source
+        dest = target_root / target
+        if not src.is_file():
+            bp.record_deploy_failure("build_standalone_agent_runtime", target, src)
+            continue
+        if not bp._should_overwrite(dest, force):
+            continue
+        unchanged = bp._files_content_identical(src, dest)
+        if not dry_run:
+            if not unchanged:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
+            if target == "bin/leafcutter":
+                dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        if unchanged:
+            bp._uptodate_count += 1
+        else:
+            print(f"  {target}")
+            written += 1
+    return written
+
+
+# DECISION HISTORY
+# 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.
+# Both move with the launcher and need no scheduler, retrieval service or checkout.

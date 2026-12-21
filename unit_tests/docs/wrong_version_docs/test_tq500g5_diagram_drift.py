@@ -51,7 +51,8 @@ def test_ac_tq500g5_ii_sequence_diagram_has_every_result_word_and_both_stops():
     # covers: TQ-500g-5-ii
     # angle: criterion
     text = SEQUENCE.read_text(encoding="utf-8")
-    assert stop_values() == {"sweep", "write"}
+    # TQ-500g-1-xi added the third stop, "pin" (the pins could not be written).
+    assert stop_values() == {"sweep", "write", "pin"}
     assert missing_words(result_words(), text) == []
     assert missing_words({f'stopped_at: "{s}"' for s in stop_values()}, text) == []
     # discrimination: dropping a result word or a stop value must be noticed

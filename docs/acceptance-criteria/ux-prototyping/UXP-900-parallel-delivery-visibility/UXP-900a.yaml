@@ -1,0 +1,39 @@
+id: UXP-900a
+title: "See every lane's live step side by side, with none crowned 'the current'"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: in_progress
+readiness: draft
+priority: medium
+criteria: |
+  One glance answers "what is actually moving right now, everywhere?"
+
+  Every lane that is genuinely under way shows its own live step, and all of them
+  carry equal weight — a lane may be listed first for ordering, but that never makes
+  it the project's single "current". A headline count states how many things are in
+  flight and how many lanes could actually move today, so the reader can tell real
+  parallelism from lanes that merely look busy.
+depends_on:
+  - UXP-900
+doc_links: []
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900a-1
+  - UXP-900a-2
+  - UXP-900a-3
+  - UXP-900a-4
+  - UXP-900a-5
+implemented_by: []
+change_target: ui
+risk_surface: internal
+documentation_triggers:
+  - how-to

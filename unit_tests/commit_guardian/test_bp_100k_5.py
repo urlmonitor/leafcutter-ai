@@ -120,7 +120,7 @@ _SUBPROCESS_TIMEOUT_SECONDS = 20
 # os.walk(followlinks=True) is required or these shimmed files would be
 # invisible to the TEST's own ground truth too, which would make every
 # assertion below pass vacuously.
-_DEPLOYED_SURFACE_DIRS = (".claude", ".gemini", "scripts")
+_DEPLOYED_SURFACE_DIRS = (".claude", ".gemini", "scripts", ".leafcutter/bin")
 _RULES_SUBPATH = Path(".leafcutter") / ".agents" / "rules"
 
 _RESULT_LINE_RE = re.compile(

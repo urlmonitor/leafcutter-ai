@@ -45,13 +45,82 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Declares the eight AC hooks whose work set comes from git diff --cached — the scoped-caller pass case this AC must admit, or the halt fires on every commit."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+  - path: scripts/ac_store/scan_ac_store.py
+    relationship: modifies
+    status: exists
+    relevance: "THE EDIT SURFACE, shared with ACS-1100c-1. The pass path and the halt path are two branches of one reconciliation, so they are built together and must not be allowed to compute the arithmetic twice."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "The inverse of the catalogue's usual subject: this AC exists so a correct gate is not switched off for over-firing, which is how a guardrail becomes a permanent no-op that still reads as installed."
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "ONE ARITHMETIC, TWO BRANCHES. The pass condition and ACS-1100c-1's halt condition are the same computation with opposite outcomes and must share one implementation. Two independent evaluations of covered + declared exclusions == total is the two-halves-of-one-system divergence recorded in KI-CG-006 and KI-CG-013, where the shipped consequence was two gates disagreeing about their own subject."
+  - "A PASSING ANSWER MUST STILL CARRY ITS FIGURES. The likeliest wrong implementation returns the bare result on the happy path, on the reasoning that a reconciled answer needs no annotation. That strips the coverage figure at the source and defeats ACS-1100d-1 one hop later. The total, the covered count and the declared exclusions travel on the pass path exactly as they do on any other."
+  - "THE SCOPED PASS CASE IS THE HIGHEST-VOLUME PATH IN THE SYSTEM and must be exercised against a real diff-scoped invocation. All eight AC pre-commit hooks resolve their work set from git diff --cached, so this branch runs on every commit in the repository. If it is wrong the halt fires universally and the gate is switched off within a day — which is the failure this AC was written to prevent, not a hypothetical."
+  - "THE ZERO-COVERED PASS AND THE ZERO-COVERED HALT MUST BE DISTINGUISHED BY DECLARED EXCLUSIONS ALONE. '0 covered, all declared excluded with grounds' passes; '0 covered, nothing declared' halts. Both look like an empty answer to everything except the exclusion list, so an implementation that special-cases an empty result set in either direction has broken one of them."
+  - "PASSING IS NOT ALL-CLEAR-ELIGIBLE, and the code must not conflate them. A reconciled answer carrying declared exclusions still caps the downstream verdict under ACS-1100d-2. Emitting an all-clear signal from this path would let '0 covered, 180 declared excluded' print an unqualified pass — the exact defect the L1 exists to stop."
+  - "Must follow the repo error-handling policy: specific-exception try/except around file, YAML and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts."
+  - "Coverage must assert that the returned answer still carries its figures, not merely that no halt was raised. A test checking only for the absence of a halt would pass on an implementation that returns a bare result list and silently drops the coverage."
+test_spec:
+  - name: test_a_fully_declared_answer_reconciles_and_is_returned
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Executing the answer path over a real store of 180 records with 148 covered and declared exclusions of 24 and 8 returns the answer with no halt, the total counted independently by the test."
+  - name: test_the_returned_answer_still_carries_total_covered_and_exclusions
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "On the passing path the returned payload still contains the total, the covered count and each declared exclusion with its ground — proving reconciliation does not strip the coverage figure it just validated."
+  - name: test_full_coverage_with_no_exclusions_passes
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "An answer covering all 180 records with nothing declared excluded returns without a halt."
+  - name: test_zero_covered_with_everything_declared_excluded_passes
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "0 covered with all 180 declared excluded, each carrying a ground, returns without a halt — a genuine empty result."
+  - name: test_zero_covered_with_nothing_declared_still_halts
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "The paired negative: 0 covered with no exclusions declared halts, proving the two identical-looking empty answers are separated by the exclusion list and not by a special case on an empty result set."
+  - name: test_a_real_diff_scoped_invocation_reconciles_and_passes
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Driving the answer path as a git diff --cached scoped caller drives it — 3 records in scope against a real store — reconciles with the remainder declared outside the requested scope, returns, and reports both totals."
+  - name: test_the_pass_and_halt_branches_share_one_arithmetic
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A single fixture set spanning the pass and halt cases is classified consistently by both branches, and the reconciliation entry point is observed to be evaluated once per answer — proving there is one computation rather than two that can drift."
+  - name: test_a_passing_answer_does_not_emit_an_all_clear_signal
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A reconciled answer carrying declared exclusions returns without a halt and without any all-clear marker, so a downstream verdict is still capped under ACS-1100d-2."
+test_rationale: "This AC exists so a correct halt is not switched off for over-firing, which means the descriptors have to prove the pass cases genuinely pass against real invocations rather than against constructed inputs — above all the diff-scoped case, which runs on every commit in the repository and whose failure would take the whole gate down with it. Two descriptors catch a passing no-op: the carries-its-figures descriptor catches the natural implementation that returns a bare result on the happy path (which no absence-of-halt assertion could detect, and which silently defeats ACS-1100d-1 one hop later), and the paired zero-covered descriptors catch a special case on empty result sets, which would make the two indistinguishable empty answers behave identically in whichever direction the author guessed."
+delivers_to:
+  - agent: python-coder
+    contract: "The pass branch of the reconciliation: a returned answer still carrying its total, covered count and declared exclusions, and carrying no all-clear signal. ACS-1100d-1 propagates those figures across each consuming hop; ACS-1100d-2 applies the verdict cap to them."
+expects_from:
+  - ac_id: ACS-1100c-1
+    contract: "The reconciliation arithmetic and its halt branch. This AC is the same computation's other outcome and shares its implementation; it does not define a second reconciliation."
+declared_files:
+  - path: scripts/ac_store/scan_ac_store.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
-amended_by: []
+amended_by:
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity M, seven it_requirements, eight test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100c-1), scan_ac_store.py added as modifies and a false-green-mechanisms link. Nothing in it was contradicted by main. declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -77,3 +146,20 @@ notes: |
   covered == total with no declared exclusions and no could-not-classify records unlocks
   an unqualified all-clear. The two ACs are consistent by construction — this one governs
   whether the ANSWER halts, d-2 governs what a VERDICT may CLAIM.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — BUILD THIS WITH ACS-1100c-1, NOT AFTER IT.
+  ==========================================================================
+  These two ACs are one reconciliation with two outcomes. Building them as separate
+  units invites two evaluations of covered + declared exclusions == total, and this
+  repository has three open known issues describing exactly what happens next: two
+  halves of one guardrail holding different definitions of one concept and neither
+  reading the other (KI-CG-006 on covers-tag validity, KI-CG-013 on leafness,
+  KI-ACS-006 on composite resolution). The it_requirement fixes it as one
+  implementation, and the shared-arithmetic descriptor proves it.
+
+  THE HAPPY PATH IS WHERE THE COVERAGE FIGURE GETS LOST. Worth stating plainly because
+  it is counter-intuitive: the risk in this AC is not that a bad answer passes, it is
+  that a GOOD answer passes stripped. Once reconciliation has confirmed the figures, the
+  obvious next step is to return the result and move on — and then ACS-1100d-1 has
+  nothing to propagate. The figures ride the pass path.

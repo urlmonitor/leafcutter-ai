@@ -1,0 +1,67 @@
+id: RM-100e-11
+title: "Every lane and dependency query is catalogued with its exact meaning"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: superseded_by
+req_status: superseded
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the roadmap gains lane, in-flight, readiness, blocked, dependency and
+    longest-chain queries
+  When the roadmap query reference is read
+  Then every query is listed with its arguments, what it returns, and which lane
+    statuses it includes or excludes
+  And the readiness query's definition states that it returns at most one phase per
+    active lane, being that lane's earliest not-complete phase whose prerequisites are
+    all complete
+  And the reference states that no query returns a single flattened order over all
+    phases, and explains that parallel lanes have no such order
+  And the delivery-progress figure is defined as counting the smallest-unit items
+    beneath the requirement roots the phase itself names, with the four states it
+    reports, and the reference reserves the word coverage for test coverage
+  And the reference states how a phase names its work, that both its product areas and
+    its delivery progress are derived from that naming, that a phase naming nothing
+    reports no delivery signal, and that a phase's exit criteria are written by hand and
+    are never derived from the work it names
+depends_on:
+  - RM-100e
+  - RM-100e-5
+  - RM-100e-6
+  - RM-100e-8
+  - RM-100e-9
+  - RM-100d-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/roadmap-tracks.md
+    relationship: implements
+    status: planned
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100e-9
+  contract: "The delivery-progress definition and its four states as documented"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: superseded into RM-100a-7. Four documentation L2s in this tree all authored sections of docs/reference/roadmap-tracks.md under the same agent; they are now one AC so the document has one owner and one sign-off. Every clause of this AC's criteria is carried into RM-100a-7 under its QUERIES heading, with the readiness-query clause updated to match RM-100e-5's sharpened definition (it now also states that the returned phase may already have started and that each entry says which). Superseding this AC also lowered RM-100e's child_limit_override from 11 to 10."
+superseded_by: RM-100a-7
+covered_by: []
+implemented_by: []
+notes: >-
+  Retained on disk as the audit record of the merge. Its criteria are live in RM-100a-7;
+  nothing specified here was dropped. The review also observed that four of this AC's
+  clauses restate behaviours specified elsewhere (RM-100e-5 readiness, RM-100e-9
+  delivery progress, RM-100e-8 no-flat-order, RM-100d-3 naming). They are kept in
+  RM-100a-7 because in a reference document restating a behaviour IS the deliverable,
+  but RM-100a-7 depends_on each owning AC so the restatement cannot drift unnoticed.
+  RM-200d's note cross-references this id; the reference remains resolvable through
+  superseded_by. RM-100e's reference-doc documentation_trigger is satisfied by
+  RM-100a-7 — see the note on RM-100e.

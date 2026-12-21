@@ -1,0 +1,80 @@
+id: ACD-2500b-2-ii
+components:
+  - ac_driven_dev
+  - testing_quality
+readiness: approved
+priority: high
+title: "The approval step holds a leaf code requirement that carries no test contract at all"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+roadmap_phase: phase_1
+criteria: |
+  Given a leaf code requirement at readiness "reviewed" that carries neither test intent nor
+    a non-empty test design,
+  When the user runs the approval step over it,
+  Then it stays at "reviewed" and the approval report names it with the reason
+    "missing test contract",
+  And a leaf code requirement carrying test intent and no test design is still reported as
+    "test design pending", not as "missing test contract",
+  And a requirement that is not leaf code (a docs change, or an L1) is not held for a
+    missing test contract,
+  And the bug symptom ("approve_acs.py approves the record and the next commit is refused by
+    check-ac-schema for a missing test_spec") does not occur for a record with no test_spec and
+    no test_required: false.
+depends_on:
+  - ACD-2500b-2
+doc_links:
+  - path: scripts/ac_store/_approval_holds.py
+    relationship: modifies
+    status: exists
+  - path: templates/scripts/commit_guardian/_ac_schema_validators.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The hold uses the reason 'missing test contract' (HOLD_REASON_MISSING_TEST_CONTRACT, already in HOLD_REASONS, _impl_readiness_gate.py), the same value the implementation-readiness gate reports for the same state."
+  - "The leaf-code test agrees with validate_test_contract in templates/scripts/commit_guardian/_ac_schema_validators.py (change_target code/schema or a coder assigned_agent; level L2/L3, or a leaf by assigned_agent and no covered_by; work_status not done). The contract test reuses the readiness gate's _has_test_contract (non-empty test_spec or test_required: false)."
+  - "Only scripts/ac_store/_approval_holds.py changes; approve_acs.py already routes every hold reason through _hold_leaf."
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/ac_store/test_acd_2500b_2_ii.py
+implemented_by:
+  - scripts/ac_store/_approval_holds.py
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+  - name: test_leaf_code_record_without_contract_held_missing_test_contract
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "A reviewed leaf code record with no test_intent and no test_spec is held by approval_hold_reason with 'missing test contract', and the approval step leaves it at reviewed."
+  - name: test_intent_without_design_still_test_design_pending
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "A leaf code record with test_intent and no test_spec is still held with 'test design pending'."
+  - name: test_non_code_or_composite_record_not_held_for_contract
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    description: "A change_target docs leaf and an L1 record without test_spec are not held for a missing test contract."
+notes: |
+  Found live on PR #1485 (2026-12-14): approve_acs.py approved five leaf code records that had
+  no test_intent and no test_spec; check-ac-schema then refused all five at commit with
+  "approved code AC must declare a test contract". ACD-2500b-2's _test_design_hold only covers
+  the intent-without-design state.
+
+  "No test contract" uses the readiness gate's own test (_impl_readiness_gate._has_test_contract:
+  a non-empty test_spec, or test_required: false). Known remaining disagreement, out of scope here:
+  check-ac-schema also refuses test_required: false on an approved leaf code record, while the
+  readiness gate and this hold accept it. ACD-2500d-2-i's fixtures rely on test_required: false
+  as a contract, so closing that gap needs its own decision.

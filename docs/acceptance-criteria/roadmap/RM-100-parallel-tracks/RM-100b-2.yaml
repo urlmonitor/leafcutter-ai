@@ -1,0 +1,43 @@
+id: RM-100b-2
+title: "The old single current-phase value still answers, as the first of the set"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given tracks "product" (active) and "technical" (active) whose derived current set
+    is [phase_2, phase_5] in that order
+  When a reader asks for the single current phase, the way readers did before tracks
+    existed
+  Then it is given phase_2 — the first entry of the derived set
+  And that single value is presented as a compatibility value for older readers, not
+    as the roadmap's one true current phase
+  And a reader that asks for the full current set receives both phase_2 and phase_5
+  And the single value and the first entry of the set can never disagree: changing
+    the set's first entry changes the single value in the same load
+depends_on:
+  - RM-100b
+  - RM-100b-1
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-1
+  contract: "The ordered derived current-phase set whose first entry backs the legacy single value"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100b-2-i
+implemented_by: []

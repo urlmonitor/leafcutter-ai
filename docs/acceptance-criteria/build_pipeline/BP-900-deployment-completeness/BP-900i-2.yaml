@@ -1,0 +1,261 @@
+id: BP-900i-2
+components:
+  - build_pipeline
+title: "Nothing the install leaves behind names the machine that built it"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: approved
+priority: high
+work_status: not_started
+criteria: |
+  Given a completed consumer install in a foreign project root as established by
+    BP-900i-1,
+  When every entry the install produced is read back — the recorded target of
+    each link, and the text of every generated file whatever its kind:
+    configuration, manifest, hook, launcher, or generated document,
+  Then no entry contains the absolute path of the project root, of the package
+    checkout, of the temporary directory the build used, or of the home
+    directory of the account that ran the build,
+  And an entry that names another file names it by a path read from the entry's
+    own location or from the project root, so the same text would be produced by
+    an install of the same inputs performed at any other absolute path,
+  And the report names every offending entry together with the exact recorded
+    text that carries the machine path, so the offender is identifiable without
+    repeating the install,
+  And two negative controls are each shown to make the check go red, so the check
+    is proven not to be limited to one artifact kind: one where a generated
+    configuration file is rewritten to name the project root by its absolute
+    path, and one where a link's recorded target is replaced by the absolute path
+    of the file it points at,
+  And a path that belongs to the operating system rather than to the build — an
+    interpreter or system tool referenced by its installed location — is not
+    reported, so the check does not go red on every install.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-004-consolidated-output-root.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  reference_file_path: "scripts/ci/check_consumer_install.py"
+  n_location_rule: "1 — one machine-path read-back over every entry the install produced, reachable from the consumer-simulation job's single invocable entry point (this file, or a sibling module it calls). The set of entries read is derived from what the install created, never from a list of artifact kinds."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/portability/test_bp_900i_2.py -q"
+    - "ruff check scripts/ci unit_tests/portability"
+  config_schema_fragment:
+    type: object
+    description: "One finding of the machine-path read-back. Shares the core fields check, entry, recorded and reason with the other relocation-harness checks so BP-900i-5 can report all four from one record shape."
+    required:
+      - check
+      - entry
+      - recorded
+      - machine_root
+      - reason
+    properties:
+      check:
+        const: machine_path
+      entry:
+        type: string
+        description: "The offending entry, as a path relative to the project root."
+      recorded:
+        type: string
+        description: "The exact recorded text that carries the machine path: the link target as read without following it, or the matching line of the file. The criterion requires the offender to be identifiable without repeating the install."
+      machine_root:
+        type: string
+        enum:
+          - project_root
+          - package_checkout
+          - build_temp
+          - build_home
+        description: "Which of the four machine paths the recorded text contains."
+      reason:
+        type: string
+        enum:
+          - machine_path_in_link_target
+          - machine_path_in_file_text
+          - differs_between_installs_at_two_roots
+  constraints:
+    - "THE FOUR MACHINE PATHS ARE KNOWN BECAUSE THE FIXTURE SETS THEM. Run the build subprocess with HOME and the temporary-directory variables (TMPDIR, TMP, TEMP) pointed at test-owned directories, and pass those paths, the project root and the package checkout to the check. They must be pairwise disjoint except that the package checkout lies inside the project root. A temporary directory of /tmp searched as a substring matches every operating-system reference to /tmp, and a home directory that contains the project root attributes every hit twice; either makes the report useless."
+    - "SEARCH EVERY SPELLING OF EACH PATH. Search the raw path, its real path (symlinked temp directories differ), and its JSON-escaped and URL-encoded forms. A machine path written into a JSON manifest as an escaped string is the same defect as a plain one."
+    - "THE SCOPE IS WHAT THE INSTALL PRODUCED, DERIVED BY SNAPSHOT. Take the entries present in the project root after the build minus those present before it, excluding the package checkout itself (its own .git internals are git's, not the install's). Read link targets without following them, and read every regular file as bytes. Compiled bytecode caches, if any are present, are listed by the report as excluded with the reason, never skipped silently, matching the exclusion BP-900h-2 establishes for its scratch repository."
+    - "OPERATING-SYSTEM PATHS ARE EXCLUDED BY CLASSIFICATION, NOT BY APPEARANCE. A path is not reported when it lies outside all four machine roots. A path that looks like an interpreter but lies under the build account's home directory (a virtual environment, for example) is still reported: it is machine-bound and breaks on a colleague's clone. The exclusion must be shown not to be 'exclude everything' by a paired positive control."
+    - "THE INVARIANCE CLAUSE IS PROVEN BY A SECOND INSTALL, AND THAT IS THE ONLY SECOND BUILD IN THIS AC. A relative path that climbs past the project root to the filesystem root, or a value derived from the location (a hash of it, its basename), contains no absolute path string and passes a substring search. Only a byte comparison of two installs of the same inputs at two different roots shows them. Reuse the session's foreign install from BP-900i-1 as one side and mark the test shared_layout_mutator."
+    - "BUILD DETERMINISM IS A PRECONDITION THIS AC DOES NOT OWN. BP-900h-2 (byte-identical rebuild) is still todo on main. If the build writes timestamps or other run-dependent bytes, the two-root comparison goes red for a reason that is not a path. That is still a violation of the clause as written; enumerate any such entry in the sign-off rather than adding it to a quiet exclusion list."
+    - "THE CHECK MUST GO RED ON BOTH NEGATIVE CONTROLS INDEPENDENTLY. A check that only reads link targets has been narrowed back down to BP-017 and does not satisfy this criterion."
+delivers_to: null
+expects_from:
+  ac_id: BP-900i-1
+  contract: "A completed install in a foreign project root, together with the absolute paths of the project root, the package checkout and the build's temporary directory, so they can be searched for in the deployed tree."
+test_spec:
+  - name: test_bp_900i_2_no_entry_of_a_real_foreign_install_records_any_of_the_four_machine_paths
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      Against the session's foreign install from BP-900i-1, built with HOME and TMPDIR/TMP/TEMP
+      pointed at test-owned directories: run the check's subprocess entry point over every
+      entry the install produced (a before/after snapshot of the project root, package
+      checkout excluded) and assert exit 0 and no findings. Independently of the check, the
+      test reads every link target with readlink and every regular file as bytes and asserts
+      that none contains the project root, the package checkout, the build's temporary
+      directory or the build's home directory, in raw, real-path, JSON-escaped or URL-encoded
+      form. Non-vacuity: links inspected is greater than zero, files inspected is greater than
+      zero, the four searched paths are non-empty and pairwise disjoint apart from the checkout
+      lying inside the project root, and the report's exclusion list contains only compiled
+      bytecode caches. Marker: shared_layout_mutator (consumes the private foreign build).
+  - name: test_bp_900i_2_each_of_the_two_negative_controls_turns_the_check_red_and_the_report_quotes_the_recorded_text
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      THE TWO NEGATIVE CONTROLS THE CRITERION DEMANDS, run separately, each as green-red-green
+      on its own private copy through the subprocess entry point. Control A: pick a generated
+      configuration file under the deployed output (non-vacuity: one exists), rewrite one of
+      its path values to the absolute project root the check was given, and assert a non-zero
+      exit with a finding whose entry is that file, whose machine_root is project_root and
+      whose recorded text contains the absolute path exactly as written. Control B: replace one
+      link's target with the absolute path of the file it already points at, assert that the
+      link still resolves (os.path.exists is true, so a resolution-only check would pass it),
+      then assert a non-zero exit with a finding whose entry is that link and whose recorded
+      text is the absolute target. Restore after each and assert exit 0. The test fails if
+      either control alone stays green, which is the guard against a check narrowed to one
+      artifact kind. Marker: shared_layout_mutator.
+  - name: test_bp_900i_2_an_operating_system_path_is_not_reported_while_a_build_path_of_the_same_shape_is
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      On a private copy, add to one generated launcher a reference to an interpreter or system
+      tool by its installed location outside all four machine roots (for example the resolved
+      path of 'sh' or '/usr/bin/env'), run the check and assert exit 0 with no finding for that
+      line. Paired control on the same copy: add a reference of identical shape whose directory
+      lies under the build's home directory (standing in for a virtual-environment interpreter)
+      and assert it is reported with machine_root build_home. Without the pair, the exclusion
+      clause is satisfied by a check that excludes everything. Marker: shared_layout_mutator.
+  - name: test_bp_900i_2_two_installs_of_the_same_inputs_at_different_absolute_roots_record_byte_identical_entries
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: >-
+      THE INVARIANCE CLAUSE. Build a second foreign install of the same inputs at a root that
+      differs from the session install's root in depth and in every component name, and
+      compare the two entry by entry: same entry set, identical link-target text, identical
+      file bytes. On a difference, print the entry and both recorded values. This catches
+      what a substring search cannot: a relative target that climbs past the project root
+      toward the filesystem root, and a value derived from the location without spelling it
+      (a hash, a basename). Non-vacuity: the compared entry set is non-empty and contains at
+      least one link. This is the one entry in this AC that pays for a second build. Marker:
+      shared_layout_mutator.
+  - name: test_bp_900i_2_the_read_back_runs_through_its_cli_entry_point_and_names_every_offender_not_only_the_first
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      PRODUCTION ENTRY POINT. Invoke the read-back as a subprocess from the package checkout
+      inside the foreign project, with that project as working directory and PYTHONPATH
+      unset, never by import. Apply controls A and B from entry 2 to the same copy at once and
+      assert a non-zero exit and two findings, one per offender, each with its entry and
+      recorded text, so the report lists every offender rather than stopping at the first.
+      The criterion asks that an offender be identifiable without repeating the install.
+      Marker: shared_layout_mutator.
+test_rationale: |
+  This AC reads the finished tree for one defect class: a recorded path that is stable across
+  two runs on the same machine. Byte-identity and completeness tests cannot see that class,
+  because the path is the same in both runs. So the fixture fixes the four machine paths
+  itself, by pointing HOME and the temporary-directory variables at test-owned directories. A
+  test that searched for whatever the machine happened to use could not tell a missing hit
+  from a search for the wrong string.
+
+  Entry 2 is the load-bearing entry. The criterion names two controls so that the check is not
+  limited to one artifact kind, and the test fails if either control alone stays green.
+  Control B also asserts that its absolute link still resolves. That is the point of this AC
+  as opposed to the relocation checks: an absolute path resolves while the build machine is
+  intact, so only a read-back of the recorded text can catch it before a move does.
+
+  Entry 4 is the only way to prove the second clause ("the same text would be produced ... at
+  any other absolute path"). A substring search passes a relative target that climbs to the
+  filesystem root and a value derived from the location, and both are machine-bound. Two
+  installs at two roots, compared byte for byte, show both. That costs one extra build, and
+  it is the only extra build in the AC.
+
+  Entry 3 pairs the operating-system exclusion with a positive control of the same shape. An
+  exclusion clause is satisfied exactly as well by a check that reports nothing, so the pair
+  is what makes the clause falsifiable. The positive control puts the path under the build's
+  home directory on purpose: an interpreter in a virtual environment there is machine-bound,
+  and an exclusion that matched on "looks like an interpreter" would hide it.
+
+  Angles: criterion, failure, real_artifact, reachability, at the cap of four. real_artifact is
+  charged because the subject is the bytes build.py actually writes, read back without
+  following links. seam is not charged because there is no producer-consumer signature.
+  deployed is BP-900i-1's, which owns the foreign layout this AC reads. boundary is not charged
+  because the criterion names no range or limit.
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: technical-enrichment
+  by: it-po
+  at: '2026-12-14'
+  note: >-
+    Added estimated_complexity, object-form it_requirements (the finding record with
+    machine_root and seven constraints) and a five-entry test_spec with test_rationale.
+    The negative controls are entry 2: the configuration-file control and the link
+    control, each green-red-green and each required to go red alone. criteria, title,
+    depends_on, req_status, readiness and priority untouched.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  The foreign-layout install BP-900i-1 builds on
+  unit_tests/portability/_bp900h4_layout_helpers.py, reused here to obtain a
+  built tree and the absolute paths to search it for. This AC adds the whole-tree
+  read-back that no test on main contains: the existing consumer tests assert
+  completeness, byte-identity between two builds, or declaring-file resolution,
+  and none of those can detect a path that is stable across both runs.
+
+  WHY THIS IS NOT BP-017 RESTATED
+
+  BP-017 fixes one artifact kind — it specifies how symlink shims must record
+  their targets. This AC never mentions how any artifact is produced. It reads
+  the finished tree and asks a question that has the same answer for an artifact
+  kind that does not exist yet: does anything here name the machine it was built
+  on? The two negative controls exist to enforce that scope — a check that goes
+  red only on the link control has been narrowed back down to BP-017 and does not
+  satisfy this criterion.
+
+  WHY THIS IS KEPT SEPARATE FROM THE RELOCATION CHECKS (BP-900i-3, BP-900i-4)
+
+  A path recorded absolutely still resolves while the build machine is intact, so
+  a tree can pass a move-and-run check while carrying the exact defect that
+  reached the consumer. This AC catches the recorded path directly; the other two
+  catch breakage the reading of text cannot see. Both directions are needed —
+  neither subsumes the other.
+
+  The last clause (operating-system paths are not reported) is a real constraint,
+  not a hedge: interpreter references make a blanket "no absolute path anywhere"
+  rule permanently red, and a check that is always red is turned off.

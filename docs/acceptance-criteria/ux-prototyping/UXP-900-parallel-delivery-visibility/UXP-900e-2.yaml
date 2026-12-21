@@ -1,0 +1,47 @@
+id: UXP-900e-2
+title: "All four step states render, each told apart from the others"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in plan contains at least one step in each of the four agreed step
+    states — under way, planned, complete, and deferred,
+  When the board renders,
+  Then a step in each of the four states is present on screen and each shows a state label,
+  And the four labels are distinct from one another,
+  And the deferred state is distinguishable from the planned state by more than a colour
+    hue alone,
+  And a step's state label matches the state the plan declares for it, with no state
+    folded into another.
+depends_on:
+  - UXP-900e
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: UXP-900f-2
+  contract: "A stand-in plan that contains a step in every agreed step state"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900e-2-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: build a map of declared step state to
+  rendered label across all sixteen stand-in steps and assert it is a bijection onto the
+  four agreed labels. The stand-in's deferred step "Skill Marketplace" is the only one
+  exercising that state, which is why UXP-900f-2 fences it.

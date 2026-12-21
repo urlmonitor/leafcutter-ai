@@ -1,0 +1,59 @@
+id: ACS-1700a-1-iv
+title: "Parent derivation for four-digit root numbers is pinned by a regression test"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-1.yaml"
+criteria: |
+  Given the two live top-level records whose root numbers have four digits, and a
+    feature record beneath each whose id is that four-digit id plus a letter suffix,
+  When the shared parent-derivation routine is exercised against those real ids,
+  Then each feature record derives its four-digit top-level record as its parent,
+  And each four-digit top-level record derives no parent,
+  And no id derives the bare component prefix with the number removed,
+  And given the derivation rule were narrowed to three-digit root numbers,
+  When the same exercise runs, Then it fails, so the narrowing cannot land unnoticed.
+depends_on: [ACS-1700a-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: XS
+it_requirements:
+  - "NO PRODUCTION CODE CHANGE IS EXPECTED. Behaviourally verified on 2026-08-13: derive_parent_id() in scripts/ac_store/ac_parent_id.py already anchors on [0-9]{3,} and returns ACS-1700a -> ACS-1700, ACS-1700 -> None, ACS-1000 -> None. The hook copy in templates/scripts/commit_guardian/check_ac_limits.py mirrors the same {3,} patterns. If a coder finds themselves editing the regex, they have misread this AC."
+  - "Pin BOTH copies of the derivation rule — the shared routine and the hook's inlined mirror — so they cannot drift apart into a three-digit and a four-digit reading."
+  - "Coverage must execute derivation against real four-digit ids taken from the store (ACS-1000, ACS-1700 and their alpha children), not against hand-written three-digit examples."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-1
+  contract: "The parent-derivation step whose four-digit behaviour this pins"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. Folded into ACS-1400a-2-ii (the
+      four-digit regression pin, both copies of the rule). criteria and title
+      unchanged.
+superseded_by: ACS-1400a-2-ii
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400a-2-ii. DO NOT BUILD.
+
+  Split out of ACS-1700a-1-iii during adversarial-review remediation (2026-08-13).
+  That AC originally claimed the DERIVATION CODE was defective and would mass-report
+  every four-digit family as orphaned; the claim was false — only the reference
+  documentation is wrong. ACS-1700a-1-iii is now the documentation correction
+  (documentation-expert); this AC is the regression test that keeps the working
+  behaviour working. Two ACs because one AC carries exactly one assigned agent.
+change_target: code
+risk_surface: internal

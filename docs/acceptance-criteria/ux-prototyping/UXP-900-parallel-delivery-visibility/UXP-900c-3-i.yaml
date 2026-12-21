@@ -1,0 +1,42 @@
+id: UXP-900c-3-i
+title: "A step already under way is never relabelled as waiting"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the stand-in step "Knowledge Mining", which is under way and waits on
+    "Read-Side: Store as SSOT", a step that is not complete,
+  When the board renders,
+  Then "Knowledge Mining" keeps its current-step label — it is not relabelled as waiting,
+  And its unsatisfied wait indicator is still shown on the step,
+  So a lane that is moving despite an outstanding prerequisite is reported as moving,
+    while the outstanding prerequisite remains visible.
+depends_on:
+  - UXP-900c-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable in the browser on /roadmap?mock=1: assert the "Knowledge Mining" step shows
+  the current-step label AND an unsatisfied wait indicator at the same time. Note the
+  interaction with UXP-900a-3: this same step is the one excluded from the startable
+  count, so "moving" and "not startable" must be able to coexist without contradiction.

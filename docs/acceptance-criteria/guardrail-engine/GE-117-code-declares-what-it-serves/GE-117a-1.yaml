@@ -139,11 +139,14 @@ origin_agent: business-analyst
 created: 2026-07-02
 amended_by:
   - "2026-10-22 [it-po]: technical enrichment for approval. Added change_target, declared_files, test_spec and test_rationale. Corrected the source path to templates/scripts/commit_guardian/ (scripts/commit_guardian/ is an untracked build output, ADR-001), named the real commit_guardian.json, and added the registration-shape requirement after finding check_documentation.py withheld from hooks_manifest (KI-CG-20260831-0713). criteria untouched."
+  - "2026-12-14 [claude, user-requested (BrainCandy)]: added risk_surface: contract_boundary. Without it the generated ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). criteria, title, depends_on and req_status untouched."
+risk_surface: contract_boundary
 superseded_by: null
 covered_by:
   - GE-117a-1-i
   - GE-117a-1-ii
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/01_TICKET-20261117-GE-117a-1.md
 notes: |
   Owns the HAPPY-PATH and MISSING-PATH for the module->component surface (GE-117a).
   Scope is diff-only: only new/changed files are evaluated; unchanged files with a
@@ -154,3 +157,4 @@ notes: |
   no-module-docstring boundary vs GE-100 is GE-117a-1-ii. The verdict object shape
   is the spine consumed by GE-117d/e — keep it stable across all three surfaces
   (module-component, symbol-ac, decision-history-ac).
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

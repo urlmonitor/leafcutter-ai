@@ -1,0 +1,46 @@
+id: RM-100e-9-i
+title: "Retired, parent and twice-named items cannot inflate the percentage"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a phase whose named work holds 6 smallest-unit items of which 4 are done, above
+    them 3 parent items that are each finished only because their children are
+  When the phase's delivery progress is measured
+  Then the reported figure is 4 of 6, and not 7 of 9 — a finished parent is never added
+    to the count alongside the children that finished it
+  And given the phase names both a whole requirement and one feature inside that same
+    requirement, every smallest unit beneath them is counted once, so the total is the
+    number of distinct items and not the sum of the two roots
+  And given one smallest-unit item that has been superseded and one that is not active
+  Then both are excluded from the countable total, which drops accordingly, and neither
+    is reported as not started
+  And given every countable item is done, the figure is the countable total out of
+    itself rather than an error or an empty result
+  And given the phase names roots that hold no countable items, the four counts are all
+    zero and the result reports that there is nothing to measure
+  And given the phase names no roots at all, the phase reports no delivery signal, said
+    in those terms, which is not the same answer as nought of nought
+depends_on:
+  - RM-100e-9
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

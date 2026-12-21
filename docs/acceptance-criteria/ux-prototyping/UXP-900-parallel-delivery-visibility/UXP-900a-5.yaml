@@ -1,0 +1,49 @@
+id: UXP-900a-5
+title: "How-to guide for reading the parallel-lane board"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a reader who has never seen the plan surface before,
+  When they open the how-to documentation for it,
+  Then a how-to guide exists that walks them through, in order: finding a lane row,
+    identifying that lane's current step, reading the headline in-flight number, reading
+    the effective-parallelism figure, and opening a step to see its exit criteria and
+    delivery figures,
+  And the guide states in plain words that every under-way lane's current step is
+    co-equal and that the lead lane affects row order only,
+  And every step of the guide can be followed against the bundled stand-in plan and
+    produces the values the guide quotes.
+depends_on:
+  - UXP-900a
+  - UXP-900a-1
+  - UXP-900a-2
+  - UXP-900a-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: UXP-900a-3
+  contract: "The rendered board with its headline count and effective-parallelism figure, as the guide's worked example"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Required by UXP-900a's documentation_triggers: [how-to]. Executable: the guide quotes
+  concrete values from the stand-in plan (5 lanes, 3 in flight, 2/3 startable), so a
+  test can re-derive those values from the stand-in and assert the guide still matches.

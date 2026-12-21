@@ -101,7 +101,7 @@ doc_links:
   - path: docs/reference/ac-schema.md
     relationship: specifies
     status: exists
-    relevance: "Existing store reference document; all four coverage sections land here as one contiguous section."
+    relevance: "Existing store reference document; all four coverage sections land here as one contiguous section. THE EDIT SURFACE."
   - path: docs/acceptance-criteria/ac-store/ACS-100-structured-requirements/ACS-100h-7a.yaml
     relationship: related
     status: exists
@@ -126,10 +126,35 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Register entry — ADJACENT, does NOT inherit. Governs whether proof for finished work still holds over time; TQ-400d owns retiring the untagged-finished pile. The register must say this once so the distinction stops being reconstructed from five AC notes."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: related
+    status: exists
+    relevance: "The neighbouring reference surface, and the one the new section must route to rather than duplicate. M5 and M8 are the mechanisms this contract defends against; the section states the contract and cites the mechanism ids instead of re-explaining them."
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100b-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Adds an entry to the NEGATIVE side of the grounds list this section publishes: a ground whose whole content is a record's age is no ground. It was authored after the criteria above were written, so the grounds list must carry its negative half too — see the IT-PO note."
+assigned_agent: documentation-expert
+estimated_complexity: L
+it_requirements:
+  - "TARGET: one contiguous section in docs/reference/ac-schema.md. This AC exists because four earlier reference-doc ACs all wrote sections of that same file and would have been serialised into four sequential tickets over one document. Do not split the work back out across files."
+  - "THE GROUNDS LIST NEEDS ONE SOURCE, AND THIS SECTION MUST NOT BECOME A SECOND COPY OF IT. ACS-1100b-1's enforcement requires the code to read the legitimate grounds from a machine-readable key; if this section restates the list in prose instead of citing that key, the two agree on the day they are written and nothing ever checks them again. That is KI-CG-010's shape exactly — a schema and a hook governing one file, disagreeing for months, invisible because one of them never ran. Cite the key; illustrate with examples; do not make prose the authority."
+  - "THE GROUNDS LIST HAS A NEGATIVE HALF THAT POSTDATES THESE CRITERIA. ACS-1100b-4 (authored 2026-08-25) rules out any ground whose whole content is a record's age — 'pre-dates the rule', 'legacy state is accepted' — and ACS-1100b-4-i adds the one replacement available while a named backfill runs (a declared, dated, owned count that may fall and may not rise). The criteria above list only the positive grounds because they were written before those records existed. Both must appear in the published list."
+  - "THE WORKED EXAMPLE IS AN ACCEPTANCE TEST, NOT AN ILLUSTRATION. Quote the shipped test-covers edge note as written and map it field by field onto the vocabulary. If the vocabulary cannot express something the note says, the VOCABULARY gains a field — the note is never rewritten to fit. Do not edit the note or the map: that surface is owned by KM-ADM-100."
+  - "ROUTE TO THE NEIGHBOURING SURFACES RATHER THAN DUPLICATING THEM. docs/reference/false-green-mechanisms.md already defines M5 and M8, and CLAUDE.md carries the normative implementation conventions. Cite the mechanism ids and link; a second explanation of M5 in this section is the same drift risk as a second grounds list, and this document's whole subject is figures that disagree because nobody joined them."
+  - "THE LAST CLAUSE IS THE ACCEPTANCE BAR: a reader who has consulted only this section can build a conforming producer and a conforming consumer without opening any ACS-1100 record. Anything the section resolves by saying 'see ACS-1100c-1' has failed it — except for the neighbouring reference surfaces above, which are documentation rather than requirements."
+  - "Follow the existing frontmatter conventions of docs/reference/ac-schema.md and bump its last_updated; check-doc-frontmatter and check-description-field both run on this file."
+  - "USE THE INVENTORY OF FIGURES ALREADY MEASURED IN THIS TREE rather than re-measuring or inventing: 244 of 607 (KM-ADM-005, 2026-08-13, all levels, quote-stripped join), 240 of 641 (TQ-400, 2026-08-17, finished L2/L3 only), 259 of 641 (TQ-400d-1, 2026-08-17). Three defensible figures for one population, none reproducible from what sits next to it. That trio is the single most persuasive thing the section can show a tool author, and it is already verified — do not replace it with a fresh count."
+test_spec: null
+test_required: false
+test_rationale: "A reference section has no executable behaviour, and its acceptance bar is explicitly a reader outcome — that someone who has read only this section can build a conforming producer and consumer. The only mechanically assertable property is that named strings appear in the document, which is a presence-only assertion over document text: the shape BP-1100b-5 exists to outlaw, and the shape behind three of the eighteen phantom-done records found on 2026-08-25. A test asserting that 'outside the requested scope' appears in ac-schema.md would pass on a section that lists the ground and never explains it, contradicts ACS-1100b-4's negative half, or omits the worked example entirely. test_required: false is the honest record. Verification is documentation-verifier review against the criteria plus check-doc-frontmatter on the modified file. One genuinely behavioural test IS available and is deliberately NOT claimed here — a parity assertion between this section's published grounds list and the machine-readable key the code reads — because the key does not exist yet and creating it is not in this AC's scope; it is raised as a recommended follow-up instead of quietly assumed."
+delivers_to:
+  - agent: documentation-expert
+    contract: "One contiguous section in docs/reference/ac-schema.md defining the answer contract (results, total, named method), the independent-total rule and the exemption record, every field of the method record together with the published grounds list and its negative half, the reconciliation arithmetic and halt contents, the propagation and verdict-cap rules including human-read hops, the shipped worked example mapped field by field, and the inheritance register naming KM-200 and KM-ADM-100 as inheritors and TQ-400 as adjacent. Every ACS-1100 implementation AC cites this section rather than re-deriving the contract, and every inheriting tree reads it instead of re-specifying it."
 expects_from: null
+declared_files:
+  - path: docs/reference/ac-schema.md
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
 amended_by:
@@ -146,6 +171,10 @@ amended_by:
       fields, the never-halt-on-staleness rule, and the human-read hop into the existing
       method-record and consuming-tool clauses so the section documents the amended
       contract. Title extended; five doc_links added. No existing clause was removed.
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main, on top of main's 2026-12-15 note about the second child ACS-1100e-2 (kept): assigned_agent documentation-expert, estimated_complexity L, eight it_requirements, test_required false with test_rationale (docs change_target, non-coder agent), delivers_to and two doc_links (false-green-mechanisms.md, ACS-1100b-4); ac-schema.md relevance marks it as the edit surface. The IT-PO note's 'single-child design' remark was corrected now that ACS-1100e-2 exists. declared_files added. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -198,6 +227,10 @@ notes: |
   parallelism gate would serialise any split into sequential tickets over the same
   document. A second doc AC would recreate precisely the problem this AC was consolidated
   to solve, and an L3 would imply an edge case where these are core content.
+  Since 2026-12-15 ACS-1100e has a second child, ACS-1100e-2 (the `figures` record field,
+  user decision): it documents a field of the record schema, not this coverage section, so
+  it is a separate deliverable. Both edit the same file; build them in one ticket or accept
+  that the second waits for the first (ACS-1100e-2 it_requirement 5).
 
   KNOCK-ON FROM THE OTHER AMENDMENTS IN THIS PASS. The method-record clause now also
   lists measurement provenance and join normalisation and states that staleness never
@@ -205,3 +238,35 @@ notes: |
   hops (ACS-1100d-1). These are not new scope — they are the section documenting the
   contract as it now reads. If any of those amendments is reverted, drop the matching
   phrase here too.
+
+  ==========================================================================
+  IT-PO ENRICHMENT (2026-08-25) — THE PROSE-VERSUS-DATA SEAM.
+  ==========================================================================
+  This section publishes the list of legitimate exclusion grounds, and ACS-1100b-1
+  enforces that a ground absent from that list counts as no ground. Prose cannot be read
+  by the enforcing code. So there are two lists in prospect — one a reader consults and
+  one the code consults — and this repository has a live, filed instance of exactly that
+  arrangement going wrong: KI-CG-010, where a JSON schema and an enabled hook governed
+  docs/roadmap.json with contradictory rules and the contradiction survived only because
+  one of the two never executed.
+
+  The fix is cheap and must be decided here rather than discovered later: the machine-
+  readable key is the authority, and this section CITES it and illustrates it. What does
+  not exist yet is the key itself. Nothing in this tree creates it — ACS-1100b-1's
+  it_requirements fix the shape and ACS-1100b-4 adds an entry to its negative half, but
+  no record owns bringing it into being. That gap is recorded in the IT-PO hand-back as a
+  recommended follow-up rather than invented here as a new AC. (Written 2026-08-25, when
+  ACS-1100e had a single child; ACS-1100e-2 was added on 2026-12-15 for the figures
+  field and does not create the key either, so the gap still stands.)
+
+  THE CRITERIA'S GROUNDS LIST IS ALREADY INCOMPLETE, and legitimately so. These criteria
+  were written on 2026-08-13 and list four positive grounds. ACS-1100b-4 and ACS-1100b-4-i
+  were authored on 2026-08-25 and add the negative half plus the backfill ground. The
+  section documents the contract as it stands when it is written, not as these criteria
+  froze it — the amendment history of this record already establishes that reading.
+
+  THE THREE-FIGURE INVENTORY IS THE BEST ARGUMENT IN THE DOCUMENT. 244 of 607, 240 of 641
+  and 259 of 641 — three defensible measurements of one pile, four days apart, none
+  reproducible from what is written beside it. A tool author who reads that will
+  understand why the method record has the fields it has, faster than any explanation of
+  them. It is already measured and cited in ACS-1100b-1's notes; use it, do not re-count.

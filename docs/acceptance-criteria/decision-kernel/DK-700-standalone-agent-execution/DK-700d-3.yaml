@@ -1,0 +1,50 @@
+id: DK-700d-3
+title: "Keep offline and live evaluation runs separate under one default stand-in"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given routine evaluation,
+  When the harness runs,
+  Then it runs offline against the stand-in provider by default,
+  And any check that uses a live service is run and reported as a separate,
+  explicitly labelled case,
+  And an offline pass is never reported as proof of a live run.
+depends_on:
+  - DK-700d
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "evaluate step — offline and live runs stay separate."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — offline fake default; each live run a separate labelled case."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700d-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/evaluate (offline/live clause); ADR-083 Decision 5.

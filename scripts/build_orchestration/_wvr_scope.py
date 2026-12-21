@@ -10,8 +10,10 @@ BUSINESS CONTEXT: TQ-500g-1-i. Scope is declared: a covering test
 ARCHITECTURE: Declared-name matching reuses
     ``_fl_red_baseline_support._load_declared_test_names`` and
     ``done_proof._nodeid_function_name``; covers tags come from done_proof's
-    scanner. The alias constant :data:`ALIASES` is the one place the
-    "revert the fix" spellings live (documented on the TQ-500g-5 reference page).
+    scanner, a TypeScript tag named by its it()/test() title and run under vitest
+    (``_wvr_vitest``, TQ-500g-1-xix). Path rules: ``_wvr_paths``. The alias constant
+    :data:`ALIASES` is the one place the "revert the fix" spellings live (documented on
+    the TQ-500g-5 reference page).
     A wrong version whose entries declare no ``in_scope_files`` takes the non-test files the
     work changed against the base ref (TQ-500g-1-x): :class:`DiffCache` is the one
     ``git diff --name-status`` shared by the fix undone and that derived scope.
@@ -28,17 +30,18 @@ import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from _fl_common import _nodeid_function_name
 from _wvr_extras import ExtrasRead, attach_extras
+from _wvr_paths import is_test_path, path_refusal, safe_rel as _safe_rel
 from _wvr_pytest import NodeSpec
 from _wvr_records import covers_tags, declared_names, load_records, requires_db_names
+from _wvr_vitest import TS_SUFFIXES, is_ts_file, title_chains
 
 _LOG = logging.getLogger("wrong_version_runner")
 UNDONE_NAME = "the fix undone"
 ALIASES = frozenset({"revert the fix", "the fix undone"})
-_TEST_DIR_NAMES = frozenset({"tests", "unit_tests", "test", "__tests__"})
 
 
 def norm_name(name: str) -> str:
@@ -63,6 +66,7 @@ class ScopedTest:
     issue: str = ""
     files: list[str] = field(default_factory=list)
     extras: dict[str, str] = field(default_factory=dict)  # {key: name} the test writer left "to run later" (non-blocking)
+    declared: list[dict] = field(default_factory=list)  # TQ-500g-1-xvii: [{ac_id, name, replacements}] this entry declares
 
     @property
     def versions(self) -> dict[str, str]:
@@ -123,19 +127,51 @@ def _in_scope_by_name(records: dict[str, dict | None]) -> dict[str, list[str]]:
     return out
 
 
-def _scoped_test(tag: dict, must_catch: dict[str, list[str]], in_scope: dict[str, list[str]] | None = None) -> ScopedTest:
-    """Build one :class:`ScopedTest`, resolving the node id from the test's source."""
+def _replacement_list(value: object) -> list[dict] | None:
+    """The ``{path, old, new}`` list of a declaration, or ``None`` when it is not well formed (the validator refuses those)."""
+    if not isinstance(value, list) or not value:
+        return None
+    keys = ("path", "old", "new")
+    if not all(isinstance(r, dict) and all(isinstance(r.get(k), str) for k in keys) for r in value):
+        return None
+    return [{k: r[k] for k in keys} for r in value]
+
+
+def _declared_by_entry(records: dict[str, dict | None]) -> dict[str, list[dict]]:
+    """Collect ``declared_replacements`` (TQ-500g-1-xvii) per test_spec entry name, from the records already loaded.
+
+    Only a key that the same entry's ``must_catch`` lists is read. Result items are
+    ``{ac_id, name, replacements}``.
+    """
+    out: dict[str, list[dict]] = {}
+    for ac_id, record in records.items():
+        for entry in (record or {}).get("test_spec") or []:
+            declared = entry.get("declared_replacements") if isinstance(entry, dict) and entry.get("name") else None
+            if not isinstance(declared, dict):
+                continue
+            listed = [m for m in entry.get("must_catch") or [] if isinstance(m, str)]
+            for name, repls in declared.items():
+                clean = _replacement_list(repls)
+                if name in listed and clean is not None:
+                    out.setdefault(entry["name"], []).append({"ac_id": ac_id, "name": name, "replacements": clean})
+    return out
+
+
+def _scoped_test(tag: dict, must_catch: dict[str, list[str]], in_scope: dict[str, list[str]] | None = None,
+                 declared: dict[str, list[dict]] | None = None) -> ScopedTest:
+    """Build one :class:`ScopedTest`, resolving the node id from the test's source (a vitest title for TS)."""
     file, function = Path(tag["file"]), tag["function"]
-    label = f"{file.as_posix()}::{function}"
+    label, vitest = f"{file.as_posix()}::{function}", is_ts_file(file)
     try:
-        chains = _chains(file, function)
-    except (OSError, SyntaxError, ValueError) as exc:
+        chains = title_chains(file, function) if vitest else _chains(file, function)
+    except (OSError, SyntaxError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
         return ScopedTest(None, label, function, issue=f"the test file cannot be read: {exc}")
     if len(chains) != 1:
         return ScopedTest(None, label, function, issue=f"{function} resolves to {len(chains)} tests, not one")
-    node = NodeSpec(file, chains[0])
+    node = NodeSpec(file, chains[0], runner="vitest" if vitest else "pytest")
     files = list((in_scope or {}).get(function, []))
-    return ScopedTest(node, f"{file.as_posix()}::{'::'.join(chains[0])}", function, list(must_catch.get(function, [])), files=files)
+    return ScopedTest(node, f"{file.as_posix()}::{'::'.join(chains[0])}", function, list(must_catch.get(function, [])), files=files,
+                      declared=list((declared or {}).get(function, [])))
 
 
 def resolve_scope(ac_ids: list[str], test_root: Path, ac_root: Path) -> Scope:
@@ -159,17 +195,19 @@ def resolve_scope(ac_ids: list[str], test_root: Path, ac_root: Path) -> Scope:
     wanted = set(ac_ids)
     must_catch = _must_catch_by_name(records)
     in_scope = _in_scope_by_name(records)
+    declared_repls = _declared_by_entry(records)
     scope, seen, found = Scope(), set(), set()
     for tag in tags:
-        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix != ".py":
+        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix not in {".py", *TS_SUFFIXES}:
             continue
         key = (Path(tag["file"]).resolve(), tag["function"])
         if key in seen:
             continue
         seen.add(key)
-        found.add(_nodeid_function_name(f"{tag['file']}::{tag['function']}"))
-        if _nodeid_function_name(f"{tag['file']}::{tag['function']}") in declared:
-            scope.tests.append(_scoped_test(tag, must_catch, in_scope))
+        name = tag["function"] if is_ts_file(Path(tag["file"])) else _nodeid_function_name(f"{tag['file']}::{tag['function']}")
+        found.add(name)  # a vitest title is the name as written (it may hold "[" or "::")
+        if name in declared:
+            scope.tests.append(_scoped_test(tag, must_catch, in_scope, declared_repls))
         else:
             scope.out_of_scope.append(f"{Path(tag['file']).as_posix()}::{tag['function']}")
     scope.missing = sorted(declared - found)
@@ -198,55 +236,6 @@ def load_manifest(path: str | None) -> tuple[dict[str, dict], str]:
         return {}, f"the alterations manifest is unreadable: {exc}"
 
 
-def is_test_path(rel: str, test_root_rel: str | None) -> bool:
-    """Return whether *rel* (repo-relative POSIX) is a test file no wrong version may touch.
-
-    Compared case-insensitively, because the worktree may sit on a case-insensitive filesystem.
-    """
-    folded = rel.casefold()
-    parts = folded.split("/")
-    name = parts[-1]
-    if test_root_rel:
-        prefix = test_root_rel.casefold().rstrip("/")
-        if folded == prefix or folded.startswith(prefix + "/"):
-            return True
-    return (
-        bool(_TEST_DIR_NAMES.intersection(parts[:-1]))
-        or name.startswith("test_")
-        or name.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts"))
-        or name == "conftest.py"
-    )
-
-
-OUTSIDE = "outside the repository"
-VCS_FOLDER = "inside the version-control folder"
-
-
-def path_refusal(root: Path, raw: str) -> str | None:
-    """Return why *raw* is not a repo-relative path inside *root* (``OUTSIDE``/``VCS_FOLDER``), else ``None``.
-
-    Refuses a drive or anchor, a leading slash or backslash, ``..``, any ``.git`` component
-    (case-insensitive) and anything whose resolved path leaves *root* (symlinks, junctions).
-    """
-    if not raw or raw[0] in "/\\":
-        return OUTSIDE
-    pure = PureWindowsPath(raw)
-    if pure.drive or pure.anchor or ".." in pure.parts:
-        return OUTSIDE
-    if any(p.casefold() == ".git" for p in pure.parts):
-        return VCS_FOLDER
-    try:
-        (root / pure.as_posix()).resolve().relative_to(root.resolve())
-    except (ValueError, OSError):
-        return OUTSIDE
-    return None
-
-
-def _safe_rel(root: Path, raw: str) -> str | None:
-    """Return *raw* as a repo-relative POSIX path inside *root*, else ``None`` (see :func:`path_refusal`)."""
-    return None if path_refusal(root, raw) else PureWindowsPath(raw).as_posix()
-
-
 @dataclass
 class OwedName:
     """One owed wrong version, the source files it may alter and where that scope came from."""
@@ -255,6 +244,26 @@ class OwedName:
     files: list[str] = field(default_factory=list)
     scope: str = "declared"
     extra: bool = False  # a to-run-later extra: owed, never blocking
+    declared: list[dict] | None = None  # TQ-500g-1-xvii: the declared replacements, when exactly one declaration stands
+    declared_by: list[dict] = field(default_factory=list)  # [{ac_id, entry}] that declare this name
+    declared_error: str = ""  # set when declarations disagree: the name is unfinished
+
+
+def declared_text(declared_by: list[dict]) -> str:
+    """``<ac id>, entry <entry>`` for each declaring entry, joined with ``and`` (the wording of a declared row's reason)."""
+    return " and ".join(f"{b['ac_id']}, entry {b['entry']}" for b in declared_by)
+
+
+def _resolve_declarations(item: OwedName, found: list[dict]) -> None:
+    """Set *item*'s declaration from every ``{ac_id, entry, replacements}`` in *found* (identical ones are one)."""
+    for f in found:
+        by = {"ac_id": f["ac_id"], "entry": f["entry"]}
+        if by not in item.declared_by:
+            item.declared_by.append(by)
+    if len({json.dumps(f["replacements"], sort_keys=True) for f in found}) == 1:
+        item.declared = found[0]["replacements"]
+    else:
+        item.declared_error = f"declared on {declared_text(item.declared_by)}: conflicting declarations for this name"
 
 
 def owed_names(tests: list[ScopedTest], test_root_rel: str | None,
@@ -271,6 +280,7 @@ def owed_names(tests: list[ScopedTest], test_root_rel: str | None,
     """
     owed: dict[str, OwedName] = {}
     declared: set[str] = set()
+    declarations: dict[str, list[dict]] = {}
     for test in tests:
         for key, name in test.versions.items() if test.names else ():
             if key == wrong_version_key(UNDONE_NAME):
@@ -279,6 +289,12 @@ def owed_names(tests: list[ScopedTest], test_root_rel: str | None,
             if test.files:
                 declared.add(key)
             item.files += [f for f in dict.fromkeys(test.files) if f not in item.files and not is_test_path(f, test_root_rel)]
+        for d in test.declared:
+            if wrong_version_key(d["name"]) in owed:
+                declarations.setdefault(wrong_version_key(d["name"]), []).append(
+                    {"ac_id": d["ac_id"], "entry": test.function, "replacements": d["replacements"]})
+    for key, found in declarations.items():
+        _resolve_declarations(owed[key], found)
     for test in tests:
         for key, name in test.extras.items():
             owed.setdefault(key, OwedName(name, extra=True))
@@ -448,3 +464,8 @@ def prepare_fix_undone(root: Path, base_ref: str, test_root_rel: str | None,
     if not files:
         return {}, "not_applicable", f"every changed non-test file is new ({created} created); the fix undone does not apply"
     return files, "ready", ""
+
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-10-30 12:00 [python-coder]: Reads test_spec declared_replacements beside must_catch/in_scope_files from the same records; OwedName carries declared, declared_by and declared_error (conflicting declarations). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

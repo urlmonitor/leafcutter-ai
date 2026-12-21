@@ -1,0 +1,48 @@
+id: ACS-1700b-3
+title: "Drafting and reviewing a feature is never blocked by the plan"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given two feature-level records that no plan phase claims at either level — one
+    at readiness draft and one at readiness reviewed,
+  And a commit that creates the first and edits the criteria of the second,
+  When the connectedness gate runs at commit time,
+  Then neither record is reported as unclaimed,
+  And the commit proceeds,
+  And given a later commit changes the reviewed record to approved while it is
+    still unclaimed,
+  When the gate runs, Then that record is reported as unclaimed and the commit is
+    blocked.
+depends_on: [ACS-1700b, ACS-1700b-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Exempting draft and reviewed is a deliberate product decision, not an oversight: authoring and refining must never be blocked, and the scheduling decision is forced at exactly one moment — approval."
+  - "Coverage must execute the gate across the readiness transition (unclaimed record passing at reviewed, then the same record blocking at approved) in one test, so a regression that widens the gate to all readiness states is caught."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-1
+  contract: "The approval-claim verdict whose trigger condition this narrows"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  This is the guardrail against the gate being switched off for over-firing: if
+  drafting were blocked, the first author to hit it would disable the hook.
+change_target: code
+risk_surface: contract_boundary

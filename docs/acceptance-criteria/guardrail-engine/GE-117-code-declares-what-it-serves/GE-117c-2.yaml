@@ -35,7 +35,7 @@ doc_links:
 assigned_agent: documentation-expert
 estimated_complexity: S
 change_target: docs
-test_required: false
+test_required: true
 it_requirements:
   - "Author the guide under docs/how-to/ with check_doc_frontmatter-compliant frontmatter for docs/** (title, type: how-to, status, created, last_updated, components); keep within the doc-length hook budget."
   - "Document the EXTENDED tail-tag (existing ticket ref + new AC ref); do NOT re-document the existing ticket-tag mechanics — layer the AC dimension on top, consistent with the GE-117c-1 implementation."
@@ -46,12 +46,26 @@ expects_from:
   contract: "The extended tail-tag behavior (ticket + AC, diff-only, inheritance) the how-to documents"
 origin_agent: business-analyst
 created: 2026-07-02
-amended_by: []
+amended_by:
+- action: amended
+  agent: it-po
+  date: '2026-11-01'
+  reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+- action: amended
+  agent: claude
+  date: '2026-12-14'
+  reason: "User-requested (BrainCandy): added risk_surface: contract_boundary and declared_files naming the guide this record creates. Without declared_files the generator cannot list a file that does not exist yet, so the ticket's files_touched did not name the guide (KI-ACD-023); without risk_surface the ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). Criteria, title, depends_on and req_status unchanged."
+risk_surface: contract_boundary
+declared_files:
+  - path: docs/how-to/cite-an-ac-in-a-decision-history-entry.md
+    state: to_be_created
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/12_TICKET-20261117-GE-117c-2.md
 notes: |
   Documentation AC satisfying GE-117c documentation_triggers [how-to]. Teaches the
   UPDATED tail-tag format (ticket + AC) — does not re-document the existing ticket
   tag mechanics, layers the AC dimension on top. Must reflect the inheritance rule
   from GE-117c-1-i and the diff-only legacy guarantee from GE-117c-1.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

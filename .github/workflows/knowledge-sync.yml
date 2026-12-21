@@ -40,7 +40,11 @@ jobs:
       # Declared capacity ceiling (Aura Free: 200,000 nodes / 400,000 relationships per database).
       # The backend does not report its ceiling over Bolt, so it is declared here. Publication is
       # refused before any write when measured usage plus the snapshot exceeds 90 percent of the
-      # ceiling on either axis, and warns above 75 percent.
+      # ceiling on either axis, and warns above 75 percent. The 200,000 / 400,000 figures are the
+      # published limits, not the point at which this backend refuses writes: two hosted instances
+      # latched read-only below them (169,568 nodes / 251,326 relationships and 189,950 / 304,498),
+      # declared on the sync and status commands with --capacity-recorded-refusal. The report states
+      # the refusal point as not determined and names both.
       KNOWLEDGE_CAPACITY_MAX_NODES: '200000'
       KNOWLEDGE_CAPACITY_MAX_RELATIONSHIPS: '400000'
       KNOWLEDGE_CAPACITY_REFUSE_PERCENT: '90'
@@ -117,5 +121,5 @@ jobs:
         shell: bash
         run: |
           python -m knowledge validate --root "$GITHUB_WORKSPACE" --repository-id "$KNOWLEDGE_REPOSITORY_ID" --revision "$SOURCE_REVISION"
-          python -m knowledge sync --root "$GITHUB_WORKSPACE" --repository-id "$KNOWLEDGE_REPOSITORY_ID" --revision "$SOURCE_REVISION" --retention-max-generations "$KNOWLEDGE_RETENTION_MAX_GENERATIONS" --retention-min-age-seconds "$KNOWLEDGE_RETENTION_MIN_AGE_SECONDS" --capacity-max-nodes "$KNOWLEDGE_CAPACITY_MAX_NODES" --capacity-max-relationships "$KNOWLEDGE_CAPACITY_MAX_RELATIONSHIPS" --capacity-refuse-percent "$KNOWLEDGE_CAPACITY_REFUSE_PERCENT" --capacity-warn-percent "$KNOWLEDGE_CAPACITY_WARN_PERCENT"
-          python -m knowledge status --root "$GITHUB_WORKSPACE" --repository-id "$KNOWLEDGE_REPOSITORY_ID" --revision "$SOURCE_REVISION" --retention-max-generations "$KNOWLEDGE_RETENTION_MAX_GENERATIONS" --retention-min-age-seconds "$KNOWLEDGE_RETENTION_MIN_AGE_SECONDS" --capacity-max-nodes "$KNOWLEDGE_CAPACITY_MAX_NODES" --capacity-max-relationships "$KNOWLEDGE_CAPACITY_MAX_RELATIONSHIPS" --capacity-refuse-percent "$KNOWLEDGE_CAPACITY_REFUSE_PERCENT" --capacity-warn-percent "$KNOWLEDGE_CAPACITY_WARN_PERCENT"
+          python -m knowledge sync --root "$GITHUB_WORKSPACE" --repository-id "$KNOWLEDGE_REPOSITORY_ID" --revision "$SOURCE_REVISION" --retention-max-generations "$KNOWLEDGE_RETENTION_MAX_GENERATIONS" --retention-min-age-seconds "$KNOWLEDGE_RETENTION_MIN_AGE_SECONDS" --capacity-max-nodes "$KNOWLEDGE_CAPACITY_MAX_NODES" --capacity-max-relationships "$KNOWLEDGE_CAPACITY_MAX_RELATIONSHIPS" --capacity-refuse-percent "$KNOWLEDGE_CAPACITY_REFUSE_PERCENT" --capacity-warn-percent "$KNOWLEDGE_CAPACITY_WARN_PERCENT" --capacity-recorded-refusal 169568,251326 --capacity-recorded-refusal 189950,304498
+          python -m knowledge status --root "$GITHUB_WORKSPACE" --repository-id "$KNOWLEDGE_REPOSITORY_ID" --revision "$SOURCE_REVISION" --retention-max-generations "$KNOWLEDGE_RETENTION_MAX_GENERATIONS" --retention-min-age-seconds "$KNOWLEDGE_RETENTION_MIN_AGE_SECONDS" --capacity-max-nodes "$KNOWLEDGE_CAPACITY_MAX_NODES" --capacity-max-relationships "$KNOWLEDGE_CAPACITY_MAX_RELATIONSHIPS" --capacity-refuse-percent "$KNOWLEDGE_CAPACITY_REFUSE_PERCENT" --capacity-warn-percent "$KNOWLEDGE_CAPACITY_WARN_PERCENT" --capacity-recorded-refusal 169568,251326 --capacity-recorded-refusal 189950,304498

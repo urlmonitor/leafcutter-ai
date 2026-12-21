@@ -1,0 +1,47 @@
+id: UXP-900b-4
+title: "Opening a step reveals what it must achieve and how much of its work is delivered"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given the plan surface is open on the stand-in plan with no step drawer showing,
+  When the reader activates the step "Stable Portable MVP",
+  Then a detail drawer opens beneath that lane showing the step's description,
+  And it lists that step's three exit criteria: "build.py --validate-only returns 0",
+    "Self-hosting parity on compiled agents", "Onboarding wizard produces a valid config",
+  And it shows that step's delivery breakdown with a count for each of the four delivery
+    states and the identifiers of the criteria subtrees the step has claimed,
+  And the drawer names the step it belongs to, so the reader can tell which step is open.
+depends_on:
+  - UXP-900b
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to:
+  agent: frontend-coder
+  contract: "The step detail drawer, reused by the collapsed-tick path (UXP-900b-3)"
+expects_from:
+  ac_id: UXP-900d-2
+  contract: "The four-state delivery breakdown for the step's claimed subtrees"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-900b-4-i
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable as a Playwright interaction on /roadmap?mock=1: click the step, then assert
+  the three exit-criteria strings and the four delivery-state labels are present in the
+  opened drawer. The exit-criteria strings come verbatim from the stand-in plan.

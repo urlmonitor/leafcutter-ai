@@ -1,0 +1,63 @@
+id: ACS-1700d-2
+title: "Unclaimed approvals are put on the plan in reviewable batches the operator accepts or rejects whole"
+component: ac-store
+components:
+  - ac_store
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700d.yaml"
+criteria: |
+  Given a store containing more approved feature records that no plan phase claims
+    than one batch holds,
+  When the operator starts the plan sweep with a chosen batch size,
+  Then the sweep presents the proposed plan claims one batch at a time, each batch
+    no larger than the chosen size,
+  And each batch is reviewable before it is applied, showing for every record the
+    phase it would join and the exact change the plan would gain,
+  And accepting a batch applies all of that batch's plan changes together and
+    nothing else,
+  And rejecting a batch leaves the plan unchanged for every record in that batch,
+    and the sweep continues with the next batch,
+  And no batch is ever applied in part,
+  And the sweep reports how many batches remain after each one.
+depends_on: [ACS-1700d, ACS-1700d-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Batch size is an operator input with a sane default, not a hard-coded constant: the reviewability of a batch is a human judgement about diff size."
+  - "Each accepted batch must be independently committable, so a reviewer can land progress without holding the whole backlog in one change."
+  - "Accept and reject are atomic across the whole batch. A half-applied batch leaves the plan claiming some records the reviewer meant to reject. The plan is the one file every other tool reads, so an unreviewed plan edit is the costliest edit the sweep can make."
+  - "Coverage must execute the sweep against a fixture store and plan large enough to require several batches, and assert the accept and reject paths on the plan document."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700d-1
+  contract: "The unclaimed-approval set the batches are drawn from"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Narrowed to plan batches per the ACS-1700 / ACS-1400 split. Record-side
+      batches are ACS-1400c's: an adjudication may cover a portion
+      (ACS-1400c-1-ii). Absorbed ACS-1700d-2-ii (retired), keeping its surviving
+      rule: the plan change is reviewed inside the batch, and accept and reject are
+      atomic ("no batch is ever applied in part"). Title, criteria and
+      it_requirements rewritten; roadmap added to components.
+superseded_by: null
+covered_by: [ACS-1700d-2-i, ACS-1700d-2-ii]
+implemented_by: []
+notes: |
+  Plan-side only since 2026-12-17. ACS-1700d-2-ii is retired into this record and
+  stays in covered_by so it is not orphaned.
+change_target: code
+risk_surface: internal

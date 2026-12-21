@@ -1,0 +1,73 @@
+id: ACS-1700c-1-ii
+title: "Every run that decides a dispatch leaves one record of its unclaimed approvals, its unclassified list, and the dispatches it made and suppressed"
+component: ac-store
+components:
+  - ac_store
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c-1.yaml"
+criteria: |
+  Given a run that evaluates the approval-claim rule and the unclassified list and
+    decides whether to dispatch the requirement owner, whether it found anything or
+    not,
+  When the run finishes,
+  Then exactly one entry for that run is appended to the project's shared agent
+    telemetry stream,
+  And the entry states how many approved feature records the run reported as
+    unclaimed by the plan, how many records were on the unclassified list, how many
+    requirement-owner dispatches the run made, and how many it suppressed,
+  And a run that found nothing and dispatched nobody still writes its entry, with
+    those counts at zero, so an absent entry means the run did not happen,
+  And each entry carries the time it was written,
+  And each count in the entry equals the number the run reported to its reader,
+  And no entry is written for a run that never started.
+depends_on: [ACS-1700c-1, ACS-1700c-5]
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-1.yaml
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "REUSE the existing sink and emitter documented in docs/reference/build-telemetry.md. A bespoke log for this run would be aggregated with nothing."
+  - "One entry per RUN, not per finding. A per-finding stream drowns the sink on the first whole-store run."
+  - "Take the counts from what the run reported. Deriving them a second time invites the report and the entry to disagree."
+  - "Records examined, the clean-run record and the run's delivery are ACS-1400b-1's for the parent-link run. If the plan-claim rule rides that run (an open question, see ACS-1700b-5), these counts are fields on that run's one record, not a second record."
+  - "Coverage must EXECUTE a run against a fixture store and read the entry back off the sink, asserting every named field. A test that asserts the emitter was called does not satisfy this AC."
+delivers_to:
+  agent: python-coder
+  contract: "One telemetry entry per run: unclaimed-approval count, unclassified-list size, dispatches made, dispatches suppressed, write time"
+expects_from:
+  ac_id: ACS-1700c-1
+  contract: "The dispatch decision whose made and suppressed counts the entry reports"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  RE-MINTED FROM THE ACS-1700-ONLY HALF OF ACS-1700a-7 (business-analyst,
+  2026-12-17), per the ACS-1700 / ACS-1400 split. ACS-1700a-7 recorded one entry
+  per connectedness run covering both rules. Its parent-link half (records examined,
+  a clean run still recorded, the run identified) is ACS-1400b-1's run record. The
+  counts only ACS-1700 produces stay here: unclaimed approvals (Rule B), the
+  unclassified list size (ACS-1700e-2), and dispatches made and suppressed
+  (ACS-1700c-1, ACS-1700c-5). Placed under ACS-1700c-1 because the dispatch run is
+  the one place all of them are known.
+  DROPPED: the "surface" field (commit gate or CI gate) and the elapsed-time field.
+  The surface depends on where the dispatch runs, which is undecided (ACS-1700c-1
+  notes), and elapsed time belonged to ACS-1700a-1-i's read-cost bound, which is now
+  counted-reads only (ACS-1400b-1-ii).
+  Read by ACS-1700e-2-ii (the quarantine list shrinking) and ACS-1700c-5 (the
+  suppressed count).
+change_target: code
+risk_surface: internal

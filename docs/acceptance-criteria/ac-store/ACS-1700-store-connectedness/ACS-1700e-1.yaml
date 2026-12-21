@@ -1,0 +1,56 @@
+id: ACS-1700e-1
+title: "A record with no declared level is classified from its id shape and then judged"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e.yaml"
+criteria: |
+  Given four records that declare no level, whose ids take each of the four
+    recognised shapes — a bare root number, a root number with a letter suffix, a
+    letter suffix followed by a number, and that followed by a further extension,
+  When the connectedness check classifies them,
+  Then each is assigned the level its id shape implies — top level, feature,
+    detail, and detail respectively,
+  And each is then judged under both connectedness rules at that assigned level,
+  And none of the four is passed over as unjudgeable,
+  And the run's report marks each of these levels as inferred rather than declared.
+depends_on: [ACS-1700e]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "Inference follows the documented parent-derivation algorithm's four id shapes (root / alpha / numeric / extension) — do not invent a second classification scheme."
+  - "Inference is a read-time classification, not a write: the run must not add a level field to the record as a side effect. Adding levels is a repair, and belongs to the bulk run."
+  - "Coverage must EXECUTE the classifier against real level-less records taken from the store, not only against hand-written ids."
+  - "Relies on four-digit parent derivation working, which it already does: ACS-1400a-2-ii pins it in both copies of the rule and ACS-1400a-5-i corrects the written rules (both replace the retired ACS-1700a-1-iii / -iv). Without it, level-less records in four-digit families would infer the wrong shape."
+delivers_to:
+  agent: python-coder
+  contract: "An effective level for every record — declared where present, inferred from id shape otherwise — consumed by both connectedness rules"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      it_requirements only, per the ACS-1700 / ACS-1400 split; criteria, title and
+      depends_on unchanged. The four-digit derivation reference moves from the
+      retired ACS-1700a-1-iii to ACS-1400a-2-ii and ACS-1400a-5-i.
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Scale at authoring time (context only, kept out of criteria): 66 records carry no
+  level field. Most are mechanically recoverable by this rule; the residue goes to
+  ACS-1700e-2.
+change_target: code
+risk_surface: internal

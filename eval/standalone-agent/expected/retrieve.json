@@ -1,0 +1,43 @@
+{
+  "cases": [
+    {
+      "path": "docs/product-truth/patterns/PAT-notify-on-restock.yaml",
+      "grant": "read_pattern",
+      "remaining_reads": 1,
+      "disposition": "gathered",
+      "expected_id": "PAT-notify-on-restock",
+      "remaining_after": 0,
+      "resume_same_session": true
+    },
+    {
+      "path": "docs/product-truth/patterns/PAT-notify-on-restock.yaml",
+      "grant": "read_pattern",
+      "remaining_reads": 0,
+      "disposition": "budget-dropped",
+      "content": null
+    },
+    {
+      "path": "docs/product-truth/patterns/PAT-notify-on-restock.yaml",
+      "grant": "none",
+      "remaining_reads": 1,
+      "disposition": "denied-by-permission",
+      "content": null
+    },
+    {
+      "path": "kernel/context_enrichment.py",
+      "grant": "read_pattern",
+      "remaining_reads": 1,
+      "disposition": "denied-by-scope",
+      "content": null
+    },
+    {
+      "path": "docs/product-truth/patterns/PAT-notify-on-restock.yaml",
+      "grant": "read_pattern",
+      "remaining_reads": 1,
+      "age_days": 31,
+      "max_age_days": 30,
+      "disposition": "stale-rejected",
+      "content": null
+    }
+  ]
+}

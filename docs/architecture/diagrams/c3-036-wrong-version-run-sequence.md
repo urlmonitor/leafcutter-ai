@@ -101,7 +101,11 @@ sequenceDiagram
     RUN->>VER: assemble(rows)
     VER-->>RUN: {gate_passed, applicable, verified, outcome, reason, results,<br/>survivors, unfinished, non_blocking_survivors}
     RUN-->>FIN: one JSON object on stdout, exit 0 only when gate_passed
-    FIN-->>Route: {gate_passed, stopped_at: null, sweep, writer, verdict}
+    FIN->>FIN: wrong_version_writer.py pin --work-key K (the verdict on stdin)
+    alt the pins could not be written
+        FIN-->>Route: {gate_passed: false, stopped_at: "pin", sweep, writer, verdict, pins}
+    end
+    FIN-->>Route: {gate_passed, stopped_at: null, sweep, writer, verdict, pins}
     alt gate_passed true
         Route->>Route: go on to the commit dispatch
     else reason "survivor" (or "unfinished", or a stop reason)
@@ -161,6 +165,7 @@ sequenceDiagram
     else no result, or neither passed nor failed
         VER-->>RUN: not_run
     end
+    Note over RUN,VER: A test that ran none of the changed lines of a traceable file on the code<br/>as written reads not_executed, whatever its outcome here (TQ-500g-1-xiv).
 ```
 
 See also: [Wrong-version runs — reference](../../reference/wrong-version-runs.md) for every
@@ -215,8 +220,11 @@ sequenceDiagram
    `consumer_sweep.py check` first. If that does not pass it returns `stopped_at: "sweep"`.
    It then runs the writer's `write` step. If the writer did not write, or gave no
    `manifest_path`, it returns `stopped_at: "write"`. In both cases the runner is never
-   called. Otherwise it runs `wrong_version_runner.py run` with that manifest and prints
-   `{gate_passed, stopped_at, sweep, writer, verdict}`, with the runner's verdict verbatim.
+   called. Otherwise it runs `wrong_version_runner.py run` with that manifest, then the
+   writer's `pin` step with the verdict, and prints
+   `{gate_passed, stopped_at, sweep, writer, verdict, pins}`, with the runner's verdict
+   verbatim. If the pins could not be written it returns `stopped_at: "pin"` with
+   `gate_passed` false (TQ-500g-1-xi).
 2. **Recover.** Every `run` begins with `recover_all` over
    `<git-dir>/leafcutter/wrong-version-runs/`. Any run directory that still has an open
    `journal.json` is put back from its copies first. If that fails, the run stops with the
