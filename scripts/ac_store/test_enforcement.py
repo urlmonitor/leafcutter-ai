@@ -148,7 +148,7 @@ def _malformed_in_function(
     first_stmt = func.body[0].lineno if func.body else func.lineno
     positions = {n: comments[n] for n in [*above, *range(func.lineno + 1, first_stmt + 1)] if n in comments}
     positions.update(docrows)
-    found = []
+    found: list[tuple[int, str, str]] = []
     for lineno, text in sorted(positions.items()):
         found.extend((lineno, func.name, value) for value in _malformed_values(text))
     return found
