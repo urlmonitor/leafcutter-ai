@@ -3,7 +3,7 @@ title: "Architecture Decision Records"
 description: "Index of all Architecture Decision Records (ADRs) for the leafcutter-ai package, listing each decision's number, status, title, and date."
 type: "reference"
 created: '2026-08-13'
-last_updated: '2026-12-14'
+last_updated: '2026-12-21'
 status: active
 components:
 - documentation_system
@@ -34,7 +34,7 @@ python scripts/adr_refs.py --index --write
 | [ADR-005](ADR-005-frontend-coder-agent.md) | Active | frontend-coder as a First-Class Sibling Implementation Agent | 2026-05-28 |
 | [ADR-006](ADR-006-flatten-supervisor-chain.md) | Accepted | Flatten the Supervisor Chain — ticket-supervisor at Depth 0 | 2026-05-29 |
 | [ADR-007](ADR-007-contract-driven-acs.md) | Accepted | Contract-Driven Acceptance Criteria | 2026-06-04 |
-| [ADR-008](ADR-008-ac-store-schema-id-format-enforcement.md) | Accepted | AC Store — YAML Schema, ID Format, and Bidirectional Enforcement Model | 2026-06-04 |
+| [ADR-008](ADR-008-ac-store-schema-id-format-enforcement.md) | Active | AC Store — YAML Schema, ID Format, and Bidirectional Enforcement Model | 2026-06-04 |
 | [ADR-009](ADR-009-itpo-no-source-code-access.md) | Accepted | IT Product Owner v3 — Source Code Access Restriction | 2026-06-05 |
 | [ADR-010](ADR-010-ac-store-as-authoritative-backlog.md) | Active | AC Store as Authoritative Backlog — Source-of-Truth Inversion | 2026-06-05 |
 | [ADR-011](ADR-011-learning-emission-sink.md) | Active | Learning Emission Sink — Separate knowledge_emissions.jsonl vs Reuse | 2026-06-05 |
@@ -77,6 +77,7 @@ python scripts/adr_refs.py --index --write
 | [ADR-048](ADR-048-order-independent-per-ticket-completion.md) | Active | One Run Gives One Answer Per Condition — Completion Is Order-Independent | 2026-09-22 |
 | [ADR-049](ADR-049-record-checker-trigger-scope.md) | Active | The Record's Checker Triggers on a Scope Derived From Its Own Resolvable-Pointer Surface | 2026-09-25 |
 | [ADR-050](ADR-050-runtime-reachability-guard-refuses-not-warns.md) | Active | The Runtime Reachability Guard Inventories the Built Surface and Refuses, Never Warns | 2026-09-25 |
+| [ADR-051](ADR-051-developer-repo-guard-session-exclusivity.md) | Active | The Developer-Repo Guard Holds a Session-Exclusive Lock Instead of Narrowing Its Diff | 2026-09-28 |
 | [ADR-052](ADR-052-capabilities-replace-agents-prompts-are-compiled.md) | Active | Capabilities Replace Agents — Prompts Are Compiled Outputs, Not the Source of Truth | 2026-09-30 |
 | [ADR-053](ADR-053-intelligence-selection-deterministic-jev-llm-human.md) | Active | Intelligence Selection — Deterministic vs Jev vs LLM vs Human | 2026-09-30 |
 | [ADR-054](ADR-054-process-representation-and-maturity-model.md) | Active | Process Representation and the Process-Maturity Model — Workflow vs Policy/Checklist vs LLM-Guided | 2026-09-30 |
@@ -94,6 +95,13 @@ python scripts/adr_refs.py --index --write
 | [ADR-067](ADR-067-kernel-splits-bundled-requests-into-approved-parts.md) | Active | The Kernel Splits a Bundled Request into Parts a Person Approves | 2026-10-05 |
 | [ADR-068](ADR-068-drift-exempt-gets-its-own-result-column.md) | Active | A Drift-Exempt Recorded Output Gets Its Own RESULT Column | 2026-10-09 |
 | [ADR-069](ADR-069-durable-log-root-for-workspaces.md) | Active | One Durable Log Root for Every Workspace, Declared as a Build Input | 2026-10-09 |
+| [ADR-070](ADR-070-shell-runner-runs-workflow-shell-commands.md) | Active | One Narrow shell-runner Runs Workflow Shell Commands, and a Reply That Is Not a Result Ends the Run | 2026-10-12 |
 | [ADR-071](ADR-071-test-intent-is-not-a-test-contract.md) | Active | Test Intent Is Not a Test Contract | 2026-10-14 |
 | [ADR-072](ADR-072-code-aware-test-designer-may-read-source.md) | Active | The Code-Aware Test Designer May Read Source | 2026-10-14 |
 | [ADR-075](ADR-075-requirement-rule-check.md) | Active | Mechanical Requirement Rules Are Checked by One Fail-Closed Rule Check | 2026-10-21 |
+| [ADR-076](ADR-076-verification-methods-for-non-test-requirements.md) | Active | Requirements That Need No Test Are Proven Done by a Typed Verification Method | 2026-10-25 |
+| [ADR-078](ADR-078-plan-feature-pause-resume-runtime.md) | Active | Which Runtime /plan-feature's Pause, Resume and Human Gates Run On | 2026-10-25 |
+| [ADR-081](ADR-081-wrong-version-pins-replay-replacements-per-work.md) | Active | Wrong-Version Pins Replay Replacements, per Piece of Work, in the Workspace | 2026-10-25 |
+| [ADR-082](ADR-082-declared-replacement-wins-over-pin-and-preparer.md) | Active | A Declared Replacement Wins over a Pin and over the Preparer | 2026-10-30 |
+| [ADR-083](ADR-083-standalone-agent-execution-and-context.md) | Draft | Standalone Agent Execution and Separable Context | 2026-12-20 |
+| [ADR-084](ADR-084-jev-first-host-fallback-template.md) | Draft | One Reusable Jev-First, Host-If-Unsure Template for Every Jev Node | 2026-12-21 |
