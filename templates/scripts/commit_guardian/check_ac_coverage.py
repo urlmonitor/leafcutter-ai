@@ -38,7 +38,15 @@ _DEFAULT_AC_DIR = "docs/acceptance-criteria"
 _DEFAULT_TEST_DIR = "unit_tests"
 
 # Regex for the covers tag: matches "# covers: XX-NNN" anywhere in a line
-_COVERS_REGEX = re.compile(r"#\s*covers:\s*([A-Z]{2,6}-[0-9]{3,})")
+# TQ-100b-5: same grammar as test_enforcement.COVERS_TAG_RE.
+_COVERS_REGEX = re.compile(
+    r"(?:#|//)\s*covers:\s*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
+
+# Each further id of a comma-separated tag line (same grammar as the first id).
+_FOLLOWING_ID_REGEX = re.compile(
+    r"[ \t]*,[ \t]*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
 
 # Minimal YAML field extractors (no yaml dependency required)
 _ID_REGEX = re.compile(r"^\s*id:\s*([A-Z]{2,6}-[0-9]{3,})\s*$", re.MULTILINE)
@@ -125,6 +133,7 @@ def collect_covered_ids(test_dir: str | Path) -> Set[str]:
 
         for match in _COVERS_REGEX.finditer(content):
             covered_ids.add(match.group(1))
+            covered_ids.update(_following_ids(content, match.end()))
 
     return covered_ids
 
@@ -132,6 +141,16 @@ def collect_covered_ids(test_dir: str | Path) -> Set[str]:
 # ---------------------------------------------------------------------------
 # Reporter
 # ---------------------------------------------------------------------------
+
+
+def _following_ids(content: str, pos: int) -> list[str]:
+    """Return the further ids of a comma-separated tag line, starting at *pos*."""
+    ids: list[str] = []
+    following = _FOLLOWING_ID_REGEX.match(content, pos)
+    while following:
+        ids.append(following.group(1))
+        following = _FOLLOWING_ID_REGEX.match(content, following.end())
+    return ids
 
 
 def report_uncovered(active_ids: Set[str], covered_ids: Set[str]) -> None:

@@ -73,7 +73,7 @@ class TestH2aParametrizedDeclaredNotMatched(_H2Case):
         unparametrized declared test. The bug's bare-name comparison misses
         the bracketed suffix and silently accepts it instead.
         """
-        ac_id = "TQ-H2A-001"
+        ac_id = "TQ-93501a-1"
         t_name = "test_param_absence_declared"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -117,7 +117,7 @@ class TestH2bClassBasedStillMatches(_H2Case):
         only red is absence -- proving the eventual bracket-stripping fix
         does not regress this already-working case.
         """
-        ac_id = "TQ-H2B-001"
+        ac_id = "TQ-93502a-1"
         t_name = "test_y_absence_declared"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -156,7 +156,7 @@ class TestH2cDeclaredButNeverWritten(_H2Case):
         declaration, not silently pass on the unrelated red test as if
         nothing had been declared at all.
         """
-        ac_id = "TQ-H2C-001"
+        ac_id = "TQ-93503a-1"
         missing_name = "test_declared_but_absent"
         other_name = "test_other_ordinary_red"
         fx.write_ac_yaml(
@@ -204,7 +204,7 @@ class TestH2dUnloadableAcRecordFailsClosed(_H2Case):
         undeclared-looking absence red through unchallenged when the real
         declaration (unreadable) might have refused it.
         """
-        ac_id = "TQ-H2D-001"  # deliberately never written to self.ac_root
+        ac_id = "TQ-93504a-1"  # deliberately never written to self.ac_root
         self.ac_root.mkdir(parents=True, exist_ok=True)
         t_name = "test_absence_under_unloadable_ac"
         work_dir, _base_sha = fx.make_worktree(self.tmp_root)

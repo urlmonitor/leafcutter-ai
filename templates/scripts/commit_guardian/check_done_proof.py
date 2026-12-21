@@ -200,7 +200,9 @@ try:
 except (ImportError, ModuleNotFoundError):
     # Fallback: define the unified regex locally when test_enforcement is absent
     # (e.g. in a templates/ source layout with no deployed ac_store neighbour).
-    COVERS_TAG_RE = re.compile(r"(?:#|//)\s*covers:\s*(\S+)")
+    COVERS_TAG_RE = re.compile(
+        r"(?:#|//)\s*covers:\s*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+    )
 
     def verify_done_eligible(*args, **kwargs):
         """Lazy shim used when done_proof is not importable at module load.

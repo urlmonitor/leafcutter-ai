@@ -55,7 +55,41 @@ import yaml
 # JavaScript/TypeScript "// covers: AC-ID" anywhere in a line, capturing the
 # AC ID.  This is the single canonical seam (BO-2500e-1) — do NOT define a
 # second parser in done_proof.py or check_done_proof.py.
-COVERS_TAG_RE = re.compile(r"(?:#|//)\s*covers:\s*(\S+)")
+# TQ-100b-4: only a capture shaped like an AC id (2-6 letter prefix, optional
+# second letter group, number, optional hierarchy suffix) and delimited by
+# whitespace/EOL is a tag; quotes, <placeholders>, {fields} and prose words
+# after the marker are not.  TQ-100b-5: this grammar is mirrored in
+# check_done_proof (fallback), check_test_ac_tags and check_ac_coverage;
+# check_coverage_tag_parity.py blocks if the four ever disagree.
+# A tag line may name several ids separated by commas (and may end in a comma):
+# the id must be followed by whitespace, a comma or end of line.
+COVERS_TAG_RE = re.compile(
+    r"(?:#|//)\s*covers:\s*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
+# Each further id of a comma-separated tag line, anchored at the previous id's end.
+_COVERS_FOLLOWING_RE = re.compile(
+    r"[ \t]*,[ \t]*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
+
+
+def covers_ids_from_match(text: str, match: "re.Match[str]") -> list[str]:
+    """Return every id of the tag line *match* belongs to, first id first.
+
+    Args:
+        text: The text *match* was found in.
+        match: A match of :data:`COVERS_TAG_RE` in *text*.
+
+    Returns:
+        The id captured by *match*, followed by each id of a comma-separated
+        continuation (``# covers: AA-1, AA-2``) in order of appearance.
+    """
+    ids = [match.group(1)]
+    pos = match.end()
+    following = _COVERS_FOLLOWING_RE.match(text, pos)
+    while following:
+        ids.append(following.group(1))
+        following = _COVERS_FOLLOWING_RE.match(text, following.end())
+    return ids
 
 
 # ---------------------------------------------------------------------------

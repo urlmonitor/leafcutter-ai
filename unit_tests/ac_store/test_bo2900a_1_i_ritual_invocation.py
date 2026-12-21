@@ -169,7 +169,7 @@ class TestRitualInvocationDoesNotLaunderADirectImportProof(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1I-RITUAL"
+        self.fixture_ac_id = "BO-90303a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1i_ritual_fixture"
         write_fixture_file(
@@ -224,7 +224,7 @@ class TestHonestProofThroughMainIsAccepted(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1I-HONEST"
+        self.fixture_ac_id = "BO-90302a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1i_honest_fixture"
         write_fixture_file(
@@ -273,7 +273,7 @@ class TestOrdinaryDirectImportProofIsRefused(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1I-DIRECT"
+        self.fixture_ac_id = "BO-90301a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1i_direct_fixture"
         write_fixture_file(

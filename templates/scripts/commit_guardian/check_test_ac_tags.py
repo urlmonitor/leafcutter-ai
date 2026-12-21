@@ -43,7 +43,9 @@ from typing import NamedTuple
 # Constants
 # ---------------------------------------------------------------------------
 
-COVERS_REGEX = re.compile(r"covers:\s*[A-Z]{2,6}-[0-9]{3}")
+# TQ-100b-5: same id grammar as test_enforcement.COVERS_TAG_RE (presence only;
+# no comment marker because docstring tags are valid here).
+COVERS_REGEX = re.compile(r"covers:\s*[A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*(?![^\s,])")
 _TEST_FUNCTION_PREFIX = "test_"
 _DEFAULT_ENFORCEMENT_MODE = "warn"
 _CONFIG_KEY = "test_ac_tag_enforcement"
@@ -127,8 +129,8 @@ def has_covers_tag(
     1. The line *above* the ``def`` (index ``func_node.lineno - 2``).
     2. The *first statement* of the function body, if it is a string constant
        (docstring).
-    3. Any ``# covers:`` comment on the *first body line*
-       (index ``func_node.body[0].lineno - 1``).
+    3. Any ``# covers:`` comment between the ``def`` line and the first body
+       statement, or on that statement's own line.
 
     Args:
         source_lines: All source lines of the file (0-indexed).
@@ -152,12 +154,11 @@ def has_covers_tag(
             if COVERS_REGEX.search(value.value):
                 return True
 
-    # 3. First line of the body (comment or inline tag)
+    # 3. Any line between the def header and the first body statement, and that
+    #    statement's own line (comment tag above the first statement, or inline tag)
     if first_stmt is not None:
-        first_body_line_idx = first_stmt.lineno - 1  # 0-based
-        if first_body_line_idx < len(source_lines):
-            first_body_line = source_lines[first_body_line_idx]
-            if COVERS_REGEX.search(first_body_line):
+        for line_idx in range(func_node.lineno, min(first_stmt.lineno, len(source_lines))):
+            if COVERS_REGEX.search(source_lines[line_idx]):
                 return True
 
     return False

@@ -152,7 +152,7 @@ class TestTruncatedRunReportedAsUnfinished(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-TRUNC1"
+        self.ac_id = "BO-90402a-1"
         _write_ac(self.ac_root, self.ac_id)
         # Two REAL, on-disk, covers-tagged test functions in one file. Both
         # would genuinely pass if pytest ran them to completion -- the point
@@ -259,7 +259,7 @@ class TestCompletedRunWithRealFailuresStillNamesThem(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.ac_id = "BO-TEST-UNIT-CTRL1"
+        self.ac_id = "BO-90401a-1"
         _write_ac(self.ac_root, self.ac_id)
         # Two REAL test functions: one genuinely passes, one genuinely fails.
         # No mocking anywhere in this test -- a real pytest subprocess runs
