@@ -2,7 +2,7 @@ id: ACD-2100d-4-i
 components:
   - ac_driven_dev
   - documentation_system
-readiness: draft
+readiness: approved
 priority: high
 title: "The reference page tells a reader which install supplied a run's scripts and where its data landed"
 component: ac-driven-dev
@@ -59,7 +59,10 @@ expects_from:
     contract: "The established split between where the pause-store script comes from and where a pause record is located."
 origin_agent: business-analyst
 created: 2026-09-28
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
 superseded_by: null
 covered_by: []
 implemented_by: []
