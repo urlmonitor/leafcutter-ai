@@ -55,6 +55,7 @@ covered_by:
   - DK-800d
   - DK-800e
   - DK-800f
+  - DK-800g
 implemented_by: []
 change_target: code
 risk_surface: cost
@@ -83,7 +84,7 @@ notes: |
   - Altitude check: the title names no workflow, tool or surface; it still matters
     if the engine behind it were swapped for any other automation.
 
-  SIX L1s, EACH SEPARATELY BUILDABLE AND APPROVABLE (user request; DK-800d for
+  SEVEN L1s, EACH SEPARATELY BUILDABLE AND APPROVABLE (user request; DK-800d for
   planning runs added at the BA gate, 2026-12-21; DK-800e, one shared way for
   agents and a frontend to start, follow, answer and read runs, added at the IT PO
   gate, 2026-12-21; DK-800f, answering, cancelling and continuing a run, split out of

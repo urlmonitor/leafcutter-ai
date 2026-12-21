@@ -1,0 +1,57 @@
+id: DK-800f-5-iii
+title: An answer addressed to a gate the run is not waiting at is refused, naming the gate it waits at,
+  and the run keeps waiting
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 is waiting for a person at its "business-analyst" gate,
+    and its "product-owner" gate was answered earlier with "approve",
+  When the person, through the verified channel "terminal", submits "approve" addressed to the
+    "it-po" gate of wf_799e0215-411,
+  And then submits "approve" addressed to its already answered "product-owner" gate,
+  Then each submission is refused with the reason that the run is not waiting at that gate,
+    naming the gate it is waiting at: "business-analyst",
+  And no ledger entry is written for either submission and the "product-owner" gate's recorded
+    answer is unchanged,
+  And wf_799e0215-411 stays waiting at the "business-analyst" gate with its drafted records
+    unchanged,
+  And "approve" addressed to the "business-analyst" gate through the same channel is then
+    accepted.
+depends_on:
+- DK-800f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+  relevance: 'Section 4.1: every resume value passes the submission check before the graph resumes.'
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800d-2.yaml
+  relationship: related
+  status: exists
+  relevance: The planning run's gates the scenario uses; the approval's effect is DK-800d-2's.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-5
+  contract: The shared submission check with the run's current waiting point as an input.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Covers "is it for the gate the run waits at". An answer to an already answered gate is refused
+  here as not-the-current-gate; if the implementation finds it a ledger entry for that gate, the
+  first-write-wins refusal of DK-800f-5-i is also acceptable, as long as nothing is written and
+  the run keeps waiting. The IT PO picks which code applies; existing codes are not renamed
+  (ADR-085 3.2).

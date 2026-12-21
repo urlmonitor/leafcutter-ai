@@ -60,6 +60,7 @@ covered_by:
   - DK-800f-2
   - DK-800f-3
   - DK-800f-4
+  - DK-800f-5
 implemented_by: []
 change_target: code
 risk_surface: auth

@@ -1,0 +1,57 @@
+id: DK-800f-5-i
+title: Two answers to one waiting point racing from two processes give exactly one ledger entry, and the
+  later one is refused naming the first
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given gr-plan-0203 is waiting at gate "test-design" on question-td-0203 with no ledger entry
+    for it,
+  When two separate processes submit answers for question-td-0203 at the same moment, "offline
+    stub test" through the channel "terminal" and "labelled live run" through the channel
+    "atlas", both from the person and both well formed,
+  Then exactly one of the two is written to the ledger for question-td-0203,
+  And the other is refused with the reason that question-td-0203 was already answered, naming
+    the recorded answer, its channel and its recorded time,
+  And the refused submission leaves the ledger entry unchanged,
+  And gr-plan-0203 continues once, with the recorded answer only,
+  And a third answer submitted a minute later from a new process is refused with the same
+    reason naming the same first answer.
+depends_on:
+- DK-800f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+  relevance: 'Section 4.1: the first-write-wins ledger is written before the graph resumes.'
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-1-iii.yaml
+  relationship: related
+  status: exists
+  relevance: The person-facing view of two answers (who answered and when); this AC is the ledger rule
+    beneath it, under concurrent processes.
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-5
+  contract: The shared submission entry point and the run's answer ledger.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+declares_side_effect: true
+change_target: code
+risk_surface: auth
+notes: |
+  Not a duplicate of DK-800f-1-iii, which fixes what the person is told for answers arriving
+  seconds apart. This AC fixes the ledger guarantee when the two writes overlap in time from two
+  processes (Atlas server and terminal command), the case where a check-then-write would let both
+  through. DK-800a-2-i relies on this refusal for a second continuation.

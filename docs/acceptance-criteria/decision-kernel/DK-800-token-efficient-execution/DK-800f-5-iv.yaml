@@ -1,0 +1,47 @@
+id: DK-800f-5-iv
+title: A person's answer that names a choice the gate does not offer is refused, listing the offered
+  choices, and the run keeps waiting
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 is waiting for a person at its "business-analyst" gate,
+    which offers the choices "approve", "edit" and "cancel",
+  When the person submits "approve all" for that gate through the verified channel "atlas",
+  Then the submission check refuses it with the reason that the answer does not fit the
+    question, listing the offered choices "approve", "edit" and "cancel",
+  And no ledger entry is written and wf_799e0215-411 stays waiting at the "business-analyst"
+    gate,
+  And because nothing was recorded, the person's next answer "approve" through the same channel
+    is accepted as the first answer for that gate.
+depends_on:
+- DK-800f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: describes
+  status: exists
+  relevance: 'Section 3.2: the full answer parse runs after the provenance checks; existing refusal
+    codes are kept.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-800f-5
+  contract: The shared submission check with the gate's offered choices as an input.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Covers "does the answer fit the question". The key edge: a refused answer must not take the
+  waiting point's one ledger slot, or the person could never answer correctly afterwards.

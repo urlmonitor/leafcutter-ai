@@ -1,0 +1,112 @@
+id: DK-800f-5
+title: A route graph checks and records answers through the kernel's own interaction core, with no scheduler,
+  kernel service or Jev credential, and the kernel's runs keep using that same core
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given planning graph run gr-plan-0203 was started with no kernel service running and no Jev
+    credential present,
+  And it is waiting for a person at gate "test-design" on question-td-0203, which offers the
+    choices "offline stub test" and "labelled live run",
+  When the answer "offline stub test" for question-td-0203 at gate "test-design" arrives through
+    the verified person channel "terminal",
+  Then the submission check accepts it, and the answer is written to the run's answer ledger as
+    the one answer for that waiting point, with the channel "terminal", the person as the one who
+    answered, and the time it was recorded,
+  And the ledger entry is written before gr-plan-0203 continues, so the run continues only with an
+    answer the ledger holds,
+  And the ledger entry is stored with gr-plan-0203's own run files under the durable log root,
+    where a new process started later, from this or any other workspace of the project, reads the
+    same entry,
+  And a kernel decision run waiting on a person's question, given the same four submissions
+    (this accepted answer, a second answer to the same question, an answer from an agent
+    session, and an answer for another gate), reaches the same verdict and the same refusal
+    reason for each as gr-plan-0203 does.
+depends_on:
+- DK-800f
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+  relevance: 'Section 4.1-4.2: every resume value passes the submission check and the first-write-wins
+    ledger first; check and ledger live in one module shared by the scheduler and the route graphs,
+    never copied. Section 5.2: the run directory under the durable log root. Section 7: no RunService,
+    no scheduler nodes, no Jev credential. Context table: where the check and the ledger live today.'
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: describes
+  status: exists
+  relevance: 'Section 2.2: one submission entry point. Section 3.1-3.2: person channels, recorded
+    channel per accepted answer, the channel_unverified refusal; existing refusal codes are not renamed.'
+- path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-4.yaml
+  relationship: related
+  status: exists
+  relevance: Standing rule enforced by this core; cited, not restated.
+- path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800f-1.yaml
+  relationship: related
+  status: exists
+  relevance: The person-facing ways in (terminal, Atlas) that submit through this core; their channel
+    rules are DK-800f-1's and are not restated here.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+delivers_to:
+- agent: python-coder
+  ac_id: DK-800a-2
+  contract: One submission entry point usable by a route graph without the scheduler or kernel service,
+    returning accepted (with the ledger entry) or refused (with a stable refusal code and reason) before
+    any resume.
+- agent: python-coder
+  ac_id: DK-800a-2-i
+  contract: The first-write-wins refusal naming the first recorded answer for the waiting point.
+- agent: python-coder
+  ac_id: DK-800d-2
+  contract: The same entry point for gate decisions, with the verified channel recorded on each accepted
+    entry.
+- agent: python-coder
+  ac_id: DK-800f-1
+  contract: Ledger entries carrying the verified channel that the terminal and Atlas ways in submit through.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-800f-5-i
+- DK-800f-5-ii
+- DK-800f-5-iii
+- DK-800f-5-iv
+- DK-800f-5-v
+implemented_by: []
+declares_side_effect: true
+change_target: code
+risk_surface: auth
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411, user decision at
+  approval 2/2). ADR-084 section 4.2 requires a scheduler-independent interaction core; the IT
+  PO found no AC for it. It blocks DK-800a-2, DK-800a-2-i and DK-800d-2 (each carries an
+  "Unmet dependency" it_requirement naming this extraction). This AC is buildable on its own,
+  before those three, so the fast lane can land it first.
+
+  EXTRACTED, NOT DUPLICATED. The last clause makes the "one core" promise checkable from
+  outside: the kernel's decision runs and a route graph give identical verdicts and reasons for
+  the same submissions. The user's brief locates today's code in the kernel's interaction pause
+  (scheduler interaction nodes) and the interaction ledger and run store; ADR-084's Context
+  table places the ledger and check in the kernel's interaction package. Which modules move is
+  the IT PO's call; there must be one check and one ledger, imported by both callers.
+
+  CITED, NOT RESTATED. Who counts as a person channel and how a terminal or Atlas answer proves
+  it: DK-800f-1 and its L3s, ADR-085 section 3. Two answers seen from the person's side:
+  DK-800f-1-iii. A second continuation of a resumed pause: DK-800a-2-i (uses this core's
+  first-write-wins refusal).
+
+  MOCK VALUES. gr-plan-0203 / question-td-0203 / "offline stub test" are the values DK-800f-1
+  uses; gate "test-design" names the waiting point the question belongs to.
