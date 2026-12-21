@@ -81,9 +81,14 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None) -> dict:
     outcome = fold_test_outcome(reports)
     # A failed collection report (when == "collect") means no test of the file was reached.
     collect_failed = any(when == "collect" for when, _, _ in reports)
+    # A failed setup report means the test body never ran (TQ-700e-3).
+    setup_failed = any(when == "setup" and result == "failed" for when, result, _ in reports)
+    never_ran = outcome == "not-run" or collect_failed or setup_failed
     entry = {"nodeid": nodeid, **known, "outcome": outcome,
-             "kind": "not-run" if outcome == "not-run" or collect_failed else "assertion",
+             "kind": "not-run" if never_ran else "assertion",
              "message": message}
+    if collect_failed and outcome == "error":
+        entry["reason"] = "collection_error"
     # xdist reports a dead worker as a failed report whose phase is "???" (TQ-700e-2-i).
     if (outcome == "error" and message and _WORKER_CRASH_RE.search(message)
             and any(when == "???" for when, _, _ in reports)):
