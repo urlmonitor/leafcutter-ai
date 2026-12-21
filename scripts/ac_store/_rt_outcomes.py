@@ -18,6 +18,8 @@ ARCHITECTURE: Pure functions and constants, no I/O and no sibling imports, so
 
 from __future__ import annotations
 
+import re
+
 OUTCOMES = ("passed", "failed", "error", "incomplete")
 EXIT_STATUS = {"passed": 0, "failed": 1, "error": 2, "incomplete": 3}
 
@@ -66,6 +68,65 @@ def fold_test_outcome(reports: list[tuple[str, str, str | None]]) -> str:
     if any(outcome == "skipped" for _, outcome, _ in reports):
         return "skipped"
     return "not-run"
+
+
+_NO_META = {"file": None, "function": None, "case_id": None, "covers": []}
+_META_KEYS = ("file", "function", "case_id", "covers")
+_WORKER_CRASH_RE = re.compile(r"worker '[^']+' crashed")
+
+
+def _entry(nodeid: str, meta: dict, reports: list, message: str | None) -> dict:
+    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i)."""
+    known = meta.get(nodeid) or {**_NO_META, "file": nodeid.split("::")[0]}
+    outcome = fold_test_outcome(reports)
+    # A failed collection report (when == "collect") means no test of the file was reached.
+    collect_failed = any(when == "collect" for when, _, _ in reports)
+    entry = {"nodeid": nodeid, **known, "outcome": outcome,
+             "kind": "not-run" if outcome == "not-run" or collect_failed else "assertion",
+             "message": message}
+    # xdist reports a dead worker as a failed report whose phase is "???" (TQ-700e-2-i).
+    if (outcome == "error" and message and _WORKER_CRASH_RE.search(message)
+            and any(when == "???" for when, _, _ in reports)):
+        entry["reason"] = "worker_crashed"
+    return entry
+
+
+def build_results(meta: dict, reports: dict, messages: dict, *,
+                  include_unreported: bool = False) -> dict:
+    """Build the structured results from per-test meta, reports and messages.
+
+    Args:
+        meta: node id -> file / function / case_id / covers of every collected test.
+        reports: node id -> ``(when, outcome, wasxfail)`` reports seen so far.
+        messages: node id -> failure or skip message.
+        include_unreported: True for a cut-short run, so a collected test that never reported
+            is listed as not-run instead of being left out (TQ-700e-2).
+
+    Returns:
+        ``{"tests": [...], "collected": int, "nodeids": [...]}``.
+    """
+    order = list(reports)
+    if include_unreported:
+        order = [*meta, *(n for n in reports if n not in meta)]
+    tests = [_entry(n, meta, reports.get(n, []), messages.get(n)) for n in order]
+    return {"tests": tests, "collected": max(len(meta), len(reports)), "nodeids": list(meta)}
+
+
+def replay_events(events: list[dict]) -> tuple[dict, dict, dict]:
+    """Fold the plugin's streamed events back into ``(meta, reports, messages)``."""
+    meta: dict = {}
+    reports: dict = {}
+    messages: dict = {}
+    for event in events:
+        nodeid = event.get("nodeid")
+        if event.get("k") == "meta" and nodeid:
+            meta[nodeid] = {key: event.get(key) for key in _META_KEYS}
+        elif event.get("k") == "report" and nodeid:
+            reports.setdefault(nodeid, []).append(
+                (event.get("when"), event.get("outcome"), event.get("wasxfail")))
+            if event.get("message") is not None:
+                messages.setdefault(nodeid, event["message"])
+    return meta, reports, messages
 
 
 def _decide_error(exit_code: int | None, outcomes: list[str], missing: bool,

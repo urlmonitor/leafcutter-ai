@@ -170,6 +170,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The sibling modules below import each other by bare name; make that work when this file is
+# imported as ``scripts.ac_store.done_proof`` (TQ-700e-2-ii), not only when run from its own folder.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 # Import the single shared covers-tag seam (BO-2500e-1).
 # test_enforcement lazily imports done_proof inside a function body,
 # so this top-level import does NOT create a circular dependency.

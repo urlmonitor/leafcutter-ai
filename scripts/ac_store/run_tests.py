@@ -28,6 +28,7 @@ import logging
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -40,7 +41,7 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import _rt_request as rq  # noqa: E402
-from _rt_outcomes import EXIT_STATUS, compute_run_outcome  # noqa: E402
+from _rt_outcomes import EXIT_STATUS, build_results, compute_run_outcome, replay_events  # noqa: E402
 import _rt_environment as env  # noqa: E402
 
 logger = logging.getLogger("run_tests")
@@ -99,17 +100,62 @@ def _not_run_entry(nodeid: str) -> dict:
             "message": "the requested test was not collected"}
 
 
-def _launch(cmd: list[str], env: dict, cwd: Path, budget: float) -> tuple[int | None, bool]:
-    """Run pytest; return ``(exit_code, completed)``. Its streams are captured, never shown."""
+def _read_stream(path: Path) -> dict | None:
+    """Rebuild the results of a cut-short run from the plugin's event stream (TQ-700e-2).
+
+    Every collected test that never reported is listed as not-run. None when nothing was streamed.
+    """
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=budget, env=env,
-                              cwd=str(cwd), check=False)
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        logger.warning("cannot read the result stream %s: %s", path, exc)
+        return None
+    events = []
+    for line in lines:
+        try:
+            events.append(json.loads(line))
+        except ValueError as exc:  # the last line may be half-written when the process was killed
+            logger.warning("ignoring an unreadable stream line: %s", exc)
+    if not events:
+        return None
+    return build_results(*replay_events(events), include_unreported=True)
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Stop pytest and every process it started (workers included), then reap it."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except ProcessLookupError:
+        logger.warning("the test process group had already ended")
+    except OSError as exc:
+        logger.warning("cannot stop the test process tree: %s", exc)
+        proc.kill()
+    try:
+        proc.communicate(timeout=10)
     except subprocess.TimeoutExpired:
-        logger.warning("pytest did not finish within %.1fs; the run is incomplete", budget)
-        return None, False
+        logger.warning("the stopped test process did not end within 10s")
+
+
+def _launch(cmd: list[str], env: dict, cwd: Path, budget: float) -> tuple[int | None, bool]:
+    """Run pytest; return ``(exit_code, completed)``. Its streams are captured, never shown.
+
+    pytest leads its own process group so a timeout can stop it and all its workers.
+    """
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env=env, cwd=str(cwd), start_new_session=True)
     except OSError as exc:
         logger.warning("cannot start pytest: %s", exc)
         raise
+    try:
+        proc.communicate(timeout=budget)
+    except subprocess.TimeoutExpired:
+        logger.warning("pytest did not finish within %.1fs; the run is incomplete", budget)
+        _kill_tree(proc)
+        return None, False
     return proc.returncode, True
 
 
@@ -139,7 +185,10 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         env_vars = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
                "PYTHONPATH": str(workdir) + (os.pathsep + old if old else "")}
         exit_code, completed = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
-        return exit_code, completed, _read_results(results_file)
+        results = _read_results(results_file)
+        if results is None and (not completed or exit_code not in (0, 1)):
+            results = _read_stream(Path(str(results_file) + ".stream"))
+        return exit_code, completed, results
 
 
 def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed: bool,

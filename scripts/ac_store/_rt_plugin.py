@@ -22,13 +22,49 @@ import os
 import re
 
 import pytest
-from _rt_outcomes import fold_test_outcome
+from _rt_outcomes import build_results
 
 _LOG = logging.getLogger("run_tests.plugin")
+_STREAM = None
 _COVERS_RE = re.compile(r"(?:#|//)\s*covers:\s*([^\n]+)")
 _REPORTS: dict[str, list[tuple[str, str, str | None]]] = {}
 _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
+
+
+def pytest_configure(config):
+    """Open the event stream next to the results file (never on an xdist worker).
+
+    Every event is flushed as it happens, so a run cut short by a timeout or a kill still leaves
+    the results reached so far (TQ-700e-2).
+    """
+    global _STREAM
+    path = os.environ.get("RT_RESULTS_FILE")
+    if not path or hasattr(config, "workerinput"):
+        return
+    try:
+        _STREAM = open(path + ".stream", "w", encoding="utf-8")  # noqa: SIM115 - closed at unconfigure
+    except OSError as exc:
+        _LOG.warning("could not open the result stream %s.stream: %s", path, exc)
+
+
+def pytest_unconfigure(config):
+    """Close the event stream."""
+    global _STREAM
+    if _STREAM is not None:
+        _STREAM.close()
+        _STREAM = None
+
+
+def _emit(event: dict) -> None:
+    """Append one event line to the stream and flush it (no-op when no stream is open)."""
+    if _STREAM is None:
+        return
+    try:
+        _STREAM.write(json.dumps(event) + "\n")
+        _STREAM.flush()
+    except (OSError, ValueError) as exc:
+        _LOG.warning("could not stream a result event: %s", exc)
 
 
 def _covers_of(item) -> list[str]:
@@ -57,6 +93,7 @@ def pytest_collection_modifyitems(items):
             "case_id": callspec.id if callspec is not None else None,
             "covers": _covers_of(item),
         }
+        _emit({"k": "meta", "nodeid": item.nodeid, **_META[item.nodeid]})
 
 
 def _record(report) -> None:
@@ -73,6 +110,9 @@ def _record(report) -> None:
         longrepr = report.longrepr
         text = longrepr[2] if isinstance(longrepr, tuple) and len(longrepr) == 3 else str(longrepr)
         _MESSAGES[report.nodeid] = text.removeprefix("Skipped: ")
+    _emit({"k": "report", "nodeid": report.nodeid, "when": when, "outcome": report.outcome,
+           "wasxfail": None if wasxfail is None else str(wasxfail),
+           "message": _MESSAGES.get(report.nodeid)})
 
 
 def pytest_runtest_logreport(report):
@@ -91,20 +131,10 @@ def pytest_sessionfinish(session, exitstatus):
     path = os.environ.get("RT_RESULTS_FILE")
     if not path or hasattr(session.config, "workerinput"):
         return
-    tests = []
-    for nodeid, reports in _REPORTS.items():
-        meta = _META.get(nodeid, {"file": nodeid.split("::")[0], "function": None,
-                                  "case_id": None, "covers": []})
-        outcome = fold_test_outcome(reports)
-        # A failed collection report (when == "collect") means no test of the file was reached.
-        collect_failed = any(when == "collect" for when, _, _ in reports)
-        tests.append({"nodeid": nodeid, **meta, "outcome": outcome,
-                      "kind": "not-run" if outcome == "not-run" or collect_failed else "assertion",
-                      "message": _MESSAGES.get(nodeid)})
-    collected = max(len(_META), len(_REPORTS))
+    results = build_results(_META, _REPORTS, _MESSAGES)
     try:
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"tests": tests, "collected": collected, "nodeids": list(_META)}, handle)
+            json.dump(results, handle)
     except OSError as exc:
         # Loud, never silent: the step must not read a missing results file as "nothing ran".
         _LOG.warning("could not write the per-test results to %s: %s", path, exc)

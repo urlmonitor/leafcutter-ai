@@ -23,9 +23,6 @@ import _rt_scope as sc
 
 logger = logging.getLogger(__name__)
 
-_FLOOR_SECONDS = 120.0
-_PER_FILE_SECONDS = 30.0
-
 
 class RequestError(Exception):
     """A request the step cannot carry out; ``reason`` is one of the closed reasons."""
@@ -108,10 +105,16 @@ def opt_in_args(request: Request, selected: list[str]) -> list[str]:
 
 
 def budget_for(request: Request, file_count: int) -> float:
-    """The time budget: the requested one, else a floor plus an allowance per file."""
+    """The time budget: the requested one exactly, else done_proof's file-count-scaled budget.
+
+    done_proof is imported here (not at module load) so a request that names its own budget
+    never pays for that import (TQ-700e-2-ii).
+    """
     if request.budget_seconds is not None:
         return request.budget_seconds
-    return _FLOOR_SECONDS + _PER_FILE_SECONDS * max(file_count, 1)
+    import done_proof
+
+    return done_proof._resolve_pytest_timeout_seconds([Path()] * max(file_count, 1))
 
 
 def scope_kind(request: Request) -> str:
