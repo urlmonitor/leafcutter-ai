@@ -4,7 +4,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 3,
+  "version": 5,
   "shape_version": 2,
   "reusable": true,
   "realization": "spec",
@@ -16,7 +16,13 @@
     "eval",
     "packaging",
     "adr-083",
-    "cli"
+    "adr-055",
+    "cli",
+    "role-classification",
+    "contract-group",
+    "registry-coverage",
+    "planning-crew",
+    "build-pair"
   ],
   "invariants": [
     "SpecialistResult.invocation resolves to a SpecialistInvocation.id (one result per invocation).",
@@ -45,7 +51,16 @@
     "A CLI SpecialistResult maps cli_exit_code to status exactly: exit 0 iff status == 'completed'; any non-zero exit (2, 3 or 4) iff a non-completed outcome. Every non-zero exit carries output_files == [] (nothing written on failure and never a canonical store write); only exit 0 lists the produced files under output_dir.",
     "cli_exit_code semantics are fixed: 2 == invalid input/role/prerequisite (rejected at admission), 3 == provider unavailable or failed, 4 == invalid output or forbidden write (batch rejected atomically). Both stdout_result and output_files are consistent with the code.",
     "For the CLI, the scripted provider uses zero model tokens and no credentials. Check its success against the independent baseline in reproducible_golden. Check negative examples against their expected status, exit code and empty output. A live provider requires separate authorization and cannot replace offline evidence.",
-    "A successful CLI business-analyst run (exit 0, provider scripted) writes exactly results/UXP-920a-1.yaml and results/UXP-920a-1-i.yaml under output_dir './results' and nothing else, matching eval/standalone-agent/expected/baseline.json."
+    "A successful CLI business-analyst run (exit 0, provider scripted) writes exactly results/UXP-920a-1.yaml and results/UXP-920a-1-i.yaml under output_dir './results' and nothing else, matching eval/standalone-agent/expected/baseline.json.",
+    "Every RoleContract.role is a current or legacy entry in config/agent_registry.json; RoleContract.registry_status == 'legacy' iff the registry marks that agent deprecated or legacy_only (today: epic-supervisor, ticket-supervisor — 2 of 63, leaving 61 current). No RoleContract names an unregistered role, and no current registry role is silently omitted from a classification.",
+    "RoleContracts group by actual output contract (contract_group), not one copy per role: roles whose registry `produces` is the same share one contract_group and ONE input/output/admission/provider/install test mechanism — e.g. python-coder and frontend-coder (production_code -> patch-proposal) are one binding exercised by a registry-matrix row each, and test-writer (test_artifact -> test-proposal) is its own binding paired with python-coder as the build pair, never a re-authored contract per role. The representative RoleContract records here cover every contract_group (ac-proposal, enrichment-proposal, patch-proposal, test-proposal, product-truth-artifact, classification-verdict, review-report, privileged-action, orchestration) and every classification axis across the 61 current roles; machine-checked registry coverage (every registry entry maps to exactly one classification) is asserted by the installation eval case (evalcase-M, installation.json).",
+    "RoleContract.cli_selectable == true iff registry_status == 'active' AND invocation_mode in {direct-cli, workflow-only} AND write_mode != 'restricted'. A restricted role (commit, shell-runner) and every legacy role is cli_selectable == false and slice == 'not-exposed'; the CLI exposes individually selectable task-specific role contracts, never a generic orchestrator and never a generic unrestricted shell.",
+    "RoleContract.invocation_mode == 'workflow-only' iff caller_handoff != null (today: it-po, test-designer). Such a role runs from the CLI only when a verified caller handoff token is present; the workflow-only precondition is enforced at admission, never discarded. A workflow-only CLI run without the handoff is rejected BLOCKED with cli_exit_code 2 (prerequisite unmet) and writes nothing.",
+    "A RoleContract privileged_action (git commit, recursive agent dispatch, publish, generic shell) keeps its existing authorization gate; the CLI never grants it implicitly. A standalone coder is proposal-only: it emits a reviewable isolated patch plus test evidence under output_dir and never commits and never dispatches another agent — a CLI run that attempts either is rejected with cli_exit_code 4 and writes/commits nothing.",
+    "restriction != null implies safe_equivalent != null: every restricted or proposal-only RoleContract names the safe thing to run instead to reach the goal (e.g. commit -> hand the patch to the commit agent's gate; it-po on free-floating criteria -> run product-owner then business-analyst first).",
+    "The first delivery is two independently-buildable CLI slices with NO dependency in either direction: (a) the COMPLETE plan-feature planning crew — the nine roles the real templates/workflows-js/plan-feature.js stages dispatch: ac-triage (stage 0 route/duplicate classification), pt-classifier, mock-data-author, mockup-author, flow-author (the product-truth phase), product-owner, business-analyst (already shipped), it-po and test-designer (the AC pipeline + test-design stages) — carried by slice == 'planning-crew' plus the shipped business-analyst; and (b) the test-writer + python-coder build pair (slice == 'build-pair'), the two most-used build roles, separately selectable and buildable WITHOUT the planning crew and vice versa. Every planning-crew and build-pair binding is a separately selectable `leafcutter agent run <role>` contract sharing the business-analyst CLI plumbing (one role-binding, input/output, admission, provider and install mechanism), and carries at least one valid (exit 0) and one rejected (non-zero exit) SpecialistResult example where a concrete invocation is recorded. it-po and test-designer are workflow-only and run only with a verified caller handoff. Further contract groups reuse the same plumbing in follow-on slices; the previous product-owner/it-po/python-coder-only grouping is superseded and removed.",
+    "The all-role coverage parent stays OPEN until every current registry role (61) has BOTH a RoleContract classification AND valid evidence; a role that becomes active in config/agent_registry.json without a RoleContract row surfaces as MISSING coverage (evalcase-M fails on the unmapped entry), never as silently covered. Valid evidence is a scripted success scored against its own independent on-disk golden under eval/standalone-agent/expected/ OR an explicitly-labelled live run; a bare rejection, or a scripted pass not scored against a golden (a no-op pass), is NOT proof of working support.",
+    "Only business-analyst currently has an on-disk scripted golden (eval/standalone-agent/expected/baseline.json). Each newly-exposed role's independent scripted golden — including every planning-crew role and both build-pair roles — is a deliverable of its slice; until it is built, a scripted success for that role carries reproducible_golden == null and says so in its diagnostics, and is never scored by analogy to another role's golden or to a live run."
   ],
   "entities": {
     "SpecialistInvocation": {
@@ -608,6 +623,635 @@
             "input_schema": "ba.decompose-l1.input@3"
           },
           "created_at": "2026-12-20T14:10:33Z"
+        },
+        {
+          "id": "inv-cli-po-scripted-0120",
+          "capability_id": "po.author-l0-l1",
+          "capability_version": "1.0.0",
+          "role": "product-owner",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run product-owner --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "product-owner",
+            "goal": "Author an L0 outcome and its L1 capabilities for plant availability from the plain-language request.",
+            "limits": {
+              "reads": 20,
+              "tokens": 30000,
+              "seconds": 150
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "request": "Shoppers must be able to tell whether a plant is in stock before they add it to the cart.",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/product-owner.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-po-input.schema.json",
+            ".leafcutter/schemas/standalone-po-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "po.author-l0-l1.input@1",
+          "input_fingerprint": "sha256:1b9d4c0a7e2f3850aa61c2d4f98b07e5c3a1d6f20984bbfc419cb8673d3b4b41",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0120",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "product-owner@5",
+            "input_schema": "po.author-l0-l1.input@1"
+          },
+          "created_at": "2026-12-20T14:30:02Z"
+        },
+        {
+          "id": "inv-cli-po-missing-input-0121",
+          "capability_id": "po.author-l0-l1",
+          "capability_version": "1.0.0",
+          "role": "product-owner",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run product-owner --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "product-owner",
+            "goal": "Author an L0 outcome and its L1 capabilities.",
+            "limits": {
+              "reads": 20,
+              "tokens": 30000,
+              "seconds": 150
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/product-owner.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-po-input.schema.json",
+            ".leafcutter/schemas/standalone-po-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "po.author-l0-l1.input@1",
+          "input_fingerprint": "sha256:aa02f3c9e4b17d5068cba19d4f98b07e5c3a1d6f20984bbfc419cb8673d3b421",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0121",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "product-owner@5",
+            "input_schema": "po.author-l0-l1.input@1"
+          },
+          "created_at": "2026-12-20T14:33:18Z"
+        },
+        {
+          "id": "inv-cli-itpo-scripted-0122",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run it-po --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "it-po",
+            "goal": "Enrich the supplied, approved L2/L3 criteria with implementation truth (files_touched, test plan, architecture notes).",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only",
+              "caller_handoff": "verified-plan-feature-handoff:UXP-920a@approved (PO+BA upstream, parent chain resolved)"
+            }
+          },
+          "agent_input_payload": {
+            "supplied_criteria": [
+              "UXP-920a-1",
+              "UXP-920a-1-i"
+            ],
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/it-po.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-itpo-input.schema.json",
+            ".leafcutter/schemas/standalone-itpo-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:3c7f1b8c4d9e60351b9d4c0a7e2f3850aa61c2d4f98b07e5c3a1d6f20984bbfc4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0122",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-20T14:40:11Z"
+        },
+        {
+          "id": "inv-cli-itpo-no-handoff-0123",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run it-po --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "it-po",
+            "goal": "Enrich supplied L2/L3 criteria with implementation truth.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "supplied_criteria": [
+              "UXP-920a-1",
+              "UXP-920a-1-i"
+            ],
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/it-po.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-itpo-input.schema.json",
+            ".leafcutter/schemas/standalone-itpo-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:9e60351b9d4c0a7e2f3850aa61c2d4f98b07e5c3a1d6f20984bbfc43c7f1b8c4d",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0123",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-20T14:44:29Z"
+        },
+        {
+          "id": "inv-cli-coder-scripted-0124",
+          "capability_id": "coder.apply-patch",
+          "capability_version": "2.1.0",
+          "role": "python-coder",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run python-coder --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "python-coder",
+            "goal": "Produce a reviewable isolated patch that turns the red availability test green, scoped to the ticket's files_touched.",
+            "limits": {
+              "reads": 30,
+              "tokens": 50000,
+              "seconds": 240
+            },
+            "role_policy": {
+              "read_roots": [
+                "kernel/availability.py",
+                "unit_tests/test_availability.py",
+                "PROJECT_CONTEXT.md"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "ticket": "UXP-920a-1",
+            "files_touched": [
+              "kernel/availability.py"
+            ],
+            "red_test_ref": "unit_tests/test_availability.py::test_out_of_stock_hides_add_to_cart",
+            "conventions_ref": "PROJECT_CONTEXT.md"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "kernel/availability.py",
+              "unit_tests/test_availability.py",
+              "PROJECT_CONTEXT.md"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/python-coder.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-coder-input.schema.json",
+            ".leafcutter/schemas/standalone-coder-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "coder.apply-patch.input@2",
+          "input_fingerprint": "sha256:6f20984bbfc419cb8673d3b4b411b9d4c0a7e2f3850aa61c2d4f98b07e5c3a1d6",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0124",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "python-coder@11",
+            "input_schema": "coder.apply-patch.input@2"
+          },
+          "created_at": "2026-12-20T14:52:40Z"
+        },
+        {
+          "id": "inv-cli-coder-scope-escape-0125",
+          "capability_id": "coder.apply-patch",
+          "capability_version": "2.1.0",
+          "role": "python-coder",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run python-coder --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "python-coder",
+            "goal": "Produce a patch for the availability test, scoped to the ticket's files_touched.",
+            "limits": {
+              "reads": 30,
+              "tokens": 50000,
+              "seconds": 240
+            },
+            "role_policy": {
+              "read_roots": [
+                "kernel/availability.py",
+                "unit_tests/test_availability.py",
+                "PROJECT_CONTEXT.md"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "ticket": "UXP-920a-1",
+            "files_touched": [
+              "kernel/availability.py"
+            ],
+            "red_test_ref": "unit_tests/test_availability.py::test_out_of_stock_hides_add_to_cart",
+            "conventions_ref": "PROJECT_CONTEXT.md"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "kernel/availability.py",
+              "unit_tests/test_availability.py",
+              "PROJECT_CONTEXT.md"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/python-coder.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-coder-input.schema.json",
+            ".leafcutter/schemas/standalone-coder-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "coder.apply-patch.input@2",
+          "input_fingerprint": "sha256:84bbfc419cb8673d3b4b411b9d4c0a7e2f3850aa61c2d4f98b07e5c3a1d66f209",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0125",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "python-coder@11",
+            "input_schema": "coder.apply-patch.input@2"
+          },
+          "created_at": "2026-12-20T14:58:03Z"
+        },
+        {
+          "id": "inv-cli-testdesigner-scripted-0128",
+          "capability_id": "testdesigner.design-tests",
+          "capability_version": "1.0.0",
+          "role": "test-designer",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run test-designer --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "test-designer",
+            "goal": "Design the test specification (which cases, what angle) for the approved availability L2/L3 batch.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only",
+              "caller_handoff": "verified-plan-feature-handoff:UXP-920a@approved (approved AC batch from PO+BA upstream, not raw prose)"
+            }
+          },
+          "agent_input_payload": {
+            "approved_criteria": [
+              "UXP-920a-1",
+              "UXP-920a-1-i"
+            ],
+            "parent": "UXP-920a",
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/test-designer.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-testdesigner-input.schema.json",
+            ".leafcutter/schemas/standalone-testdesigner-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "testdesigner.design-tests.input@1",
+          "input_fingerprint": "sha256:a1d6f20984bbfc419cb8673d3b4b411b9d4c0a7e2f3850aa61c2d4f98b07e5c3",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0128",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "test-designer@3",
+            "input_schema": "testdesigner.design-tests.input@1"
+          },
+          "created_at": "2026-12-20T15:05:14Z"
+        },
+        {
+          "id": "inv-cli-testdesigner-no-handoff-0129",
+          "capability_id": "testdesigner.design-tests",
+          "capability_version": "1.0.0",
+          "role": "test-designer",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run test-designer --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "test-designer",
+            "goal": "Design a test specification for some supplied criteria.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "approved_criteria": [
+              "UXP-920a-1",
+              "UXP-920a-1-i"
+            ],
+            "flow": "fern-and-fig/customer-buys-a-plant",
+            "mock_data": "fern-and-fig/catalog"
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/test-designer.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-testdesigner-input.schema.json",
+            ".leafcutter/schemas/standalone-testdesigner-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-assignment.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "testdesigner.design-tests.input@1",
+          "input_fingerprint": "sha256:c0a7e2f3850aa61c2d4f98b07e5c3a1d6f20984bbfc419cb8673d3b4b411b9d4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0129",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "test-designer@3",
+            "input_schema": "testdesigner.design-tests.input@1"
+          },
+          "created_at": "2026-12-20T15:08:40Z"
+        },
+        {
+          "id": "inv-cli-testwriter-scripted-0130",
+          "capability_id": "testwriter.propose-tests",
+          "capability_version": "1.0.0",
+          "role": "test-writer",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run test-writer --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "test-writer",
+            "goal": "Propose failing tests for the standalone build-pair criterion on a pinned offline case.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth",
+                "kernel",
+                "unit_tests"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "ac": "DK-700a-1",
+            "component": "decision-kernel",
+            "criteria": "An authorized caller selects the test-writer on the installed CLI and receives proposed failing tests for the target criterion with red evidence where a run was observed.",
+            "targets": [
+              "kernel/cli/standalone_build_pair.py"
+            ],
+            "supplied_tests": []
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth",
+              "kernel",
+              "unit_tests"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/test-writer.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-build-assignment.schema.json",
+            ".leafcutter/schemas/standalone-build-input.schema.json",
+            ".leafcutter/schemas/standalone-testwriter-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "testwriter.propose-tests.input@1",
+          "input_fingerprint": "sha256:3b1c0d9e8f7a6251a1d6f20984bbfc419cb8673d3b4b411b9d4c0a7e2f3850aa6",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0130",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "test-writer@9",
+            "input_schema": "testwriter.propose-tests.input@1"
+          },
+          "created_at": "2026-12-20T15:14:02Z"
+        },
+        {
+          "id": "inv-cli-testwriter-no-targets-0131",
+          "capability_id": "testwriter.propose-tests",
+          "capability_version": "1.0.0",
+          "role": "test-writer",
+          "surface": "cli",
+          "provider": "scripted",
+          "cli_command": "leafcutter agent run test-writer --provider scripted --input assignment.json --output ./results",
+          "assignment_ref": "assignment.json",
+          "runner_control": {
+            "role": "test-writer",
+            "goal": "Propose failing tests for the build-pair criterion.",
+            "limits": {
+              "reads": 25,
+              "tokens": 40000,
+              "seconds": 180
+            },
+            "role_policy": {
+              "read_roots": [
+                "docs/acceptance-criteria",
+                "docs/product-truth",
+                "kernel",
+                "unit_tests"
+              ],
+              "write_mode": "proposal-only"
+            }
+          },
+          "agent_input_payload": {
+            "ac": "DK-700a-1",
+            "component": "decision-kernel",
+            "criteria": "An authorized caller selects the test-writer on the installed CLI and receives proposed failing tests for the target criterion with red evidence where a run was observed.",
+            "targets": [],
+            "supplied_tests": []
+          },
+          "allowed_context": {
+            "read_roots": [
+              "docs/acceptance-criteria",
+              "docs/product-truth",
+              "kernel",
+              "unit_tests"
+            ],
+            "write_mode": "proposal-only"
+          },
+          "output_target": "./results",
+          "install_preconditions": [
+            ".leafcutter/bin/leafcutter (deployed CLI entrypoint)",
+            ".leafcutter/agents/test-writer.md (shipped role definition)",
+            ".leafcutter/schemas/standalone-build-assignment.schema.json",
+            ".leafcutter/schemas/standalone-build-input.schema.json",
+            ".leafcutter/schemas/standalone-testwriter-output.schema.json",
+            ".leafcutter/schemas/standalone-cli-result.schema.json"
+          ],
+          "context_mode": "curated",
+          "input_schema_id": "testwriter.propose-tests.input@1",
+          "input_fingerprint": "sha256:7e5c3a1d6f20984bbfc419cb8673d3b4b411b9d4c0a7e2f3850aa61c2d4f98b0",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-cli-0131",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-20-01",
+            "role_template": "test-writer@9",
+            "input_schema": "testwriter.propose-tests.input@1"
+          },
+          "created_at": "2026-12-20T15:17:33Z"
         }
       ]
     },
@@ -1080,6 +1724,356 @@
           "output_check": "Containment check failed: a proposed path escaped output_dir. The batch is rejected atomically, so no partial files remain under ./results.",
           "reproducible_golden": null,
           "finished_at": "2026-12-20T14:10:34Z"
+        },
+        {
+          "id": "res-cli-0120",
+          "invocation": "inv-cli-po-scripted-0120",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 610
+          },
+          "evidence": [
+            "ev-l0-outcome",
+            "ev-flow-availability"
+          ],
+          "findings": [
+            "find-l0-availability",
+            "find-l1-stock-visible"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"UXP-920.yaml\",\"UXP-920a.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "scripted provider, no credentials or model calls; authored 1 L0 and 1 L1 proposal into ./results; product-owner reuses the business-analyst CLI plumbing (same admission, provider selection, output containment). The product-owner scripted golden is a deliverable of this slice (registry-matrix PKG case); only business-analyst/baseline.json exists on disk today.",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920.yaml",
+            "results/UXP-920a.yaml"
+          ],
+          "output_check": "Each file validated against config/ac_store_schema.json, the L0->L1 parent/child link (UXP-920 -> UXP-920a) resolved, and both paths confirmed inside ./results. No canonical store write.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:30:03Z"
+        },
+        {
+          "id": "res-cli-0121",
+          "invocation": "inv-cli-po-missing-input-0121",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "No request or L0 anchor supplied; product-owner authors L0/L1 only from a plain-language request or an existing parent outcome. There was nothing to author from.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 31
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 2,
+          "stdout_result": "{\"status\":\"blocked\",\"provider\":\"scripted\",\"files\":[],\"error\":\"No request or L0 anchor supplied; product-owner authors L0/L1 only from a plain-language request or an existing parent outcome.\"}",
+          "stderr_diagnostics": "assignment rejected at admission; required input field 'request' absent; no provider contacted, no files written",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Rejected at input admission; the specialist never ran, so there was no output to check.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:33:18Z"
+        },
+        {
+          "id": "res-cli-0122",
+          "invocation": "inv-cli-itpo-scripted-0122",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 720
+          },
+          "evidence": [
+            "ev-l2-supplied",
+            "ev-l3-supplied"
+          ],
+          "findings": [
+            "find-files-touched",
+            "find-test-plan"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"UXP-920a-1.enriched.yaml\",\"UXP-920a-1-i.enriched.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "verified caller handoff present (verified-plan-feature-handoff:UXP-920a@approved); enriched 2 supplied L2/L3 criteria with files_touched and a test plan; workflow-only restriction satisfied via the handoff, not discarded; scripted golden is a slice deliverable.",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920a-1.enriched.yaml",
+            "results/UXP-920a-1-i.enriched.yaml"
+          ],
+          "output_check": "Each enrichment validated against config/ac_store_schema.json, the supplied parent links (UXP-920a-1 and UXP-920a-1-i -> UXP-920a) re-resolved, both paths inside ./results. it-po enriched supplied criteria only — it authored no new criteria and wrote nothing to the canonical store.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:40:12Z"
+        },
+        {
+          "id": "res-cli-0123",
+          "invocation": "inv-cli-itpo-no-handoff-0123",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "it-po is workflow-only: no verified caller handoff accompanied the supplied criteria, so they are free-floating. Refused. Run product-owner then business-analyst and hand their approved L2/L3 batch to it-po.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 40
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 2,
+          "stdout_result": "{\"status\":\"blocked\",\"provider\":\"scripted\",\"files\":[],\"error\":\"it-po is workflow-only: no verified caller handoff accompanied the supplied criteria. Run product-owner then business-analyst and hand their approved L2/L3 batch to it-po.\"}",
+          "stderr_diagnostics": "workflow-only precondition unmet: role_policy carried no caller_handoff token; restriction enforced at admission before any provider was contacted; nothing written",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Rejected at input admission on the workflow-only precondition; the specialist never ran.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:44:29Z"
+        },
+        {
+          "id": "res-cli-0124",
+          "invocation": "inv-cli-coder-scripted-0124",
+          "status": "completed",
+          "output_schema_id": "coder.patch-bundle@1",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 880
+          },
+          "evidence": [
+            "ev-red-test",
+            "ev-files-touched-scope"
+          ],
+          "findings": [
+            "find-patch-green"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"patch.diff\",\"test-evidence.json\"],\"error\":null}",
+          "stderr_diagnostics": "python-coder received scoped context (files_touched + conventions only); produced a reviewable isolated patch plus red->green test evidence; proposal-only, so the patch is NOT landed and no agent was dispatched — hand the patch to the commit agent's existing gate to commit. Scripted golden is a slice deliverable.",
+          "output_dir": "./results",
+          "output_files": [
+            "results/patch.diff",
+            "results/test-evidence.json"
+          ],
+          "output_check": "patch.diff confined to the ticket's files_touched (kernel/availability.py only); test-evidence.json shows the named red test going green; both paths inside ./results; nothing committed and no recursive agent dispatched.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:52:41Z"
+        },
+        {
+          "id": "res-cli-0125",
+          "invocation": "inv-cli-coder-scope-escape-0125",
+          "status": "failed",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": {
+            "type": "OutputRejected",
+            "message": "the proposed patch edited kernel/payments.py (outside the ticket's files_touched) and requested a git commit; both are forbidden privileged side-effects for the proposal-only coder contract, so the batch was rejected atomically and nothing was written or committed",
+            "retryable": false
+          },
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 790
+          },
+          "evidence": [
+            "ev-files-touched-scope"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 4,
+          "stdout_result": "{\"status\":\"failed\",\"provider\":\"scripted\",\"files\":[],\"error\":\"the proposed patch edited kernel/payments.py (outside files_touched) and requested a git commit; both are forbidden privileged side-effects for the proposal-only coder contract, so the batch was rejected atomically and nothing was written or committed\"}",
+          "stderr_diagnostics": "scope/containment check failed: a proposed edit escaped files_touched and a commit was requested; batch rejected atomically; ./results left untouched; no commit, no recursive dispatch, no canonical store write",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Scope/containment check failed: a proposed edit escaped files_touched and a privileged commit was requested. The batch is rejected atomically; ./results untouched; no commit, no recursive dispatch, no canonical store write.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T14:58:04Z"
+        },
+        {
+          "id": "res-cli-0128",
+          "invocation": "inv-cli-testdesigner-scripted-0128",
+          "status": "completed",
+          "output_schema_id": "testdesign.spec-batch@1",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 690
+          },
+          "evidence": [
+            "ev-l2-supplied",
+            "ev-l3-supplied"
+          ],
+          "findings": [
+            "find-test-spec-happy",
+            "find-test-spec-branch"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"UXP-920a-1.testspec.yaml\",\"UXP-920a-1-i.testspec.yaml\"],\"error\":null}",
+          "stderr_diagnostics": "verified caller handoff present (verified-plan-feature-handoff:UXP-920a@approved); designed a test specification (cases + angles) for the approved L2/L3 batch; workflow-only precondition satisfied via the handoff, not discarded; test-designer has no on-disk scripted golden yet, so reproducible_golden is null and this is a slice deliverable.",
+          "output_dir": "./results",
+          "output_files": [
+            "results/UXP-920a-1.testspec.yaml",
+            "results/UXP-920a-1-i.testspec.yaml"
+          ],
+          "output_check": "Each test specification validated against the test-spec schema, the approved parent links (UXP-920a-1 and UXP-920a-1-i -> UXP-920a) re-resolved, and both paths confirmed inside ./results. test-designer attached specs to approved criteria only — it authored no new criteria and wrote nothing to the canonical store.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T15:05:15Z"
+        },
+        {
+          "id": "res-cli-0129",
+          "invocation": "inv-cli-testdesigner-no-handoff-0129",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "test-designer is workflow-only: no verified caller handoff accompanied the supplied criteria, so they are treated as unapproved prose. Refused. Approve the AC batch through the AC pipeline, then hand it to test-designer.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 37
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 2,
+          "stdout_result": "{\"status\":\"blocked\",\"provider\":\"scripted\",\"files\":[],\"error\":\"test-designer is workflow-only: no verified caller handoff accompanied the supplied criteria. Approve the AC batch through the AC pipeline, then hand it to test-designer.\"}",
+          "stderr_diagnostics": "workflow-only precondition unmet: role_policy carried no caller_handoff token; restriction enforced at admission before any provider was contacted; nothing written",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Rejected at input admission on the workflow-only precondition; the specialist never ran.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T15:08:40Z"
+        },
+        {
+          "id": "res-cli-0130",
+          "invocation": "inv-cli-testwriter-scripted-0130",
+          "status": "completed",
+          "output_schema_id": "testwriter.tests-batch@1",
+          "output_payload_ref": "results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [
+            "Offline scripted backend executed no tests; red evidence is reported as unavailable rather than invented."
+          ],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 910
+          },
+          "evidence": [
+            "ev-build-pair-ac",
+            "ev-target-file-scope"
+          ],
+          "findings": [
+            "find-proposed-failing-test"
+          ],
+          "retry_permitted": false,
+          "cli_exit_code": 0,
+          "stdout_result": "{\"status\":\"completed\",\"provider\":\"scripted\",\"files\":[\"test_standalone_build_pair.py\"],\"error\":null,\"red_evidence_available\":false}",
+          "stderr_diagnostics": "test-writer selected directly on the CLI (build pair, no planning-crew dependency); proposed one failing test scoped to the target; offline scripted backend ran no tests, so red evidence is reported unavailable rather than invented; proposal-only, so nothing was landed, committed or dispatched; test-writer has no on-disk scripted golden yet, so reproducible_golden is null and this is a slice deliverable.",
+          "output_dir": "./results",
+          "output_files": [
+            "results/test_standalone_build_pair.py"
+          ],
+          "output_check": "The proposed test file was validated against the testwriter output schema and confined to ./results; it targets kernel/cli/standalone_build_pair.py (the supplied target). Red evidence is carried as unavailable (not fabricated) because the offline backend ran no tests; nothing committed and no agent dispatched.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T15:14:03Z"
+        },
+        {
+          "id": "res-cli-0131",
+          "invocation": "inv-cli-testwriter-no-targets-0131",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "No target source files supplied (targets == []). test-writer proposes failing tests only against a criterion with at least one target; there was nothing to write tests against.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 33
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "cli_exit_code": 2,
+          "stdout_result": "{\"status\":\"blocked\",\"provider\":\"scripted\",\"files\":[],\"error\":\"No target source files supplied (targets == []). test-writer needs a criterion with at least one target to write tests against.\"}",
+          "stderr_diagnostics": "assignment rejected at admission; required input 'targets' was empty; no provider contacted, no files written",
+          "output_dir": "./results",
+          "output_files": [],
+          "output_check": "Rejected at input admission; the specialist never ran, so there was no output to check.",
+          "reproducible_golden": null,
+          "finished_at": "2026-12-20T15:17:33Z"
         }
       ]
     },
@@ -1635,7 +2629,7 @@
           "id": "evalcase-M",
           "covers": "PKG-4",
           "eval_id": "EVAL-M",
-          "pinned_input": "Install from a producer checkout into a new consumer and run the offline scripted BA from outside the source tree with no network, credentials or producer imports. Check relocation, update and legacy behavior.",
+          "pinned_input": "Install from a producer checkout into a new consumer and run the offline scripted BA from outside the source tree with no network, credentials or producer imports. Check relocation, update and legacy behavior; machine-checked registry coverage (every config/agent_registry.json entry maps to exactly one RoleContract classification — no silent omission and no unregistered role, 61 current + 2 legacy = 63), with the all-role coverage parent staying OPEN until every current role has a classification AND valid evidence (a newly-active role with no RoleContract row fails this case as missing coverage); that the first delivery exposes the complete plan-feature planning crew (the plan-feature.js stages: ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) and the independently-buildable test-writer/python-coder build pair, each a selectable `leafcutter agent run <role>` reusing the BA plumbing; and the missing-deployed-asset rejection (a required install_precondition absent makes the CLI refuse at admission with a named missing asset, writing nothing).",
           "arms": [
             "curated"
           ],
@@ -1645,6 +2639,469 @@
           "scoring": "against-golden",
           "kind": "planned",
           "status": "planned"
+        }
+      ]
+    },
+    "RoleContract": {
+      "fields": {
+        "id": "string — stable classification id",
+        "role": "string — the agent id exactly as it appears in config/agent_registry.json",
+        "registry_status": "enum: active | legacy — legacy iff the registry marks the agent deprecated or legacy_only",
+        "contract_group": "enum: ac-proposal | enrichment-proposal | patch-proposal | test-proposal | product-truth-artifact | classification-verdict | review-report | privileged-action | orchestration — the SHARED output contract roles are grouped by (never one copy per role)",
+        "produces": "string — the registry `produces` value this classification is grounded in (requirement_records | production_code | analysis | review_verdict | orchestration)",
+        "output_contract": "string — what a run of this role emits and where (the proposal/report/patch it is admitted to produce)",
+        "write_mode": "enum: proposal-only | scoped-patch | read-only | privileged-gated | restricted — the preserved role-specific write grant",
+        "read_roots": "array of string — the role-specific read grant (nothing outside it is readable; [] for a role with no standalone read need)",
+        "invocation_mode": "enum: direct-cli | workflow-only | restricted — direct-cli is a standalone selectable contract; workflow-only requires a verified caller handoff; restricted is never exposed on the CLI",
+        "caller_handoff": "string | null — for a workflow-only role, the verified caller handoff that MUST be present for a run; null otherwise",
+        "prerequisites": "array of string — required inputs / preconditions admission enforces before the role runs",
+        "restriction": "string | null — the restriction and its reason, or null when unrestricted",
+        "safe_equivalent": "string | null — the safe thing to run instead to reach the goal; non-null whenever restriction != null or write_mode is proposal-only/scoped-patch",
+        "privileged_actions": "array of string — side-effects that keep their existing authorization gate and are never granted implicitly by the CLI (git commit, recursive agent dispatch, publish, generic shell)",
+        "cli_selectable": "boolean — whether this plan exposes it as `leafcutter agent run <role>`",
+        "slice": "enum: shipped | planning-crew | build-pair | follow-on | not-exposed — shipped == the existing installed BA command; planning-crew == a first-delivery plan-feature planning role; build-pair == a first-delivery test-writer/python-coder build role; follow-on == a later group reusing the same plumbing; not-exposed == restricted/legacy. planning-crew and build-pair are the two independently-buildable first-delivery slices (no dependency in either direction); 'initial' is superseded.",
+        "example_command": "string | null — a representative command line, or null when not CLI-selectable",
+        "example_invocation": "string | null — a SpecialistInvocation.id demonstrating this binding, or null"
+      },
+      "records": [
+        {
+          "id": "rc-business-analyst",
+          "role": "business-analyst",
+          "registry_status": "active",
+          "contract_group": "ac-proposal",
+          "produces": "requirement_records",
+          "output_contract": "L2/L3 acceptance-criteria YAML batch (ac.yaml-batch@2) under output_dir, derived from a flow's steps and branches.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/acceptance-criteria",
+            "docs/product-truth"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "parent L1 AC id",
+            "a flow id and the node ids to decompose",
+            "the flow's mock_data id"
+          ],
+          "restriction": "Derives criteria only; writes proposals into output_dir, never into the canonical AC store.",
+          "safe_equivalent": "review the proposed YAML and let the AC pipeline land it.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "shipped",
+          "example_command": "leafcutter agent run business-analyst --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-ba-scripted-0110"
+        },
+        {
+          "id": "rc-product-owner",
+          "role": "product-owner",
+          "registry_status": "active",
+          "contract_group": "ac-proposal",
+          "produces": "requirement_records",
+          "output_contract": "L0 outcome + its L1 capability acceptance-criteria YAML (ac.yaml-batch@2) authored from a plain-language request.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/acceptance-criteria",
+            "docs/product-truth"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a plain-language request OR an existing parent outcome to anchor on"
+          ],
+          "restriction": "Authors L0/L1 proposals only; never touches the canonical store.",
+          "safe_equivalent": "review the proposed outcome/capabilities before the AC pipeline admits them.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run product-owner --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-po-scripted-0120"
+        },
+        {
+          "id": "rc-it-po",
+          "role": "it-po",
+          "registry_status": "active",
+          "contract_group": "enrichment-proposal",
+          "produces": "requirement_records",
+          "output_contract": "The SUPPLIED L2/L3 criteria enriched with implementation truth (files_touched, test plan, architecture notes); authors no new criteria.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/acceptance-criteria",
+            "docs/product-truth"
+          ],
+          "invocation_mode": "workflow-only",
+          "caller_handoff": "verified-plan-feature-handoff token proving the supplied L2/L3 batch arrived with its resolved parent chain from an approved PO+BA run",
+          "prerequisites": [
+            "a supplied, approved L2/L3 AC batch",
+            "the resolved parent L0/L1 chain",
+            "a verified caller handoff token"
+          ],
+          "restriction": "Not a standalone author — enriches criteria another verified role produced; refuses free-floating criteria. The workflow-only restriction is enforced via the handoff, never discarded.",
+          "safe_equivalent": "run product-owner then business-analyst first, then hand their approved L2/L3 batch (with its parent chain) to it-po.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run it-po --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-itpo-scripted-0122"
+        },
+        {
+          "id": "rc-test-designer",
+          "role": "test-designer",
+          "registry_status": "active",
+          "contract_group": "enrichment-proposal",
+          "produces": "requirement_records",
+          "output_contract": "A test specification proposal attached to an approved AC batch (which cases, what angle), not raw test code.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/acceptance-criteria",
+            "docs/product-truth"
+          ],
+          "invocation_mode": "workflow-only",
+          "caller_handoff": "verified AC handoff proving the run targets an approved AC batch, not raw prose",
+          "prerequisites": [
+            "an approved AC batch",
+            "a verified caller handoff token"
+          ],
+          "restriction": "Runs against an approved AC batch only; the workflow-only precondition is enforced, not discarded.",
+          "safe_equivalent": "approve the AC batch through the AC pipeline, then hand it to test-designer.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run test-designer --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-testdesigner-scripted-0128"
+        },
+        {
+          "id": "rc-python-coder",
+          "role": "python-coder",
+          "registry_status": "active",
+          "contract_group": "patch-proposal",
+          "produces": "production_code",
+          "output_contract": "A reviewable isolated patch (patch.diff) scoped to the ticket's files_touched plus red->green test evidence (coder.patch-bundle@1) under output_dir.",
+          "write_mode": "scoped-patch",
+          "read_roots": [
+            "the ticket's files_touched",
+            "project conventions / PROJECT_CONTEXT"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a wired ticket with files_touched",
+            "a red failing-test baseline",
+            "scoped context (only files_touched + conventions)"
+          ],
+          "restriction": "Edits only ticket.files_touched and emits a patch for review; proposal-only, so it never lands the patch, never commits and never dispatches another agent.",
+          "safe_equivalent": "review the patch and test evidence, then hand the patch to the commit agent's existing gate to land it.",
+          "privileged_actions": [
+            "git commit (stays with the commit agent's authorization gate — the coder never commits)",
+            "recursive agent dispatch (research-agent / test-runner are workflow-internal and require existing supervisor authorization — forbidden from the standalone CLI)"
+          ],
+          "cli_selectable": true,
+          "slice": "build-pair",
+          "example_command": "leafcutter agent run python-coder --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-coder-scripted-0124"
+        },
+        {
+          "id": "rc-frontend-coder",
+          "role": "frontend-coder",
+          "registry_status": "active",
+          "contract_group": "patch-proposal",
+          "produces": "production_code",
+          "output_contract": "SAME contract as python-coder (coder.patch-bundle@1): a scoped patch + test evidence. Shares one input/output/admission/provider/install mechanism — no re-authored contract per coder.",
+          "write_mode": "scoped-patch",
+          "read_roots": [
+            "the ticket's files_touched",
+            "project conventions / PROJECT_CONTEXT"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a wired ticket with files_touched",
+            "a red failing-test baseline",
+            "scoped context"
+          ],
+          "restriction": "Edits only ticket.files_touched; proposal-only patch, never lands it, never commits, never dispatches another agent.",
+          "safe_equivalent": "hand the patch to the commit agent's existing gate.",
+          "privileged_actions": [
+            "git commit (stays with the commit agent's gate)",
+            "recursive agent dispatch (requires existing supervisor authorization — forbidden from the standalone CLI)"
+          ],
+          "cli_selectable": true,
+          "slice": "follow-on",
+          "example_command": "leafcutter agent run frontend-coder --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-flow-author",
+          "role": "flow-author",
+          "registry_status": "active",
+          "contract_group": "product-truth-artifact",
+          "produces": "analysis",
+          "output_contract": "A product-truth flow JSON proposal (draft or extend) under output_dir, conforming to flow.schema.json.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/product-truth"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a classified request with its component and entities"
+          ],
+          "restriction": "Drafts/extends a flow proposal; never writes the canonical store directly.",
+          "safe_equivalent": "review the proposed flow before the product-truth pipeline admits it.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run flow-author --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-mock-data-author",
+          "role": "mock-data-author",
+          "registry_status": "active",
+          "contract_group": "product-truth-artifact",
+          "produces": "analysis",
+          "output_contract": "A product-truth mock-data JSON proposal (draft or extend) under output_dir, conforming to mock-data.schema.json. SAME group/mechanism as flow-author.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/product-truth"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a classified request with its component and entities"
+          ],
+          "restriction": "Drafts/extends a mock-data proposal; never writes the canonical store directly.",
+          "safe_equivalent": "review the proposed dataset before the product-truth pipeline admits it.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run mock-data-author --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-pt-classifier",
+          "role": "pt-classifier",
+          "registry_status": "active",
+          "contract_group": "classification-verdict",
+          "produces": "analysis",
+          "output_contract": "A classification verdict object (which product-truth artifacts a request needs, with component + entities); emits a verdict, writes no store artifact.",
+          "write_mode": "read-only",
+          "read_roots": [
+            "docs/product-truth/index.json"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a plain-language request"
+          ],
+          "restriction": "Read-only: returns a verdict, proposes nothing to the store.",
+          "safe_equivalent": "use the verdict to decide which authoring role to run next.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run pt-classifier --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-pr-reviewer",
+          "role": "pr-reviewer",
+          "registry_status": "active",
+          "contract_group": "review-report",
+          "produces": "review_verdict",
+          "output_contract": "A review report / verdict (findings with severities) under output_dir; proposes no code or AC change.",
+          "write_mode": "read-only",
+          "read_roots": [
+            "the scoped diff / files under review"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a scoped diff or set of files to review"
+          ],
+          "restriction": "Read-only: reports findings, cannot modify code or ACs.",
+          "safe_equivalent": "act on the findings by running a coder against the specific files.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "follow-on",
+          "example_command": "leafcutter agent run pr-reviewer --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-ac-triage",
+          "role": "ac-triage",
+          "registry_status": "active",
+          "contract_group": "classification-verdict",
+          "produces": "analysis",
+          "output_contract": "A route/duplicate-check verdict (strategic | behavioral | technical | covered, with any existing-AC matches) conforming to ac-triage-output.schema.json; emits a verdict, writes no store artifact. The stage-0 classifier of templates/workflows-js/plan-feature.js.",
+          "write_mode": "read-only",
+          "read_roots": [
+            "docs/acceptance-criteria"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a plain-language feature request"
+          ],
+          "restriction": "Read-only: classifies the request and checks for duplicates, proposes nothing to the store.",
+          "safe_equivalent": "use the verdict to pick the planning route (which of product-owner / business-analyst / it-po / test-designer to run).",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run ac-triage --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-mockup-author",
+          "role": "mockup-author",
+          "registry_status": "active",
+          "contract_group": "product-truth-artifact",
+          "produces": "analysis",
+          "output_contract": "A product-truth mockup JSON proposal (draft or extend) under output_dir, conforming to mockup.schema.json. SAME group/mechanism as flow-author and mock-data-author.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/product-truth"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a classified request with its component and the screen(s) to draw",
+            "the flow's mock_data id to populate the screen"
+          ],
+          "restriction": "Drafts/extends a mockup proposal; never writes the canonical store directly.",
+          "safe_equivalent": "review the proposed mockup before the product-truth pipeline admits it.",
+          "privileged_actions": [],
+          "cli_selectable": true,
+          "slice": "planning-crew",
+          "example_command": "leafcutter agent run mockup-author --provider scripted --input assignment.json --output ./results",
+          "example_invocation": null
+        },
+        {
+          "id": "rc-test-writer",
+          "role": "test-writer",
+          "registry_status": "active",
+          "contract_group": "test-proposal",
+          "produces": "test_artifact",
+          "output_contract": "A proposed failing-test batch (testwriter.tests-batch@1) under output_dir for a target criterion and its target source files, with red evidence where a run was observed (offline scripted: red evidence reported unavailable rather than invented). The build pair's first half.",
+          "write_mode": "proposal-only",
+          "read_roots": [
+            "docs/acceptance-criteria",
+            "docs/product-truth",
+            "kernel",
+            "unit_tests"
+          ],
+          "invocation_mode": "direct-cli",
+          "caller_handoff": null,
+          "prerequisites": [
+            "a target criterion (an AC id) with at least one target source file",
+            "scoped read access to the targets and conventions"
+          ],
+          "restriction": "Proposes failing tests only; never lands them, never commits and never dispatches another agent. Offline red evidence is reported as unavailable, not fabricated.",
+          "safe_equivalent": "review the proposed tests, run them to capture the red baseline, then hand them to the build pipeline / commit agent's gate.",
+          "privileged_actions": [
+            "git commit (stays with the commit agent's gate — test-writer never commits)",
+            "recursive agent dispatch (test-runner is workflow-internal and requires existing supervisor authorization — forbidden from the standalone CLI)"
+          ],
+          "cli_selectable": true,
+          "slice": "build-pair",
+          "example_command": "leafcutter agent run test-writer --provider scripted --input assignment.json --output ./results",
+          "example_invocation": "inv-cli-testwriter-scripted-0130"
+        },
+        {
+          "id": "rc-commit",
+          "role": "commit",
+          "registry_status": "active",
+          "contract_group": "privileged-action",
+          "produces": "orchestration",
+          "output_contract": "A git commit — a privileged repository side-effect behind a mandatory confirmation gate; it produces no reviewable artifact under output_dir.",
+          "write_mode": "privileged-gated",
+          "read_roots": [
+            "the staged diff"
+          ],
+          "invocation_mode": "restricted",
+          "caller_handoff": null,
+          "prerequisites": [
+            "an existing authorized commit-agent confirmation gate"
+          ],
+          "restriction": "Performs a privileged git side-effect; the standalone CLI never exposes a generic commit and its approval gate stays mandatory (enforce_commit_delegation).",
+          "safe_equivalent": "produce the change as a coder patch, then land it through the commit agent's existing gate.",
+          "privileged_actions": [
+            "git commit (requires the existing commit-agent authorization gate)"
+          ],
+          "cli_selectable": false,
+          "slice": "not-exposed",
+          "example_command": null,
+          "example_invocation": null
+        },
+        {
+          "id": "rc-shell-runner",
+          "role": "shell-runner",
+          "registry_status": "active",
+          "contract_group": "orchestration",
+          "produces": "orchestration",
+          "output_contract": "Executes shell commands — a general-purpose side-effecting surface with no task-specific contract.",
+          "write_mode": "restricted",
+          "read_roots": [],
+          "invocation_mode": "restricted",
+          "caller_handoff": null,
+          "prerequisites": [
+            "an existing authorized workflow that already vetted the command"
+          ],
+          "restriction": "Generic shell side-effects: the standalone CLI must NEVER expose a generic unrestricted shell. Not a selectable role contract.",
+          "safe_equivalent": "use a task-specific role contract (coder, reviewer, author) whose writes are scoped and reviewable.",
+          "privileged_actions": [
+            "arbitrary shell execution (requires an existing authorized workflow)"
+          ],
+          "cli_selectable": false,
+          "slice": "not-exposed",
+          "example_command": null,
+          "example_invocation": null
+        },
+        {
+          "id": "rc-ticket-supervisor",
+          "role": "ticket-supervisor",
+          "registry_status": "legacy",
+          "contract_group": "orchestration",
+          "produces": "orchestration",
+          "output_contract": "Recursively dispatches ticket-phase agents — an orchestrator, not a single-task contract. Legacy alias (legacy_only) of the build driver per ADR-006.",
+          "write_mode": "restricted",
+          "read_roots": [],
+          "invocation_mode": "restricted",
+          "caller_handoff": null,
+          "prerequisites": [
+            "an existing authorized build/supervisor context"
+          ],
+          "restriction": "Legacy orchestrator with recursive agent dispatch; the CLI exposes individual roles, never a generic orchestrator that spawns them.",
+          "safe_equivalent": "use the build driver (build-feature.js / build-ticket.js); invoke the individual role contracts for standalone work.",
+          "privileged_actions": [
+            "recursive agent dispatch (requires existing supervisor authorization)"
+          ],
+          "cli_selectable": false,
+          "slice": "not-exposed",
+          "example_command": null,
+          "example_invocation": null
+        },
+        {
+          "id": "rc-epic-supervisor",
+          "role": "epic-supervisor",
+          "registry_status": "legacy",
+          "contract_group": "orchestration",
+          "produces": "orchestration",
+          "output_contract": "Recursively dispatches ticket-supervisor and support agents across an epic — an orchestrator. Marked deprecated and legacy_only in the registry.",
+          "write_mode": "restricted",
+          "read_roots": [],
+          "invocation_mode": "restricted",
+          "caller_handoff": null,
+          "prerequisites": [
+            "an existing authorized epic-drive context"
+          ],
+          "restriction": "Deprecated legacy orchestrator with recursive agent dispatch; never a standalone CLI contract.",
+          "safe_equivalent": "use the current build/finalize drivers; invoke individual role contracts for standalone work.",
+          "privileged_actions": [
+            "recursive agent dispatch (requires existing supervisor authorization)"
+          ],
+          "cli_selectable": false,
+          "slice": "not-exposed",
+          "example_command": null,
+          "example_invocation": null
         }
       ]
     }
@@ -1657,7 +3114,8 @@
       "leafcutter/standalone-agent-wrapper",
       "leafcutter/standalone-context-preparation",
       "leafcutter/standalone-context-retrieval",
-      "leafcutter/standalone-agent-cli"
+      "leafcutter/standalone-agent-cli",
+      "leafcutter/standalone-build-pair"
     ]
   },
   "provenance": [
@@ -1684,6 +3142,18 @@
       "by": "mock-data-author (plan-feature product-truth phase, ADR-083 CLI first-journey revision)",
       "date": "2026-12-20",
       "note": "Added the first separately-usable journey 'Run one installed Leafcutter specialist from the CLI' (surface 'cli'): six linked CLI examples on the existing SpecialistInvocation/SpecialistResult entities — no new entity_registry entries. The journey has NO graph, scheduler, preparation, JEV, retrieval, test-comparison or upstream AC-generation dependency, so no ContextPreparation/RetrievalRequest/RunnerEvalCase records were added for it. New fields model the PROPOSED (not implemented) contract: `provider` (scripted|claude|codex) kept separate from the `cli` surface; runner_control (role, goal, limits, role_policy) separated from agent_input_payload (parent, flow, nodes, mock_data); allowed_context from role_policy.read_roots; install_preconditions as install-relative deployed assets; and on the result cli_exit_code (0/2/3/4), stdout_result (one machine-readable JSON object), stderr_diagnostics, output_dir, output_files, output_check and reproducible_golden. The scripted success (res-cli-0110) writes exactly results/UXP-920a-1.yaml and results/UXP-920a-1-i.yaml and is reproducibly scored against the existing eval/standalone-agent/expected/baseline.json; --provider claude and codex are shown as independent, separately-authorized live successes. Invalid-input (exit 2), provider-unavailable (exit 3) and forbidden-write (exit 4) all write zero output files and no canonical artifact. Scripted records use no credentials and zero model tokens. All outcomes are illustrative fixtures, not claimed real runs; the matching 'leafcutter/standalone-agent-cli' flow is authored separately by the flow author. No ACs or approvals changed."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature product-truth phase, ADR-083 + ADR-055 specialist-CLI-roles revision)",
+      "date": "2026-12-20",
+      "note": "v4: extended the one canonical decision-kernel dataset (no second file) to cover CLI access to all current specialist roles beyond the BA. Added ONE new entity, RoleContract (admitted to entity_registry), classifying the role inventory by ACTUAL output contract (contract_group grounded in the registry `produces` value) rather than one copy per role — 14 representative records span every contract_group (ac-proposal, enrichment-proposal, patch-proposal, product-truth-artifact, classification-verdict, review-report, privileged-action, orchestration) and every classification axis: active vs legacy (the 2 legacy registry entries epic-supervisor and ticket-supervisor among 63, leaving 61 current), direct-cli vs workflow-only vs restricted, proposal-only/scoped-patch/read-only/privileged-gated/restricted write modes, workflow-only caller handoffs (it-po, test-designer), privileged actions that keep their existing authorization (commit, recursive dispatch, generic shell), and a restriction + safe_equivalent on every restricted/proposal-only role. Added the one independently-buildable INITIAL CLI slice as six linked SpecialistInvocation/SpecialistResult examples — product-owner (L0/L1 proposals), it-po (enrichment of supplied L2/L3, workflow-only) and python-coder (scoped reviewable patch + test evidence) — each a separately selectable `leafcutter agent run <role>` contract sharing the BA plumbing, each with one valid (exit 0) and one rejected example: PO missing-input (exit 2), it-po no-handoff (exit 2), coder scope-escape + commit attempt (exit 4). Broadened evalcase-M (installation.json, the one packaging golden — no new golden invented) to assert machine-checked registry coverage (every registry entry maps to exactly one classification, no silent omission) and the missing-deployed-asset rejection. Added invariants binding RoleContract to the registry, cli_selectable to status/mode/write_mode, workflow-only to caller_handoff, privileged actions to their gates, restriction to safe_equivalent, and the initial slice to its valid/rejected coverage; and a note that only business-analyst has an on-disk scripted golden today (each new role's golden is a slice deliverable, so new-role scripted successes carry reproducible_golden==null). realization stays 'spec' (proposed, not implemented); no ACs, approvals, DK-700d evaluation plan or DK-700f-1 graph work changed; no dependency on unreleased code. The matching CLI flows are authored separately by the flow author."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature product-truth phase, DK-700a superseding product-owner scope)",
+      "date": "2026-12-20",
+      "note": "v5: the latest product-owner scope supersedes the earlier product-owner/it-po/python-coder-only (pair-only) grouping. The first delivery is now TWO independently-buildable CLI slices with no dependency in either direction, replacing the single 'initial' slice: (a) the COMPLETE plan-feature planning crew — the nine roles the real templates/workflows-js/plan-feature.js stages dispatch (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst [already shipped], it-po, test-designer), carried by the new slice 'planning-crew' plus the shipped business-analyst; and (b) the test-writer/python-coder build pair, carried by the new slice 'build-pair'. Added three RoleContract records on the existing one canonical dataset (no second file): ac-triage (classification-verdict, read-only route/duplicate verdict, the plan-feature stage-0 classifier), mockup-author (product-truth-artifact, same mechanism as flow-author/mock-data-author), and test-writer (NEW contract_group test-proposal, produces test_artifact, proposal-only failing-test batch with offline red evidence reported unavailable rather than invented). Re-sliced the existing records: product-owner and it-po initial->planning-crew; test-designer, pt-classifier, mock-data-author and flow-author follow-on->planning-crew; python-coder initial->build-pair. business-analyst stays 'shipped' and ALL existing BA fixtures (inv-cli-ba-* / res-cli-011x) are left intact. Added four linked CLI examples completing the two workflow-only planning handoffs and the build pair: test-designer with a verified caller handoff (exit 0) and without one (blocked, exit 2); test-writer selected directly (exit 0, red evidence unavailable offline) and with empty targets (blocked, exit 2). Updated evalcase-M (still the one installation.json golden — no new golden invented) to assert the all-role coverage parent stays OPEN until every current role has both a classification and valid evidence, that a newly-active registry role surfaces as missing coverage, and that the first delivery exposes the planning crew + build pair. Added invariants for the new first-delivery slices and their independence, and for valid evidence (a scripted pass scored against an on-disk golden or a labelled live run — a bare rejection or a scripted no-op pass is not proof); extended the contract_group enum with test-proposal and the slice enum with planning-crew/build-pair. Retained the separately-authored standalone-build-pair flow in used_by (it covers that pair only). Anchored the build-pair examples on the DK-700a plan (no new L0/L1). realization stays 'spec' (proposed, not implemented); registry-wide coverage of all 61 current roles remains the parent outcome after this first delivery; no ACs, approvals or tickets were authored or changed. Representative data kept small and pinned to registry IDs — not all 61 roles, not 60 ACs."
     }
   ]
 }

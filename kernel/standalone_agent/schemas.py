@@ -83,12 +83,14 @@ def validate_against(install_root: Path, name: str, payload: object) -> None:
         fail_admission(f"{name} validation failed: {exc.message}")
 
 
-def require_role_definition(install_root: Path, role: str) -> Path:
+def require_role_definition(install_root: Path, role: str, *, relative: str | None = None) -> Path:
     """Return the installed role definition for `role`, or block admission naming it.
 
     Args:
         install_root: The deployed .leafcutter install root.
         role: The specialist role requested on the command line.
+        relative: Prompt reference from the validated installed catalog. Callers
+            without a catalog retain the original Claude path.
 
     Returns:
         Path: The installed role-definition file.
@@ -96,7 +98,8 @@ def require_role_definition(install_root: Path, role: str) -> Path:
     Raises:
         AdmissionError: If the role definition is not installed.
     """
-    relative = ROLE_DEFINITION_TEMPLATE.format(role=role)
+    if relative is None:
+        relative = ROLE_DEFINITION_TEMPLATE.format(role=role)
     path = _required_asset(install_root, relative)
     try:
         text = path.read_text("utf-8")

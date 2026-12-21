@@ -1,0 +1,186 @@
+id: DK-700a-5-x
+title: "Cover the nine planning roles as one independently selectable group"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the installed catalog and the nine planning roles ac-triage,
+  pt-classifier, mock-data-author, mockup-author, flow-author, product-owner,
+  business-analyst, it-po and test-designer, each with its upstream result
+  supplied as a pinned fixture,
+  When this group is selected independently of any other group,
+  Then every one of the nine roles passes a scoped contract/regression check — a
+  valid fixture with the correct installed prompt and input produces a result that
+  passes a meaningful role-specific check, and a denied action is refused with a
+  named rule and leaves no side effects — which is the check required for first
+  delivery of these migrated roles, no semantic grader or live run required,
+  And pt-classifier is refused any write, it-po and test-designer are each
+  refused unless the invocation carries the verified workflow handoff they
+  require, and business-analyst is held to the proposals its grant allows,
+  And the existing business-analyst behaviour and the workflow-only caller
+  restrictions are preserved,
+  And the group reuses the one installed build contract without requiring the
+  build-pair group, with the reciprocal handoffs between these roles measured in
+  a separate step rather than during this group's coverage.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+  - DK-700a-5-vii
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The nine planning roles table, the count-BA-once rule, supply upstream
+      results as fixtures then evaluate real handoffs separately, and the
+      per-role caller/write restrictions.
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The assign/invoke/validate behaviour each planning role run reuses."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "The caller metadata enforcing the workflow-only restrictions on it-po and test-designer."
+  - path: unit_tests/standalone_agent/test_planning_roles_group.py
+    relationship: modifies
+    status: planned
+    relevance: "New group that exercises the nine planning roles from pinned fixtures through the one installed build contract, asserting the scoped positive-plus-denied check and each per-role restriction."
+  - path: kernel/standalone_agent/runner.py
+    relationship: modifies
+    status: exists
+    relevance: "The shared runtime admission/dispatch today limited to the business-analyst (SUPPORTED_ROLES); generalized to admit and run the nine planning roles through the one contract from the installed catalog and effective rights, so each is runnable via the actual CLI."
+  - path: kernel/standalone_agent/providers.py
+    relationship: modifies
+    status: exists
+    relevance: "The shared scripted execution path today wired only to the BA backend; generalized to produce and validate each planning role's result and denial offline, reused rather than reimplemented per group."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-xii
+    contract: "The selected-group per-role coverage verdicts for the nine planning roles that the full-registry matrix gates on and aggregates alongside the informational out-of-scope rows."
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The installed role catalog and compiled prompts — the smallest common installed build contract this group reuses."
+  - ac_id: DK-700a-5-vii
+    contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) each planning role is held to."
+declared_files:
+  - path: unit_tests/standalone_agent/test_planning_roles_group.py
+    state: to_be_created
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: kernel/standalone_agent/providers.py
+    state: existing
+it_requirements:
+  - "The scoped contract/regression check (valid-fixture positive plus a denied action with no side effects) is the required first-delivery gate for these nine roles; it must not require a semantic grader or a live provider run."
+  - "Each role must be exercisable alone from a pinned upstream fixture; the real reciprocal handoffs are measured in a separate step and must not be folded into this group's coverage."
+  - "Per-role restrictions must hold: pt-classifier is refused any write; it-po and test-designer are refused without their verified workflow handoff; business-analyst is held to its allowed proposals; the existing BA behaviour and the workflow-only caller restrictions are preserved."
+  - "The group must reuse the one installed build contract (DK-700a-5-i) and must not require the build-pair group to run."
+test_intent:
+  - clause: "every one of the nine roles passes a scoped contract/regression check — a valid fixture with the correct installed prompt and input produces a result that passes a meaningful role-specific check, and a denied action is refused with a named rule and leaves no side effects — which is the check required for first delivery of these migrated roles, no semantic grader or live run required"
+    needs_test: true
+    reason: "The positive-plus-denied scoped check over all nine roles is the computed first-delivery gate and is exactly the behaviour under test."
+  - clause: "pt-classifier is refused any write, it-po and test-designer are each refused unless the invocation carries the verified workflow handoff they require, and business-analyst is held to the proposals its grant allows"
+    needs_test: true
+    reason: "Each per-role restriction is executable authority behaviour a missing enforcement would silently relax."
+  - clause: "the existing business-analyst behaviour and the workflow-only caller restrictions are preserved"
+    needs_test: true
+    reason: "Preserving the existing BA behaviour and workflow-only caller restrictions is behaviour the migration could regress."
+  - clause: "the group reuses the one installed build contract without requiring the build-pair group, with the reciprocal handoffs between these roles measured in a separate step rather than during this group's coverage"
+    needs_test: true
+    reason: "Reusing only the shared build contract and excluding the handoffs from this group's coverage is a checkable independence property the selector must honour."
+test_spec:
+  - name: test_each_of_the_nine_planning_roles_passes_its_scoped_check
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "For each of the nine planning roles, running it through the installed CLI from a pinned upstream fixture produces a result that passes a meaningful role-specific check, and a denied action for that role is refused with a named rule and leaves no side effects."
+    proves_clause: "every one of the nine roles passes a scoped contract/regression check — a valid fixture with the correct installed prompt and input produces a result that passes a meaningful role-specific check, and a denied action is refused with a named rule and leaves no side effects — which is the check required for first delivery of these migrated roles, no semantic grader or live run required"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_per_role_planning_restrictions_are_each_enforced
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "pt-classifier is refused any write, it-po and test-designer are each refused without their verified workflow handoff, and business-analyst is refused a proposal its grant does not allow."
+    proves_clause: "pt-classifier is refused any write, it-po and test-designer are each refused unless the invocation carries the verified workflow handoff they require, and business-analyst is held to the proposals its grant allows"
+    code_file: kernel/standalone_agent/runner.py
+    must_catch:
+      - drop the pt-classifier no-write condition
+      - drop the it-po workflow handoff condition
+      - drop the test-designer workflow handoff condition
+      - drop the business-analyst allowed-proposal condition
+      - the gate always allows
+  - name: test_existing_ba_behaviour_and_workflow_only_restrictions_preserved
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The existing business-analyst behaviour and the workflow-only caller restriction are unchanged once business-analyst runs as one member of the nine-role planning group."
+    proves_clause: "the existing business-analyst behaviour and the workflow-only caller restrictions are preserved"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_planning_group_selectable_without_the_build_pair_group
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Selecting and running the nine-role planning group exercises only the shared installed build contract and does not require the build-pair group's roles or fixtures to run, and does not measure the reciprocal handoffs between the planning roles as part of its own coverage."
+    proves_clause: "the group reuses the one installed build contract without requiring the build-pair group, with the reciprocal handoffs between these roles measured in a separate step rather than during this group's coverage"
+    code_file: kernel/standalone_agent/runner.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/runner.py
+  - kernel/standalone_agent/providers.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_provider/_run_scripted is the shared scripted execution path today wired only to the BA backend, the real site to generalize to the nine planning roles."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_assignment's SUPPORTED_ROLES-gated admission is the shared runtime admission/dispatch the nine-role planning group must run through."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/runner.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  One of the two independently selectable groups, and one of the SELECTED migration
+  groups whose scoped contract/regression check is required for first delivery (PO
+  edit 2026-12-21). First delivery preserves existing Claude behaviour for these
+  roles on the path to LangGraph: a valid fixture with the correct prompt and input,
+  a validated output, a denied action and no side effects. Missing evaluations
+  elsewhere, new live runs, curated benchmarks, semantic graders and full-registry
+  execution do not block this group.
+
+  Group membership controls coverage, not execution order. The existing BA is
+  counted once and preserved. Upstream results are supplied as fixtures so each role
+  is testable alone; the real reciprocal handoffs are evaluated separately (not
+  folded into this group's coverage). pt-classifier cannot write; it-po and
+  test-designer require verified workflow handoffs; BA is limited to allowed
+  proposals.

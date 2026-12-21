@@ -1,0 +1,202 @@
+id: DK-700a-5-i
+title: "Generate the role catalog from the canonical templates during the existing build"
+component: decision-kernel
+components:
+  - build_pipeline
+  - agent_registry
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the canonical role templates, the active registry, the configured skills
+  and the project substitutions that the existing build already consumes,
+  When Leafcutter is built for a consumer,
+  Then the build reads each active role's canonical template self-description and
+  frontmatter before the platform-header filter runs and compiles that role's
+  installed prompt from the same configuration the build already uses,
+  And a versioned, machine-readable role-catalog manifest is written to the
+  installed runtime directory, holding one entry per active role with
+  install-relative references to that role's compiled prompt and output contract,
+  And the catalog is produced only by the build, never hand-authored, so no
+  second author-maintained list of roles exists,
+  And a single launcher discovers every catalog entry without a per-role code
+  path,
+  And the existing Claude, Gemini and agent-card generation still produce their
+  current outputs from the same build.
+depends_on:
+  - DK-700a-5
+  - DK-700f-2
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "\"Generate the CLI during the existing build\" and the source-field usage table."
+  - path: scripts/build.py
+    relationship: related
+    status: exists
+    relevance: "The build the catalog phase is added beside (not interleaved into)."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The agents/skills build phase that already compiles installed prompts; the role-catalog manifest emission is added here."
+  - path: kernel/standalone_agent/catalog.py
+    relationship: modifies
+    status: planned
+    relevance: "New single generic launcher-side catalog discovery that reads every manifest entry with no per-role code path."
+  - path: kernel/standalone_agent/cli.py
+    relationship: modifies
+    status: exists
+    relevance: "The installed launcher entry point the leafcutter shim invokes; it discovers and resolves a role from the generated catalog generically — catalog discovery only, not per-role execution."
+  - path: scripts/template_compiler.py
+    relationship: related
+    status: exists
+    relevance: "parse_frontmatter reads the canonical template before the platform-header filter."
+  - path: config/agent_registry.json
+    relationship: related
+    status: exists
+    relevance: "Active inventory, template path, deprecation, category and caller metadata, validated against the template."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-700a-5-ii
+    contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+  - agent: python-coder
+    ac_id: DK-700a-5-iii
+    contract: "The install-relative catalog whose references must resolve after relocation."
+  - agent: python-coder
+    ac_id: DK-700a-5-vii
+    contract: "The compiled role declarations the dynamic effective-rights computation is derived from."
+  - agent: python-coder
+    ac_id: DK-700a-5-x
+    contract: "The installed role catalog and compiled prompts the planning group selects — the smallest common installed build contract."
+  - agent: python-coder
+    ac_id: DK-700a-5-xi
+    contract: "The installed role catalog and compiled prompts the build-pair group selects — the same smallest common build contract."
+  - agent: python-coder
+    ac_id: DK-700a-5-xiii
+    contract: "The template-frontmatter-reading build phase the eval-suite reference validation and role-to-suite index extend."
+expects_from: null
+declared_files:
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
+  - path: kernel/standalone_agent/catalog.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - "The role catalog must be produced only by the build from the canonical templates, with no second author-maintained role list committed beside it (single source of truth)."
+  - "Catalog entries must use install-relative references that resolve after the consumer is relocated; no absolute build-machine path may be emitted."
+  - "The canonical template self-description and frontmatter must be read before the platform-header filter runs, reusing the build's existing configuration, registry, skills and substitutions rather than a parallel compile path."
+  - "Adding the catalog phase must not regress the existing Claude, Gemini or agent-card build outputs (deploy-parity with the current build)."
+  - "The launcher must discover every catalog entry generically, with no per-role code branch."
+test_intent:
+  - clause: "the build reads each active role's canonical template self-description and frontmatter before the platform-header filter runs and compiles that role's installed prompt from the same configuration the build already uses"
+    needs_test: true
+    reason: "Reading the canonical frontmatter before the header filter and compiling from the shared configuration is the computed behaviour a wrong ordering or a parallel compile path would silently break."
+  - clause: "a versioned, machine-readable role-catalog manifest is written to the installed runtime directory, holding one entry per active role with install-relative references to that role's compiled prompt and output contract"
+    needs_test: true
+    reason: "The manifest's completeness (one entry per active role) and its install-relative references are computed from the registry and a missing or absolute reference would break every downstream consumer."
+  - clause: "the catalog is produced only by the build, never hand-authored, so no second author-maintained list of roles exists"
+    needs_test: true
+    reason: "That no second role list exists is a checkable property a regression could reintroduce."
+  - clause: "a single launcher discovers every catalog entry without a per-role code path"
+    needs_test: true
+    reason: "Generic discovery with no per-role branch is executable behaviour a per-role special-case would violate."
+  - clause: "the existing Claude, Gemini and agent-card generation still produce their current outputs from the same build"
+    needs_test: true
+    reason: "Deploy-parity of the pre-existing generators is behaviour the new phase could regress and a test must guard."
+test_spec:
+  - name: test_catalog_phase_reads_frontmatter_before_header_filter
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The build's agents/skills phase reads each active role's canonical template self-description and frontmatter before the platform-header filter runs, compiling the installed prompt from the build's existing configuration rather than a parallel compile path."
+    proves_clause: "the build reads each active role's canonical template self-description and frontmatter before the platform-header filter runs and compiles that role's installed prompt from the same configuration the build already uses"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_role_catalog_manifest_written_with_one_entry_per_active_role
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After a real build, the installed role-catalog manifest on disk holds exactly one entry per active registry role, each with install-relative references to that role's compiled prompt and output contract."
+    proves_clause: "a versioned, machine-readable role-catalog manifest is written to the installed runtime directory, holding one entry per active role with install-relative references to that role's compiled prompt and output contract"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_catalog_has_no_second_hand_authored_role_list
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The generated catalog is produced only by the build from the canonical templates; no committed, hand-authored role list exists beside it."
+    proves_clause: "the catalog is produced only by the build, never hand-authored, so no second author-maintained list of roles exists"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_launcher_discovers_catalog_entries_generically
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess exercises the same generic catalog-lookup code path for business-analyst (the shipped, runnable base, which still executes and completes) and for a second role the catalog recognizes but does not yet run — the second role is refused with its own distinct recognized-but-unavailable reason, never claimed to execute — versus a role name absent from the catalog entirely, which the launcher refuses as unknown instead; no per-role branch distinguishes the two known roles from one another."
+    proves_clause: "a single launcher discovers every catalog entry without a per-role code path"
+    code_file: kernel/standalone_agent/catalog.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_existing_claude_gemini_and_agent_card_outputs_are_unaffected
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After the catalog phase runs as part of a real build, the deployed Claude agent definitions, Gemini agent definitions and agent cards still match their pre-existing content."
+    proves_clause: "the existing Claude, Gemini and agent-card generation still produce their current outputs from the same build"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - kernel/standalone_agent/cli.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "build_agents() here is the existing phase that already compiles each active role's canonical template self-description and frontmatter, the exact site the catalog-manifest emission attaches to."
+    decision: null
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the installed launcher that must discover catalog entries generically instead of a per-role code path."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - kernel/standalone_agent/cli.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+declares_side_effect: true
+notes: |
+  The first independently Fast-Lane-selectable prerequisite: a real
+  template-driven CLI build with no second author-maintained role list. It stays
+  selectable alone — every genuine consumer of the installed catalog is
+  downstream of it, so selecting -i resolves only DK-700f-2 (plus the parent),
+  never the full role catalog. The reciprocal consumers of this build are
+  drift/dry-run (-ii), the relocation check (-iii), the dynamic rights
+  computation (-vii), both role groups (-x, -xi) and the eval-suite contract
+  (-xiii). The runtime fields reused are name/description/model/produces,
+  inputs/pre_flight_reads, outputs/mutates and tools/skills/spawn_allowlist/
+  visibility/signoff — interpreted downstream, never granted here.
