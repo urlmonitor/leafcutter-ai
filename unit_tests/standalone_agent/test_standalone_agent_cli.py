@@ -218,6 +218,42 @@ def test_can_move_the_installation_and_run_without_checkout(deployed, workspace)
     run_cli(deployed, workspace)
 
 
+def test_moved_install_runs_optional_graph_without_checkout(deployed, workspace):
+    # covers: DK-700f-1
+    # angle: real_artifact
+    """Load the installed node with isolated Python and compare the CLI artifacts."""
+    direct = run_cli(deployed, workspace)
+    extra = (deployed / "requirements-standalone-graph.txt").read_text("utf8")
+    assert "-r requirements-standalone-agent.txt" in extra
+    assert "langgraph==" in extra
+    assert "langgraph" not in (deployed / "requirements-standalone-agent.txt").read_text("utf8")
+    script = """
+import json
+from pathlib import Path
+import sys
+install = Path(sys.argv[1])
+sys.path.insert(0, str(install))
+from kernel.standalone_agent import graph_node
+assert Path(graph_node.__file__).resolve().is_relative_to(install.resolve())
+assignment = json.loads(Path("assignment.json").read_text("utf8"))
+invocation, result = graph_node.run_via_graph_node(
+    assignment, workspace=Path.cwd(), install_root=install,
+    output_dir=Path.cwd() / "via_graph", provider="scripted",
+)
+assert result.invocation_id == invocation.id
+print(json.dumps(result.output_payload["files"]))
+"""
+    run = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", script, str(deployed)],
+        cwd=workspace, capture_output=True, encoding="utf-8", timeout=60,
+    )
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    names = json.loads(run.stdout)
+    assert sorted(names) == sorted(direct[0]["files"]) == sorted(FILES)
+    for name in names:
+        assert (workspace / "via_graph" / name).read_bytes() == (workspace / "results" / name).read_bytes()
+
+
 def test_one_stdout_receipt_matches_published_files(deployed, workspace):
     # covers: DK-700f-2
     receipt, _ = run_cli(deployed, workspace)
