@@ -1,0 +1,137 @@
+id: DK-800f-4-iii
+title: "A state over the host input limit is not sent to the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a question state of 60000 characters against a host input limit of 50000 characters,
+  And a node set to jev_then_host whose Jev attempt was unsure,
+  When the template prepares the host request,
+  Then no host request is issued,
+  And the node returns its existing uncertain or insufficient outcome with a limitation naming
+    the host input limit.
+depends_on:
+  - DK-800f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+it_requirements:
+- The template checks the host request size against host.max_input_chars before issuing it and never truncates
+  the question state; the excerpt trimming that kernel/interaction/packets.py applies to other host packets
+  must not apply to the template's batch state, because a trimmed state is no longer the identical question.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: no host request is issued
+  needs_test: true
+  reason: Not issuing an oversized request is the limit rule.
+- clause: the node returns its existing uncertain or insufficient outcome with a limitation naming the
+    host input limit
+  needs_test: true
+  reason: The node outcome with a limitation naming the limit is the defined result.
+notes: |
+  Source: ADR-087 §4 ("the existing host.max_input_chars limit"). The ADR names the limit but not
+  what exceeding it yields; assumption (flagged): the §5 outcome with a limitation, never a
+  truncated question (truncation would break "the identical question", §4).
+
+  IT PO 2026-12-21, assumption checked against code: kernel/interaction/packets.py refuses a host
+  packet whose required input exceeds host.max_input_chars and only trims optional evidence
+  excerpts first (limitation "host evidence excerpts reduced to input allowance"). The template's
+  batch state is the question itself, so trimming it would break the identical-question rule; not
+  sending and returning the §5 outcome is the consistent choice. Settled for the template; ADR-087
+  does not state it explicitly.
+test_spec:
+- name: test_state_over_host_input_limit_issues_no_host_request
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: KernelConfig.model_copy sets host.max_input_chars=50000 and a question state of 60000 characters (equal to jev.max_state_chars so Jev still accepts it); ScriptedJev unsure. Assert no host request. A second case with a 49000 character state does issue the request (boundary), so the test fails both on an always-allow gate and on an always-refuse gate.
+  proves_clause: no host request is issued
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+  must_catch:
+  - drop the host input limit condition
+  - the gate always allows
+- name: test_oversize_limitation_names_host_input_limit_and_state_is_never_truncated
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Same run: limitation text names the host input limit (host.max_input_chars). In the under-limit case the host request state equals the Jev batch state byte for byte (kernel/interaction/packets.py excerpt trimming must not apply to the batch).'
+  proves_clause: the node returns its existing uncertain or insufficient outcome with a limitation naming the host input limit
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_host_input_limit_reachable_through_research_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: ResearchExecutor().ainvoke entry.'
+  proves_clause: no host request is issued
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

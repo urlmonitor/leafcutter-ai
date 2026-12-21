@@ -41,7 +41,7 @@ declared_files:
   - path: unit_tests/feedback/test_inf_100c_5_iii.py
     state: to_be_created
 it_requirements:
-  - "The required-writer set is exactly the agents whose definition frontmatter sets signoff: true. An absent field and signoff: false both mean not required, and no other field (tier, is_ticket_phase, tools) widens the set."
+  - "The required-writer set is exactly the agents whose definition frontmatter sets signoff: true or, since INF-100c-5-vi, writes_ticket_comments: true. For each of the two fields an absent field and false both mean not required, and no other field (tier, is_ticket_phase, tools) widens the set."
   - "A signoff value that is neither true nor false must be reported naming the agent definition file, and never guessed as either."
 test_intent:
   - clause: the build does not fail on account of research-agent
@@ -99,13 +99,18 @@ test_design_opened_files:
 delivers_to: null
 expects_from:
   ac_id: INF-100c-5
-  contract: "The build-time consistency check from INF-100c-5, whose missing_writers (list[str]) this record bounds to agent ids whose definition sets signoff: true, and whose unknown_writers is computed against all registered agents regardless of signoff."
+  contract: "The build-time consistency check from INF-100c-5, whose missing_writers (list[str]) this record bounds to agent ids whose definition sets signoff: true or (since INF-100c-5-vi) writes_ticket_comments: true, and whose unknown_writers is computed against all registered agents regardless of either field."
 origin_agent: business-analyst
 created: 2026-10-21
 amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-10-21'
+- action: it_requirements amended
+  agent: it-po
+  date: '2026-11-17'
+  by_record: INF-100c-5-vi
+  reason: "INF-100c-5-vi widens the required-writer set to agents whose definition sets writes_ticket_comments: true. The first it_requirement and the expects_from contract said signoff: true only and no other field widens the set, which contradicted INF-100c-5-vi; both now name the second field. criteria, title, work_status, readiness, test_intent and test_spec are unchanged, and the criteria still hold (research-agent, epic-supervisor and sql-coder declare neither field)."
 superseded_by: null
 covered_by: []
 implemented_by: []

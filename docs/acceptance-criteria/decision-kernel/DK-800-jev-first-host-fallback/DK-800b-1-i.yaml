@@ -1,0 +1,107 @@
+id: DK-800b-1-i
+title: "A missing confidence counts as low confidence only where the node requires one"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs, which requires a confidence on every choice answer,
+  And Jev returns a choice answer with an offered choice and no confidence value,
+  When the template evaluates the answer,
+  Then the answer is unsure with reason code low_confidence,
+  And for decision.assess, which does not require a confidence, an answer with probability 0.92
+    against a cut of 0.80 and no confidence value is not unsure.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+it_requirements:
+- Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
+  cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
+  and a node that already has a threshold key reuses it instead of a duplicate.
+- Whether a node requires a confidence is a per-node configuration property, not a hard-coded node name
+  list.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the answer is unsure with reason code low_confidence
+  needs_test: true
+  reason: Treating a missing confidence as low only where required is a conditional rule a test must pin.
+- clause: for decision.assess, which does not require a confidence, an answer with probability 0.92 against
+    a cut of 0.80 and no confidence value is not unsure
+  needs_test: true
+  reason: The negative case guards against every missing confidence being sent to the host.
+notes: |
+  Source: ADR-087 §3 low_confidence ("Where a node requires a confidence (as the retrieval-needs
+  _choice gate does), a missing confidence also counts"). The negative half guards against
+  treating every missing confidence as unsure.
+test_spec:
+- name: test_missing_confidence_on_a_node_requiring_it_is_low_confidence
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Unsure check called with a ChoiceAnswer without confidence for research.interpret_needs (requires_confidence true in configuration): reason codes equal [low_confidence]. Built with the real answer models from kernel.providers.base (choice_answer with confidence=None) so the result is computed, not echoed.'
+  proves_clause: the answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_node_not_requiring_confidence_treats_probability_092_over_cut_080_as_sure
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'decision.assess noul answer probability 0.92 with no confidence, cut 0.80 read from config.decision: not unsure; flipping requires_confidence in the configuration for that node flips the result, so the flag is configuration and not a node-name list.'
+  proves_clause: for decision.assess, which does not require a confidence, an answer with probability 0.92 against a cut of 0.80 and no confidence value is not unsure
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_confidence_requirement_comes_from_node_configuration_in_a_real_executor_run
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: ResearchExecutor().ainvoke with a ScriptedJev answer lacking confidence reaches the unsure check and the host hand-off for the node that requires confidence.
+  proves_clause: the answer is unsure with reason code low_confidence
+  code_file: kernel/capabilities/research/planning.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/research/planning.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

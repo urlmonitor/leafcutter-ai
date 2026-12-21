@@ -26,12 +26,13 @@ _REQUIRED = {
     "kernel/standalone_agent/__init__.py",
     "kernel/standalone_agent/runner.py",
     "kernel/standalone_agent/cli.py",
+    "kernel/standalone_agent/graph_node.py",
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
 
 
 def _runtime_files(root: Path) -> dict[str, str]:
-    """Map source names to install-relative names, excluding the graph runtime."""
+    """Map source names to install-relative names, including the optional graph entry point."""
     required = _REQUIRED.copy()
     for package in ("contracts", "standalone_agent"):
         required.update(
@@ -44,6 +45,7 @@ def _runtime_files(root: Path) -> dict[str, str]:
         files[f"docs/product-truth/schemas/{name}"] = f"schemas/{name}"
     files["config/ac_store_schema.json"] = "schemas/ac_store_schema.json"
     files["templates/bin/requirements-standalone-agent.txt"] = "requirements-standalone-agent.txt"
+    files["templates/bin/requirements-standalone-graph.txt"] = "requirements-standalone-graph.txt"
     files["templates/bin/leafcutter"] = "bin/leafcutter"
     files["templates/bin/leafcutter.cmd"] = "bin/leafcutter.cmd"
     return files
@@ -84,3 +86,10 @@ def build_standalone_agent_runtime(
 # in each install. A missing provider module must be reported at build time.
 # 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.
 # Both move with the launcher and need no scheduler, retrieval service or checkout.
+# ================================================================================
+# - 2026-12-21 10:00 [python-coder]: Deployed the thin graph_node.py alongside the base
+#   runtime, plus the separate opt-in requirements-standalone-graph.txt. The base
+#   requirements-standalone-agent.txt still declares no LangGraph dependency, so the
+#   installed direct-run CLI keeps zero dependency on a running scheduler or graph
+#   service (DK-700f-1-i) while DK-700f-1's thin graph node ships for callers who opt in.
+#   (#DK-700f-1/graph-node-parity)

@@ -1,16 +1,17 @@
 ---
 title: "ADR-070: One Narrow shell-runner Runs Workflow Shell Commands, and a Reply That Is Not a Result Ends the Run"
-description: "Every workflow step that gives an agent a shell command line goes to shell-runner, a new agent whose only job is to run that one command unchanged and pass its output back word for word. The one exception is the fast lane's command steps, which stay with command-step-runner. A lint over the registry's permits_shell field enforces this. A decline, prose or result-less reply ends the run and quotes what came back. No existing agent's charter changes: each permits_shell grant would be a charter change, and the E2 engine gives workflow bodies no way to run a process themselves."
+description: "Every workflow step that gives an agent a shell command line goes to shell-runner, a new agent whose only job is to run that one command unchanged and pass its output back word for word. The one exception is the fast lane's command steps, which stay with command-step-runner. A lint over the registry's permits_shell field enforces this. A decline, prose or result-less reply ends the run and quotes what came back. No existing agent's charter changes: each permits_shell grant would be a charter change, and the E2 engine gives workflow bodies no way to run a process themselves. Amendment 1 (2026-11-05, proposed) refines sec. 5.2-5.3 for /plan-feature's pause-store steps: reads retry, the write is always read back, a failed pause keeps the route's statuses, and a failed clear does not end the run."
 type: "adr"
 status: "active"
 created: "2026-10-12"
-last_updated: "2026-10-12"
+last_updated: "2026-11-05"
 deciders:
   - BrainCandy
 components:
   - build_orchestration
   - agent_registry
 related_docs:
+  - docs/architecture/adrs/amendments/ADR-070/amendment-1-pause-store-steps.md
   - docs/architecture/adrs/ADR-006-flatten-supervisor-chain.md
   - docs/architecture/adrs/ADR-030-dual-engine-workflow-support.md
   - docs/architecture/adrs/ADR-018-agent-isolation-topology.md
@@ -53,6 +54,7 @@ related_code:
 |---|---|
 | Status | Proposed |
 | Date | 2026-10-12 |
+| Amended | 2026-11-05 — Amendment 1 (how `/plan-feature`'s pause-store steps apply §5.2–§5.3; Proposed). See [Amendment 1](amendments/ADR-070/amendment-1-pause-store-steps.md). |
 | Deciders | BrainCandy (user decision 2026-09-28 (b), recorded in the epic's `Master_Plan.md`, "Re-cut 2026-09-28") |
 | Author | adr-author |
 | Supersedes | — |
@@ -256,6 +258,8 @@ reply, or a reply without the result the step asked for MUST end the run with st
 dispatch any later step, MUST NOT send the same or a different command to the same or
 another agent, and MUST NOT continue in the current checkout, the epic folder, the folder
 it was started from, or any location that did not come from an accepted answer.
+*(Amended 2026-11-05: for `/plan-feature`'s pause-store steps only, A1.3–A1.6 of
+[Amendment 1](amendments/ADR-070/amendment-1-pause-store-steps.md) replace §5.2–§5.3.)*
 
 5.4 **Non-zero exit is a result.** A non-zero `exit_status` passes §5.1. The step's own
 caller decides what it means; for the workspace step, the acceptance predicate (§6.2)
@@ -393,6 +397,21 @@ listed.
   Rejected. `command-step-runner` already uses `exit_status` with a decline that has no exit
   key. A second spelling of the same fact would force the shared check to accept both.
 
+## Amendment 1 — 2026-11-05 — How /plan-feature's pause-store steps apply the reply rule
+
+| Field | Value |
+|---|---|
+| Status | Proposed (BrainCandy decided on 2026-11-04 to record it as an amendment) |
+| Date | 2026-11-05 |
+| Amends | §5.2–§5.3, for `/plan-feature`'s pause-store steps only |
+| Full text | [amendments/ADR-070/amendment-1-pause-store-steps.md](amendments/ADR-070/amendment-1-pause-store-steps.md) |
+
+Each pause-store step goes to `shell-runner` as one plain command, and the record travels as one
+percent-encoded argument (A1.2). Reads keep a bounded retry of the same command, even after a
+decline (A1.3). The write is always read back, and the read-back decides (A1.4). A failed pause
+ends `pause_persist_failed` or `pause_record_unreadable`, not `error` (A1.5). A failed clear
+does not end the run, and the run's result states it (A1.6). The full text lists open gaps.
+
 ## References
 
 - Ticket: `tickets/00_inbox/epics/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/10_TICKET-20260928-BO-4300-workflow-runtime-and-shell-runner.md`
@@ -415,5 +434,7 @@ DECISION HISTORY
   section 2.2 fast-lane boundary. Tightened the same day to fit the
   400-line ADR limit (bullet lists folded into prose); no decision,
   consequence, alternative or cross-reference changed.
+- 2026-11-05 [adr-author]: Added the Amended row, a note under 5.3 and the
+  Amendment 1 summary; full text in amendments/ADR-070/. (#ACD-1300e-3)
 ====================================================================
 -->

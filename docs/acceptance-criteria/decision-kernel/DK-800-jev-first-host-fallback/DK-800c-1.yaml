@@ -1,0 +1,167 @@
+id: DK-800c-1
+title: "A node without an engine setting runs Jev first with host fallback"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a kernel configuration with no engine setting for retrieval.rerank,
+  When retrieval.rerank asks its question batch,
+  Then the node runs as jev_then_host and the call's trace records engine setting
+    jev_then_host,
+  And a configuration with no per-node engine section at all runs all six listed nodes as
+    jev_then_host,
+  And a node whose setting is explicitly jev_then_host behaves identically to the node with no
+    setting.
+depends_on:
+  - DK-800c
+  - DK-800a-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+- path: config/kernel_config.default.json
+  state: existing
+- path: config/kernel_config.schema.json
+  state: existing
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- A missing per-node setting, and a missing jev_fallback section, both resolve to jev_then_host (ADR-087
+  §2).
+- config/kernel_config.schema.json is regenerated from the Pydantic models (render_config_schema), never
+  hand-edited, so the committed schema and the models agree.
+- The resolved engine setting is recorded in the trace of every template call.
+- The shipped config/kernel_config.default.json sets no node to jev (ADR-087 §7).
+delivers_to:
+  agent: python-coder
+  contract: 'Resolved per-node engine settings from KernelConfig.jev_fallback: for each of the six node
+    ids an engine of exactly jev_then_host | jev | host (missing resolves to jev_then_host), plus the
+    per-node unsure thresholds; read by the shipped-defaults check (DK-800e-1).'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800c-1-i
+  - DK-800c-1-ii
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the node runs as jev_then_host and the call's trace records engine setting jev_then_host
+  needs_test: true
+  reason: Resolving a missing setting to jev_then_host is the default rule a wrong default would silently
+    change to jev-only.
+- clause: a configuration with no per-node engine section at all runs all six listed nodes as jev_then_host
+  needs_test: true
+  reason: An absent section must not fail loading or change any node's engine.
+- clause: a node whose setting is explicitly jev_then_host behaves identically to the node with no setting
+  needs_test: true
+  reason: An explicit jev_then_host must match the default exactly, which guards against two code paths
+    drifting.
+notes: |
+  Source: ADR-087 §2 ("A missing setting MUST mean jev_then_host"; setting recorded in the trace
+  of every call). Confirms the PO's open assumption (DK-800c notes): a missing setting resolves
+  to jev_then_host, never to jev-only. The unknown-value half is DK-800c-1-i.
+test_spec:
+- name: test_rerank_with_no_engine_setting_runs_as_jev_then_host_and_trace_says_so
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'RerankCase with the default config: an unsure Jev answer leads to a host proposal; ctx.tracer (RecordingTracer) holds the template call span with engine_setting jev_then_host.'
+  proves_clause: the node runs as jev_then_host and the call's trace records engine setting jev_then_host
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_no_jev_fallback_section_runs_all_six_nodes_as_jev_then_host
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Config without jev_fallback.nodes: the resolved setting of all six ids is jev_then_host; the shipped default.json sets none to jev (reads the real file).'
+  proves_clause: a configuration with no per-node engine section at all runs all six listed nodes as jev_then_host
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_explicit_jev_then_host_behaves_like_no_setting
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Two runs (setting absent vs explicit jev_then_host) produce equal results and provenance.
+  proves_clause: a node whose setting is explicitly jev_then_host behaves identically to the node with no setting
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_committed_schema_matches_models_with_jev_fallback
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Reads config/kernel_config.schema.json and default.json from disk and compares them with render_config_schema().
+  proves_clause: a configuration with no per-node engine section at all runs all six listed nodes as jev_then_host
+  code_file: kernel/config.py
+- name: test_default_engine_resolved_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke on the real default config.
+  proves_clause: the node runs as jev_then_host and the call's trace records engine setting jev_then_host
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+- file: config/kernel_config.default.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the single source of default configuration values (host.enabled, routing and decision thresholds) that the new settings extend.
+  decision: null
+- file: config/kernel_config.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the committed schema generated from the Pydantic models that must be regenerated to include the new settings.
+  decision: null
+file_findings_opened_files:
+- kernel/config.py
+- config/kernel_config.default.json
+- config/kernel_config.schema.json

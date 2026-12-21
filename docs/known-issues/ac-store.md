@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-14'
+last_updated: '2026-12-17'
 components:
   - ac_store
 related_docs:
@@ -56,7 +56,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`ac-store/resolved/`](ac-store/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 25** (1 blocker, 15 high, 9 low) · **Resolved: 5**
+**Open: 26** (1 blocker, 15 high, 10 low) · **Resolved: 5**
 
 ## Open
 
@@ -91,6 +91,7 @@ Fixed issues move to [`ac-store/resolved/`](ac-store/resolved/) and are no longe
 | `low` | KI-ACS-20261021-hold-report-releases-code-records-without-tests — the approval-hold report (and `approve_acs.py --dry-run`) releases a code record with no test contract (`test_required: false`, or no `test_spec`), which check-ac-schema then refuses once it is approved; graded medium, seen twice | [open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md](ac-store/open-low-ki-acs-20261021-hold-report-releases-code-records-without-tests.md) |
 | `low` | KI-ACS-20261025-km-adm-005-derived-parent-does-not-exist — the requirement rule check derives parent `KM-ADM` for KM-ADM-005, a record that does not exist, so any stage that changes it fails | [open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md](ac-store/open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md) |
 | `low` | KI-ACS-20261025-test-design-rule-check-demotes-approved-records — a later stage's rule check rewrites readiness approved back to reviewed on records that stage did not change, when the approvals are staged but not committed | [open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md](ac-store/open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md) |
+| `low` | KI-ACS-20261217-composite-child-status-precommit-vs-ci — the pre-commit done-proof gate requires every live child of a done composite to be `done` and fails closed on an unresolvable child id; the CI gate ignores child `work_status` and skips unresolvable ids; graded medium, found by code reading | [open-low-ki-acs-20261217-composite-child-status-precommit-vs-ci.md](ac-store/open-low-ki-acs-20261217-composite-child-status-precommit-vs-ci.md) |
 
 ## Resolved
 

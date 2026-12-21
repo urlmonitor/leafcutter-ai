@@ -1,0 +1,139 @@
+id: DK-800b-4
+title: "The host answers the identical whole batch and its answers are never mixed with Jev's"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval.rerank set to jev_then_host with a batch of five relevance questions r1 to r5,
+  And Jev answers r1 to r4 with confidence 0.90 and r5 with confidence 0.30,
+  When the template sends the batch to the host answerer,
+  Then the host request carries the identical state, the identical five question ids, kinds,
+    offered choices, criteria, template ids and versions, and the batch input fingerprint,
+  And no question is reworded, added, dropped or given additional evidence,
+  And the node's result uses the host's answers for all five questions and none of Jev's
+    answers to r1 to r4.
+depends_on:
+  - DK-800b
+  - DK-800b-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/jev_fallback/host_port.py
+  state: to_be_created
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+it_requirements:
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-087
+  §4).
+- The host request carries JevBatch.input_fingerprint() of the exact batch Jev received or would have
+  received.
+- 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
+  and host.max_input_chars (ADR-083 §8, ADR-087 §4).'
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-4-i
+  - DK-800b-4-ii
+  - DK-800b-4-iii
+  - DK-800b-4-iv
+  - DK-800b-4-v
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the host request carries the identical state, the identical five question ids, kinds, offered
+    choices, criteria, template ids and versions, and the batch input fingerprint
+  needs_test: true
+  reason: Identity of state, question set and fingerprint is the core contract of the hand-off.
+- clause: no question is reworded, added, dropped or given additional evidence
+  needs_test: true
+  reason: Rewording or trimming would break pairing and the eval, and is only caught by comparing requests.
+- clause: the node's result uses the host's answers for all five questions and none of Jev's answers to
+    r1 to r4
+  needs_test: true
+  reason: Using only host answers for all five questions is the no-mix rule that a merge bug would break.
+notes: |
+  Source: ADR-087 §4 first paragraph (identical JevBatch state and question set,
+  input_fingerprint(), no rewording, whole set, never a merge); user confirmation 2026-12-21
+  (whole batch, never mixed). L1 note: "The SAME question (not a reworded one) goes to the
+  host".
+test_spec:
+- name: test_host_request_carries_identical_state_questions_and_fingerprint
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Five relevance questions r1..r5, Jev r5 at confidence 0.30; the host request equals ScriptedJev.batches[0] field by field (state, ids, kinds, choices, criteria, template id and version) and its fingerprint equals batch.input_fingerprint().
+  proves_clause: the host request carries the identical state, the identical five question ids, kinds, offered choices, criteria, template ids and versions, and the batch input fingerprint
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_no_question_is_reworded_added_dropped_or_given_extra_evidence
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Asserts equality of the question list and the absence of added evidence keys in state, compared with the batch Jev received.
+  proves_clause: no question is reworded, added, dropped or given additional evidence
+  code_file: kernel/capabilities/jev_fallback/host_port.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_result_uses_host_answers_for_all_five_and_none_of_jev_r1_to_r4
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The host rates r1..r4 at 0.1 while Jev gave 0.9; the ranking follows the host values for all five (a mixed Jev + host merge fails).
+  proves_clause: the node's result uses the host's answers for all five questions and none of Jev's answers to r1 to r4
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_rerank_whole_batch_hand_off_reached_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke returns WAITING with the whole-batch proposal.
+  proves_clause: the host request carries the identical state, the identical five question ids, kinds, offered choices, criteria, template ids and versions, and the batch input fingerprint
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/retrieval/rerank.py

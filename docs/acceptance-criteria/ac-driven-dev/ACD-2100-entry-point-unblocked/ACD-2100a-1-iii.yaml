@@ -1,0 +1,95 @@
+id: ACD-2100a-1-iii
+components:
+  - ac_driven_dev
+  - worktree_manager
+readiness: draft
+priority: high
+title: "A run that came from the install inside the repository still executes that install's copy"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given two complete installs of the route's support files exist on the machine --
+    one in an untracked parent directory that is not itself a repository, and one
+    inside the repository the run will operate on,
+  And the run's own definition is loaded from the install inside the repository,
+  And the two copies of the worktree setup step differ in an externally observable
+    way, so which one ran can be told from the run's output alone,
+  And the process working directory is the untracked parent directory,
+  When the route creates the authoring worktree,
+  Then the copy that executes is the one inside the repository,
+  And the marker emitted by the untracked parent's copy appears nowhere in the run's
+    output,
+  And the run does not stop reporting that the directory it anchored on is not a
+    repository,
+  And the authoring worktree exists on disk afterwards as a working copy of that
+    repository with the expected branch checked out.
+depends_on: [ACD-2100a-1, ACD-2100a-1-i]
+doc_links:
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "Its closing line -- a wrong-copy fix that picks a different wrong copy -- is what this record exists to stop happening a third time. The report names the previous defect by id and says not to simply invert the current choice."
+  - path: docs/known-issues/ac-driven-dev/resolved/resolved-blocker-ki-acd-004.md
+    relationship: describes
+    status: exists
+    relevance: "The earlier defect whose direction this record pins. It selected the untracked parent's copy and failed at the repository lookup; a solution that always prefers the parent reopens it."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: implements
+    status: exists
+    relevance: "Canonical source of the route. The same single resolution ACD-2100a-1-i changes is the one this record constrains from the other side; the deployed copy is build output and is not the place to fix it."
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "The only layout in which two installs coexist, and therefore the only layout in which the two directions can be told apart at all."
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+    relevance: "Component doc for the worktree-creation surface the route shells out to."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  - ac_id: ACD-2100a-1-i
+    contract: "A resolution whose choice of install is made from the origin of the run's own definition, so that the same rule can be exercised with the origin placed on either side."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  THIS IS THE MIRROR OF ACD-2100a-1-i AND IT IS NOT A DUPLICATE OF IT. The layout is
+  identical and exactly one fact is swapped: which install the run's own definition came
+  from. a-1-i places the origin in the untracked parent and expects the parent's copy;
+  this record places the origin inside the repository and expects the in-repository copy.
+  Neither record alone distinguishes the wanted rule from a fixed preference -- a-1-i
+  alone is satisfied by "always prefer the parent", which is KI-ACD-004, and the parent
+  record ACD-2100a-1 alone is satisfied by "always prefer the repository", which is the
+  defect being fixed. Only the pair pins "prefer the install this run came from".
+
+  WHY THE NOT-A-REPOSITORY CLAUSE IS HERE AND NOT IN a-1-i. That report is the observable
+  signature of KI-ACD-004: the parent's copy anchored on its own location, found no
+  repository above it and stopped. A solution that reintroduces the parent preference
+  fails this clause loudly rather than quietly, which is the whole reason the clause is
+  stated as its own Then rather than folded into the worktree-exists clause.
+
+  THE EXISTING TEST IS THE HOME FOR THIS, NOT A NEW FILE.
+  `unit_tests/workflows/test_acd_2100a_1.py` already holds
+  `test_worktree_step_runs_the_in_repo_copy_from_an_untracked_cwd`, whose assertion is
+  correct and whose PREMISE is not: it assumes the in-repository copy wins as a general
+  rule. Rewriting that premise to make the in-repository install the running one -- and
+  keeping the assertion -- turns the existing test into this record's coverage. Deleting
+  it instead leaves nothing pinning the KI-ACD-004 direction, which is the failure mode
+  this record was authored to prevent.
+
+  DELIVERY CONSTRAINT INHERITED FROM THE REPORT, recorded for the it-po rather than
+  claimed as a behaviour: templates/workflows-js/plan-feature.js is already over the
+  file-size ratchet and is a workflow body, so it cannot be relieved by extracting a
+  module (KI-CG-20260923). Any change to it must come out net-zero or negative in content
+  lines. That is a live commit gate, not a behaviour of the route, so it is not authored
+  as a criterion here.

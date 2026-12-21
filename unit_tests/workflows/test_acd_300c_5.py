@@ -29,7 +29,9 @@ from _approval_step_support import (  # noqa: E402
     BATCH, calls, gate_record, names, prepass_for, resume, route_approval_step, run, step_replies, table,
 )
 from _design_stage_support import PLAN_FEATURE_JS, check_reply, sequenced  # noqa: E402
+from _pause_shell_reply import shell_labels  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
+from _workflow_engine_workspace import fill_workspace_answer  # noqa: E402
 
 _TEST_DESIGN = re.compile(r"test[- ]design", re.IGNORECASE)
 _RESOLVE_GATE_SIGNATURE = "async function resolveGate(gateId, liveGateFn, args, context, descriptor, runId) {"
@@ -77,7 +79,7 @@ def prepass(tmp_path):
 
 
 def _forced_null_final_gate(tmp_path: Path) -> Path:
-    source = PLAN_FEATURE_JS.read_text(encoding="utf-8")
+    source = fill_workspace_answer(PLAN_FEATURE_JS.read_text(encoding="utf-8"))  # resolveGate lives in the PAUSE-STORE block (ACD-1300e-3)
     assert _RESOLVE_GATE_SIGNATURE in source, "resolveGate()'s signature changed; update _RESOLVE_GATE_SIGNATURE"
     patched = source.replace(
         _RESOLVE_GATE_SIGNATURE,
@@ -192,9 +194,11 @@ def _mid_gate_cancel(route: str, gate: str, author: str):
         "stage-0-triage": {"route": route, "existing_acs": [], "parent_l1_id": None, "rationale": "forced"},
         author: {"status": "ok", "acs_written": ids, "message": "done"},
         "peek-pause-record": record, "read-pause-record": record, "pause-persist-verify": record,
+        "orphan-scan-pause-record": {"exists": False, "stale": False, "record": None},
         "clear-pause-record": {"ok": True}, "clear-pause-record-verify": {"exists": False},
         "rule-check-po": passed, "rule-check-ba": passed,
     }
+    labels = shell_labels(labels)  # ACD-1300e-3: the pause-record steps answer as shell-runner
     answer = {"gate_id": gate, "type": "single_choice", "action": "cancel", "channel": "person"}
     result = run_workflow_under_e2(PLAN_FEATURE_JS, label_responses=labels, args={"run_id": "acd-300c-5", "resume_answer": answer}, timeout=90)
     assert not result.error, result.error

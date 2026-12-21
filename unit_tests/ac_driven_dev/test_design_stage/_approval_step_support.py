@@ -35,6 +35,7 @@ import _workflow_engine_harness as harness  # noqa: E402
 from _acd_2500d_5_i_fixtures import run_prepass  # noqa: E402
 from _acd_300c_4_fixtures import BATCH, HELD, RELEASED, UNDECIDED, batch_store, l1_store, run_ids  # noqa: E402
 from _approval_holds import build_report  # noqa: E402
+from _pause_shell_reply import NO_RECORD, shell_labels  # noqa: E402
 from _design_stage_support import GATE, RUN_ID, calls, check_reply, gate_record, names, position, run  # noqa: E402
 from _rule_check_fixtures import make_store, valid_record  # noqa: E402
 
@@ -105,6 +106,7 @@ def table(prepass: dict, ids: list[str], dry: dict | None = None, apply: dict | 
         "branch-check": {"output": "ac-authoring/final-gate-approval", "exit_code": 0},
         "commit-stage-output": {"status": "committed", "commit_answer": {"status": "committed", "reason_code": None, "reason": None, "sha": "abc1234"}},
         "peek-pause-record": pause(ids), "read-pause-record": pause(ids), "pause-persist-verify": pause(ids),
+        "orphan-scan-pause-record": NO_RECORD,
         "clear-pause-record": {"ok": True}, "clear-pause-record-verify": {"exists": False},
         "design-prepass": prepass,
         "stage-test-design-author": designer,
@@ -119,7 +121,7 @@ def table(prepass: dict, ids: list[str], dry: dict | None = None, apply: dict | 
     if apply is not None:
         labels[APPLY_KEY] = apply
     labels.update(overrides)
-    return labels
+    return shell_labels(labels)  # ACD-1300e-3: the pause-record steps answer as shell-runner (pause_store.py JSON in stdout)
 
 
 def resume(action: str = "approve", priority: str = "high", feedback: str | None = None) -> dict:

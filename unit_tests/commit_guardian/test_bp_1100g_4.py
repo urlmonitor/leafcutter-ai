@@ -251,7 +251,7 @@ class TestPromiseWithoutClaimIsRefusedNamingWorkBehaviourAndKind(unittest.TestCa
             format_refusal,
         )
 
-        ac_id = "ZZ-BP1100G4-DEMO1"
+        ac_id = "ZZ-92004a-1"
         behaviour_text = "the widget parses zz demo one input correctly"
         ticket_content = _build_ticket_fixture(
             [
@@ -380,7 +380,7 @@ class TestUnpromisedKindIsNeverNamedInARefusal(unittest.TestCase):
         )
 
         # --- Shape (a): promise ONE kind, claim NONE. ---
-        ac_one = "ZZ-BP1100G4-BOUND-ONE"
+        ac_one = "ZZ-92003a-1"
         promises_one = self._promises_for(ac_one, [("criterion", "one behaviour")])
         violations_one = find_unmatched_promises(promises_one, {})
         self.assertEqual(len(violations_one), 1)
@@ -396,7 +396,7 @@ class TestUnpromisedKindIsNeverNamedInARefusal(unittest.TestCase):
             )
 
         # --- Shape (b): promise EVERY permitted kind, claim all of them. ---
-        ac_all = "ZZ-BP1100G4-BOUND-ALL"
+        ac_all = "ZZ-92001a-1"
         promises_all = self._promises_for(
             ac_all, [(angle, "all-kinds behaviour") for angle in sorted(permitted_angles)]
         )
@@ -425,7 +425,7 @@ class TestUnpromisedKindIsNeverNamedInARefusal(unittest.TestCase):
         )
 
         # --- Shape (c): promise NONE. ---
-        promises_none = self._promises_for("ZZ-BP1100G4-BOUND-NONE", [])
+        promises_none = self._promises_for("ZZ-92002a-1", [])
         self.assertEqual(promises_none, [])
         violations_none = find_unmatched_promises(promises_none, {})
         self.assertEqual(
@@ -491,7 +491,7 @@ class TestKnownBadInputBlocksThroughTheDeployedHook(unittest.TestCase):
                         {
                             "name": "test_zz_neverclaimed_reachability",
                             "file": "unit_tests/zz/test_neverclaimed.py",
-                            "covers": ["ZZ-BP1100G4-NEVERCLAIMED"],
+                            "covers": ["ZZ-92005a-1"],
                             "asserts": "the never-claimed behaviour is reachable end to end",
                             "framework": "unittest",
                             "type": "integration",
@@ -529,7 +529,7 @@ class TestKnownBadInputBlocksThroughTheDeployedHook(unittest.TestCase):
             f"the refusal must name the missing kind by name. output={combined_output!r}",
         )
         self.assertIn(
-            "ZZ-BP1100G4-NEVERCLAIMED",
+            "ZZ-92005a-1",
             combined_output,
             f"the refusal must name the piece of work (ac_id). output={combined_output!r}",
         )

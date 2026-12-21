@@ -86,7 +86,7 @@ class TestT1RefusedAndReportNamesIt(_Tq500f3iCase):
         and states a test naming wrong versions to catch must fail by
         reaching the code.
         """
-        ac_id = "TQ-FIX-3I-001"
+        ac_id = "TQ-93301a-1"
         fx.write_ac_yaml(self.ac_root, ac_id, fx.t1_t2_t3_test_spec())
         work_dir, base_sha = fx.make_worktree(self.tmp_root)
         test_root = work_dir / "tests"
@@ -138,7 +138,7 @@ class TestT2AndT3AcceptedControl(_Tq500f3iCase):
         both accepted as red evidence -- the control against a reader that
         refuses EVERY import-error red rather than only a DECLARED one.
         """
-        ac_id = "TQ-FIX-3I-002"
+        ac_id = "TQ-93302a-1"
         fx.write_ac_yaml(self.ac_root, ac_id, fx.t1_t2_t3_test_spec())
         work_dir, base_sha = fx.make_worktree(self.tmp_root)
         test_root = work_dir / "tests"
@@ -180,7 +180,7 @@ class TestDiscriminationAngleWithoutMustCatch(_Tq500f3iCase):
         entry is -- the two declaration routes (must_catch OR
         angle:discrimination) are equivalent triggers for refusal.
         """
-        ac_id = "TQ-FIX-3I-003"
+        ac_id = "TQ-93303a-1"
         func_name = "test_discrim_absence_only"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": func_name, "angle": "discrimination"}]
@@ -223,7 +223,7 @@ class TestCliEndToEnd(_Tq500f3iCase):
         existing refresh' wording to the AC's criteria prose does not change
         T3's verdict -- the decision never reads requirement wording.
         """
-        ac_id = "TQ-FIX-3I-004"
+        ac_id = "TQ-93304a-1"
         fx.write_ac_yaml(
             self.ac_root,
             ac_id,
@@ -290,7 +290,7 @@ class TestGateFailClosed(_Tq500f3iCase):
         and T1 listed as refused, even though T2 and T3 are properly red
         (fail closed -- a refused declared test cannot ride on its siblings).
         """
-        ac_id = "TQ-FIX-3I-005"
+        ac_id = "TQ-93305a-1"
         fx.write_ac_yaml(self.ac_root, ac_id, fx.t1_t2_t3_test_spec())
         work_dir, base_sha = fx.make_worktree(self.tmp_root)
         test_root = work_dir / "tests"
@@ -318,7 +318,7 @@ class TestGatePassesControl(_Tq500f3iCase):
         """Control: with only T2+T3 (no absence-only DECLARED test in the
         batch), gate_passed is True and nothing is refused.
         """
-        ac_id = "TQ-FIX-3I-006"
+        ac_id = "TQ-93306a-1"
         fx.write_ac_yaml(self.ac_root, ac_id, fx.t1_t2_t3_test_spec())
         work_dir, base_sha = fx.make_worktree(self.tmp_root)
         test_root = work_dir / "tests"

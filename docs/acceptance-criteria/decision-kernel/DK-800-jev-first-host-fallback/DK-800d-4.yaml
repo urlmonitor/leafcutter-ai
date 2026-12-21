@@ -1,0 +1,139 @@
+id: DK-800d-4
+title: "The retrieval-needs engine field and the template provenance mean the same thing"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs, whose output already carries an engine field,
+  When the template answers the node through Jev or through the host,
+  Then the output's engine field equals the provenance engine value, jev or host_llm, for that call,
+  And no second field with a different meaning of "engine" appears on the output.
+depends_on:
+  - DK-800d
+  - DK-800d-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/provenance.py
+  state: to_be_created
+- path: kernel/contracts/retrieval_needs.py
+  state: existing
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- The retrieval-needs output engine field and the provenance engine use the same values, jev and host_llm;
+  no mapping layer and no rename (user decision 2026-12-21).
+- Saved retrieval-needs outputs that carry engine host_llm still validate after the change.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the output's engine field equals the provenance engine value, jev or host_llm, for that call
+  needs_test: true
+  reason: Agreement between the output field and provenance is computed per call and a mismatch would
+    mislead the eval.
+- clause: no second field with a different meaning of "engine" appears on the output
+  needs_test: true
+  reason: A second engine field with a different meaning is a contract regression a schema test catches.
+notes: |
+  Source: ADR-087 §6 last sentence (kernel/contracts/retrieval_needs.py engine field; "MUST be
+  compatible with it, not a second field with a different meaning").
+test_spec:
+- name: test_needs_output_engine_equals_provenance_engine
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'PublicNeedsHarness (tests/knowledge/public_retrieval_needs_support.py): case A Jev confident (script via choice_answer and noul answers) -> output.engine ''jev'' and provenance engine ''jev''; case B Jev unsure and host answers via controlled_needs -> output.engine ''host_llm'' and provenance ''host_llm''. Read the checkpoint values with harness.checkpoint_values and the trace provenance; assert equality per call. The fake Jev answers from a script, not from the expected engine.'
+  proves_clause: the output's engine field equals the provenance engine value, jev or host_llm, for that call
+  code_file: kernel/capabilities/research/needs.py
+- name: test_needs_output_has_one_engine_field_and_saved_host_llm_output_still_validates
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Introspect RetrievalNeedsOutput.model_json_schema(): exactly one property named engine with enum [''host_llm'',''jev''] and no other property whose name contains ''engine'' (such as engine_setting); validate the saved controlled_response dict of tests/kernel/retrieval/test_retrieval_needs_llm.py (engine ''host_llm'') with RetrievalNeedsOutput.model_validate.'
+  proves_clause: no second field with a different meaning of "engine" appears on the output
+  code_file: kernel/contracts/retrieval_needs.py
+- name: test_needs_engine_agreement_reachable_through_public_start_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: harness.service().start_run(harness.question(...)) then resume_run, the public entry, asserting the final needs engine and provenance engine agree.'
+  proves_clause: the output's engine field equals the provenance engine value, jev or host_llm, for that call
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/contracts/retrieval_needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The output contract defines the engine field (Literal host_llm) that must carry the same jev or host_llm values as the provenance.
+  decision: null
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The retrieval-needs node builds the host wait and consumes the output, so the engine value reaches the output through it.
+  decision: null
+file_findings_opened_files:
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/needs.py

@@ -62,6 +62,11 @@ _cache_built: bool = False
 # (nodeid, ac_id) tuples, so pytest_terminal_summary can announce them loudly.
 _masked_failures: list[tuple[str, str]] = []
 
+# Dangling tags seen this session: {test_id, covers_tag} records for every
+# failing test whose ``# covers:`` tag resolves to no AC in the store
+# (TQ-100b-1-ii); consumed by scripts.ac_store.linkage_integrity_check.
+_unresolved_records: list[dict[str, str]] = []
+
 # Truthy tokens for the AC_ENFORCE_STRICT opt-out switch.
 _STRICT_TRUTHY = frozenset({"1", "true", "yes", "on"})
 
@@ -78,6 +83,16 @@ def _strict_mode_enabled() -> bool:
         (``1``/``true``/``yes``/``on``, case-insensitive); False otherwise.
     """
     return os.environ.get("AC_ENFORCE_STRICT", "").strip().lower() in _STRICT_TRUTHY
+
+
+def unresolved_tag_records() -> list[dict[str, str]]:
+    """Return the dangling-tag records collected this session.
+
+    Returns:
+        A copy of the list of ``{test_id, covers_tag}`` dicts for every
+        failing test whose covers tag resolved to no AC in the store.
+    """
+    return list(_unresolved_records)
 
 
 def _emit_terminal_line(config: pytest.Config, message: str) -> None:
@@ -221,6 +236,9 @@ def pytest_runtest_makereport(
         return
 
     cache = _get_ac_cache()
+    if ac_id not in cache:
+        # Dangling tag: enforced (fail-safe) AND surfaced to the integrity check.
+        _unresolved_records.append({"test_id": item.nodeid, "covers_tag": ac_id})
     classification = enforcement.classify_by_work_status(ac_id, cache)
     if classification != "informational":
         # AC is done (or absent → fail-safe enforcement): this is a real
@@ -263,7 +281,7 @@ def pytest_terminal_summary(
     exitstatus: int,
     config: pytest.Config,
 ) -> None:
-    """Emit an end-of-session summary naming every masked AC-tagged failure.
+    """Emit an end-of-session summary naming every dangling tag and masked failure.
 
     A masked failure (a genuinely-red test downgraded to xfail because its
     covered AC is not done) must be impossible to miss. This hook prints a
@@ -275,6 +293,12 @@ def pytest_terminal_summary(
         exitstatus: The session exit status (unused; part of the hook contract).
         config: The active pytest config (unused; part of the hook contract).
     """
+    for record in _unresolved_records:
+        terminalreporter.write_line(
+            f"AC-ENFORCEMENT: {record['test_id']} covers {record['covers_tag']}, which is "
+            "absent from the AC store (dangling reference; enforced).",
+            red=True,
+        )
     if not _masked_failures:
         return
 
