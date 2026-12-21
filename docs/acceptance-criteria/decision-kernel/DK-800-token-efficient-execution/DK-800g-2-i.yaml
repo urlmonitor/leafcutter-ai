@@ -1,0 +1,54 @@
+id: DK-800g-2-i
+title: "A Neo4j or Langfuse that is configured but unreachable neither stops nor delays a run in the installed project"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the clean install of DK-800g-2 in "C:/work/plant shop",
+  And the project's settings name a Neo4j address and Langfuse keys and host, and neither
+    service answers at the address given,
+  When the person starts, answers and reads the same offline practice build run for UXP-920a-1
+    as in DK-800g-2,
+  Then the run reaches "completed" with the same steps and the same result as with neither
+    service configured,
+  And the run list and the run's status are read from the project's run location and show the
+    run,
+  And asking the derived run index reports it as unavailable, not as an empty result,
+  And no trace is sent and the run carries no error caused by the tracing service.
+depends_on:
+  - DK-800g-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A1.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result.'
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 8.2: a missing or unreachable Langfuse must not fail or block a run.'
+assigned_agent: workflow-architect
+delivers_to: null
+expects_from:
+  ac_id: DK-800g-2
+  contract: "The consumer-side run check this edge case repeats with unreachable services."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-800g-2: an adopter who copied settings from another project often has these services named
+  but not running. "Not configured" is DK-800g-2 itself; this is the configured-but-down case.
+  Any time limit on how long the run may wait for either service is the IT PO's to set.

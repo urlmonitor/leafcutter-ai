@@ -1,0 +1,64 @@
+id: DK-800g-2-ii
+title: "Starting a run in an install that lacks a run dependency or a shipped run file names the missing piece and how to get it, and creates no run"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the clean install of DK-800g-2 in "C:/work/plant shop", but the saved-state store
+    package was never installed into the project's environment,
+  When a person starts the offline practice build run for UXP-920a-1 through the one run
+    command,
+  Then the start is refused before any run record or saved state is written,
+  And the refusal names the missing package and the shipped run requirements file to install
+    it from, and the command ends with a non-zero exit,
+  And the run list is unchanged,
+  And given instead a copy of the install in which one shipped run file (the run state
+    vocabulary schema) was deleted, the same start is refused naming that file's install path,
+    with the same non-zero exit and the run list unchanged,
+  And in neither case does the start fall back to the Leafcutter source tree, a developer
+    environment or a narrower built-in default.
+depends_on:
+  - DK-800g-2
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: The same fail-loud-with-a-named-path rule for the one specialist; extended here to run dependencies and run files.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.1: the run engine and saved-state store are declared, install-relative dependencies.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The one run command whose start this refusal applies to.
+assigned_agent: python-coder
+package_surface: false
+delivers_to:
+  - agent: documentation-expert
+    ac_id: DK-800g-4
+    contract: "The wording of each missing-piece refusal, which the how-to explains."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-800g-2; the "you are told which one" clause of DK-800g. One behaviour, two missing-piece
+  kinds (a package and a shipped file), because both are the same promise seen at the same
+  moment. A missing run engine package behaves as the missing saved-state store does.
+
+  package_surface: false is explicit: this AC registers no package surface; the run command's
+  pre-start check is code inside the run packages.

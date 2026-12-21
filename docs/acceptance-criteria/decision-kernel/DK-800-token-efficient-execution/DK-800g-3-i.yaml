@@ -1,0 +1,55 @@
+id: DK-800g-3-i
+title: "A run waiting in a route that an update changed is refused as stale when continued, naming what changed, and is never restarted or deleted"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given run B of DK-800g-3 waiting for the person on its question in "C:/work/plant shop",
+  And a supported update is applied whose build route adds a step before run B's waiting step,
+  When the person answers run B's question,
+  Then the continuation is refused before any model use with the stale refusal of DK-800a-3,
+    naming the route change as what changed since the pause,
+  And run B stays in the run list with its run id, its saved state and its finished steps,
+  And no new run is started unless the person explicitly chooses a fresh start, as DK-800a-3-i
+    describes,
+  And the update itself completes; a waiting run never blocks or rolls back the update.
+depends_on:
+  - DK-800g-3
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-3.yaml
+    relationship: related
+    status: exists
+    relevance: The stale refusal reused here; its wording and checks are DK-800a-3's.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: A fresh start only as an explicit choice.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-3.yaml
+    relationship: related
+    status: exists
+assigned_agent: workflow-architect
+delivers_to: null
+expects_from:
+  ac_id: DK-800g-3
+  contract: "An update over an install holding a waiting run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-800g-3. DK-800a-3 today names an assignment change as the stale reason; whether a route
+  change is detected by the same fingerprint or needs one more input is the IT PO's question
+  (see the open question in the BA hand-off). This AC fixes only the consumer-visible outcome.

@@ -1,0 +1,66 @@
+id: DK-800g-3
+title: "A supported update refreshes the run packages in place, keeps the person's own work and saved runs, and a run waiting before the update can still be answered after it"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the install of DK-800g-2 in "C:/work/plant shop", in which run A (an offline practice
+    build run for UXP-920a-1) has completed and run B is waiting for the person on its question,
+  And the project holds its own acceptance criteria, product truth and settings,
+  When a supported update whose run packages differ from the installed ones only in a change
+    that leaves run B's route and steps unchanged is applied,
+  Then the installed run packages and the run requirements file equal those of the update,
+  And the project's acceptance criteria, product truth, settings and unrelated files are
+    byte-identical to before the update,
+  And the run list shows run A as "completed" and run B as "waiting for a person" with the same
+    run ids, and run A's result and costs read the same as before,
+  And after the person answers run B's question, run B continues from its waiting step and
+    reaches "completed" without redoing a finished step,
+  And the same holds after the project folder was moved to "C:/work/plant shop 2" before the
+    update.
+depends_on:
+  - DK-800g
+  - DK-800g-2
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-3.yaml
+    relationship: related
+    status: exists
+    relevance: The update promise for the one specialist (refresh in place, own work untouched, after relocation); extended here to the run packages and saved runs.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.2: runs live under the durable log root, apart from the files an update refreshes.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800a-2.yaml
+    relationship: related
+    status: exists
+    relevance: Continuing a waiting run from where it stopped; cited, not restated.
+assigned_agent: workflow-architect
+delivers_to:
+  - agent: documentation-expert
+    ac_id: DK-800g-4
+    contract: "What an update changes and keeps, which the how-to states."
+expects_from:
+  ac_id: DK-800g-1
+  contract: "The run packages' build phase, which an update re-runs in place."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-3-i
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). DK-700e-3's update
+  promise extended to runs. The new part is the saved runs: an update must neither delete them
+  nor make a waiting run unanswerable when the route it waits in did not change. The case where
+  the update does change that route is DK-800g-3-i.

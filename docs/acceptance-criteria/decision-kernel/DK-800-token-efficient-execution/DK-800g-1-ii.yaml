@@ -1,0 +1,57 @@
+id: DK-800g-1-ii
+title: "A run engine or saved-state store pin that differs from the version Leafcutter is developed with fails the build, naming both versions"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the developer requirements pin the saved-state store at 3.1.1,
+  And the shipped run requirements file pins it at 3.0.0,
+  When the normal build runs,
+  Then the build fails before it reports success,
+  And the failure names the saved-state store package, the shipped version 3.0.0 and the
+    developer version 3.1.1,
+  And the same failure, naming its two versions, occurs when only the run engine pin differs,
+  And a shipped run requirements file that omits the saved-state store pin altogether fails
+    the build, naming the missing package.
+depends_on:
+  - DK-800g-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.1: pinned to the same versions as the developer requirements.'
+  - path: requirements-dev.txt
+    relationship: related
+    status: exists
+    relevance: The developer pins the shipped pins must equal.
+  - path: templates/bin/requirements-standalone-graph.txt
+    relationship: related
+    status: exists
+assigned_agent: workflow-architect
+delivers_to: null
+expects_from:
+  ac_id: DK-800g-1
+  contract: "The shipped run requirements file with both pins."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - dependency
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-800g-1. Why: the install is checked against the versions Leafcutter's own tests ran on;
+  a silent drift between the two would make every consumer-side guarantee in DK-800g untested.
+  The saved-state format of the store is version-bound, so drift also threatens DK-800g-3.

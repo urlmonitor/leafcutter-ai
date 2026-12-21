@@ -1,0 +1,100 @@
+id: DK-800g-1
+title: "A fresh install carries the run packages and the pinned run engine and saved-state store, all resolving from where they were installed"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an unrelated project at a path containing a space ("C:/work/plant shop") with no
+    Leafcutter source checkout,
+  When Leafcutter is built into it with the normal build,
+  Then the install carries the run packages the graph runs are built from (the run runtime
+    and route graphs, the saved-state store access, the shared interaction core and the
+    per-step usage measurement), each importable from the install with no developer path,
+  And the install carries the run requirements file, which pins the run engine at 1.2.12 and
+    the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with,
+  And neither the Neo4j client nor the Langfuse client is listed in that run requirements file,
+  And no copied file embeds an absolute path of the build machine or of the Leafcutter source
+    tree,
+  And the run packages are classified in the package boundary and carried by their own build
+    phase placed beside the standalone specialist's phase, which it reuses rather than copies,
+  And a build without the run packages present in the source fails, naming the first missing
+    run package, instead of finishing with an install that lacks it.
+depends_on:
+  - DK-800g
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.1: both pins in the install-relative run requirements file, same versions as the developer requirements. Section 6.2: a build deploy phase carries the graph modules, the shared interaction core and the requirements file. Section 8.2: langfuse not in the required run requirements.'
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A1.4: neo4j is not in the required run requirements file.'
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7: install-relative, classified in the package boundary, carried by a deploy phase added beside the existing phases.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The same install promise for the one standalone specialist; this AC extends it to the run packages and follows its build phase rather than adding a second pattern.
+  - path: templates/bin/requirements-standalone-graph.txt
+    relationship: related
+    status: exists
+    relevance: Today pins the run engine only; gains the saved-state store pin.
+  - path: scripts/build_phases_standalone_agent.py
+    relationship: related
+    status: exists
+    relevance: The existing deploy phase whose shape the run packages' phase reuses.
+  - path: config/package_boundary.json
+    relationship: related
+    status: exists
+    relevance: Where the run packages are classified.
+assigned_agent: workflow-architect
+delivers_to:
+  - agent: workflow-architect
+    ac_id: DK-800g-2
+    contract: "An install in an unrelated project carrying the run packages and the run requirements file."
+  - agent: workflow-architect
+    ac_id: DK-800g-3
+    contract: "The run packages' build phase, which an update re-runs in place."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-1-i
+  - DK-800g-1-ii
+implemented_by: []
+change_target:
+  - dependency
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). First L2 of DK-800g.
+
+  PACKAGE SURFACE (for the IT PO). This AC adds a build deploy phase and package-boundary
+  entries. The AC schema couples `package_surface: true` to a structured it_requirements object
+  (five fields) that is the IT PO's to write, so the BA did not set the field: setting it
+  without that object fails the schema check. The IT PO sets `package_surface: true` together
+  with the structured spec if the change adds an entry to a watched package registry (agent,
+  skill, paths or commit-guardian registry), and `package_surface: false` otherwise.
+
+  VALUES. 1.2.12 and 3.1.1 are the developer pins at the time of writing (ADR-084 6.1 cites
+  them). If the developer pins move before this is built, the install pins follow them; the
+  rule is "same versions", guarded by DK-800g-1-ii.
+
+  NO SIBLING EDGE. Buildable on its own: it ships whichever run packages DK-800a-d have put in
+  the source at build time (DK-800 notes: no L1 depends on a sibling).
+
+  REUSED, NOT RESTATED. DK-700e-1 (install-relative shipping of the standalone runner and its
+  assets), DK-700e-2 (no developer path embedded; proof from a clean consumer only).

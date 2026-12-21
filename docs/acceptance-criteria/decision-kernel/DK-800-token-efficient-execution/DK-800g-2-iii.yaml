@@ -1,0 +1,55 @@
+id: DK-800g-2-iii
+title: "Routes not yet moved to runs keep working on an install where the run dependencies were never installed"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a clean install in "C:/work/plant shop" whose environment has neither the run engine
+    nor the saved-state store installed,
+  When the person uses a route that has not been moved to runs (the standalone specialist's
+    offline check of DK-700e-2 and the legacy smoke case of DK-700e-4),
+  Then each finishes with the same outcome and the same output files as on an install built
+    without the run packages,
+  And neither prints a message about the missing run dependencies,
+  And only starting a run reports the missing run dependency, as DK-800g-2-ii describes.
+depends_on:
+  - DK-800g-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.3: legacy routes keep working on an install without the run dependencies until ADR-086 retires them.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-4.yaml
+    relationship: related
+    status: exists
+    relevance: The legacy smoke case reused here; DK-700e-4 compares with and without a build phase, this compares with and without the run dependencies installed.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-2.yaml
+    relationship: related
+    status: exists
+    relevance: The standalone specialist's offline check reused as the second unaffected route.
+assigned_agent: workflow-architect
+delivers_to: null
+expects_from:
+  ac_id: DK-800g-1
+  contract: "An install that carries the run packages while the run dependencies stay optional."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-800g-2: the run dependencies stay optional for everything that is not a run. Which legacy
+  routes exist at build time changes as ADR-086 retires them; the two cases named are the ones
+  DK-700e already pins.

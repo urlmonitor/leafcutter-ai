@@ -1,0 +1,100 @@
+id: DK-800g-2
+title: "In a plain project with no server, no Neo4j, no Langfuse and no Leafcutter source, a run starts, waits for the person, continues after the answer and its result and costs can be read"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a clean install built into the unrelated project "C:/work/plant shop", with the
+    shipped run requirements installed into that project's own environment,
+  And the Leafcutter source checkout is hidden, no database server, Neo4j or Langfuse is
+    installed, configured or reachable, network access is off and no model credential is set,
+  And the project holds the consumer assignment UXP-920a-1,
+  When, from a working directory inside that project, a person starts an offline practice
+    build run for UXP-920a-1 through the one run command, and its scripted stand-in asks one
+    question,
+  Then the start call returns a run id and the state "running",
+  And the run list shows that run as "waiting for a person" with the question's text,
+  And after the person answers the question through the terminal answer command, the same
+    run id continues from the waiting step and reaches "completed" without redoing a finished
+    step,
+  And reading the run's result shows its outcome, and reading its costs shows every step with
+    usage kind "offline-scripted" and all counts 0,
+  And the run's records are stored in the project's run location, not inside the Leafcutter
+    source tree and not in the build machine's folders,
+  And a pass produced from Leafcutter's own workspace or its developer environment is not
+    accepted as proof of this criterion.
+depends_on:
+  - DK-800g
+  - DK-800g-1
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A1.4: start, run, resume, list and answer work with no Neo4j configured or reachable.'
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 8.2: no Langfuse means no tracing, never a failed run. Section 5.2: the run directory under the durable log root.'
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7: proof only from a clean consumer exercised outside the package source tree, with no credentials.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-2.yaml
+    relationship: related
+    status: exists
+    relevance: The same clean-consumer offline check for one specialist; its proof rules are reused, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The one run command; its behaviour is cited, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800c-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: How an offline practice run's costs read (offline-scripted, zero, kept out of live figures).
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: Pinned consumer inputs (UXP-920a-1) the offline case already uses.
+assigned_agent: workflow-architect
+delivers_to:
+  - agent: documentation-expert
+    ac_id: DK-800g-4
+    contract: "The exact steps and commands of the consumer check, which the how-to walks through."
+expects_from:
+  ac_id: DK-800g-1
+  contract: "An install in an unrelated project carrying the run packages and the run requirements file."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-2-i
+  - DK-800g-2-ii
+  - DK-800g-2-iii
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). The checkable
+  benefit of DK-800g as one consumer-side check.
+
+  WHAT THIS ADDS. DK-800a-f define what a run does; this AC only proves those behaviours work
+  from an install in someone else's project. It adds no run behaviour. The run command, the run
+  list, the terminal answer command, continuing after an answer and the cost read-out are the
+  siblings' (DK-800e-1, DK-800e-2, DK-800f-1, DK-800a-2, DK-800e-5); if one of them is not built
+  yet, this check fails at that step, which is the intended signal.
+
+  OFFLINE. The scripted stand-in is used so the check needs no credential (ADR-083 section 7);
+  a live run in a consumer is out of scope for this AC. The terminal answer is given at an
+  interactive terminal (DK-800f-1-ii); how the check drives that terminal is the IT PO's call.
+
+  REUSED. DK-700e-2's proof rules (clean consumer, outside the source tree, no developer path,
+  workspace pass not accepted).
