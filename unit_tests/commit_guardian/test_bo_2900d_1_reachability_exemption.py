@@ -97,11 +97,11 @@ class TestUnitWithNoWayInAndNoExemptionIsReportedAndRefused:
         root = init_fixture_project(tmp_path)
         ac_dir = root / "docs" / "acceptance-criteria"
         write_no_entry_unit(root / "src", "no_entry_unit.py")
-        write_done_ac(ac_dir, "ZZ-BO2900D1-1")
+        write_done_ac(ac_dir, "ZZ-91701a-1")
         write_direct_import_test(
             root / "tests",
             "test_zz_bo2900d1_1.py",
-            ac_id="ZZ-BO2900D1-1",
+            ac_id="ZZ-91701a-1",
             module_name="no_entry_unit",
             src_dir_for_import=root / "src",
         )
@@ -136,11 +136,11 @@ class TestRecordedExemptionSuppressesAndAnnounces:
         root = init_fixture_project(tmp_path)
         ac_dir = root / "docs" / "acceptance-criteria"
         write_no_entry_unit(root / "src", "no_entry_unit.py")
-        write_done_ac(ac_dir, "ZZ-BO2900D1-2")
+        write_done_ac(ac_dir, "ZZ-91702a-1")
         write_direct_import_test(
             root / "tests",
             "test_zz_bo2900d1_2.py",
-            ac_id="ZZ-BO2900D1-2",
+            ac_id="ZZ-91702a-1",
             module_name="no_entry_unit",
             src_dir_for_import=root / "src",
         )
@@ -193,11 +193,11 @@ class TestSiblingMatchingNameExtensionAndFolderIsStillReported:
 
         # Exempted unit.
         write_no_entry_unit(root / "src", "module_a/helpers/no_entry_unit.py")
-        write_done_ac(ac_dir, "ZZ-BO2900D1-3A")
+        write_done_ac(ac_dir, "ZZ-91703a-1")
         write_direct_import_test(
             root / "tests",
             "test_zz_bo2900d1_3a.py",
-            ac_id="ZZ-BO2900D1-3A",
+            ac_id="ZZ-91703a-1",
             module_name="no_entry_unit",
             src_dir_for_import=root / "src" / "module_a" / "helpers",
         )
@@ -205,11 +205,11 @@ class TestSiblingMatchingNameExtensionAndFolderIsStillReported:
         # Sibling: same filename, extension, and folder NAME ("helpers"),
         # different exact repo-relative item — deliberately NOT exempted.
         write_no_entry_unit(root / "src", "module_b/helpers/no_entry_unit.py")
-        write_done_ac(ac_dir, "ZZ-BO2900D1-3B")
+        write_done_ac(ac_dir, "ZZ-91704a-1")
         write_direct_import_test(
             root / "tests",
             "test_zz_bo2900d1_3b.py",
-            ac_id="ZZ-BO2900D1-3B",
+            ac_id="ZZ-91704a-1",
             module_name="no_entry_unit",
             src_dir_for_import=root / "src" / "module_b" / "helpers",
         )

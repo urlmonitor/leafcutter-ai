@@ -139,7 +139,7 @@ def _write_ac(ac_root: Path, ac_id: str) -> Path:
 
     Args:
         ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the fixture AC (e.g. "BO-TEST-REACHTHROUGH-1").
+        ac_id: Identifier for the fixture AC (e.g. "BO-90201a-1").
 
     Returns:
         Path to the written YAML file.
@@ -201,7 +201,7 @@ class TestEnteringDifferentActionDoesNotLaunder(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-REACHTHROUGH-1"
+        self.fixture_ac_id = "BO-90201a-1"
         _write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_proof_via_report_action"
         _write_fixture_file(
@@ -284,7 +284,7 @@ class TestInvokingActionUnderProofIsEligible(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-REACHTHROUGH-2"
+        self.fixture_ac_id = "BO-90202a-1"
         _write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_proof_via_markdone_action"
         _write_fixture_file(
@@ -359,7 +359,7 @@ class TestUnrelatedInvocationDoesNotLaunderDirectImport(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-REACHTHROUGH-3"
+        self.fixture_ac_id = "BO-90203a-1"
         _write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_direct_import_plus_help_decoy"
         _write_fixture_file(

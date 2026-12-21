@@ -115,11 +115,11 @@ class TestExemptedUnitsCriterionBecomesEligible:
         src_dir = root / "src"
 
         _write_no_entry_unit(src_dir, "no_entry_unit.py")
-        _write_done_ac(ac_dir, "ZZ-BO2900D1-ELIG")
+        _write_done_ac(ac_dir, "ZZ-90801a-1")
         _write_direct_import_test(
             test_dir,
             "test_zz_bo2900d1_elig.py",
-            ac_id="ZZ-BO2900D1-ELIG",
+            ac_id="ZZ-90801a-1",
             src_dir=src_dir,
         )
         _write_exemptions(
@@ -136,7 +136,7 @@ class TestExemptedUnitsCriterionBecomesEligible:
         )
 
         verdict = verify_done_eligible(
-            "ZZ-BO2900D1-ELIG", ac_root=ac_dir, test_root=test_dir
+            "ZZ-90801a-1", ac_root=ac_dir, test_root=test_dir
         )
 
         assert verdict["eligible"] is True, (

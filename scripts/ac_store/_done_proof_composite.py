@@ -22,7 +22,7 @@ from pathlib import Path
 import yaml
 
 import ac_retirement  # ACS-900d-4: the ONE retired-record predicate (looked up at call time)
-from test_enforcement import COVERS_TAG_RE
+from test_enforcement import COVERS_TAG_RE, covers_ids_from_match
 
 # Directory names excluded from all test-file scanning (both .py and .ts/.tsx).
 # Prevents traversal into node_modules and other non-test subtrees.
@@ -88,7 +88,7 @@ def _collect_all_covered_ids(test_root: Path) -> set[str]:
             )
             continue
         for match in COVERS_TAG_RE.finditer(text):
-            covered.add(match.group(1))
+            covered.update(covers_ids_from_match(text, match))
     return covered
 
 
