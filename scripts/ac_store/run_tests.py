@@ -50,7 +50,7 @@ _PLUGIN_FILES = ("_rt_plugin.py", "_rt_outcomes.py")
 def base_answer(run_id: str) -> dict:
     """An answer with every field present, null where not applicable (no subprocess used)."""
     return {
-        "run_id": run_id, "scope": None, "collected": 0, "strict": True,
+        "run_id": run_id, "scope": None, "collected": 0, "whole_suite": False, "strict": True,
         "interpreter": {"path": sys.executable, "version": platform.python_version()},
         "interpreter_source": "current", "layout": None, "prepared_copy": None,
         "code_root": None, "rootdir": None, "commit": None, "commit_dirty": None,
@@ -138,7 +138,7 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
     answer["interpreter"] = {"path": judge.display, "version": _version_of(judge.argv)}
     answer["interpreter_source"] = judge.source
     cmd = [*judge.argv, "-m", "pytest", "-p", "_rt_plugin", "-p", "no:cacheprovider",
-           "--tb=short", "-q", *selected]
+           "--tb=short", "-q", *rq.opt_in_args(request, selected), *selected]
     answer["command"] = cmd
     with tempfile.TemporaryDirectory(prefix="rt_step_") as tmp:
         workdir = Path(tmp)
@@ -160,6 +160,8 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
     answer["collected"] = results["collected"] if results else 0
+    if results:
+        answer["scope"] = rq.scope_of(request, results.get("nodeids", []))
     if completed and results is None and exit_code in (0, 1):
         answer["outcome"], answer["reason"] = "error", "results_unavailable"
         return
@@ -174,8 +176,9 @@ def execute(request: rq.Request, answer: dict) -> dict:
     started = time.monotonic()
     selected = rq.selection(request)
     root = request.test_root.resolve()
-    answer.update(scope=rq.scope_of(request, selected), code_root=str(root), rootdir=str(root),
-                  budget_seconds=rq.budget_for(request, len(selected)))
+    answer.update(scope=rq.scope_of(request, []), code_root=str(root), rootdir=str(root),
+                  whole_suite=rq.scope_kind(request) == "full",
+                  budget_seconds=rq.budget_for(request, rq.sc.file_count(selected)))
     if request.ac_ids and not selected:
         answer["outcome"], answer["reason"] = "error", "empty_selection"
     else:

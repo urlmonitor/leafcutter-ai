@@ -179,6 +179,7 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_rt_outcomes.py", "_rt_outcomes.py"),
     ("scripts/ac_store/_rt_plugin.py", "_rt_plugin.py"),
     ("scripts/ac_store/_rt_request.py", "_rt_request.py"),
+    ("scripts/ac_store/_rt_scope.py", "_rt_scope.py"),  # TQ-700a-1: AC-id scope + manual opt-in
     # _kind_plugin.py (TQ-500f-3-i H-1) -- the pytest plugin (-p _kind_plugin)
     # done_proof_kind_support.py loads to read each test's real exception
     # type from pytest's own hook data. Must deploy alongside it.

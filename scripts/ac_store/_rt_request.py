@@ -7,8 +7,8 @@ BUSINESS CONTEXT: A malformed request or an unreadable AC store must produce an
     can branch on the reason.
 ARCHITECTURE: ``parse_request`` raises ``RequestError`` carrying the closed
     reason (request_invalid or ac_store_unreadable) and a plain-words cause.
-    An AC-id request is resolved to the test files whose ``covers:`` tag names
-    one of the ids, scanned under the test root.
+    An AC-id request is resolved (by ``_rt_scope``) to the exact test node ids
+    whose ``covers:`` tag names one of the ids, scanned under the test root.
     Registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py).
 """
 
@@ -16,14 +16,13 @@ from __future__ import annotations
 
 import argparse
 import logging
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import _rt_scope as sc
+
 logger = logging.getLogger(__name__)
 
-_COVERS_RE = re.compile(r"(?:#|//)\s*covers:\s*([^\n]+)")
-_SKIP_DIRS = frozenset({".git", ".venv", "node_modules", "__pycache__", ".tox"})
 _FLOOR_SECONDS = 120.0
 _PER_FILE_SECONDS = 30.0
 
@@ -93,31 +92,19 @@ def check_ac_store(ac_root: Path) -> None:
         raise RequestError("ac_store_unreadable", f"the AC store {ac_root} cannot be read: {exc}") from exc
 
 
-def _files_covering(test_root: Path, ac_ids: set[str]) -> list[str]:
-    """Test files (relative to *test_root*) whose covers tag names one of *ac_ids*."""
-    found: list[str] = []
-    for path in sorted(test_root.rglob("test_*.py")):
-        if _SKIP_DIRS.intersection(path.relative_to(test_root).parts):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            logger.warning("cannot read %s while resolving AC ids: %s", path, exc)
-            continue
-        tagged = {t for m in _COVERS_RE.finditer(text) for t in re.split(r"[\s,]+", m.group(1)) if t}
-        if tagged & ac_ids:
-            found.append(path.relative_to(test_root).as_posix())
-    return found
-
-
 def selection(request: Request) -> list[str]:
-    """The pytest path arguments for *request*; empty for an AC set linking no test."""
+    """The pytest arguments for *request*: the linked node ids of an AC set (empty when none)."""
     if request.ac_ids:
         if request.ac_root is None:
             raise RequestError("request_invalid", "invalid request: --ac-ids needs --ac-root")
         check_ac_store(request.ac_root)
-        return _files_covering(request.test_root, set(request.ac_ids))
+        return sc.linked_nodeids(request.test_root, set(request.ac_ids))
     return list(request.paths)
+
+
+def opt_in_args(request: Request, selected: list[str]) -> list[str]:
+    """Manual opt-in for an AC-scoped run only; path and full requests keep the suite's deselection."""
+    return sc.manual_opt_in(selected) if request.ac_ids else []
 
 
 def budget_for(request: Request, file_count: int) -> float:
@@ -127,8 +114,11 @@ def budget_for(request: Request, file_count: int) -> float:
     return _FLOOR_SECONDS + _PER_FILE_SECONDS * max(file_count, 1)
 
 
-def scope_of(request: Request, files: list[str]) -> dict:
-    """The scope as resolved, for the answer."""
-    kind = "ac_ids" if request.ac_ids else "paths" if request.paths else "suite"
-    return {"kind": kind, "ac_ids": list(request.ac_ids), "paths": list(request.paths),
-            "files": files}
+def scope_kind(request: Request) -> str:
+    """The scope kind: ac_ids, paths, or full."""
+    return "ac_ids" if request.ac_ids else "paths" if request.paths else "full"
+
+
+def scope_of(request: Request, nodeids: list[str]) -> dict:
+    """The scope for the answer, from *nodeids* (the resolved or collected ones)."""
+    return sc.resolved_scope(scope_kind(request), request.ac_ids or request.paths, nodeids)

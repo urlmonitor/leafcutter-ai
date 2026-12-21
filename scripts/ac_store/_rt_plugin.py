@@ -21,6 +21,7 @@ import logging
 import os
 import re
 
+import pytest
 from _rt_outcomes import fold_test_outcome
 
 _LOG = logging.getLogger("run_tests.plugin")
@@ -42,8 +43,12 @@ def _covers_of(item) -> list[str]:
     return ids
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(items):
-    """Remember file, function, case id and covers for every collected test."""
+    """Remember file, function, case id and covers for every collected test.
+
+    Runs last so tests the suite's own selection deselected are not counted as collected.
+    """
     for item in items:
         callspec = getattr(item, "callspec", None)
         _META[item.nodeid] = {
@@ -99,7 +104,7 @@ def pytest_sessionfinish(session, exitstatus):
     collected = max(len(_META), len(_REPORTS))
     try:
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"tests": tests, "collected": collected}, handle)
+            json.dump({"tests": tests, "collected": collected, "nodeids": list(_META)}, handle)
     except OSError as exc:
         # Loud, never silent: the step must not read a missing results file as "nothing ran".
         _LOG.warning("could not write the per-test results to %s: %s", path, exc)
