@@ -55,7 +55,10 @@ superseded_by: null
 covered_by:
   - TQ-100c-2-i
   - TQ-100c-2-ii
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/pytest_ac_enforcement.py
+  - scripts/ac_store/linkage_integrity_check.py
+  - .github/workflows/ci.yml
 notes: |
   Tamper-resistance facet: protection on a shipped feature cannot be quietly
   removed by editing the test. AC work_status is authoritative; the allowlist

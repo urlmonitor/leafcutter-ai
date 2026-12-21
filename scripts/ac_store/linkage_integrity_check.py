@@ -98,14 +98,18 @@ def main(argv: list[str] | None = None) -> int:
         argv: Command-line arguments (defaults to ``sys.argv[1:]``).
 
     Returns:
-        1 when at least one dangling tag is found; 0 otherwise (including
-        fail-open on an unreadable records file).
+        1 when at least one violation is found and ``--report-only`` is not
+        set; 0 otherwise (including fail-open on an unreadable records file).
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--test-root", help="Test tree to read covers tags from (pre-pytest).")
     source.add_argument("--records", help="JSON list of {test_id, covers_tag}.")
     parser.add_argument("--ac-store-root", required=True, help="AC store root directory.")
+    parser.add_argument(
+        "--report-only", action="store_true",
+        help="Print every violation but exit 0 (CI rollout until the store is clean, TQ-100c-3).",
+    )
     args = parser.parse_args(argv)
 
     if args.test_root:
@@ -131,6 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     violations = len(dangling)
     if args.test_root:
         violations += _report_tree_violations(records, cache, args)
+    if violations and args.report_only:
+        print(f"LINKAGE-INTEGRITY: report-only: {violations} violation(s) printed above; not failing.")
+        return 0
     return 1 if violations else 0
 
 

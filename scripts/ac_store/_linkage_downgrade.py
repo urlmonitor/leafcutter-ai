@@ -40,15 +40,19 @@ def _git(top: Path, *args: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
-def find_ac_files(ac_store_root: str | Path) -> dict[str, Path]:
+def find_ac_files(ac_store_root: str | Path, only: set[Path] | None = None) -> dict[str, Path]:
     """Return ``{ac_id: yaml_path}`` for every AC under *ac_store_root*.
 
-    Reuses the scan_ac_store loader so the store is read one way.
+    Reuses the scan_ac_store loader so the store is read one way. When *only*
+    is given, just those (resolved) paths are loaded: parsing the whole store
+    costs minutes, and only changed AC files can hold a downgrade.
     """
     from scripts.ac_store import scan_ac_store  # noqa: PLC0415
 
     found: dict[str, Path] = {}
     for path in scan_ac_store._walk_ac_yamls(Path(ac_store_root)):
+        if only is not None and path.resolve() not in only:
+            continue
         record = scan_ac_store._load_ac(path)
         if record and record.get("id"):
             found[str(record["id"])] = path
@@ -67,6 +71,25 @@ def _revisions(top: Path) -> list[str]:
     if head and head.strip():
         revs.append(head.strip())
     return revs
+
+
+def changed_since_base(root: Path) -> set[Path] | None:
+    """Return the files changed since the merge-base (committed or not); None if unknown.
+
+    A downgrade is a change to the AC file, so an AC file outside this set
+    cannot have gone done -> not-done and its git history need not be read.
+    """
+    top_out = _git(root, "rev-parse", "--show-toplevel")
+    if not top_out:
+        return None
+    top = Path(top_out.strip())
+    revs = _revisions(top)
+    if not revs:
+        return None
+    out = _git(top, "diff", "--name-only", revs[0])
+    if out is None:
+        return None
+    return {(top / line).resolve() for line in out.splitlines() if line.strip()}
 
 
 def was_done_in_history(ac_file: Path) -> bool | None:
@@ -148,7 +171,7 @@ def find_downgrades_while_failing(
             by_ac.setdefault(ac_id, []).append(rec)
     if not by_ac:
         return []
-    files = find_ac_files(ac_store_root)
+    files = find_ac_files(ac_store_root, only=changed_since_base(Path(ac_store_root)))
     flagged: list[tuple[str, str, dict]] = []
     for ac_id, recs in sorted(by_ac.items()):
         if ac_id not in files:

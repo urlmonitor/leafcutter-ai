@@ -43,8 +43,11 @@ amended_by:
     at: 2026-06-24
     note: "Added it_requirements (prove the soften-only-via-link / harden-on-removal asymmetry; mutate only the tag between runs). Confirmed python-coder / S."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100c_1_i_tag_removal.py
+implemented_by:
+  - scripts/ac_store/pytest_ac_enforcement.py
+  - scripts/ac_store/test_enforcement.py
 notes: |
   The asymmetry is the point: a not-done link can soften a test, but removing the
   link can only ever harden it. There is no link-edit that silences a test.

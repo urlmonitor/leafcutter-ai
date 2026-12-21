@@ -34,6 +34,7 @@ superseded_by: null
 covered_by:
   - TQ-100c-1
   - TQ-100c-2
+  - TQ-100c-3
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

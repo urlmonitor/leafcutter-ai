@@ -45,7 +45,9 @@ amended_by:
 superseded_by: null
 covered_by:
   - TQ-100c-1-i
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/pytest_ac_enforcement.py
+  - scripts/ac_store/test_enforcement.py
 notes: |
   Default-enforce is the no-mass-migration property: existing untagged tests keep
   blocking exactly as today. Only tagged tests with a not-done AC become

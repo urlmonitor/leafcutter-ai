@@ -48,8 +48,11 @@ amended_by:
     at: 2026-06-24
     note: "Settled BA flag #1: detect prior 'was-done' via the AC YAML's GIT HISTORY (work_status in merge-base / last committed revision vs current), NOT live-failing-signal alone. Block only on the conjunction (git shows done->not-done AND covering test failing). Added it_requirements (git-history mechanism; conjunction; git-unavailable => fail-safe enforced; violation class of the TQ-100c-2 integrity check; ADR-001 parity). Confirmed python-coder / M."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+implemented_by:
+  - scripts/ac_store/linkage_integrity_check.py
+  - scripts/ac_store/_linkage_downgrade.py
 notes: |
   RESOLVED (IT-PO): the agreed mechanism is a pre-pytest integrity check that
   detects the done->not-done downgrade via GIT HISTORY of the AC file's
