@@ -99,7 +99,7 @@ def test_gate_judges_new_tests_with_the_worktree_venv():
     .venv. Both lanes' gate, launched by the bare interpreter, must judge the
     new test with the .venv interpreter, see it red, and pass.
     """
-    ac_id = "TQ-FIX-3V-VENV"
+    ac_id = "TQ-93903a-1"
     with tempfile.TemporaryDirectory() as tmp:
         work_dir, ac_root = _make_adopter(Path(tmp), ac_id)
         venv_python = _make_env(work_dir, ".venv")
@@ -121,7 +121,7 @@ def test_gate_uses_the_configured_python_command_first():
     """A configured testing_context.python_command wins over everything else:
     the environment lives outside .venv, and the gate still finds it.
     """
-    ac_id = "TQ-FIX-3V-CONFIGURED"
+    ac_id = "TQ-93901a-1"
     with tempfile.TemporaryDirectory() as tmp:
         work_dir, ac_root = _make_adopter(Path(tmp), ac_id)
         configured_python = _make_env(work_dir, "envs/project")
@@ -147,7 +147,7 @@ def test_gate_refuses_loudly_when_the_project_package_cannot_be_imported():
     new test errors at conftest import; that must be a distinct, named
     refusal -- never "no_red_outcome_among_new_tests".
     """
-    ac_id = "TQ-FIX-3V-UNIMPORTABLE"
+    ac_id = "TQ-93902a-1"
     with tempfile.TemporaryDirectory() as tmp:
         work_dir, ac_root = _make_adopter(Path(tmp), ac_id)
 

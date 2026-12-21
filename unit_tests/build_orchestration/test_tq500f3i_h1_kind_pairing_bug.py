@@ -81,7 +81,7 @@ class TestH1aMixedDeclaredBatchWithBareAssert(_H1Case):
         REFUSAL reason -- never the misleading "all green" reason the bug
         reports, and never an empty refused/red pair for the whole batch.
         """
-        ac_id = "TQ-H1A-001"
+        ac_id = "TQ-93401a-1"
         t1_name = "test_t1_absence_declared"
         t2_name = "test_t2_bare_assert_declared"
         fx.write_ac_yaml(
@@ -145,7 +145,7 @@ class TestH1bBareAssertAlone(_H1Case):
         reads zero regex matches against one failing nodeid and drops it as
         undetermined instead.
         """
-        ac_id = "TQ-H1B-001"
+        ac_id = "TQ-93402a-1"
         t_name = "test_bare_assert_only_declared"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -181,7 +181,7 @@ class TestH1cChainedExceptionFinalTypeRule(_H1Case):
         'red', gate passes. Not refused merely because an ImportError sits
         earlier in the chain.
         """
-        ac_id = "TQ-H1C-001"
+        ac_id = "TQ-93403a-1"
         t_name = "test_chained_assertion_final"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -216,7 +216,7 @@ class TestH1cChainedExceptionFinalTypeRule(_H1Case):
         """``raise ImportError(...) from AssertionError(...)``: the FINAL
         raised exception is ImportError -- an absence red, refused.
         """
-        ac_id = "TQ-H1C-002"
+        ac_id = "TQ-93404a-1"
         t_name = "test_chained_import_final"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -260,7 +260,7 @@ class TestH1dUndeterminedKindFailsClosed(_H1Case):
         DISTINCT reason -- never silently drops the entry with no trace, and
         never reports the misleading "all_new_tests_green_at_baseline".
         """
-        ac_id = "TQ-H1D-001"
+        ac_id = "TQ-93405a-1"
         t_name = "test_kind_cannot_be_determined"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": t_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]

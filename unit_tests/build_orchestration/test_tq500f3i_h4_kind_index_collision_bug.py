@@ -144,7 +144,7 @@ class TestH4aSharedMethodNameAcrossClasses(_H4Case):
         (file_basename, func_name) collision. TQ-500f-3-iii: each is judged
         on its own result -- the absence test refused, the assertion test red.
         """
-        ac_id = "TQ-H4A-001"
+        ac_id = "TQ-93601a-1"
         shared_name = "test_shared_name"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": shared_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -195,7 +195,7 @@ class TestH4bSharedBasenameAcrossPackageDirs(_H4Case):
         files distinct module identity) -- a real (file_basename, func_name)
         collision. TQ-500f-3-iii: judged per package dir, not refused as ambiguous.
         """
-        ac_id = "TQ-H4B-001"
+        ac_id = "TQ-93602a-1"
         func_name = "test_shared_func"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": func_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -248,7 +248,7 @@ class TestH4cAmbiguousKindNeverGuessesAndNeverCorruptsSiblings(_H4Case):
         same undetermined/failure state (the batch-wide collapse H-1 already
         fixed once must not reappear here). Already passes today.
         """
-        ac_id = "TQ-H4C-001"
+        ac_id = "TQ-93603a-1"
         resolvable_name = "test_resolvable_assertion"
         ambiguous_name = "test_ambiguous_kind"
         fx.write_ac_yaml(
@@ -332,7 +332,7 @@ class TestH4dCollisionElsewhereInBatchStillTripsFailClosed(_H4Case):
         class, and the declared absence-only test is refused on its OWN
         result, never accepted as a red-baseline pass.
         """
-        ac_id = "TQ-H4D-001"
+        ac_id = "TQ-93604a-1"
         unique_name = "test_declared_unique"
         fx.write_ac_yaml(
             self.ac_root, ac_id, [{"name": unique_name, "must_catch": [fx.MUST_CATCH_REVERT_FIX]}]
@@ -393,7 +393,7 @@ class TestH4eNoCollisionControl(_H4Case):
         batch-wide ambiguity check must never fire when nothing is actually
         ambiguous.
         """
-        ac_id = "TQ-H4E-001"
+        ac_id = "TQ-93605a-1"
         fx.write_ac_yaml(self.ac_root, ac_id, fx.t1_t2_t3_test_spec())
         work_dir, _base_sha = fx.make_worktree(self.tmp_root)
         test_root = work_dir / "tests"

@@ -122,7 +122,7 @@ def test_heavy_lane_gate_refuses_declared_absence_only_red():
     reflect a refused, unverified gate, and the reason names the refusal.
     Exit non-zero.
     """
-    ac_id = "TQ-FIX-3II-GATE-REFUSE"
+    ac_id = "TQ-93803a-1"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
         work_dir, _base_sha = fx.make_worktree(tmp_root)
@@ -157,7 +157,7 @@ def test_heavy_lane_gate_passes_and_is_verified_for_proper_red():
     proper (non-absence) red: gate_passed is true, applicable AND verified
     are both true. Exit 0.
     """
-    ac_id = "TQ-FIX-3II-GATE-PASS"
+    ac_id = "TQ-93802a-1"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
         work_dir, _base_sha = fx.make_worktree(tmp_root)
@@ -187,7 +187,7 @@ def test_heavy_lane_gate_verdict_equals_verify_red_baseline_no_second_reader():
     verdict -- heavy_lane_gate must WRAP the one existing reader, never
     re-implement the classification itself (no second reader).
     """
-    ac_id = "TQ-FIX-3II-GATE-SEAM"
+    ac_id = "TQ-93804a-1"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
         work_dir, _base_sha = fx.make_worktree(tmp_root)
@@ -259,7 +259,7 @@ def test_verify_red_baseline_refuses_when_pytest_not_importable():
             return None
         return real_find_spec(name, *args, **kwargs)
 
-    ac_id = "TQ-FIX-3II-NOPYTEST"
+    ac_id = "TQ-93805a-1"
     with tempfile.TemporaryDirectory() as tmp:
         work_dir, _base_sha = fx.make_worktree(Path(tmp))
         ac_root = work_dir / "docs" / "acceptance-criteria"
@@ -291,7 +291,7 @@ def test_real_gate_verdict_carries_launching_interpreter():
     printed heavy_lane_gate verdict names the interpreter that launched it,
     so a halt can say which environment judged the tests.
     """
-    ac_id = "TQ-FIX-3II-GATE-INTERP"
+    ac_id = "TQ-93801a-1"
     with tempfile.TemporaryDirectory() as tmp:
         work_dir, _base_sha = fx.make_worktree(Path(tmp))
         ac_root = work_dir / "docs" / "acceptance-criteria"
