@@ -1,0 +1,65 @@
+id: TQ-700f-3
+components:
+  - testing_quality
+  - build_orchestration
+title: "No agent's instructions carry their own rule for red or green; they run the shared step and cite the gates"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: contract_boundary
+criteria: |
+  Given the test-writer, test-runner and python-coder agent instructions as shipped by a fresh
+    install,
+  When each set of instructions tells the agent to run Python tests,
+  Then it tells the agent to run them through the test-run step and gives no raw pytest command line
+    of its own for Python test runs,
+  And none of the three states its own rule for red or green, such as "non-zero exit", "all new tests
+    must fail", "an ImportError counts as red" or "an error is not red",
+  And each names the red gate as the decider of failing as expected and the green gate as the decider
+    of now working, and tells the agent to report the gate's verdict and the step's run_id rather
+    than its own judgement,
+  And the test-writer instructions neither forbid nor recommend expected-failure marks, and say the
+    red gate decides how such a test counts.
+depends_on:
+  - TQ-700f
+  - TQ-700f-1
+  - TQ-700f-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: templates/agents/test-writer.md
+    relationship: modifies
+    status: exists
+    relevance: "Red rule at :1132, :1141, :1326; xfail ban at :958 (catalog section 3 defect 6)."
+  - path: templates/agents/test-runner.md
+    relationship: modifies
+    status: exists
+    relevance: "Suite recipes at :89-123 (TR-4)."
+  - path: templates/agents/python-coder.md
+    relationship: modifies
+    status: exists
+    relevance: "Green verification at :307, :334-339 (TR-2)."
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-1
+  contract: "The red gate's verdict shape and how to invoke it."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Template fixes are allowed under ADR-086 §7.1; quick-fix.js's STRICT_NOTE is not touched here (it
+  retires in TQ-700f-4-i after the quick-fix graph cut-over). Parity for catalog defect 6 (prompt
+  half) and catalog C7 (templates ran with not-done ACs masked). The verifying test reads the
+  deployed instructions from the shared reference layout, not the source templates.

@@ -1,0 +1,61 @@
+id: TQ-700g-2
+components:
+  - testing_quality
+  - ac_store
+title: "Each per-test entry carries every fact a later proof needs, so it decides from the answer alone"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a run of tests covering FX-100a-1: t_pass (passes), t_fail (fails with "assert 1 == 2"),
+    and t_param parametrised with cases "a" and "b" (both pass),
+  When the test-run step runs them,
+  Then each per-test entry holds nodeid, file, function, case_id, outcome, kind, covers and message,
+  And case_id is null for t_pass and t_fail and is "a" and "b" for the two t_param entries,
+  And t_fail's message holds its failure text verbatim, including "assert 1 == 2", and t_pass's
+    message is null,
+  And t_fail's entry carries traceback_tail, the last lines of its traceback verbatim, and
+    rerun_command, a request to the test-run step that, when run, reports exactly t_fail and no other
+    test; passed entries carry neither,
+  And a consumer given only this answer, with no test re-run and no free-text parsing, decides
+    "every case of every test covering FX-100a-1 passed" as false, and decides it true once t_fail
+    passes.
+depends_on:
+  - TQ-700g
+  - TQ-700g-1
+  - TQ-700c-3
+  - TQ-700e-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 4 per-test fields ac_proof needs; TW-4."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "Per-test entry nodeid, file, function, case_id, outcome, kind, covers, message; read by the later ac_proof step (ADR-086 §4.1)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700g-2-i
+  - TQ-700g-2-ii
+implemented_by: []
+notes: |
+  ac_proof itself is a later step; the "consumer" in the test is a fixture that applies ac_proof's
+  stated decision to the answer. TQ-400 consumes ac_proof, not this answer. traceback_tail and
+  rerun_command serve catalog TR-4 (per-failure traceback tail and rerun command); revision
+  2026-12-21, review.

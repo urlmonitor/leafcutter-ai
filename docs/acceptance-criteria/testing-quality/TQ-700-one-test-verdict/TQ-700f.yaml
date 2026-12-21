@@ -42,7 +42,12 @@ origin_agent: BrainCandy
 created: 2026-12-21
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - TQ-700f-1
+  - TQ-700f-2
+  - TQ-700f-3
+  - TQ-700f-4
+  - TQ-700f-5
 implemented_by: []
 change_target:
   - pipeline
@@ -66,9 +71,9 @@ notes: |
       (test-writer, test-runner, python-coder) cite the gate instead.
     - ADR-086 §7.1: quick-fix.js is NOT required to adopt; the quick-fix graph
       node and the fast-lane / AC-driven build graph nodes are the adopters.
-    - Open for the BA gate (catalog §6 Q2): whether xfail(strict=True) is an
-      accepted red form, or is reported as its own outcome that
-      verify_red_baseline decides on. Must be decided by a person, not assumed.
+    - Decided by BrainCandy at the PO gate, 2026-12-21 (catalog §6 Q2): the step
+      reports an xfail as its own per-test outcome; verify_red_baseline alone
+      decides whether it counts as red. See the L0 notes.
     - Parity (run against the step + gates): KI-TQ-011 red-form half;
       KI-TQ-20260901-1655 red-definition half only (catalog TW-5, the
       traceback-frame origin, is out of scope).

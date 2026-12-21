@@ -1,0 +1,62 @@
+id: TQ-700e-3
+components:
+  - testing_quality
+  - finalize
+title: "A file that will not load and a test that breaks during setup are reported as errors, and the run cannot pass"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a suite whose own settings continue past collection errors,
+    and a path request for tests/test_a.py, which raises ModuleNotFoundError when imported, and
+    tests/test_b.py, which holds test_ok (passes) and test_setup (its fixture raises RuntimeError
+    "db down" before the test body runs),
+  When the test-run step runs that request,
+  Then tests/test_a.py is reported as one file-level entry whose nodeid is the file path
+    "tests/test_a.py", whose function and case_id are null, with outcome error, reason
+    collection_error and the verbatim ModuleNotFoundError line,
+  And test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message,
+  And test_ok has outcome passed,
+  And the run outcome is error, never passed and never failed,
+  And when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed,
+    then passed,
+  And this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so
+    an erroring test counts as cleared) and runs the step itself.
+depends_on:
+  - TQ-700e
+  - TQ-700e-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "TW-1 (a collection error is never failed); section 3 defect 1."
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100a.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns that a broken file does not abort the run; this record only reports the fact."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700e-1
+  contract: "Run outcome vocabulary and reasons."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700e-3-i
+implemented_by: []
+notes: |
+  Precedence error over failed is a BA choice: a run that did not check everything it was asked to
+  must not read as an ordinary failure list (logged in sign-off).

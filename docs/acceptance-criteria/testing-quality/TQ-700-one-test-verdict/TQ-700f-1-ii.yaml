@@ -1,0 +1,60 @@
+id: TQ-700f-1-ii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The red gate's verdict comes from the step's answer alone, whatever the test writer reports"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given AC FX-100a-1 with three newly added Python covering tests, for which the test-run step's
+    answer shows one assertion failure (t_red) and two collection errors (t_err1, t_err2, each from
+    ModuleNotFoundError for the non-project module "mypkg.missing"),
+    and a test writer's report beside them that claims "3 of 3 new tests red" by its own rule
+    (non-zero exit),
+  When verify_red_baseline judges the red baseline for FX-100a-1,
+  Then its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the
+    step's answer,
+  And the verdict is identical whether the writer's report is present, absent, or claims "0 of 3",
+    so it does not depend on the writer's report,
+  And this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and
+    runs the step and the gate themselves.
+depends_on:
+  - TQ-700f-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-20260901-1655, red-definition half only."
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "verify_red_baseline, the gate judged here."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-1
+  contract: "Red gate verdict citing the step's run_id."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Revision 2026-12-21 (independent BA review, finding 5): re-targeted from a route's red step, which
+  does not exist in Python while the JS routes are frozen (ADR-086 §7.1), to verify_red_baseline
+  itself, so this stays the one executable parity record for KI-TQ-20260901-1655. The test places
+  the writer's report where a route would and varies it. Out of scope by decision: catalog TW-5
+  (traceback-frame origin), which stays with KI-TQ-20260901-1655's own fix.

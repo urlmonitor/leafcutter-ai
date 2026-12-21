@@ -1,0 +1,53 @@
+id: TQ-700b-5
+components:
+  - testing_quality
+  - finalize
+title: "A first-time user can run a before-and-after comparison and read why one was refused from the guide alone"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a contributor who has never compared two test runs with the test-run step,
+  When they follow the comparison section of the how-to guide,
+  Then the guide shows one worked comparison whose answer holds each of newly_failing,
+    already_failing, fixed, absent_at_base, unchanged_passing and not_compared,
+  And it lists the facts that make two runs incomparable (interpreter path or version, strict,
+    selection, layout refused or prepared copy against source, a cut-short run, a run that ended
+    with a run-level error so no test reached a result) and shows one refused comparison naming the
+    differing fact and one refused with reason run_not_judgeable naming the run and its reason,
+  And it states that a base run the step makes itself uses the current workspace's interpreter and
+    strict setting, so it is comparable,
+  And it states that a test which could not run at the base is never sorted already_failing,
+  And it states that the comparison only sorts tests and that which failures block main is decided
+    by the trustworthy-test-gate rules (TQ-100).
+depends_on:
+  - TQ-700b
+  - TQ-700b-1
+  - TQ-700b-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b.yaml
+    relationship: parent
+    status: exists
+  - path: docs/how-to/run-tests.md
+    relationship: implements
+    status: planned
+    relevance: "Same guide as TQ-700a-5; this record specifies its comparison section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700b's how-to trigger.

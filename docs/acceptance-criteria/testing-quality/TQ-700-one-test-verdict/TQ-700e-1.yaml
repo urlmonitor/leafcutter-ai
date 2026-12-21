@@ -1,0 +1,68 @@
+id: TQ-700e-1
+components:
+  - testing_quality
+title: "Every run ends in one of four named outcomes, and a selection that found no tests is an error, never a pass"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a path request naming tests/test_empty.py, a file that defines no test functions,
+  When the test-run step runs that request,
+  Then the outcome is error with reason empty_selection and collected 0,
+  And the outcome is never passed, overriding today's quick-fix behaviour that reports an empty set
+    of related tests as passed,
+  And across every answer the step gives, outcome is exactly one of passed, failed, error and
+    incomplete, and reason is set on every outcome other than passed,
+  And outcome passed requires that the run completed, that at least one test reached a result
+    (passed, xfailed, xpassed or known_failing), and that no test failed or errored,
+  And each per-test outcome affects the run outcome exactly as this table states, with the
+    precedence incomplete, then error, then failed, then passed (TQ-700e-3):
+    | per-test outcome | counts as a result | effect on the run outcome                                   |
+    | passed           | yes                | none; allows passed                                         |
+    | failed           | yes                | run is failed                                               |
+    | error            | no                 | run is error                                                |
+    | xfailed          | yes                | none; allows passed; counted as xfailed                     |
+    | xpassed          | yes                | none; allows passed; counted as xpassed                     |
+    | skipped          | no                 | none; when every collected test is skipped, run is error / nothing_ran |
+    | not-run          | no                 | run is error / requested_test_not_collected when the test was requested and not collected; inside a cut-short run, part of incomplete |
+    | known_failing    | yes                | none; allows passed; counted as known_failing               |
+  And this scenario is the regression check for the empty-set half of catalog section 3 defect 5 and
+    runs the step itself.
+depends_on:
+  - TQ-700e
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700.yaml
+    relationship: describes
+    status: exists
+    relevance: "Decision (1) by BrainCandy at the PO gate: empty selection is error / empty_selection; no fifth outcome."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: describes
+    status: exists
+    relevance: "Hardened semantics :404-471 (outcome passed|failed|error); :705 is the behaviour this record overrides in the step only (ADR-086 §7.1: quick-fix.js is not edited)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  agent: python-coder
+  contract: "Run outcome passed | failed | error | incomplete with reason; precedence incomplete > error > failed > passed (TQ-700e-3)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700e-1-i
+  - TQ-700e-1-ii
+implemented_by: []
+notes: |
+  TQ-700a's "no relevant change" (nothing in scope: empty_selection) is kept apart from "no test ran"
+  (nothing_ran, TQ-700e-1-i), serving TR-4.

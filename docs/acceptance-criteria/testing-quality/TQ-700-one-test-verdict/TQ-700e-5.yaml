@@ -1,0 +1,54 @@
+id: TQ-700e-5
+components:
+  - testing_quality
+title: "The reference defines the four run outcomes, every reason, and the precedence between them"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a reader of the test-run step's reference page holding an answer that is not passed,
+  When they read its outcome section,
+  Then the section defines passed, failed, error and incomplete, and states the rule for passed
+    (completed, at least one result, no failure or error),
+  And it lists every reason the step can give (at least empty_selection, nothing_ran,
+    requested_test_not_collected, collection_error, internal_error, usage_error, interrupted, timeout,
+    killed, worker_crashed, strict_not_observed, request_invalid, step_internal_error,
+    ac_store_unreadable, run_incomplete, runs_not_comparable) with its outcome and one sentence on
+    what to do, telling the step's own request errors apart from pytest's,
+  And it states the precedence incomplete, error, failed, passed, and reproduces the per-test outcome
+    table of TQ-700e-1,
+  And it maps each pytest exit code 0 to 5 to its outcome and reason,
+  And it defines the per-test kinds assertion, absence and not-run.
+depends_on:
+  - TQ-700e
+  - TQ-700e-1
+  - TQ-700e-2
+  - TQ-700e-3
+  - TQ-700e-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the outcome section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700e's reference-doc trigger.

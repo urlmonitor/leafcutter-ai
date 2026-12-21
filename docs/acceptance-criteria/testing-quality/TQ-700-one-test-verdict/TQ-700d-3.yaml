@@ -1,0 +1,58 @@
+id: TQ-700d-3
+components:
+  - testing_quality
+  - build_pipeline
+title: "A prepared copy older than its source is refused before any test runs, never tested silently"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a workspace whose tests import a prepared copy produced from its source,
+    and after that copy was prepared, the source file templates/scripts/fx_mod.py was changed so its
+    content differs from its prepared counterpart,
+  When the test-run step is asked to run the tests that import fx_mod without asking for a refresh,
+  Then the outcome is error with reason layout_stale and the answer's layout is refused,
+  And the answer names templates/scripts/fx_mod.py as the source that differs from the prepared copy,
+  And no test is run,
+  And given instead a workspace whose prepared copy matches its source, the answer's layout is fresh,
+    its prepared_copy names that copy's root directory, and the tests run,
+  And given a project that has no prepared copy, whose tests import its source directly, the answer's
+    layout is fresh and its prepared_copy is none, so it is never mistaken for a prepared copy that
+    went undetected,
+  And this scenario is the regression check for
+    KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy (a change to the source proves nothing
+    while the tests import the unchanged copy, and it fails green) and runs the step itself.
+depends_on:
+  - TQ-700d
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700d.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700d-3-i
+  - TQ-700d-3-ii
+implemented_by: []
+notes: |
+  The test of this record changes the source after the copy is prepared, so it is a
+  shared_layout_mutator and builds its own copy (CLAUDE.md, TQ-600a). The no-prepared-copy case is
+  in the criteria (revision 2026-12-21, review): layout fresh plus prepared_copy none, so the layout
+  enum stays fresh | rebuilt | refused.

@@ -1,0 +1,44 @@
+id: TQ-700b-1-ii
+components:
+  - testing_quality
+  - finalize
+title: "A test that could not run at the base never excuses its failure now as already failing"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a path selection of tests/test_t5.py holding test t5, where at base ref B the file
+    tests/test_t5.py failed to collect with ModuleNotFoundError, so the base answer holds one
+    file-level collection_error entry for it and no per-test entry for t5,
+    and at the current tree t5 fails on an assertion,
+  When the test-run step compares the current tree against B,
+  Then t5 is sorted newly_failing, never already_failing,
+  And t5's entry records base outcome error and current outcome failed.
+depends_on:
+  - TQ-700b-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b-1.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700b-1
+  contract: "Per-test sorting of a base and a current run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A base run that checked nothing about t5 cannot prove the failure pre-existed. The safe direction
+  is to call it new; TQ-100 decides whether it blocks.

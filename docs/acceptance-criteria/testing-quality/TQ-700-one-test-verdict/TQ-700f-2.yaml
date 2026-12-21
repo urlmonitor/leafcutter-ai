@@ -1,0 +1,58 @@
+id: TQ-700f-2
+components:
+  - testing_quality
+  - build_orchestration
+title: "The green gate is the one definition of now working, it judges the shared step's answer, and it tells no test from a failing test"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a batch of three ACs: FX-100a-1 covered by t1 (passes) and t2 (xfailed), FX-100a-2 covered
+    by no test, and FX-100a-3 covered by t3 (fails on an assertion), and t4 covering FX-100a-1 is
+    skipped,
+  When the green gate judges the batch,
+  Then green is false and the failing tests are t2, t3 and t4,
+  And the uncovered AC ids are exactly [FX-100a-2], and FX-100a-3 is not listed as uncovered,
+  And no xfailed, xpassed or skipped test counts as passing,
+  And the verdict cites the run_id of the test-run step answer it judged,
+  And given instead a batch where every covering test passed and every AC has one, green is true and
+    coverage_ok is true.
+depends_on:
+  - TQ-700f
+  - TQ-700e-1
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/build_orchestration/_fl_coverage.py
+    relationship: describes
+    status: exists
+    relevance: "verify_green_and_coverage, the one definition of green; coverage from structured fields (H-1)."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "DC-2 (no covering test vs covering test failed); TR-2 (exit 0 or xfailed is not green)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-1
+  contract: "One JSON answer per run with per-test outcome and covers."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700f-2-i
+implemented_by: []
+notes: |
+  Every parametrised case counts separately (TQ-700g-2-i). Treating a skipped covering test as not
+  passing is the current done-proof rule (BO-2500a-2-i), kept.

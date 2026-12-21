@@ -1,0 +1,51 @@
+id: TQ-700f-5
+components:
+  - testing_quality
+  - build_orchestration
+title: "The reference names the one rule for failing as expected and the one rule for now working, and where each lives"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a writer, a reviewer or a route author asking whether a run counts as red or green,
+  When they read the red-and-green section of the test-run step's reference page,
+  Then the section names the red gate as the only definition of failing as expected and the green
+    gate as the only definition of now working, and links each,
+  And it states the red rule in the gate's terms (at least one newly added covering test red; a
+    collection error is inconclusive; an absence-only red is refused for a declared test) and the
+    green rule (every covering test of every AC passed; no covering test is reported separately),
+  And it states that the step reports xfailed as its own outcome and that only the red gate decides
+    how it counts,
+  And it states that no agent instruction or route may carry its own version of either rule.
+depends_on:
+  - TQ-700f
+  - TQ-700f-1
+  - TQ-700f-2
+  - TQ-700f-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the red-and-green section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700f's reference-doc trigger.

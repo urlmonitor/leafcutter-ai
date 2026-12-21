@@ -1,0 +1,55 @@
+id: TQ-700e-2
+components:
+  - testing_quality
+  - build_orchestration
+title: "A run that ran out of time is reported cut short, never as a list of failing tests"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a time budget of 5 seconds for the run,
+    and tests/test_t.py holding test_fast, which passes at once, followed by test_slow, which sleeps
+    for 30 seconds,
+  When the test-run step runs that file,
+  Then the outcome is incomplete with reason timeout, and the answer states the 5-second budget,
+  And test_fast has outcome passed and test_slow has outcome not-run with kind not-run,
+  And no test is reported failed,
+  And this scenario is the regression check for KI-TQ-20260914-1050 (a timeout reported as failing
+    nodeids) and runs the step itself.
+depends_on:
+  - TQ-700e
+  - TQ-700e-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-20260914-1050."
+  - path: scripts/ac_store/done_proof.py
+    relationship: describes
+    status: exists
+    relevance: "Hardened source: the incomplete sentinel on timeout and on returncode outside 0/1."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700e-2-i
+  - TQ-700e-2-ii
+implemented_by: []
+notes: |
+  DC-3: an incomplete run never reads as failing ids. Results reported before the cut-off are kept;
+  every requested test without a result is not-run.

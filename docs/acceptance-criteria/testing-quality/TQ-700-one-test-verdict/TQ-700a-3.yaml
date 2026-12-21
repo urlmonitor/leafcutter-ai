@@ -1,0 +1,48 @@
+id: TQ-700a-3
+components:
+  - testing_quality
+  - finalize
+title: "Every test asked for by name gets its own result, including one that was not found"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a request naming two nodeids: tests/test_fx.py::test_one, which passes,
+    and tests/test_fx.py::test_gone, which no file defines,
+  When the test-run step runs that request,
+  Then the answer holds exactly two per-test entries, one for each requested nodeid,
+  And test_gone's entry has outcome not-run, kind not-run and reason not_collected,
+  And the run outcome is error with reason requested_test_not_collected, never passed,
+  And test_one's entry has outcome passed from the real run.
+depends_on:
+  - TQ-700a
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700a.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "FT-3 deploy-parity re-run: a missing id has not cleared; section 3 defect 1."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700a-3-i
+implemented_by: []
+notes: |
+  The reason name requested_test_not_collected is a BA proposal; the run-level rule (not passed) is
+  what the L1 requires. The finalize graph node, not finalize-feature.js, is the adopter
+  (ADR-086 §7.1).

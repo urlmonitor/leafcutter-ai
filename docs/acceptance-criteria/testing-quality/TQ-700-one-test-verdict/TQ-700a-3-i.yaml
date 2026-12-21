@@ -1,0 +1,44 @@
+id: TQ-700a-3-i
+components:
+  - testing_quality
+title: "A requested test in a file that will not load is told apart from a requested test that does not exist"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a request naming tests/test_broken.py::test_a, where tests/test_broken.py raises
+    ModuleNotFoundError for "mypkg.missing" when imported,
+    and tests/test_fx.py::test_gone, which no file defines,
+  When the test-run step runs that request,
+  Then test_a's entry has outcome error, kind not-run, reason collection_error, and a message holding
+    the verbatim line "ModuleNotFoundError: No module named 'mypkg.missing'",
+  And test_gone's entry has outcome not-run with reason not_collected,
+  And neither entry is omitted, and the two carry different reasons.
+depends_on:
+  - TQ-700a-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700a-3.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700a-3
+  contract: "One per-test entry per requested nodeid."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The run-level consequence of a collection error belongs to TQ-700e-3; this record pins only that
+  the requested id stays visible and carries the right reason.

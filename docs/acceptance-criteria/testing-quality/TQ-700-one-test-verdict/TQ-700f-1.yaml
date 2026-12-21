@@ -1,0 +1,68 @@
+id: TQ-700f-1
+components:
+  - testing_quality
+  - build_orchestration
+title: "The red gate is the one definition of failing as expected, and it judges the shared step's answer"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given AC FX-100a-1 with three newly added Python covering tests: t_red, which fails on an
+    assertion; t_err, whose file raises ModuleNotFoundError for "mypkg.missing" when imported, a
+    module that is not part of the project package; and t_green, which passes,
+  When the red gate judges the red baseline for FX-100a-1,
+  Then the gate passes with t_red listed as red, t_err as inconclusive and t_green as
+    green_at_baseline,
+  And the gate asks the test-run step for the covering tests by their nodeids, so each of t_red,
+    t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i),
+  And the verdict cites the run_id of the test-run step answer it judged, and every outcome the
+    verdict lists equals the outcome that answer gives for the same nodeid,
+  And the verdict's interpreter and strict values equal those in that answer,
+  And given instead only t_err as the newly added test, the gate fails with reason
+    no_red_outcome_among_new_tests, never treating a collection error as red.
+depends_on:
+  - TQ-700f
+  - TQ-700e-1
+  - TQ-700e-4
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "verify_red_baseline :268-449, the one definition of red; today calls done_proof directly."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "DC-1, TR-1, TW-1; section 3 defect 6 (four definitions of red)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-1
+  contract: "One JSON answer per run with run_id, interpreter, strict and per-test outcome and kind."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - TQ-700f-1-i
+  - TQ-700f-1-ii
+implemented_by: []
+notes: |
+  The gate's existing reason vocabulary and partition rules (BO-2400a-3, TQ-500f-3) are unchanged;
+  only its source of Python test results changes to the step. .ts/.tsx covering tests stay with the
+  fast lane's vitest judge (TQ-500f-3-vii) and are out of this record's scope. mypkg.missing is a
+  non-project module, so the second Given reaches no_red_outcome_among_new_tests rather than the
+  project_package_not_importable refusal. Parity for catalog defect 6 (red half). The
+  quick-fix graph node and the fast-lane / AC-driven build graph nodes are the adopters; quick-fix.js
+  is not (ADR-086 §7.1).

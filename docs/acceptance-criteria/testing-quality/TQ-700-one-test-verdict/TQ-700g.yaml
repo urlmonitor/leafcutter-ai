@@ -34,7 +34,12 @@ origin_agent: BrainCandy
 created: 2026-12-21
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - TQ-700g-1
+  - TQ-700g-2
+  - TQ-700g-3
+  - TQ-700g-4
+  - TQ-700g-5
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary

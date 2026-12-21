@@ -1,0 +1,54 @@
+id: TQ-700g-5
+components:
+  - testing_quality
+  - build_orchestration
+title: "A component diagram shows the one test-run step and every consumer that reads its answer"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a reader who needs to see who runs tests and who reads the results,
+  When they open the test-run step's component diagram,
+  Then the diagram shows the test-run step as the only component that starts a test session,
+  And it shows as readers of its answer the red gate, the green gate, the AC-driven build, quick-fix
+    and finalize graph steps, the wrong-version runner, the agent instructions of test-writer,
+    test-runner and python-coder, and the later ac_proof step,
+  And it shows the project interpreter and the prepared copy as what the step runs against,
+  And it marks quick-fix.js, finalize-feature.js and fast-lane-ship.js as keeping their own runs until
+    their graph replacements pass the ADR-086 cut-over.
+depends_on:
+  - TQ-700g
+  - TQ-700g-1
+  - TQ-700g-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g.yaml
+    relationship: parent
+    status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: relates-to
+    status: exists
+    relevance: "Existing component doc; the diagram author decides where the new diagram lives."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 1 consumers in scope."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700g's component-diagram trigger. Dispatched through documentation-expert
+  per the agent's registry note.

@@ -1,0 +1,52 @@
+id: TQ-700g-4
+components:
+  - testing_quality
+  - build_orchestration
+title: "The reference lists every field of the answer with its type, its values and when it is empty"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a route author writing a graph step that reads the test-run step's answer,
+  When they read the answer-shape section of the step's reference page,
+  Then it lists every run field and every per-test field the step emits, each with its type, its
+    allowed values and when it is null or empty,
+  And it shows one complete example answer for a failed run, and that example parses as the step's
+    real output does,
+  And it states the process exit status for each outcome,
+  And it states that a reply that does not parse as one object is outcome error with reason
+    answer_unreadable,
+  And every field the step emits in a real run appears in the list, and no listed field is absent
+    from the step's real output.
+depends_on:
+  - TQ-700g
+  - TQ-700g-1
+  - TQ-700g-2
+  - TQ-700g-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the answer-shape section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700g's reference-doc trigger.

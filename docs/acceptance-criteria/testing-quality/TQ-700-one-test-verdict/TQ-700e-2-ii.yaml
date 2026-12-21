@@ -1,0 +1,44 @@
+id: TQ-700e-2-ii
+components:
+  - testing_quality
+title: "A bigger selection gets a bigger time budget, and an explicit budget is used exactly"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given no budget override, a request naming 1 test file and a request naming 10 test files,
+  When the test-run step runs each,
+  Then the answer for 10 files states a budget strictly larger than the answer for 1 file,
+  And given an explicit budget override of 42 seconds, the answer states a budget of exactly 42
+    seconds for either request.
+depends_on:
+  - TQ-700e-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e-2.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/ac_store/done_proof.py
+    relationship: describes
+    status: exists
+    relevance: "Hardened source: _resolve_pytest_timeout_seconds (file-count scaled, overridable; KI-TQ-20260901-1310)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700e-2
+  contract: "Budget stated in the answer."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The scaling formula is done_proof's; this record pins only its observable properties.

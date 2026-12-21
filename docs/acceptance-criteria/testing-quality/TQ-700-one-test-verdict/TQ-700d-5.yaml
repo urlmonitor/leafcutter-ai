@@ -1,0 +1,50 @@
+id: TQ-700d-5
+components:
+  - testing_quality
+  - build_pipeline
+title: "The reference states which interpreter and which copy of the code a run used, and when it refuses"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a reader of the test-run step's reference page whose run was refused,
+  When they read its interpreter and prepared-copy section,
+  Then the section states the interpreter resolution order (configured, .venv, uv, current) and the
+    meaning of each interpreter_source value,
+  And it defines the layout values fresh, rebuilt and refused, and when each is reported,
+  And it lists each refusal reason (project_package_not_importable, test_interpreter_unusable,
+    layout_stale, layout_refresh_failed) with what the reader does next for each,
+  And it states how to run against a named altered copy and that the answer then names that copy.
+depends_on:
+  - TQ-700d
+  - TQ-700d-1
+  - TQ-700d-2
+  - TQ-700d-3
+  - TQ-700d-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700d.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the interpreter and prepared-copy section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700d's reference-doc trigger.

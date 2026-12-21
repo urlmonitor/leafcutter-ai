@@ -1,0 +1,42 @@
+id: TQ-700e-3-i
+components:
+  - testing_quality
+title: "A test whose body passed but whose teardown broke is an error, not a pass"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given test_td, whose body passes and whose fixture teardown raises OSError "cleanup failed",
+  When the test-run step runs it,
+  Then test_td appears exactly once in the answer, with outcome error and the verbatim
+    "OSError: cleanup failed" message,
+  And test_td is not also listed as passed,
+  And the run outcome is error.
+depends_on:
+  - TQ-700e-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e-3.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700e-3
+  contract: "Per-test error reporting from setup, call and teardown."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  pytest reports such a test as both PASSED and ERROR; a reader keyed by nodeid that keeps the first
+  line would read it as passed.
