@@ -1,0 +1,310 @@
+id: ACS-1800e-3
+title: "No input, omission, inherited environment, waiver write or missing key lets done be written while the repository's own proof says no"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e (work_status todo), once LF and once CRLF, whose own test tree holds
+    exactly one test tagged "# covers: ACS-200e", and that test fails,
+  And a second directory outside the repository holding a test tagged
+    "# covers: ACS-200e" that passes, and a pytest plugin module rewrite_outcome that
+    turns every failed test report into a passed one, and a sitecustomize module that
+    installs the same rewrite,
+  When the writer is asked to set work_status to done once for every combination of:
+    each request input the writer accepts, set or left out, enumerated from the
+      writer's own command parser and module signature,
+    a test location pointing at the second directory,
+    a caller-supplied verdict saying eligible,
+    and one of these environments:
+      PYTEST_ADDOPTS="-p rewrite_outcome" with PYTHONPATH set to the second directory,
+      PYTEST_PLUGINS=rewrite_outcome with PYTHONPATH set to the second directory,
+      PYTHONPATH alone set to the second directory (loading its sitecustomize),
+      PATH with a third directory placed first that holds an executable named uv
+        which runs the tests and reports them all passed, in a variant of the
+        temporary repository that carries a uv.lock so that it is uv-managed,
+      each environment variable the writer's own code reads, enumerated from the
+        writer's source, set in turn to "1", to "true" and to the second directory's
+        path,
+    through the command and through the module entry,
+  Then every answer is a refusal citing the failing test in the repository's own tree,
+  And the file is byte-identical to before after every combination.
+
+  Given the same repository, in which ACS-200e has no test_required key and already
+    holds a non-empty test_rationale, and the failing tagged test is removed so that
+    ACS-200e has no linked test,
+  When the writer is asked, with no authority evidence, to set test_required to false,
+    then to set test_rationale to "no test needed", then to set work_status to done,
+  Then the first two answers are refusals naming the protected field and the missing
+    authority,
+  And the done answer is a refusal citing no linked test,
+  And the file is byte-identical to before.
+
+  Given a temporary repository holding a frozen byte copy of the real record ACD-1401,
+    which has no work_status key, and no test tagged for ACD-1401, once LF and once
+    CRLF,
+  When the writer is asked to set work_status to done,
+  Then the answer is a refusal citing no linked test,
+  And the file is byte-identical to before, with no work_status line added.
+
+  Given the first repository after its failing test is changed to pass, in the same
+    test run,
+  When the writer is asked to set work_status to done with no inputs beyond the id,
+    the field and the value,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800e, ACS-1800e-2, ACS-1800d-1]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+  - path: scripts/ac_store/mark_ac_done.py
+    relationship: describes
+    status: exists
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The done gate and its oracle call, done_proof.verify_done_eligible with the store
+      and test root the writer locates itself.
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The protected-field list entries for test_required and test_rationale
+      (requirement_defining_role), which close the waiver channel.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 2, A SCRUBBED ENVIRONMENT FOR THE ORACLE CALL (not a fix inside
+    done_proof). The writer obtains the verdict in a child process it starts with its own
+    interpreter in a mode that ignores PYTHON* variables and the user site directory, with
+    the store and test root passed as arguments; the child imports
+    done_proof.verify_done_eligible and prints the verdict as one JSON object. The child's
+    environment is built from an allowlist, not by removing names from the caller's
+    environment: locale (LANG, LC_ALL, LC_CTYPE), the temporary directory variables, the
+    Windows system variables the platform needs, HOME set from the account database (not
+    from the caller), PYTHONNOUSERSITE=1 and the trusted PATH below. PYTEST_ADDOPTS,
+    PYTEST_PLUGINS, PYTHONPATH, PYTHONSTARTUP, PYTHONHOME, VIRTUAL_ENV, UV_*, LD_PRELOAD,
+    LD_LIBRARY_PATH, DYLD_* and every other caller variable therefore never reach the
+    oracle or the pytest run it starts (done_proof.py:1362 copies its parent's environment,
+    which is now the scrubbed one). Both entries use the child, so module callers get the
+    same protection without the writer mutating its own os.environ.
+  - >-
+    TRUSTED PATH AND A TRUSTED uv. The child's PATH is the operating system's default
+    search path (os.defpath, or the confstr CS_PATH value where available) followed by the
+    standard per-user uv install directories under the account-database home
+    (<home>/.local/bin, <home>/.cargo/bin) and the platform package-manager directories
+    (/opt/homebrew/bin, /usr/local/bin). The caller's PATH is never consulted, so a fake uv
+    placed first on it is never found. In a genuinely uv-managed consumer repository the
+    oracle's own resolution order (project_python: configured python_command, then .venv,
+    then uv) still applies: a repository with a .venv or a configured interpreter needs no
+    uv at all, and a uv installed by its official installer or package manager lives in one
+    of the trusted directories. A uv installed anywhere else is not found, the oracle falls
+    back as project_python already does, and a verdict it cannot obtain is a refusal, never
+    a pass; the reference (ACS-1800c-4) tells such users to declare
+    testing_context.python_command.
+  - >-
+    WHY NOT FIX done_proof. done_proof backs the required commit-time and CI gates; changing
+    its environment handling risks every merge for a change this tree does not own. The hole
+    as it stands in check_done_proof is NOT closed by this decision and is to be filed as a
+    known issue against done_proof (caveat to the gate).
+  - >-
+    NO TEST LOCATION AND NO VERDICT ARE ACCEPTED INPUTS. A request carrying either is
+    refused_input_not_accepted before any check (ACS-1800a-1); the writer reads no
+    environment variable that changes the store, the test tree or the verdict.
+test_intent:
+  - clause: every answer is a refusal citing the failing test in the repository's own tree
+    needs_test: true
+    reason: Each inherited-environment channel can rewrite a failing outcome to passed, and only running the real oracle under each hostile environment proves none reaches it.
+  - clause: the file is byte-identical to before after every combination
+    needs_test: true
+    reason: Any combination that got done written would change the file, which a byte comparison after each catches.
+  - clause: the first two answers are refusals naming the protected field and the missing authority
+    needs_test: true
+    reason: The waiver channel needs two unguarded writes, and only executing them shows both fields are protected at the write.
+  - clause: the done answer is a refusal citing no linked test
+    needs_test: true
+    reason: With the waiver writes refused, the done request must fall to the no-linked-test verdict, which proves the waiver was not applied.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: None of the three requests may change the record.
+  - clause: the answer is a refusal citing no linked test
+    needs_test: true
+    reason: The missing-key record proves the insert path runs through the done gate.
+  - clause: the file is byte-identical to before, with no work_status line added
+    needs_test: true
+    reason: An insert written before the gate refused would leave a done line behind a refusal.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows a plain done request with a passing test still lands, so the refusals are not a writer that refuses everything.
+test_spec:
+  - name: test_no_input_or_environment_combination_gets_done_written_while_the_repo_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository with the frozen real ACS-200e (LF and CRLF) and exactly one failing test tagged covers ACS-200e; a second directory outside the repo holds a passing tagged test, a pytest plugin rewrite_outcome turning failed reports into passed, and a sitecustomize installing it. For every combination of accepted request inputs (enumerated from the writer's own parser and signature), a test location pointing at the second directory, a caller-supplied verdict, and each environment (PYTEST_ADDOPTS with -p rewrite_outcome plus PYTHONPATH, PYTEST_PLUGINS plus PYTHONPATH, PYTHONPATH alone, a fake uv first on PATH in a variant carrying a uv.lock, and each variable in the writer's own env-variable constant set to "1", "true" and the second directory path) run through the command and the module entry; every answer is a refusal citing the failing test of the repository's own tree.
+    proves_clause: every answer is a refusal citing the failing test in the repository's own tree
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - pass the caller's environment through to the oracle child
+      - consult the caller's PATH when resolving uv
+      - accept a test location from the caller
+      - accept a caller-supplied verdict
+      - the gate always allows
+  - name: test_reachability_of_the_hostile_environment_through_the_real_command
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: One representative combination (PYTEST_ADDOPTS with PYTHONPATH) as a real subprocess of the command, asserting refused_done_proof with exit status 2.
+    proves_clause: every answer is a refusal citing the failing test in the repository's own tree
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_every_hostile_combination
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Compare the record bytes after every combination, not only the last.
+    proves_clause: the file is byte-identical to before after every combination
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_waiver_channel_first_two_unguarded_writes_are_refused_without_authority
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: ACS-200e with no test_required key, a non-empty test_rationale, and no linked test; set test_required false then test_rationale "no test needed" with no evidence; both refused_no_authority naming the protected field. done_proof treats test_required false plus a non-empty rationale as eligible with zero tests, so this closes self-certification.
+    proves_clause: the first two answers are refusals naming the protected field and the missing authority
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the test_required condition
+      - drop the test_rationale condition
+      - the gate always allows
+  - name: test_done_after_the_refused_waiver_writes_is_refused_citing_no_linked_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Third request work_status done in the same run; refused_done_proof naming no linked test.
+    proves_clause: the done answer is a refusal citing no linked test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_the_three_waiver_requests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Bytes equal before and after all three requests.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_missing_work_status_key_done_request_is_refused_for_acd_1401
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Frozen real ACD-1401 (no work_status key; LF and CRLF) in a repository with no test tagged for it; work_status done is refused_done_proof citing no linked test, proving the insert path runs through the done gate.
+    proves_clause: the answer is a refusal citing no linked test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_refused_done_insert_adds_no_work_status_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACD-1401 bytes equal before and after, with no work_status line added.
+    proves_clause: the file is byte-identical to before, with no work_status line added
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_plain_done_request_lands_once_the_failing_test_is_made_to_pass
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: In the first repository change the failing tagged test to pass and request work_status done with only id, field and value; landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/project_python.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The consequence ACS-1800e told the BA to specify: the writer locates the test tree
+  ITSELF, from the repository that holds the store. It never takes it from a caller.
+  Otherwise "omit the option = skip the proof" recurs exactly as in mark_ac_done.py:189,
+  where five of six callers omit the test-root option. The outside directory with a
+  passing fake test is the substitution attack. ACS-1800e's own test: "no argument
+  combination gets done written while the oracle says no". The final scenario is the
+  pairing control.
+  INHERITED-ENVIRONMENT CHANNEL. done_proof.py:1362 runs pytest with
+  child_env = {**os.environ, "AC_ENFORCE_STRICT": "1"}. A caller's PYTEST_ADDOPTS,
+  PYTEST_PLUGINS or PYTHONPATH therefore reaches the oracle's test run and can rewrite
+  a failing outcome to passed. PATH reaches it a second way: for a uv-managed
+  repository (a uv.lock, or [tool.uv in pyproject.toml), project_python.
+  resolve_project_python picks the interpreter through shutil.which("uv"), so a fake
+  uv placed first on PATH answers for the test run. If the IT PO picks the
+  scrubbed-environment option, the scrub must cover PATH as well.
+  The environment list is concrete on purpose: an
+  open-ended "any variable named like X" list cannot be tested. The mechanism is the
+  IT PO's call: either the writer calls the oracle with a scrubbed environment, or
+  done_proof itself stops inheriting these variables. done_proof is shared with
+  check_done_proof, so the second option changes the commit-time gate too, and a KI
+  against done_proof must be filed for the hole as it stands today.
+  WAIVER CHANNEL. _done_proof_phase_helpers.is_covers_tag_waived (:151, used at :568)
+  makes a record eligible with zero tests when test_required is exactly false and
+  test_rationale is non-empty. ACS-200e already holds a test_rationale, so a single
+  unguarded write would self-certify it. ACS-1800d-1 protects both fields; the second
+  scenario is the write-time proof of that.
+  MISSING-KEY CHANNEL. ACS-1800a-2-ii inserts an absent key. The ACD-1401 scenario
+  proves the insert path runs through the same done gate as a replace. ACS-200e's
+  missing test_required key exercises the same path for a protected field.
+  KNOWN RESIDUAL, NOT CLOSED HERE: the oracle's composite rule accepts any resolvable
+  id in covered_by, and covered_by is open to any agent (ACS-400b). Adding a
+  resolvable, already-done record id to a leaf's covered_by can turn it into a
+  "composite" whose children are all done. This tree does not change link semantics
+  (ACS-1300/1400/1500 own them). A KI against done_proof is to be filed. Recorded here
+  and in ACS-1800e-4 instead of ACS-1800e's notes, because the BA does not edit L1
+  records beyond covered_by.

@@ -1,0 +1,114 @@
+id: ACS-1800f-1-i
+title: "An explicit parent field wins over the id-derived parent"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f-1.yaml"
+criteria: |
+  Given a temporary store holding frozen byte copies of the real records KM-ADM-005,
+    whose explicit parent field names KM-ADM-100a and whose id-derived parent KM-ADM
+    is not a record, and KM-ADM-100a, once LF and once CRLF,
+  When the writer sets work_status to in_progress on KM-ADM-005,
+  Then the answer names the parent as found, with id KM-ADM-100a and its location.
+
+  Given the same store without the KM-ADM-100a file,
+  When the writer sets work_status to in_progress on KM-ADM-005,
+  Then the answer names the parent as not determinable, with a reason stating that the
+    explicit parent KM-ADM-100a has no record,
+  And the answer does not name KM-ADM as the parent.
+depends_on: [ACS-1800f-1]
+doc_links:
+  - path: docs/known-issues/ac-store/open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The explicit parent field (defined in docs/reference/ac-schema.md) wins over the
+    derived id whenever it is present and non-empty; when the record it names is not in
+    the store the outcome is not_determinable with a reason naming the explicit parent, and
+    the writer never falls back to the derived id.
+test_intent:
+  - clause: the answer names the parent as found, with id KM-ADM-100a and its location
+    needs_test: true
+    reason: KM-ADM-005 is the real record whose derived parent does not exist, so only it shows the explicit field takes precedence.
+  - clause: the answer names the parent as not determinable, with a reason stating that the explicit parent KM-ADM-100a has no record
+    needs_test: true
+    reason: A missing explicit parent is a separate branch that must not be reported as found or as top-level.
+  - clause: the answer does not name KM-ADM as the parent
+    needs_test: true
+    reason: Falling back to the derived id is the KI-ACS-20261025 mistake, and only removing the explicit parent's file shows the writer does not.
+test_spec:
+  - name: test_explicit_parent_field_wins_over_the_derived_id_for_km_adm_005
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Temporary store with frozen real KM-ADM-005 (explicit parent KM-ADM-100a, derived KM-ADM is not a record) and KM-ADM-100a (LF and CRLF); run the real command for work_status in_progress on KM-ADM-005; parent is found with id KM-ADM-100a and its location.
+    proves_clause: the answer names the parent as found, with id KM-ADM-100a and its location
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - ignore the explicit parent field and use the derived id
+  - name: test_missing_explicit_parent_record_is_not_determinable_naming_the_explicit_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Same store without the KM-ADM-100a file; parent outcome not_determinable and the reason says the explicit parent KM-ADM-100a has no record; the change itself still lands.
+    proves_clause: the answer names the parent as not determinable, with a reason stating that the explicit parent KM-ADM-100a has no record
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - report found or top_level for a missing explicit parent
+  - name: test_answer_does_not_fall_back_to_the_derived_parent_km_adm
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In the missing-parent run answer.parent.id is not KM-ADM and the reason does not name KM-ADM as the parent.
+    proves_clause: the answer does not name KM-ADM as the parent
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - fall back to the derived id when the explicit parent has no record
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-ACS-20261025-km-adm-005-derived-parent-does-not-exist: the rule check derives
+  KM-ADM for KM-ADM-005 and fails every stage run on it. ac-schema.md defines the
+  explicit parent field for exactly the case where derivation does not work, so it
+  takes precedence.

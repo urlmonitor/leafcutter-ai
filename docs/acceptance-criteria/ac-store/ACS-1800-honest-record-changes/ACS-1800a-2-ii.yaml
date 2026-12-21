@@ -1,0 +1,192 @@
+id: ACS-1800a-2-ii
+title: "A missing key is added at the end of the record; a field the schema does not define is refused"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-2.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACD-1401, which has no top-level
+    work_status key, once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then exactly one line "work_status: in_progress" is added after the last line of
+    the file,
+  And the added line ends with the line ending of the file's first line,
+  And when the original last line had no line ending, that line gains the same ending
+    and no other original byte changes,
+  And every original byte before the added line is unchanged.
+
+  Given a frozen byte copy of the real record ACD-1401 whose last top-level key is
+    changed to a literal block scalar notes with clip chomping ("notes: |") and whose
+    final line break is removed, so that the notes value ends without a newline,
+  When the writer sets work_status to in_progress,
+  Then the answer is a refusal stating that adding the key would change the value of
+    notes,
+  And the file is byte-identical to before.
+
+  Given the same unmodified copy and a request to set the field work_stauts, which the store's
+    record schema does not define,
+  When the writer runs,
+  Then the answer is a refusal that names work_stauts as an unknown field,
+  And the file is byte-identical to before.
+depends_on: [ACS-1800a-2]
+doc_links:
+  - path: config/ac_store_schema.json
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE SET OF KNOWN FIELDS IS READ FROM THE STORE SCHEMA, config/ac_store_schema.json
+    (its top-level properties; additionalProperties is false), at the writer's own install
+    location, the same file the deploy already carries for done_proof. No field list is
+    hard-coded in the writer. An unreadable schema is a refusal for every request (fail
+    closed), never an allow-all.
+  - >-
+    An inserted key goes through every gate a replaced key goes through (authority,
+    done proof, candidate check). Insertion is not a second path (ACS-1800d-4 and
+    ACS-1800e-3 prove it for protected fields and done).
+  - >-
+    The clip-chomp refusal is produced by the candidate check of ACS-1800b-2 (every other
+    field must load equal), not by a special case for block scalars; its reason names the
+    field whose value would change.
+test_intent:
+  - clause: >-
+      exactly one line "work_status: in_progress" is added after the last line of the file
+    needs_test: true
+    reason: Where an absent key goes is a computed decision, and a writer inserting mid-file or twice would still load equal.
+  - clause: the added line ends with the line ending of the file's first line
+    needs_test: true
+    reason: The CRLF variant catches a writer that always appends LF, which a loaded-value check cannot see.
+  - clause: when the original last line had no line ending, that line gains the same ending and no other original byte changes
+    needs_test: true
+    reason: Appending without first ending the last line would glue the key onto the previous value, a corruption only a byte check of that line shows.
+  - clause: every original byte before the added line is unchanged
+    needs_test: true
+    reason: Insertion is meant to touch no existing byte, and a byte comparison is the only proof of that.
+  - clause: the answer is a refusal stating that adding the key would change the value of notes
+    needs_test: true
+    reason: Without this check the inserted line ending silently adds a newline to a clip-chomped value, and only the constructed record shows the refusal.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Both refusals here must happen before the swap, which a byte comparison after the run proves.
+  - clause: the answer is a refusal that names work_stauts as an unknown field
+    needs_test: true
+    reason: A typo that created a key would make the record schema-invalid, and only an executed request shows the schema-driven refusal.
+test_spec:
+  - name: test_cli_adds_one_work_status_line_at_the_end_of_acd_1401
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the set-field command as a subprocess on the frozen real ACD-1401 (no work_status key; LF and CRLF) and assert exactly one new final line "work_status=in_progress" and the file otherwise a byte prefix of the result.
+    proves_clause: >-
+      exactly one line "work_status: in_progress" is added after the last line of the file
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_added_line_takes_the_ending_of_the_first_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the CRLF variant the added line ends with CRLF; in the LF variant with LF; assert on bytes.
+    proves_clause: the added line ends with the line ending of the file's first line
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_last_line_without_ending_gains_the_same_ending_and_nothing_else_changes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: Strip the final line ending of the ACD-1401 copy, run the change, and assert the old last line gained exactly the first line's ending and the result minus that ending and the added line equals the original bytes.
+    proves_clause: when the original last line had no line ending, that line gains the same ending and no other original byte changes
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_every_original_byte_before_the_added_line_is_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: result.startswith(original_bytes) on the written file read back from disk (LF and CRLF).
+    proves_clause: every original byte before the added line is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_clip_chomped_last_value_without_final_newline_is_refused_naming_notes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: Turn the last key of the ACD-1401 copy into "notes=|" and drop the final line break; the answer is refused_candidate_check whose reason and differing_fields name notes.
+    proves_clause: the answer is a refusal stating that adding the key would change the value of notes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_clip_chomp_and_unknown_field_refusals_leave_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Byte comparison of the file after the notes refusal and after the work_stauts refusal.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_misspelt_field_work_stauts_is_refused_as_unknown_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Request field work_stauts; outcome refused_unknown_field naming work_stauts; the field list comes from config/ac_store_schema.json (a test that points the writer at a schema copy with one extra property sees that field accepted).
+    proves_clause: the answer is a refusal that names work_stauts as an unknown field
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Scope decision asked of the BA by ACS-1800a (absent key): INSERT, at the end of the
+  record. That is the starting copy's existing rule (_fl_lifecycle._update_ac_work_status
+  appends; 143 of 3012 records had no work_status when it was written), and it is the
+  one position that touches no existing byte. backfill_readiness and old /quick-fix
+  records need it. The unknown-field refusal follows from the schema's top-level
+  additionalProperties: false: a typo would otherwise create a key that makes the
+  record invalid.
+  CLIP-CHOMPED LAST VALUE: adding the line ending that the inserted key needs would
+  give a clip-chomped block scalar with no final newline a trailing newline it did
+  not have. The outcome is a refusal, which is what ACS-1800b-2's check before the
+  swap (every other field loads equal) produces anyway. The case is rare, because
+  yaml.safe_dump always ends a file with a newline.

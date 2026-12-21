@@ -1,0 +1,177 @@
+id: ACS-1800e-4
+title: "A composite with an unfinished child is refused done, and marking a child done never marks its parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding frozen byte copies of the live composite record
+    ACS-1100a-4 and its two children ACS-1100a-4-i and ACS-1100a-4-ii (all status
+    active), once LF and once CRLF, where ACS-1100a-4-i is done with a passing tagged
+    test, ACS-1100a-4-ii is todo, and no test in the repository is tagged for
+    ACS-1100a-4 itself,
+  When the writer is asked to set work_status to done on ACS-1100a-4,
+  Then the answer is a refusal that names ACS-1100a-4-ii as the unfinished child,
+  And the ACS-1100a-4 file is byte-identical to before.
+
+  Given the same repository,
+  When the writer sets ACS-1100a-4-ii to done, with a passing test tagged for it,
+  Then the answer reports the change landed for ACS-1100a-4-ii,
+  And the ACS-1100a-4 file is byte-identical to before, still reading work_status todo.
+
+  Given the repository as it now stands, with both children done and proven,
+  When the writer is asked to set work_status to done on ACS-1100a-4,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800e, ACS-1800e-1]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The verdict's unfinished_children list, taken unchanged from the oracle's composite
+      verdict, and refused_done_proof naming those children.
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The composite rule is the oracle's (_done_proof_composite via verify_done_eligible);
+    the writer forwards the unfinished children the verdict names and re-derives nothing,
+    so the direct-tag exemption recorded in the notes stays the oracle's behaviour.
+  - >-
+    The writer changes only the record it was asked to change: a landed child never causes
+    any read-for-write, lock or write on its parent; the parent is only NAMED in the
+    answer (ACS-1800f-1).
+  - >-
+    The recheck under the lock (ACS-1800e-1, decision 1 option b) covers every descendant
+    the verdict judged, so a child that turns from done back to todo between the verdict
+    and the write makes the composite's done request refused_changed_after_read.
+test_intent:
+  - clause: the answer is a refusal that names ACS-1100a-4-ii as the unfinished child
+    needs_test: true
+    reason: The composite refusal must come from the oracle's verdict on the live family, and naming the child proves the verdict reached the answer.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Neither refusing the parent nor landing a child may touch the parent file, which only a byte comparison proves.
+  - clause: the answer reports the change landed for ACS-1100a-4-ii
+    needs_test: true
+    reason: The child's own done must land when it is proven, otherwise the family could never finish.
+  - clause: the ACS-1100a-4 file is byte-identical to before, still reading work_status todo
+    needs_test: true
+    reason: Marking a child done must not mark its parent, the ACS-1800e boundary, which a writer that rolls up would break.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: With both children proven, the composite must land, the pairing control for the first refusal.
+test_spec:
+  - name: test_composite_with_an_unfinished_child_is_refused_naming_that_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Temporary git repository with frozen real ACS-1100a-4 and its children ACS-1100a-4-i (done, passing tagged test) and ACS-1100a-4-ii (todo), LF and CRLF, and nothing tagged for the parent; run the real command for work_status done on ACS-1100a-4; refused_done_proof with verdict unfinished_children naming ACS-1100a-4-ii.
+    proves_clause: the answer is a refusal that names ACS-1100a-4-ii as the unfinished child
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - decide the composite rule in the writer instead of forwarding the oracle verdict
+      - drop the no unfinished child condition
+      - the gate always allows
+  - name: test_parent_file_is_byte_identical_after_the_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-1100a-4 bytes equal before and after the refused request.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_proven_child_done_lands_for_the_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Set ACS-1100a-4-ii done with a passing test tagged for it; landed for ACS-1100a-4-ii.
+    proves_clause: the answer reports the change landed for ACS-1100a-4-ii
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_marking_a_child_done_never_touches_the_parent_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: After the child landed the parent bytes equal the original and still load work_status todo.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before, still reading work_status todo
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - roll a child's done up into its parent
+  - name: test_composite_lands_once_both_children_are_done_and_proven
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: With both children done and proven the done request on ACS-1100a-4 is landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The composite rule is the oracle's own (_done_proof_composite), consumed, never
+  re-implemented. CLAUDE.md's ACD-400a sweep found 20 composites marked done with
+  unfinished children; this is the write-time half of that defence. "Marking a child
+  done never marks its parent done" is ACS-1800e's boundary. The fixture is a LIVE
+  family: the ACS-1700a-1 family used first is status superseded_by and was replaced.
+  BO-202 (reviewed, todo) gives the ac-fulfillment-gate an in_progress rule for
+  unfinished composites; that is the caller's choice and lands through the writer as
+  an ordinary in_progress change.
+  KNOWN RESIDUAL OF THE ORACLE, NOT CLOSED HERE: the composite rule accepts any
+  resolvable id in covered_by, and covered_by is open (ACS-400b), so a caller can link
+  a leaf to an already-done record and self-certify it. Link semantics belong to
+  ACS-1300/1400/1500, not to this tree. A KI against done_proof is to be filed
+  (also noted in ACS-1800e-3).
+  SECOND KNOWN RESIDUAL OF THE ORACLE, NOT CLOSED HERE: the direct-tag exemption.
+  done_proof takes the composite path only when the record has no direct
+  "# covers:" tag of its own (done_proof.py module docstring, lines 25-27). A parent
+  with its own passing tagged test is judged by that test, not by its children, so it
+  is eligible for done while a child is still todo. That is why the fixture gives
+  ACS-1100a-4 no tag of its own. This narrows ACS-1800's "a composite with any
+  unfinished child is refused" to "a composite with no direct tag of its own and any
+  unfinished child is refused". Changing the exemption belongs to done_proof, where a
+  KI is to be filed; it does not belong to the writer. The writer does not
+  re-implement the composite rule to close the gap: it consumes the oracle's verdict
+  unchanged (ACS-1800e-1).

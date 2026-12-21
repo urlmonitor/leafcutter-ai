@@ -1,0 +1,79 @@
+id: ACS-1800e-5
+title: "A state diagram shows every work_status transition the writer allows and which one is guarded by proof"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given the writer's work_status behaviour specified in ACS-1800e-1 to ACS-1800e-4,
+  When the state diagram for a requirement's work_status under the writer is drawn,
+  Then it shows the states todo, in_progress and done,
+  And it shows every transition between them that the writer allows,
+  And it marks the transitions into done as guarded by a passing done-proof verdict
+    obtained by the writer, and every other transition as unguarded,
+  And it shows that a refused transition into done leaves the state unchanged,
+  And it shows the composite rule (no done while any child is unfinished) on the
+    guard,
+  And it names, on each transition, the callers that trigger it after migration
+    (fast lane claim, release and mark-done; finalize; the build-ac and
+    ac-fulfillment-gate agents).
+
+  Given the finished diagram,
+  When its transitions are compared with ACS-1800e-1-i's and ACS-1800e-2's scenarios,
+  Then every transition those scenarios exercise appears in the diagram with the same
+    guard.
+depends_on: [ACS-1800e, ACS-1800e-1, ACS-1800e-4]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800e-1
+    contract: >-
+      The work_status transitions the writer allows and the single guard (the writer's
+      own passing verdict, composite rule inside it) on transitions into done.
+declared_files:
+  - path: docs/architecture/diagrams/c3-ac-record-writer-work-status-states.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The diagram follows the repository's diagram conventions (write-c4-diagram skill,
+    docs/architecture/diagrams/README.md). If the author allocates a sequence number with
+    scripts/next_diagram_seq.py, it is allocated immediately before publishing and the
+    declared path above is updated in the same change (CLAUDE.md "sequential resource paths
+    go stale").
+  - >-
+    The guard on transitions into done names the verdict as the writer's own, obtained at
+    write time from the oracle check_done_proof uses; no transition into done is drawn as
+    triggered by a caller's say-so.
+test_required: false
+test_rationale: >-
+  This record delivers one work_status state diagram for the writer. A diagram is a
+  drawing in a document that no test executes, and its agreement with ACS-1800e-1-i and
+  ACS-1800e-2 is checked by the author and the reviewer comparing transitions by hand.
+  The behaviour it pictures is proven by those records' own tests.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the state-diagram trigger on ACS-1800e. (ACS-1800e's
+  reference-doc trigger is answered by ACS-1800c-4.) FIREWALL: this AC delivers the
+  diagram only. No behavioural AC may be closed by pointing at it.

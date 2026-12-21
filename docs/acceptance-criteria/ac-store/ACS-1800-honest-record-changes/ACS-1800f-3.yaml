@@ -1,0 +1,111 @@
+id: ACS-1800f-3
+title: "A parent that cannot be determined is reported as such, never as having no parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary store holding a frozen byte copy of the real record ACD-1401, a
+    bare prefix-and-number id with no level and no parent field, once LF and once CRLF,
+  When the writer sets readiness to reviewed on ACD-1401,
+  Then the answer reports the change landed,
+  And the answer names the parent outcome as not determinable, with a reason stating
+    that the id yields no parent and the record does not declare itself top-level.
+
+  Given a temporary store holding a frozen byte copy of the real record ACS-1100a-4-i
+    and no ACS-1100a-4 file,
+  When the writer sets work_status to in_progress on ACS-1100a-4-i,
+  Then the answer names the parent outcome as not determinable, with a reason stating
+    that the derived parent ACS-1100a-4 has no record.
+depends_on: [ACS-1800f]
+doc_links:
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A parent that cannot be determined never blocks the child's own change: the change
+    lands and the answer's parent outcome is not_determinable with a reason that says which
+    case applies (the id yields no parent and the record is not declared top-level; or the
+    derived or explicit parent has no record; or it has two).
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: A missing parent must not make the child's own change unsafe or refused, which only the ACD-1401 run shows.
+  - clause: the answer names the parent outcome as not determinable, with a reason stating that the id yields no parent and the record does not declare itself top-level
+    needs_test: true
+    reason: derive_parent_id returns None for bare ids, and a writer reading None as top-level would hide the parent problem.
+  - clause: the answer names the parent outcome as not determinable, with a reason stating that the derived parent ACS-1100a-4 has no record
+    needs_test: true
+    reason: The store-drift case needs a lookup of the derived parent, which a writer that only derives ids would skip.
+test_spec:
+  - name: test_bare_id_record_change_still_lands_without_a_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command for readiness reviewed on the frozen real ACD-1401 (bare prefix-number id, no level, no parent field; LF and CRLF); outcome landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_bare_id_without_level_is_not_determinable_with_the_stated_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: answer.parent.outcome is not_determinable and the reason says the id yields no parent and the record does not declare itself top-level. derive_parent_id returns None for bare ids, which must not read as top-level.
+    proves_clause: the answer names the parent outcome as not determinable, with a reason stating that the id yields no parent and the record does not declare itself top-level
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - treat a None derivation below L0 as top_level
+  - name: test_derived_parent_with_no_record_is_not_determinable_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Store holding frozen real ACS-1100a-4-i and no ACS-1100a-4 file; work_status in_progress lands and parent is not_determinable with a reason that the derived parent ACS-1100a-4 has no record.
+    proves_clause: the answer names the parent outcome as not determinable, with a reason stating that the derived parent ACS-1100a-4 has no record
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  derive_parent_id returns None for bare PREFIX-NNN ids, which defeats the parent hooks
+  for UXP and similar ids. A None below L0 must not read as "top-level". The second
+  scenario is the store-drift case, where the derived parent was deleted or never
+  committed. The change itself still lands, because a missing parent does not make
+  the child's own field change unsafe; the answer just cannot name the file to stage.

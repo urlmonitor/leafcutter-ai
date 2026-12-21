@@ -1,0 +1,249 @@
+id: ACS-1800g-2
+title: "The approval step writes its three fields through the writer, readiness last, so a half-done approval never reads approved"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real record
+    GE-123a-4, once LF and once CRLF, and evidence of a person's approval for it,
+  When the approval step approves GE-123a-4 with priority high,
+  Then it makes three writer calls in this order: append one amended_by entry, set
+    priority to high, set readiness to approved,
+  And afterwards amended_by has exactly one more entry, priority reads high and
+    readiness reads approved,
+  And every byte outside those three fields is unchanged.
+
+  Given the same copy and a fault injected so that the priority call fails,
+  When the approval step approves GE-123a-4,
+  Then readiness is not written and does not read approved,
+  And the step reports the record as not approved, naming the failed field.
+
+  Given a frozen byte copy of a real store record whose prose contains the literal
+    text "readiness: reviewed" above its real readiness key,
+  When the approval step approves it,
+  Then only the real top-level readiness key reads approved, and the prose line is
+    byte-identical.
+
+  Given the migration is complete,
+  When the regression test files test_acd_1200b_5_ii.py (KI-ACS-017) and
+    test_acd_300c_4.py, test_acd_300c_4_i.py, test_acd_300c_4_ii.py,
+    test_acd_300c_4_iii.py and test_acd_300c_4_iv.py are run,
+  Then they exercise the writer itself, and every test in them passes.
+depends_on: [ACS-1800g, ACS-1800d-3, ACS-1800a-3-i]
+doc_links:
+  - path: scripts/ac_store/approve_acs.py
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per call; the approval step treats
+      only landed and already_set as success and reads the failing field from the answer's
+      field and reason.
+  - ac_id: ACS-1800a-3-i
+    contract: >-
+      add_item(id, "amended_by", item) appends one entry to a block list in the list's own
+      layout (column-0 or indented dashes) and answers through the same closed outcome set;
+      an absent or empty list is handled by the writer, not by the caller.
+  - ac_id: ACS-1800d-3
+    contract: >-
+      A person's approval is evidence the writer verifies: a signed approval grant (HMAC
+      under the ADR-085 per-install answer key, channel atlas or terminal, payload naming
+      record_id, field readiness, run_id, content_sha256 of the requirement-defining fields,
+      issued_at, expires_at), passed as --evidence-json / evidence=; without a valid grant
+      set_field(readiness, approved) answers refused_no_authority.
+declared_files:
+  - path: scripts/ac_store/approve_acs.py
+    state: existing
+  - path: scripts/ac_store/_approve_support.py
+    state: existing
+it_requirements:
+  - >-
+    ONE FIELD PER CALL, READINESS LAST: amended_by (add_item), then priority, then
+    readiness (with the approval grant). The step stops at the first answer that is not
+    landed or already_set, never writes readiness after a failed earlier call, and reports
+    the record as not approved naming that field and the writer's reason.
+  - >-
+    approve_acs keeps no write path of its own: the truncating whole-file write, the
+    per-file line-ending guess and the unanchored "readiness: reviewed" text replace
+    (_write_approved, _approve_support.set_top_level) are deleted. Its CLI and its caller
+    in templates/workflows-js/plan-feature.js keep their shape.
+  - >-
+    SEQUENCING: no grant issuer exists today (ADR-085 is planned), so set_field(readiness,
+    approved) is refused through the writer until one ships. This record must not be
+    merged before an issuer that plan-feature's approval gate can call (a recommended
+    follow-up AC); merging it earlier would make every /plan-feature approval fail closed.
+  - >-
+    An amended_by entry appended before a later failure stays (it is an audit trail of the
+    attempt); the step's report says the approval did not complete so the record is not
+    mistaken for approved.
+  - >-
+    IT PO HANDBACK DECISION 1, TEST SEAMS FOR THE APPROVAL STEP. The evidence of a
+    person's approval in the tests is a person_approval grant signed with
+    _ac_record_authority.sign_grant under a temporary key. The key is installed by
+    assigning _ac_record_authority.answer_key_path (ACS-1800d-2), never in the user's
+    real key directory. The priority-call fault is injected by wrapping
+    ac_record.set_field so that the call for field priority returns the failed_write answer
+    while the other calls pass through. approve_acs therefore calls the writer through the
+    module attribute (ac_record.set_field), never a from-import. Reason: the fault must hit
+    the second of three real writer calls without changing the writer itself.
+test_intent:
+  - clause: 'it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved'
+    needs_test: true
+    reason: Readiness last is what makes a half-done approval read not approved, and a different order defeats it.
+  - clause: afterwards amended_by has exactly one more entry, priority reads high and readiness reads approved
+    needs_test: true
+    reason: All three fields must land on the real LF and CRLF copies once a valid approval grant is given.
+  - clause: every byte outside those three fields is unchanged
+    needs_test: true
+    reason: The old whole-file write guessed one line ending per file, which a byte comparison of the CRLF copy catches.
+  - clause: readiness is not written and does not read approved
+    needs_test: true
+    reason: A failed priority call must stop the step before readiness, which only an injected fault shows.
+  - clause: the step reports the record as not approved, naming the failed field
+    needs_test: true
+    reason: The caller decides from this report, so a generic failure would hide which field broke.
+  - clause: only the real top-level readiness key reads approved, and the prose line is byte-identical
+    needs_test: true
+    reason: The unanchored replace changed the prose literal instead of the key, which one of the 22 real records exposes.
+  - clause: they exercise the writer itself, and every test in them passes
+    needs_test: true
+    reason: The KI-ACS-017 and ACD-300c-4 regression files must drive the real writer, or they pass on deleted code.
+test_spec:
+  - name: test_approval_makes_three_writer_calls_in_the_order_amended_by_priority_readiness
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Run the real `approve_acs.py --ids GE-123a-4 --priority high --json` as a subprocess (the CLI exercised in test_acd_300c_4.py) in a temporary consumer-style repository holding the frozen real GE-123a-4 (LF and CRLF) and a person-approval grant signed with _ac_record_authority.sign_grant under a temporary key that a test-only sitecustomize installs by assigning _ac_record_authority.answer_key_path; the same sitecustomize sitecustomize on PYTHONPATH records each ac_record call (function, field) to a file; the recorded order is add_item amended_by, set_field priority, set_field readiness.
+    proves_clause: >-
+      it makes three writer calls in this order: append one amended_by entry, set priority to high, set readiness to approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - revert the fix
+      - set readiness before priority
+      - write the three fields in one whole-file write
+  - name: test_after_approval_amended_by_has_one_more_entry_priority_high_readiness_approved
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Load the file from disk after the run; amended_by grew by exactly one entry, priority is high, readiness is approved.
+    proves_clause: afterwards amended_by has exactly one more entry, priority reads high and readiness reads approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_every_byte_outside_the_three_fields_is_unchanged_including_crlf
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Remove the amended_by, priority and readiness lines from before and after and compare the rest as bytes (CRLF variant too). Guards the old per-file line-ending guess at approve_acs.py:194.
+    proves_clause: every byte outside those three fields is unchanged
+    code_file: scripts/ac_store/_approve_support.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - guess one line ending for the whole file
+      - rewrite the whole file with a truncating write
+  - name: test_failed_priority_call_stops_the_step_before_readiness
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The test wraps ac_record.set_field (approve_acs must call it through the module attribute, never a from-import) so that the call for field priority returns the failed_write answer and the other calls pass through; readiness is never written (the call recorder shows no readiness call) and the loaded readiness is not approved.
+    proves_clause: readiness is not written and does not read approved
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - write readiness after a failed earlier call
+  - name: test_step_reports_the_record_as_not_approved_naming_the_failed_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The --json report lists the record as not approved with field priority and the writer's reason; the earlier amended_by entry stays as the audit trail.
+    proves_clause: the step reports the record as not approved, naming the failed field
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_prose_readiness_reviewed_literal_survives_and_only_the_real_key_flips
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Pick one of the 22 real store records whose prose holds the text "readiness reviewed" above the real readiness key, freeze its bytes, approve it; only the top-level readiness line changed and the prose line is byte-equal. Add a second variant moving that prose to column 0 inside a quoted scalar, because today's set_top_level matches by a line-start regex (not by parsed key) and an indented prose line would not discriminate.
+    proves_clause: only the real top-level readiness key reads approved, and the prose line is byte-identical
+    code_file: scripts/ac_store/_approve_support.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200b_5_ii.py
+    must_catch:
+      - revert the fix
+      - replace the first readiness text in the file instead of the top-level key
+  - name: test_ki_acs_017_and_acd_300c_4_regression_files_run_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acd_1200b_5_ii.py, test_acd_300c_4.py, test_acd_300c_4_i.py, test_acd_300c_4_ii.py, test_acd_300c_4_iii.py and test_acd_300c_4_iv.py, adapted per ACS-1800a-2's notes (adaptation 2 supplies the approval grant), under pytest in a subprocess with the call-counting sitecustomize; exit 0, same collected counts, none skipped, writer called.
+    proves_clause: they exercise the writer itself, and every test in them passes
+    code_file: scripts/ac_store/approve_acs.py
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/approve_acs.py
+  - scripts/ac_store/_approve_support.py
+  - unit_tests/ac_store/test_acd_300c_4.py
+  - unit_tests/ac_store/test_acd_1200b_5_ii.py
+file_findings:
+  - file: scripts/ac_store/approve_acs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _write_approved holds the truncating write_bytes and per-file line-ending guess that the criteria replace with writer calls.
+    decision: null
+  - file: scripts/ac_store/_approve_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its set_top_level holds the line-start regex replace of the readiness line that the criteria replace with a writer call.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/approve_acs.py
+  - scripts/ac_store/_approve_support.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Writer 2 of ACS-1800g: approve_acs.py:221-238 _write_approved (truncating write_bytes
+  at :230; one line ending guessed per file at :194) and _approve_support.py:32
+  set_top_level. Scope decision asked of the BA by ACS-1800a (multi-field callers):
+  ONE field per call, readiness LAST, so any part-finished approval reads not
+  approved. The amended_by entry is an add-one-item call (ACS-1800a-3-i) and is
+  appended even if a later call fails; it is an audit trail, so a recorded attempt is
+  acceptable, and the step's report says the approval did not complete. The
+  unanchored "readiness: reviewed" replace is the approve_acs half of
+  KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key (22 store
+  records carry such a literal; the test picks one of them). The approval evidence
+  is ACS-1800d-3's; plan-feature.js:1984-1990 is the caller.

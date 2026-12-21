@@ -1,0 +1,234 @@
+id: ACS-1800a-1
+title: "The record to change is found from its id alone, never from a path the caller supplies"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a temporary store holding frozen byte copies of the real records ACS-200e
+    and BO-202 at their store-relative locations, once in the committed LF form and
+    once converted to CRLF,
+  When a caller asks the writer to set work_status to in_progress on the id ACS-200e,
+  Then the file whose own top-level id is ACS-200e now reads work_status in_progress,
+  And the BO-202 file is byte-identical to before.
+
+  Given the same store and a request naming the id ACS-9999z, which no record carries,
+  When the writer runs,
+  Then the answer is a refusal that names ACS-9999z as an unknown id,
+  And every file in the store is byte-identical to before.
+
+  Given the same store plus a second copy of the ACS-200e content saved under the
+    file name ZZ-copy.yaml,
+  When a caller asks the writer to change ACS-200e,
+  Then the answer is a refusal that names both files carrying the id ACS-200e,
+  And neither file changes.
+
+  Given a request naming ACS-200e that also carries the location of the BO-202 file
+    as an input,
+  When the writer runs,
+  Then the request is refused as carrying an input the writer does not accept,
+  And no file in the store changes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE WRITER'S NAME AND HOME (IT PO decision 5). The writer is the module
+    scripts/ac_store/ac_record.py, deployed flat like every other store module to
+    <install>/scripts/ac_store/ac_record.py (deploy entry owned by ACS-1800c-3). It has
+    two public functions, set_field(ac_id, field, value, *, evidence=None,
+    wait_limit_seconds=10.0) and add_item(ac_id, field, item, *, evidence=None,
+    wait_limit_seconds=10.0), each returning the answer mapping ACS-1800c-2 fixes, and one
+    command entry main(argv) with two sub-commands: set-field --id --field --value-json
+    [--evidence-json] [--wait-limit] and add-item --id --field --item-json
+    [--evidence-json] [--wait-limit]. Values travel as JSON so lists, mappings, null and
+    booleans keep their type. There is no third entry and no second write path (ADR-086
+    section 4.1: one module, callable in process and as a command).
+  - >-
+    NO LOCATION IS A REQUEST INPUT. The store is <R>/docs/acceptance-criteria for the
+    nearest ancestor-or-self R of the process's current working directory that holds it
+    (the store check_done_proof uses by default). No input names a store, a record file,
+    a repository or a test location; the module signature has no such parameter either.
+    A command line or keyword carrying any input outside the accepted set is answered
+    refused_input_not_accepted, naming the input and the requested field, before any
+    store is read. Converting the command parser's own error into that JSON answer is
+    part of this record (a parser that prints usage text and exits 2 is a second answer
+    shape).
+  - >-
+    THE RECORD IS CHOSEN BY ITS LOADED TOP-LEVEL id, never by its file name: every *.yaml
+    file under the store is a candidate and a file matches when its loaded top-level id
+    equals the requested id exactly. Zero matches is refused_unknown_id, two or more is
+    refused_duplicate_id naming every matching store-relative path. Files the writer's own
+    temporary copies use never match (their names do not end in .yaml, ACS-1800b-1-i).
+  - >-
+    LOOKUP COST. One landed, non-done change on the real store (about 3,100 records)
+    completes within 3 seconds on the CI runner, lookup included. A text prefilter used
+    for speed is allowed only when it cannot exclude a file whose loaded id matches; the
+    match itself is always decided on the loaded id.
+  - >-
+    Every file read and directory walk follows the project error handling policy (wrapped
+    I/O, specific exceptions, logged at WARNING or re-raised), and no exception reaches a
+    caller of either entry (ACS-1800c-2-i).
+test_intent:
+  - clause: the file whose own top-level id is ACS-200e now reads work_status in_progress
+    needs_test: true
+    reason: Selecting the record by its loaded id rather than its file name is computed behaviour, and a wrong selection would change another file.
+  - clause: the BO-202 file is byte-identical to before
+    needs_test: true
+    reason: A lookup that touched or rewrote a non-matching record would be invisible without a byte comparison of the neighbour.
+  - clause: the answer is a refusal that names ACS-9999z as an unknown id
+    needs_test: true
+    reason: The unknown-id outcome is a distinct branch that a writer falling back to a guessed file would skip.
+  - clause: every file in the store is byte-identical to before
+    needs_test: true
+    reason: A refusal that still opened a file for writing would leave a changed store behind a correct-looking answer.
+  - clause: the answer is a refusal that names both files carrying the id ACS-200e
+    needs_test: true
+    reason: Only a test with a second file carrying the same loaded id under another name shows the lookup reads ids and not file names.
+  - clause: neither file changes
+    needs_test: true
+    reason: A duplicate-id refusal that wrote the first match before noticing the second would corrupt the store.
+  - clause: the request is refused as carrying an input the writer does not accept
+    needs_test: true
+    reason: Accepting a caller-supplied record location is the exact trust hole the id-only rule closes, and only an executed request shows it is refused.
+  - clause: no file in the store changes
+    needs_test: true
+    reason: The refusal must happen before any write, which only a byte comparison after the run proves.
+test_spec:
+  - name: test_cli_set_field_changes_only_the_record_whose_loaded_id_matches
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run `python scripts/ac_store/ac_record.py set-field --id ACS-200e --field work_status --value-json '"in_progress"'` as a subprocess (cwd = tmp repo) over a tmp store holding frozen byte copies of the real ACS-200e and BO-202 (LF and CRLF) and assert the ACS-200e file loads work_status in_progress.
+    proves_clause: the file whose own top-level id is ACS-200e now reads work_status in_progress
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_set_field_lands_on_frozen_real_record_and_reads_back_from_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Call ac_record.set_field in process on the frozen real ACS-200e copy (store-relative location kept) and re-read the file from disk with yaml; the on-disk work_status is in_progress for the LF and the CRLF variant.
+    proves_clause: the file whose own top-level id is ACS-200e now reads work_status in_progress
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_neighbour_record_bo_202_is_byte_identical_after_a_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: After the ACS-200e change, read_bytes of the BO-202 frozen copy equals the bytes written before the run (LF and CRLF).
+    proves_clause: the BO-202 file is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_unknown_id_is_refused_naming_the_id
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Request id ACS-9999z; the single JSON answer has outcome refused_unknown_id and its reason names ACS-9999z.
+    proves_clause: the answer is a refusal that names ACS-9999z as an unknown id
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_unknown_id_leaves_every_store_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Hash every file in the tmp store (bytes and directory listing) before and after the unknown-id request; both snapshots are equal.
+    proves_clause: every file in the store is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_duplicate_loaded_id_under_another_file_name_is_refused_naming_both_files
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Add ZZ-copy.yaml holding the ACS-200e bytes; the answer is refused_duplicate_id and its reason names both store-relative paths. A lookup by file name would find one file and land.
+    proves_clause: the answer is a refusal that names both files carrying the id ACS-200e
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - match the record by file name instead of the loaded top-level id
+      - take the first match and ignore the second
+  - name: test_duplicate_id_refusal_changes_neither_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Both ACS-200e files read_bytes equal their pre-request bytes after the duplicate-id refusal.
+    proves_clause: neither file changes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_request_carrying_a_record_location_is_refused_as_input_not_accepted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Run the command with an extra `--path <BO-202 file>` (and in process pass a path keyword); answer is refused_input_not_accepted naming the input and the field, as one JSON document, not argparse usage text with exit 2.
+    proves_clause: the request is refused as carrying an input the writer does not accept
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_input_not_accepted_refusal_changes_no_store_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Snapshot the tmp store before and after the unaccepted-input request; identical bytes and listing.
+    proves_clause: no file in the store changes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The id is read from each record's own top-level id, not from its file name (the
+  ZZ-copy.yaml case proves this). How the writer locates the store root is the IT PO's
+  call; inside the store, the record is chosen by id only. The two refusals reach the
+  caller as one answer (ACS-1800c-2) with the file unchanged (ACS-1800b).
+  Fixtures: frozen byte copies of real records, LF as committed plus a CRLF
+  conversion (ACS-1800 GOAL TEST); never hand-indented literals.
