@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Round disposition record for the bounded BA draft-lint-correct subgraph",
+  "description": "Proposed per-round record the subgraph preserves for a separate evaluation: the round's identity, the specialist invocation it ran, the shared input fingerprint, the lint verdict it was judged on, whether the batch was accepted, the final disposition, and usage and cost where known.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "round",
+    "kind",
+    "invocation_id",
+    "input_fingerprint",
+    "verdict",
+    "accepted",
+    "disposition"
+  ],
+  "properties": {
+    "round": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "description": "1 for the first draft, 2 for the single allowed correction."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "first",
+        "corrective",
+        "replay"
+      ],
+      "description": "first = the initial draft; corrective = the one feedback-carrying re-invocation; replay = a resumed interrupted run, kept distinct from a correction even when the input fingerprint repeats."
+    },
+    "invocation_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The specialist invocation identity for this round; a correction and a replay both receive a new one."
+    },
+    "input_fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The fingerprint of the typed specialist input, which repeats across a replay and a correction because feedback travels in the goal, not the fingerprinted input."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "accepted": {
+      "type": "boolean"
+    },
+    "disposition": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "rejected",
+        "stopped"
+      ],
+      "description": "accepted = the validated batch was taken; rejected = a BA-fixable failure; stopped = the budget was exhausted or a checker, renderer or infrastructure failure halted the run."
+    },
+    "usage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "default": []
+    },
+    "cost": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": null,
+      "description": "Cost where the provider reports it; null when cost provenance is unavailable offline."
+    }
+  }
+}
