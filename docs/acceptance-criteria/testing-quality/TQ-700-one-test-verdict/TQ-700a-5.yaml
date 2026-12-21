@@ -63,6 +63,25 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_every_example_answer_in_the_run_tests_guide_matches_the_steps_real_answer
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: parses the example requests and answers from docs/how-to/run-tests.md, runs the deployed step on each example fixture and compares the field values and shape."
+    proves_clause: every example answer in the guide matches the answer the step gives for that request
+    code_file: docs/how-to/run-tests.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/how-to/run-tests.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

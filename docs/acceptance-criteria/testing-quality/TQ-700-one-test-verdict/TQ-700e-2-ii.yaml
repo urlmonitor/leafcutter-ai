@@ -48,6 +48,45 @@ expects_from:
   contract: "Budget stated in the answer."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_ten_files_get_a_strictly_larger_budget_than_one_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: the answer's budget_seconds for a 10-file request is strictly larger than for a 1-file request."
+    proves_clause: the answer for 10 files states a budget strictly larger than the answer for 1 file
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_explicit_budget_override_of_42_seconds_is_used_exactly
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: with an explicit override of 42 seconds both the 1-file and the 10-file answer state budget_seconds 42."
+    proves_clause: given an explicit budget override of 42 seconds, the answer states a budget of exactly 42 seconds for either request
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_states_the_scaled_budget_in_its_printed_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess for 1 and 10 files and compares the printed budgets."
+    proves_clause: the answer for 10 files states a budget strictly larger than the answer for 1 file
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

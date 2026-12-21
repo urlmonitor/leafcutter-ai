@@ -66,6 +66,69 @@ expects_from:
   contract: "incomplete outcome with per-test results kept and the rest not-run."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_run_killed_by_signal_9_is_incomplete_killed_with_the_termination_status
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a fixture whose second test kills the pytest process with signal 9 answers incomplete / killed and an exit_code recording signal 9."
+    proves_clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_first_test_passed_and_the_rest_not_run_after_a_kill
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: the first test is passed, the second and third are not-run."
+    proves_clause: the first test has outcome passed, the second and third have outcome not-run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_killed_run_reports_no_test_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the killed answer holds no failed entry."
+    proves_clause: no test is reported failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - a killed run is reported as failing tests
+      - drop the killed condition
+  - name: test_worker_death_is_error_worker_crashed_and_other_tests_keep_their_results
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: in a parallel run a worker dies with signal 9 while running test_w; test_w is error / worker_crashed naming the worker, others keep their results and the run is error."
+    proves_clause: test_w has outcome error with reason worker_crashed and the worker's name in its message, the other tests keep their own results, and the run outcome is error, not incomplete and not failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_reports_a_killed_run_as_incomplete
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the self-killing fixture and asserts incomplete / killed on stdout."
+    proves_clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

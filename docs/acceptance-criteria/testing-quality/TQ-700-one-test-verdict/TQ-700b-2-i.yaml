@@ -50,6 +50,49 @@ expects_from:
   contract: "Comparability check over the two runs' facts."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_same_selection_in_a_different_order_is_comparable_and_sorted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: base requested for [t1, t2, t3] and current for [t3, t1, t2] gives comparable true with every test sorted."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_selection_one_test_larger_is_refused_naming_selection_and_t4
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a current run requested for [t1, t2, t3, t4] gives comparable false, reason runs_not_comparable, fact selection, with t4 named as requested in only one run."
+    proves_clause: comparable is false, reason runs_not_comparable, the differing fact is "selection", and t4 is named as requested in only one of the two runs
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the selection condition
+      - the selection is compared as an ordered list
+      - the gate always allows
+  - name: test_selection_comparison_is_reachable_from_the_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with both selections and asserts the printed comparison."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

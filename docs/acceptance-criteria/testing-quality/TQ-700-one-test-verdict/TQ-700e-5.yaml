@@ -68,6 +68,25 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_reference_lists_every_reason_the_step_gives_with_outcome_and_advice
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: parses docs/reference/run-tests-answer.md and checks each reason named by the step (collected from real runs of the deployed step) has an outcome and one advice sentence, with pytest's reasons apart from request errors."
+    proves_clause: it lists every reason the step can give (at least empty_selection, nothing_ran, requested_test_not_collected, collection_error, internal_error, usage_error, interrupted, timeout, killed, worker_crashed, strict_not_observed, request_invalid, step_internal_error, ac_store_unreadable, run_incomplete, runs_not_comparable) with its outcome and one sentence on what to do, telling the step's own request errors apart from pytest's
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/run-tests-answer.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

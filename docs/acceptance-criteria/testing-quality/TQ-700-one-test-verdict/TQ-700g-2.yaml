@@ -76,6 +76,84 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_each_per_test_entry_holds_the_eight_named_fields
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: every entry holds nodeid, file, function, case_id, outcome, kind, covers and message."
+    proves_clause: each per-test entry holds nodeid, file, function, case_id, outcome, kind, covers and message
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_case_id_is_null_for_plain_tests_and_a_and_b_for_the_parametrised_pair
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: t_pass and t_fail have case_id null and the two t_param entries have a and b."
+    proves_clause: case_id is null for t_pass and t_fail and is "a" and "b" for the two t_param entries
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_failure_message_is_verbatim_and_a_passed_message_is_null
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t_fail's message contains assert 1 == 2 verbatim and t_pass's message is null."
+    proves_clause: t_fail's message holds its failure text verbatim, including "assert 1 == 2", and t_pass's message is null
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_failed_entry_carries_traceback_tail_and_a_rerun_command_that_reports_only_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: t_fail's traceback_tail is the last traceback lines verbatim, and feeding its rerun_command back to the step reports exactly t_fail; passed entries carry neither field."
+    proves_clause: t_fail's entry carries traceback_tail, the last lines of its traceback verbatim, and rerun_command, a request to the test-run step that, when run, reports exactly t_fail and no other test; passed entries carry neither
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_consumer_decides_every_case_covering_fx_100a_1_passed_from_the_answer_alone
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: a consumer function reading only the printed answer decides false while t_fail fails and true once it passes, with no re-run and no text parsing."
+    proves_clause: a consumer given only this answer, with no test re-run and no free-text parsing, decides "every case of every test covering FX-100a-1 passed" as false, and decides it true once t_fail passes
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_prints_the_per_test_entry_fields
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the eight fields of each printed entry."
+    proves_clause: each per-test entry holds nodeid, file, function, case_id, outcome, kind, covers and message
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

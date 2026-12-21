@@ -48,6 +48,58 @@ expects_from:
   contract: "Per-test error reporting from setup, call and teardown."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_teardown_failure_appears_once_as_error_with_verbatim_oserror
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_td, whose body passes and whose teardown raises, has exactly one entry with outcome error and the verbatim message OSError: cleanup failed."
+    proves_clause: 'test_td appears exactly once in the answer, with outcome error and the verbatim "OSError: cleanup failed" message'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_teardown_failure_test_is_not_also_listed_as_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the passed set and the passed count exclude test_td."
+    proves_clause: test_td is not also listed as passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - the call-phase pass is kept beside the teardown error
+      - drop the teardown phase condition
+  - name: test_run_with_a_teardown_error_is_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the run outcome is error."
+    proves_clause: the run outcome is error
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_reports_a_teardown_error_once
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the teardown fixture and asserts one error entry for test_td."
+    proves_clause: 'test_td appears exactly once in the answer, with outcome error and the verbatim "OSError: cleanup failed" message'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

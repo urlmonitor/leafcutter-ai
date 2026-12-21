@@ -61,6 +61,67 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_nodeids_in_both_answers_are_rootdir_relative_with_no_absolute_prefix
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: nodeids such as tests/test_fx.py::test_one and tests/test_fx.py::test_p[b 2] hold no absolute path prefix in either answer."
+    proves_clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_runs_made_from_different_directories_match_each_test_to_its_counterpart
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: base and current runs made from different working directories sort no test absent_at_base because of where the run was made."
+    proves_clause: each test matches its counterpart across the two runs, so none is sorted absent_at_base because of where the run was made
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - nodeids are matched in absolute form
+  - name: test_each_per_test_entry_names_its_file_relative_to_rootdir
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: each per-test entry holds file tests/test_fx.py."
+    proves_clause: each per-test entry names its file as "tests/test_fx.py"
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_prints_rootdir_relative_ids_from_any_start_directory
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess started in two different directories and asserts identical relative ids."
+    proves_clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -70,6 +70,78 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_request_for_two_nodeids_answers_exactly_two_requested_entries
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: requesting test_one and test_gone yields one per-test entry for each requested nodeid and none merged or dropped."
+    proves_clause: the answer holds exactly two per-test entries, one for each requested nodeid
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_missing_requested_test_entry_is_not_run_not_collected
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_gone has outcome not-run, kind not-run and reason not_collected."
+    proves_clause: test_gone's entry has outcome not-run, kind not-run and reason not_collected
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_missing_requested_test_makes_the_run_error_never_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the run is error with reason requested_test_not_collected although test_one passed; guards the finalize deploy-parity defect."
+    proves_clause: the run outcome is error with reason requested_test_not_collected, never passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the requested_test_not_collected condition
+      - the run outcome is derived only from collected tests
+  - name: test_present_requested_test_keeps_its_real_passed_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_one has outcome passed from the real run beside the synthesised entry."
+    proves_clause: test_one's entry has outcome passed from the real run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_answers_a_missing_requested_test_from_the_consumer_layout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the two per-test entries and the error outcome."
+    proves_clause: the answer holds exactly two per-test entries, one for each requested nodeid
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

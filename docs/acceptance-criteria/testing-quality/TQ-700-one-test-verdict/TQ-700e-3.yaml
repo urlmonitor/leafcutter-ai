@@ -84,6 +84,99 @@ expects_from:
   contract: "Run outcome vocabulary and reasons."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_unloadable_file_is_one_file_level_collection_error_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: tests/test_a.py importing a missing module gives one entry with nodeid tests/test_a.py, function and case_id null, error / collection_error and the verbatim ModuleNotFoundError line."
+    proves_clause: tests/test_a.py is reported as one file-level entry whose nodeid is the file path "tests/test_a.py", whose function and case_id are null, with outcome error, reason collection_error and the verbatim ModuleNotFoundError line
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_setup_failure_is_error_not_run_with_verbatim_runtime_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_setup has outcome error, kind not-run and the verbatim message RuntimeError: db down."
+    proves_clause: 'test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_healthy_test_beside_the_errors_is_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_ok has outcome passed."
+    proves_clause: test_ok has outcome passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_with_errors_and_a_pass_is_error_never_passed_or_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the run outcome is error, not passed and not failed."
+    proves_clause: the run outcome is error, never passed and never failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an error line is dropped so the erroring test counts as cleared
+  - name: test_mixed_outcomes_follow_incomplete_then_error_then_failed_then_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "shared_layout_reader: each pair of mixed outcomes resolves to the earlier one of incomplete, error, failed, passed."
+    proves_clause: when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed, then passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_1_error_lines_dropped_so_an_erroring_test_counts_as_cleared
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on a collection error and a setup error and asserts neither is dropped and the run cannot be passed."
+    proves_clause: this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so an erroring test counts as cleared) and runs the step itself
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an error line is dropped so the erroring test counts as cleared
+  - name: test_deployed_step_reports_a_collection_error_and_a_setup_error
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the error fixture and asserts the run outcome error on stdout."
+    proves_clause: the run outcome is error, never passed and never failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

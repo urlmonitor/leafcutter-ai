@@ -55,6 +55,55 @@ expects_from:
   contract: "The child runs in the workspace's own setup."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_deep_test_loads_project_settings_and_plugins_from_any_start_directory
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_q sits deep under /tmp/fx-proj, needs a plugin from the project's settings and is passed when the step starts in an unrelated directory."
+    proves_clause: test_q's outcome is passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_rootdir_is_the_project_root
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the answer's rootdir equals /tmp/fx-proj."
+    proves_clause: the answer's rootdir is /tmp/fx-proj
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_file_with_no_settings_above_it_gets_its_own_directory_as_rootdir
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a test file under a bare temporary directory gives rootdir equal to that directory, not the home directory or another ancestor."
+    proves_clause: given a test file under a temporary directory with no test settings above it, the answer's rootdir is that file's own directory, never a distant ancestor such as the home directory
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_anchors_rootdir_on_the_project_not_the_start_directory
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess started in another directory and asserts rootdir in the printed answer."
+    proves_clause: the answer's rootdir is /tmp/fx-proj
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

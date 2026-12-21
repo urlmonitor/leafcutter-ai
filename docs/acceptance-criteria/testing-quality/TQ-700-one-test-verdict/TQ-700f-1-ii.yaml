@@ -64,6 +64,60 @@ expects_from:
   contract: "Red gate verdict citing the step's run_id."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_verdict_lists_red_and_two_inconclusive_citing_the_step_run_id
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: with t_red failing and t_err1 and t_err2 erroring, the verdict lists t_red red, t_err1 and t_err2 inconclusive and cites the step answer's run_id."
+    proves_clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_is_identical_whether_the_writer_report_is_present_absent_or_zero_of_three
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: three runs with the writer's report present, absent and claiming 0 of 3 give byte-equal verdicts apart from the run_id."
+    proves_clause: the verdict is identical whether the writer's report is present, absent, or claims "0 of 3", so it does not depend on the writer's report
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - the verdict reads the writer's report
+  - name: test_regression_ki_tq_20260901_1655_red_definition_executes_the_step_and_the_gate
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the step and the gate themselves with a writer report that disagrees and asserts the verdict follows the step's answer."
+    proves_clause: this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and runs the step and the gate themselves
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - the gate keeps a second definition of red
+  - name: test_fast_lane_cli_red_verdict_ignores_the_writer_report
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_red_baseline as a subprocess from the shared layout and asserts t_red red and t_err1 and t_err2 inconclusive."
+    proves_clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline, the gate whose own definition of red the criteria replace by the step's answer.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/fast_lane.py
 amended_by: []
 superseded_by: null
 covered_by: []

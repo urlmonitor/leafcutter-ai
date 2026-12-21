@@ -53,6 +53,41 @@ expects_from:
   contract: "Settings keys retired."
 origin_agent: it-po
 created: 2026-12-21
+test_spec:
+  - name: test_quick_fix_workflow_prompts_carry_no_strict_mode_block_when_still_shipped
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: if the shared layout still deploys quick-fix.js, runs it under the workflow engine harness and asserts no dispatched prompt holds the STRICT_NOTE block (the AC_ENFORCE_STRICT=1 prefix instruction); when not deployed, asserts the vacuous branch explicitly."
+    proves_clause: only if quick-fix.js is still shipped after the quick-fix graph cut-over, its strict-mode instruction block (STRICT_NOTE) is no longer in it; when quick-fix.js is no longer shipped this clause holds vacuously
+    code_file: templates/workflows-js/quick-fix.js
+    convention_test_file: unit_tests/workflows/test_quick_fix_red_phase.py
+  - name: test_quick_fix_workflow_reaches_red_phase_through_the_engine_without_the_strict_block
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: drives the deployed quick-fix workflow through run_workflow_under_e2 to its Red Phase dispatch and asserts the test-writer prompt it sends."
+    proves_clause: only if quick-fix.js is still shipped after the quick-fix graph cut-over, its strict-mode instruction block (STRICT_NOTE) is no longer in it; when quick-fix.js is no longer shipped this clause holds vacuously
+    code_file: templates/workflows-js/quick-fix.js
+    convention_test_file: unit_tests/workflows/test_quick_fix_red_phase.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/quick-fix.js
+  - unit_tests/workflows/test_quick_fix_red_phase.py
+  - unit_tests/workflows/_quick_fix_harness.py
+file_findings:
+  - file: templates/workflows-js/quick-fix.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines STRICT_NOTE at line 404 and sends it in the red and green phase prompts, the block the criteria remove.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/quick-fix.js
 amended_by: []
 superseded_by: null
 covered_by: []

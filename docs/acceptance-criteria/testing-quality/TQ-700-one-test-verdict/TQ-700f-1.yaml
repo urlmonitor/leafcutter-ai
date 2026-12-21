@@ -91,6 +91,74 @@ expects_from:
     contract: "Per-test kind assertion | absence | not-run, read from the run."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_red_gate_lists_red_inconclusive_and_green_at_baseline_from_the_steps_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: on a git fixture with t_red, t_err and t_green newly added, verify_red_baseline run as a CLI passes with t_red red, t_err inconclusive and t_green green_at_baseline."
+    proves_clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_gate_asks_the_step_by_nodeid_so_the_error_test_has_its_own_entry
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the step answer the gate judged holds one entry each for t_red, t_err and t_green, t_err included; the gate's request names the three nodeids."
+    proves_clause: the gate asks the test-run step for the covering tests by their nodeids, so each of t_red, t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i)
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_cites_the_run_id_and_every_listed_outcome_equals_the_answers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the verdict's run_id equals the step answer's run_id and each listed outcome equals the answer's outcome for the same nodeid."
+    proves_clause: the verdict cites the run_id of the test-run step answer it judged, and every outcome the verdict lists equals the outcome that answer gives for the same nodeid
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_interpreter_and_strict_equal_the_answers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the verdict's interpreter and strict values equal those in the step answer."
+    proves_clause: the verdict's interpreter and strict values equal those in that answer
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_only_a_collection_error_among_new_tests_fails_no_red_outcome_among_new_tests
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: with t_err as the only newly added test the gate fails with reason no_red_outcome_among_new_tests and exit code 1."
+    proves_clause: given instead only t_err as the newly added test, the gate fails with reason no_red_outcome_among_new_tests, never treating a collection error as red
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - drop the newly-added test is red condition
+      - a collection error is counted as red
+      - the gate always allows
+  - name: test_fast_lane_cli_red_gate_runs_the_deployed_step_and_exits_by_the_verdict
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_red_baseline as a subprocess from the shared layout and asserts the JSON verdict and exit code 0."
+    proves_clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline, today's own red definition that runs pytest itself and that the criteria move onto the shared step.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/fast_lane.py
 amended_by: []
 superseded_by: null
 covered_by:

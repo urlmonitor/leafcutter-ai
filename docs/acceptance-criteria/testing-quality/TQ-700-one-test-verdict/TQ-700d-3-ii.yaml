@@ -62,6 +62,62 @@ expects_from:
   contract: "Staleness detection of the prepared copy against its source."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_untouched_copy_with_changed_modification_time_is_still_fresh
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_mutator: touches the source so its modification time is newer but its content is equal and asserts layout fresh."
+    proves_clause: the answer's layout is fresh
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_shadowing_stale_copy_is_refused_naming_fx_shadow_before_any_session
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: only fx_shadow.py differs in the copy, a test imports it by bare name; the answer is error / layout_stale naming fx_shadow.py and a sentinel shows no session started."
+    proves_clause: the outcome is error with reason layout_stale naming fx_shadow.py, and no test session is started that could import the stale copy
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - drop the content comparison condition
+      - only the first differing file is compared
+  - name: test_regression_ki_tq_004_bare_name_module_caching_stale_copy_shadows_canonical
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: executes the step on the shadowing fixture and asserts the stale copy never ran in a session."
+    proves_clause: this scenario is the regression check for KI-TQ-004 (bare-name module caching lets a stale prepared copy shadow the canonical module for a whole session) and runs the step itself
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - the stale copy is imported before the staleness check
+  - name: test_content_staleness_check_is_reachable_from_the_deployed_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_mutator: runs the run_tests.py deployed into the test's own private layout as a subprocess and asserts layout fresh for an untouched copy."
+    proves_clause: the answer's layout is fresh
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

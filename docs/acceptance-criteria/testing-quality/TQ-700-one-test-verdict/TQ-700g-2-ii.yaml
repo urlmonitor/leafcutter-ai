@@ -52,6 +52,48 @@ expects_from:
   contract: "Per-test function field."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_function_names_the_source_defined_function_for_async_decorated_and_class_tests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: entries have function test_async, test_wrapped, test_renamed and test_m within class TestK, as defined in the source file."
+    proves_clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_entry_function_is_the_decorators_inner_wrapper_name
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a functools-free decorator that returns a differently named inner function does not leak that name into any entry."
+    proves_clause: no entry's function is the decorator's inner wrapper name
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - the function is read from the collected object's __name__
+      - the function is taken from the nodeid text
+  - name: test_step_cli_names_decorated_and_async_tests_correctly
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the function names in the printed answer."
+    proves_clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -78,6 +78,75 @@ expects_from:
   contract: "One JSON answer per run with per-test outcome and covers."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_green_is_false_and_failing_tests_are_t2_t3_and_t4
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: verify_green_and_coverage run as a CLI on the batch gives green false and failing_tests t2, t3 and t4 from the step's answer."
+    proves_clause: green is false and the failing tests are t2, t3 and t4
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_uncovered_ac_ids_are_exactly_fx_100a_2_not_fx_100a_3
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: uncovered_ac_ids equals [FX-100a-2] and FX-100a-3 is absent."
+    proves_clause: the uncovered AC ids are exactly [FX-100a-2], and FX-100a-3 is not listed as uncovered
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_xfailed_xpassed_and_skipped_tests_never_count_as_passing
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a batch whose covering tests are xfailed, xpassed or skipped gives green false."
+    proves_clause: no xfailed, xpassed or skipped test counts as passing
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    must_catch:
+      - drop the outcome is passed condition
+      - a skipped test counts as passing
+      - the gate always allows
+  - name: test_verdict_cites_the_run_id_of_the_judged_step_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the verdict's run_id equals the run_id of the step answer it judged."
+    proves_clause: the verdict cites the run_id of the test-run step answer it judged
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_batch_where_every_covering_test_passes_is_green_and_coverage_ok
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a batch whose covering tests all pass and where every AC has one gives green true and coverage_ok true."
+    proves_clause: given instead a batch where every covering test passed and every AC has one, green is true and coverage_ok is true
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_fast_lane_cli_green_gate_judges_the_step_answer_and_exits_by_the_verdict
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_green_and_coverage as a subprocess from the shared layout and asserts the JSON verdict and exit code 1."
+    proves_clause: green is false and the failing tests are t2, t3 and t4
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_green_and_coverage, the green gate whose pass and coverage definition the criteria move onto the step's answer.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
 amended_by: []
 superseded_by: null
 covered_by:

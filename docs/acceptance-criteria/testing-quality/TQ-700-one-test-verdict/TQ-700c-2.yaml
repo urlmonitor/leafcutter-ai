@@ -64,6 +64,73 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_each_expected_failure_unexpected_pass_and_skip_has_its_own_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t_xf is xfailed, t_xp xpassed, t_xs failed with pytest's strict unexpected-pass message, t_sk skipped with reason needs db and t_ok passed."
+    proves_clause: the per-test outcomes are xfailed for t_xf, xpassed for t_xp, failed for t_xs with pytest's strict unexpected-pass message, skipped for t_sk with reason "needs db", and passed for t_ok
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_xfailed_or_xpassed_test_is_reported_as_passed_or_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: t_xf and t_xp carry only their own outcome and appear in neither the passed nor the failed set."
+    proves_clause: no xfailed or xpassed test is reported as passed or failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_counts_one_of_each_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the counts are passed 1, failed 1, xfailed 1, xpassed 1 and skipped 1."
+    proves_clause: the answer counts passed 1, failed 1, xfailed 1, xpassed 1 and skipped 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_carries_no_red_or_green_verdict_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: no run or per-test key in the answer is named or valued red or green."
+    proves_clause: the answer carries no red or green verdict field for any test; whether t_xf counts as red is decided only by the red gate (TQ-700f-1)
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_prints_xfailed_xpassed_and_skipped_outcomes
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the five-test fixture and asserts the five outcomes."
+    proves_clause: the answer counts passed 1, failed 1, xfailed 1, xpassed 1 and skipped 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

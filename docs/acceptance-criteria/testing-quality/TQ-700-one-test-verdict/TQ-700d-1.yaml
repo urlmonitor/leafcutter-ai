@@ -77,6 +77,88 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_fixture_test_runs_under_the_workspace_venv_interpreter
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the step is launched by another interpreter on a fixture workspace holding a .venv; the fixture test reports the .venv interpreter path."
+    proves_clause: the fixture test reports the workspace's .venv interpreter path
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_names_the_venv_interpreter_its_version_and_source_venv
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the answer's interpreter path is the .venv path, its version is what that interpreter reports and interpreter_source is venv."
+    proves_clause: the answer's interpreter path is that same .venv path, its interpreter version is the version that interpreter reports, and its interpreter_source is venv
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_configured_test_interpreter_command_wins_over_a_present_venv
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: with a configured test interpreter command and a .venv both present, the tests run under the command and interpreter_source is configured."
+    proves_clause: given instead a workspace whose settings configure a test interpreter command, the tests run under that command and interpreter_source is configured, even when a .venv is also present
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_uv_managed_workspace_gives_source_uv_and_none_gives_current
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a uv-managed workspace with uv available gives interpreter_source uv; a workspace with none of the three gives current and the launching interpreter."
+    proves_clause: given a workspace with neither, managed by uv with uv available, interpreter_source is uv, and with none of the three, interpreter_source is current and the interpreter is the one that launched the step
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_3_tests_run_under_python3_not_the_workspace_interpreter
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step where python3 on the path differs from the workspace .venv and asserts the tests ran under the .venv."
+    proves_clause: this scenario is the regression check for the interpreter half of catalog section 3 defect 3 (finalize runs tests with python3, not the workspace interpreter) and runs the step itself
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the venv condition
+      - the tests run under python3 from the path
+  - name: test_deployed_step_runs_tests_under_the_workspace_interpreter
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the .venv fixture and asserts interpreter and interpreter_source in the printed answer."
+    proves_clause: the answer's interpreter path is that same .venv path, its interpreter version is the version that interpreter reports, and its interpreter_source is venv
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

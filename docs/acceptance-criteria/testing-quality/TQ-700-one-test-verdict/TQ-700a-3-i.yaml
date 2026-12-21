@@ -51,6 +51,58 @@ expects_from:
   contract: "One per-test entry per requested nodeid."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_requested_test_in_unloadable_file_is_error_collection_error_with_verbatim_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_a in a file importing mypkg.missing has outcome error, kind not-run, reason collection_error and the verbatim ModuleNotFoundError line in its message."
+    proves_clause: 'test_a''s entry has outcome error, kind not-run, reason collection_error, and a message holding the verbatim line "ModuleNotFoundError: No module named ''mypkg.missing''"'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_requested_test_no_file_defines_is_not_run_not_collected
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_gone has outcome not-run with reason not_collected."
+    proves_clause: test_gone's entry has outcome not-run with reason not_collected
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_both_entries_present_and_carry_different_reasons
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the answer holds an entry for each requested id and the two reasons differ, so a single flattened reason fails."
+    proves_clause: neither entry is omitted, and the two carry different reasons
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - both requested ids get the reason not_collected
+      - drop the collection_error condition
+  - name: test_step_cli_tells_unloadable_file_from_missing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the fixture and asserts both reasons in the printed answer."
+    proves_clause: neither entry is omitted, and the two carry different reasons
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

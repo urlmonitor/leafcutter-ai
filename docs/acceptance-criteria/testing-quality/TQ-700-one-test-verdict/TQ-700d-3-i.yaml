@@ -50,6 +50,49 @@ expects_from:
   contract: "Staleness detection of the prepared copy against its source."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_refresh_request_rebuilds_the_copy_and_the_changed_source_test_passes
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_mutator: with fx_mod returning 2 and the copy stale, a request with a refresh answers layout rebuilt and test_fx_value passed."
+    proves_clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_failed_refresh_is_error_layout_refresh_failed_with_verbatim_error_and_no_test_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: a build that is made to fail gives error / layout_refresh_failed, layout refused, the verbatim build error in the answer and an absent sentinel."
+    proves_clause: given instead a refresh that itself fails, the outcome is error with reason layout_refresh_failed, the layout is refused, the answer holds the refresh's verbatim error, and no test is run
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - a failed refresh falls through to testing the old copy
+      - the refresh error text is replaced by a summary
+      - the gate always allows
+  - name: test_refresh_request_is_reachable_from_the_deployed_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_mutator: runs the run_tests.py deployed into the test's own private layout as a subprocess with a refresh request and asserts layout rebuilt on stdout."
+    proves_clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

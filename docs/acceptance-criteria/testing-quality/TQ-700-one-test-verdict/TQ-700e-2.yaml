@@ -72,6 +72,80 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_run_over_its_time_budget_is_incomplete_timeout_and_states_five_seconds
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a fixture whose test_slow sleeps past an explicit 5-second budget answers incomplete / timeout with budget_seconds 5."
+    proves_clause: the outcome is incomplete with reason timeout, and the answer states the 5-second budget
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_fast_test_passed_and_slow_test_not_run_after_a_timeout
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_fast has outcome passed and test_slow has outcome not-run with kind not-run."
+    proves_clause: test_fast has outcome passed and test_slow has outcome not-run with kind not-run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_timeout_reports_no_test_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the timed-out answer holds no failed entry and no failing-ids list."
+    proves_clause: no test is reported failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - a timeout is reported as failing nodeids
+  - name: test_regression_ki_tq_20260914_1050_timeout_reported_as_failing_nodeids
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on a run that exceeds its budget and asserts incomplete, not a list of failing nodeids."
+    proves_clause: this scenario is the regression check for KI-TQ-20260914-1050 (a timeout reported as failing nodeids) and runs the step itself
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the timeout condition
+  - name: test_deployed_step_reports_a_timeout_as_incomplete
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with a 5-second budget and asserts incomplete / timeout on stdout."
+    proves_clause: the outcome is incomplete with reason timeout, and the answer states the 5-second budget
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

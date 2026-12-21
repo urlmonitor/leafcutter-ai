@@ -66,6 +66,38 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_reference_example_failed_answer_parses_like_the_steps_real_output
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: extracts the example failed-run answer from docs/reference/run-tests-answer.md, runs the deployed step on the matching fixture and asserts both parse as one object with the same field names and types."
+    proves_clause: it shows one complete example answer for a failed run, and that example parses as the step's real output does
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_every_field_of_a_real_answer_is_listed_and_no_listed_field_is_missing_from_it
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: compares the field names listed in the reference with the keys of real answers (passed, failed, error and incomplete runs) in both directions."
+    proves_clause: every field the step emits in a real run appears in the list, and no listed field is absent from the step's real output
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+    must_catch:
+      - a field the step emits is missing from the list
+      - a listed field is never emitted by the step
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/run-tests-answer.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -81,6 +81,82 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_failing_test_for_unfinished_work_is_failed_with_verbatim_message_under_a_masking_environment
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the step is launched with AC_ENFORCE_STRICT unset in a fixture whose AC is not done; test_fails is failed with its verbatim assertion message, not xfailed and not skipped."
+    proves_clause: test_fails has outcome failed with its verbatim assertion message, never xfailed and never skipped
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the AC_ENFORCE_STRICT child environment condition
+      - the strict value is taken from the caller's environment
+  - name: test_passing_test_beside_the_failing_one_is_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_holds has outcome passed in the same masked-environment run."
+    proves_clause: test_holds has outcome passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_outcome_is_failed_and_strict_is_true
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the run outcome is failed and the answer's strict field is true."
+    proves_clause: the run outcome is failed and the answer's strict field is true
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_ki_tq_011_masking_and_node_check_xfail_masking
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on the masking fixtures of KI-TQ-011 and KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script and asserts the real failure is reported."
+    proves_clause: this scenario is the regression check for the masking half of KI-TQ-011 and for KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script, and runs the step itself
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the strict child environment condition
+      - an xfail downgrade is reported as the test outcome
+  - name: test_deployed_step_reports_a_masked_failure_as_failed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with a non-strict caller environment and asserts outcome failed in the printed answer."
+    proves_clause: the run outcome is failed and the answer's strict field is true
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

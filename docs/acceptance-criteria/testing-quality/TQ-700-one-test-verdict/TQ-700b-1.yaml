@@ -114,6 +114,104 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_each_test_is_sorted_into_exactly_one_of_the_five_categories
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a before-and-after fixture with t1 to t5 sorts each into exactly one category and none appears twice or in none."
+    proves_clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_each_sorted_entry_records_base_and_current_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: every sorted entry names its base outcome and its current outcome."
+    proves_clause: each sorted entry carries both its base outcome and its current outcome
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_answer_embeds_both_complete_run_answers
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the base and current run answers inside the comparison answer each parse and hold every run field on their own."
+    proves_clause: the comparison answer carries both underlying run answers, each complete on its own
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_sorting_rule_table_each_row_sorts_as_the_table_states
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "shared_layout_reader: one parametrised case per table row (passed, xpassed, failed, known_failing, error, file-level collection_error, not_collected, other not-run, xfailed, skipped) checks base and current side."
+    proves_clause: 'the sorting reads per-test outcomes by this rule: | outcome | at the base | at the current tree | | passed | passing | passing | | xpassed | passing | passing | | failed | failing | failing | | known_failing | failing | failing | | error | no base result | failing | | no per-test entry, but its file has a file-level collection_error entry in that answer | no base result (base outcome error) | failing | | not-run, reason not_collected, or no entry in the base answer while its file collected at the base | absent at base: sorted absent_at_base | failing | | not-run, any other reason | no base result | failing | | xfailed | neither: sorted not_compared | neither: sorted not_compared | | skipped | neither: sorted not_compared | neither: sorted not_compared | so a test absent at the base is sorted absent_at_base whatever its current outcome, a test with no base result is newly_failing when failing now and fixed when passing now, and a test that is xfailed or skipped in either run is sorted not_compared with both outcomes recorded'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_with_an_incomplete_run_is_refused_run_incomplete
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: with the base run cut short, the answer has comparable false, outcome error, reason run_incomplete and no sorted test; the same with the current run cut short."
+    proves_clause: a comparison in which either run's outcome is incomplete is refused with comparable false, outcome error and reason run_incomplete, sorting no test
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_with_a_run_level_error_is_refused_run_not_judgeable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: for each run-level reason (project_package_not_importable, test_interpreter_unusable, request_invalid, step_internal_error, ac_store_unreadable, internal_error, usage_error) on either side the answer is run_not_judgeable, names the run and its reason and sorts no test."
+    proves_clause: the comparison is refused with comparable false, outcome error and reason run_not_judgeable, naming which run and its reason, and sorts no test
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_test_level_errors_in_the_base_run_are_compared_test_by_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a base run that ended error only from a collection_error file, a setup error, worker_crashed and requested_test_not_collected is still comparable true, with each errored test sorted from its own entry or its file's collection_error entry."
+    proves_clause: 'the comparison is made test by test: comparable is true, the tests that reached results are sorted by the rule above, and each errored test is sorted from its own entry, or from its file''s collection_error entry when it has none'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_compares_two_runs_and_prints_one_comparison_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess for a before-and-after request and asserts the five categories in the printed answer."
+    proves_clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

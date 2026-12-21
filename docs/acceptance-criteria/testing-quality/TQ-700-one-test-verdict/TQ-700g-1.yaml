@@ -76,6 +76,86 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_standard_output_of_each_run_is_exactly_one_json_object
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: for a passed, a failed, an error and an incomplete run, stdout parses with a single json.loads and holds nothing else."
+    proves_clause: standard output for each run holds exactly one JSON object and nothing else
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_object_holds_every_run_field_and_one_entry_per_reported_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: the object holds each named run field, with interpreter carrying path and version, plus one per-test entry for every reported test."
+    proves_clause: each object holds the run fields run_id, scope, collected, strict, interpreter (path and version), interpreter_source, layout, prepared_copy, code_root, rootdir, commit, commit_dirty, command, budget_seconds, duration_seconds, exit_code, outcome, reason and warnings, plus one per-test entry for every test the run reports
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_exit_code_is_null_when_no_test_session_was_started
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: an invalid request and a refused layout both give exit_code null."
+    proves_clause: exit_code is null in an answer for which no test session was started
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_id_differs_between_any_two_runs
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: two identical requests, one started in the same second, give different run_id values."
+    proves_clause: run_id differs between any two runs
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_process_exit_status_is_zero_for_passed_and_distinct_non_zero_for_the_other_three
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: real passed, failed, error and incomplete runs give exit status 0 and three different non-zero statuses."
+    proves_clause: the process exit status is 0 for passed and is non-zero and different for each of failed, error and incomplete
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - failed, error and incomplete share one exit status
+      - the gate always allows
+  - name: test_deployed_step_prints_one_object_and_exits_by_its_outcome
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts one JSON object on stdout and the exit status of the outcome."
+    proves_clause: standard output for each run holds exactly one JSON object and nothing else
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

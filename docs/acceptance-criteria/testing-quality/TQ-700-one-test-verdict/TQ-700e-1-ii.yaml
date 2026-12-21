@@ -67,6 +67,75 @@ expects_from:
   contract: "Four run outcomes with reason."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_pytest_exit_codes_2_to_5_map_to_their_own_outcome_and_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: real runs ending with pytest exit codes 2, 3, 4 and 5 answer incomplete / interrupted, error / internal_error, error / usage_error and error / empty_selection."
+    proves_clause: the outcomes and reasons are incomplete / interrupted, error / internal_error, error / usage_error and error / empty_selection respectively
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - exit codes 2 to 5 are flattened into one reason
+  - name: test_each_answer_exit_code_is_pytests_own_code_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the four answers hold exit_code 2, 3, 4 and 5 respectively."
+    proves_clause: each answer's exit_code holds pytest's own code (2, 3, 4, 5) unchanged
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_two_of_the_four_answers_share_a_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: the set of the four reasons has four members."
+    proves_clause: no two of the four answers share the same reason
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_exit_code_2_from_collection_errors_is_collection_error_naming_the_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a suite that stops at collection errors (exit code 2) answers error / collection_error naming the file, never incomplete / interrupted."
+    proves_clause: a session that pytest stops with exit code 2 because of errors during collection (a suite that does not continue past collection errors) is reported error / collection_error naming the file, not incomplete / interrupted
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the collection error condition
+      - every exit code 2 is reported as interrupted
+  - name: test_regression_catalog_defect_4_exit_code_flattening
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step for each exit code and asserts no two are collapsed into one outcome or reason."
+    proves_clause: this scenario is the regression check for the flattening half of catalog section 3 defect 4 and runs the step itself
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - exit codes 2 to 5 are flattened into one reason
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

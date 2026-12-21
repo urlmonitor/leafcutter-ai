@@ -85,6 +85,104 @@ expects_from:
   contract: "The comparison answer that sorts tests when the runs are comparable."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_self_made_base_run_uses_the_current_interpreter_and_strict_value
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a comparison whose base run the step makes itself carries the same interpreter path, version and strict value in both answers."
+    proves_clause: the base answer names the same interpreter path and version and the same strict value as the current answer, because the base run uses the current workspace's resolved interpreter and strict setting
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_self_made_base_comparison_is_comparable_and_sorts_every_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: comparable is true and every fixture test carries a category."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_fresh_and_rebuilt_layouts_stay_comparable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: one side with layout fresh and the other rebuilt still gives comparable true."
+    proves_clause: comparable stays true when one side's layout is fresh and the other's is rebuilt
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_recorded_base_with_a_different_interpreter_is_refused_naming_interpreter
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a recorded base answer whose interpreter is a different path or Python 3.11.9 gives comparable false, reason runs_not_comparable, fact interpreter with both paths and versions and no sorted test."
+    proves_clause: given instead a recorded base answer whose interpreter is a different path or a different version (for example Python 3.11.9), the comparison answer has comparable false, outcome error and reason runs_not_comparable, names the differing fact "interpreter" with both paths and versions, and sorts no test
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the interpreter path condition
+      - drop the interpreter version condition
+      - the gate always allows
+  - name: test_equal_interpreter_with_different_interpreter_source_is_comparable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: two answers with equal interpreter path and version but different interpreter_source are comparable."
+    proves_clause: two runs whose interpreter_source differs but whose interpreter path and version are equal are comparable
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_refusal_names_every_differing_fact_strict_selection_layout
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: strict, selection and layout differences each appear by name, and two differing facts at once are both named."
+    proves_clause: the refusal names "strict" when the strict values differ, "selection" when the requested selections differ, and "layout" when either side's layout is refused or one side imported a prepared copy and the other the source, and names every fact that differs when more than one does
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the strict condition
+      - drop the selection condition
+      - drop the layout condition
+      - the refusal names only the first differing fact
+      - the gate always allows
+  - name: test_deployed_step_makes_its_own_base_run_and_compares
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with a before-and-after request and asserts the comparison answer."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

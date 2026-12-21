@@ -54,6 +54,55 @@ expects_from:
   contract: "Interpreter resolution with interpreter and interpreter_source in the answer."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_uv_managed_workspace_without_uv_falls_back_to_current_and_says_so
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a uv-managed fixture with uv removed from PATH gives interpreter_source current and the launching interpreter."
+    proves_clause: the answer's interpreter_source is current and its interpreter is the one that launched the step
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_fallback_adds_one_warning_naming_uv_managed_and_uv_not_found
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: the warnings list holds exactly one entry that names the workspace as uv-managed and uv as not found."
+    proves_clause: the answer's warnings list holds one entry naming that the workspace is uv-managed and uv was not found
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_fallback_run_is_not_reported_as_workspace_sourced
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: interpreter_source is never venv, configured or uv in the fallback answer."
+    proves_clause: the run is not reported as if its interpreter came from the workspace
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_warns_when_uv_is_missing_for_a_uv_workspace
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with PATH lacking uv and asserts the warning in the printed answer."
+    proves_clause: the answer's warnings list holds one entry naming that the workspace is uv-managed and uv was not found
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

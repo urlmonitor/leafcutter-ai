@@ -76,6 +76,83 @@ expects_from:
   contract: "One JSON object per run on standard output."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_unreadable_replies_give_error_answer_unreadable_with_raw_text_and_never_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: three unreadable replies (empty, truncated and non-JSON text) each give outcome error, reason answer_unreadable and the raw reply text, never passed."
+    proves_clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - a malformed reply falls back to an empty failure list
+      - the raw reply text is dropped
+  - name: test_unreadable_result_has_no_failing_list_and_no_per_test_fields_at_all
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the result of each unreadable reply lacks the failing-tests and per-test keys, not holds them empty."
+    proves_clause: for the first three its result carries no failing-tests list and no per-test entries at all (the fields are absent, not empty), so no consumer can read the result as nothing failed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - the failing-tests list is present and empty
+  - name: test_well_formed_answer_gives_outcome_failed_with_t1_as_a_typed_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a real answer printed by the step for a failing t1 is read back as outcome failed with t1 as a typed per-test entry."
+    proves_clause: for the well-formed answer it returns outcome failed with t1 as a typed per-test entry
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_2_malformed_post_merge_reply_becomes_an_empty_failure_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the step and the answer-reading function themselves, feeds the reader a malformed post-merge reply and asserts an error, not an empty failure list."
+    proves_clause: this scenario is the regression check for catalog section 3 defect 2 (a malformed post-merge reply falls back to an empty failure list) and runs the step and the answer-reading function themselves
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - a malformed reply falls back to an empty failure list
+  - name: test_deployed_answer_reader_runs_from_the_consumer_layout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests_answer.py from the shared layout as a subprocess on an unreadable reply and asserts error / answer_unreadable."
+    proves_clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests_answer.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new answer-reading module must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

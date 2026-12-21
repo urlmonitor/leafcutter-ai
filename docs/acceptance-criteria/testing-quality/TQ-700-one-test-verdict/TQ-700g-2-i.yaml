@@ -60,6 +60,71 @@ expects_from:
   contract: "Per-test entries with case_id."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_parametrised_test_gives_three_entries_with_exact_case_ids
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_cases gives three entries with case_id first, with space and é-2 exactly as pytest names them, including the non-ASCII one."
+    proves_clause: the answer holds three entries for test_cases, with case_id "first", "with space" and "é-2" exactly as pytest names them
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_only_the_with_space_case_is_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the with space entry is failed and the other two are passed."
+    proves_clause: only the "with space" entry has outcome failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - only the first matching case is reported
+  - name: test_no_single_entry_summarises_test_cases_as_a_whole
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: no entry has nodeid or function equal to the bare test_cases without a case id."
+    proves_clause: no single entry summarises test_cases as a whole
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_ki_acs_20260925_done_proof_parametrised_first_match
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on the parametrised fixture and asserts a failing later case is never hidden behind a passing first case."
+    proves_clause: this scenario is the regression check for KI-ACS-20260925-done-proof-parametrised-first-match as cited in the catalog (DC-3) and runs the step itself
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - only the first matching case is reported
+  - name: test_step_cli_reports_every_parametrised_case
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the three entries in the printed answer."
+    proves_clause: the answer holds three entries for test_cases, with case_id "first", "with space" and "é-2" exactly as pytest names them
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -54,6 +54,62 @@ expects_from:
   contract: "Every requested nodeid gets a result, including not_collected."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_red_baseline_test_that_is_not_collected_makes_green_false_naming_it
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t2 is renamed away so the step answers not-run / not_collected for it; green is false and t2 is named with that outcome and reason."
+    proves_clause: green is false and t2 is named with outcome not-run and reason not_collected
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    must_catch:
+      - revert the fix
+      - a missing baseline test is ignored
+      - drop the red baseline nodeid condition
+  - name: test_a_new_passing_test_does_not_stand_in_for_the_missing_one
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t2_new passes while t2 is missing; green stays false."
+    proves_clause: t2_new passing does not stand in for t2
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    must_catch:
+      - a passing test of the same file stands in for t2
+      - the gate always allows
+  - name: test_both_baseline_tests_passing_by_their_original_nodeids_is_green
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: t1 and t2 both pass by their original nodeids and green is true."
+    proves_clause: given instead t1 and t2 both passing by their original nodeids, green is true
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_fast_lane_cli_green_gate_names_the_missing_baseline_test
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_green_and_coverage as a subprocess from the shared layout and asserts green false and t2 named with exit code 1."
+    proves_clause: green is false and t2 is named with outcome not-run and reason not_collected
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_green_and_coverage, which today builds its failing set from verify_done_eligible and so must change to count a baseline test that no longer runs.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
 amended_by: []
 superseded_by: null
 covered_by: []

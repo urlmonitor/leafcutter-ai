@@ -75,6 +75,77 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_run_pointed_at_an_altered_copy_reports_that_copy_as_code_root
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a request that points at the altered copy /tmp/wv-1 answers code_root /tmp/wv-1."
+    proves_clause: the answer's code_root is /tmp/wv-1
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_altered_copy_makes_test_value_fail_with_verbatim_message
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: test_value is failed with its verbatim assertion message, which only the altered copy produces."
+    proves_clause: test_value's outcome is failed with its verbatim assertion message, coming from the altered copy
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - the run imports the workspace's own copy instead of the altered one
+      - drop the code_root condition
+  - name: test_workspace_source_and_prepared_copy_are_byte_identical_after_the_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: hashes the workspace's source and prepared copy before and after the run and asserts they are equal."
+    proves_clause: the workspace's own source and prepared copy are byte-identical to before the run
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_same_request_twice_gives_equal_answers_except_run_id_and_duration
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: two identical requests give answers equal in every field except run_id and duration_seconds."
+    proves_clause: running the same request a second time gives an answer equal to the first in every field except run_id and duration_seconds
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_checks_an_altered_copy
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess against the altered copy and asserts code_root on stdout."
+    proves_clause: the answer's code_root is /tmp/wv-1
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

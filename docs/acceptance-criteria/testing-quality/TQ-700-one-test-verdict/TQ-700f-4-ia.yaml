@@ -83,6 +83,90 @@ expects_from:
   contract: "Settings keys retired."
 origin_agent: it-po
 created: 2026-12-21
+test_spec:
+  - name: test_deployed_instructions_never_mention_the_retired_test_command_settings_or_suite_row
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: reads the deployed python-coder, test-runner, test-writer, onboard, onboard-config-section agents and the /test workflow from the shared layout and asserts none mentions test_command_live_trader, the testing_context.test_command fallback or a live_trader suite row."
+    proves_clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    code_file: templates/agents/test-runner.md
+    convention_test_file: unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - name: test_deployed_onboarding_neither_asks_for_nor_proposes_a_retired_setting_value
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the deployed onboard and onboard-config-section instructions hold no owned_keys entry, output field or example value for either retired setting."
+    proves_clause: the onboarding instructions no longer ask for or propose a value for either retired setting
+    code_file: templates/agents/onboard-config-section.md
+    convention_test_file: unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - name: test_shared_layout_deploys_the_onboarding_and_workflow_copies_without_the_retired_settings
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: the deployed /test workflow and onboard copies in the shared reference layout, produced by the real build, hold no retired-setting text."
+    proves_clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    code_file: templates/workflows/test.md
+    convention_test_file: unit_tests/workflows/test_quick_fix_red_phase.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/agents/onboard-config-section.md
+  - templates/agents/onboard.md
+  - templates/agents/python-coder.md
+  - templates/agents/test-runner.md
+  - templates/agents/test-writer.md
+  - templates/workflows/test.md
+  - unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - unit_tests/workflows/test_quick_fix_red_phase.py
+file_findings:
+  - file: templates/agents/onboard-config-section.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It lists test_command_live_trader as an output field and in its owned_keys example, which the criteria remove.
+    decision: null
+  - file: templates/agents/onboard.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It names test_command_live_trader in its owned_keys example, which the criteria remove.
+    decision: null
+  - file: templates/agents/python-coder.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares the test_command_live_trader config field and a live_trader unittest command that the criteria remove.
+    decision: null
+  - file: templates/agents/test-runner.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares both retired settings, reads testing_context.test_command for single-file runs and holds a live-trader suite row.
+    decision: null
+  - file: templates/agents/test-writer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares the test_command_live_trader config field that the criteria remove.
+    decision: null
+  - file: templates/workflows/test.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its routing table holds the live-trader suite row with the unittest command that the criteria remove.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/onboard-config-section.md
+  - templates/agents/onboard.md
+  - templates/agents/python-coder.md
+  - templates/agents/test-runner.md
+  - templates/agents/test-writer.md
+  - templates/workflows/test.md
 amended_by: []
 superseded_by: null
 covered_by: []

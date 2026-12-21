@@ -83,6 +83,74 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_ac_id_request_resolves_to_linked_file_and_exact_nodeids
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: asking the step for FX-100a-1 on a fixture workspace answers kind ac_ids, the requested id, tests/test_fx.py, exactly test_one and test_two, collected 2."
+    proves_clause: the AC-id answer's scope has kind "ac_ids", lists the requested id FX-100a-1, the one file it resolved to (tests/test_fx.py) and exactly the nodeids test_one and test_two, and its collected count is 2
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_path_request_lists_every_collected_nodeid
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a path request for tests/test_fx.py answers kind paths with the file and every nodeid pytest collected from it."
+    proves_clause: the path answer's scope has kind "paths", lists tests/test_fx.py and every nodeid collected from it
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_full_suite_request_counts_all_five_collected_tests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a full-suite request on the 5-test fixture answers kind full, collected 5 and all 5 nodeids listed."
+    proves_clause: the full-suite answer's scope has kind "full", and its collected count is 5 with all 5 nodeids listed
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_scope_is_what_pytest_resolved_not_the_request_text
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: on all three requests the scope differs from the request text (id versus file and nodeids), so an echoed request fails."
+    proves_clause: in every answer the scope lists the files and nodeids the run actually resolved to; an answer whose scope only repeats the request text is a failure of this criterion
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_answers_a_scoped_request_from_the_consumer_layout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared reference layout as a subprocess and asserts the scope fields; fails if a new module is missing from AC_STORE_DEPLOY_MAP."
+    proves_clause: the AC-id answer's scope has kind "ac_ids", lists the requested id FX-100a-1, the one file it resolved to (tests/test_fx.py) and exactly the nodeids test_one and test_two, and its collected count is 2
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_scope.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

@@ -48,6 +48,49 @@ expects_from:
   contract: "Per-test sorting of a base and a current run."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_test_that_errored_at_the_base_and_fails_now_is_newly_failing
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t5 errored at the base (collection or setup error) and fails now; it is sorted newly_failing and never already_failing."
+    proves_clause: t5 is sorted newly_failing, never already_failing
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the base outcome error condition
+      - a test with no base result is sorted already_failing
+  - name: test_t5_entry_records_base_error_and_current_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t5's entry holds base outcome error and current outcome failed."
+    proves_clause: t5's entry records base outcome error and current outcome failed
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_of_an_unrunnable_base_test_is_reachable_from_the_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts t5 is newly_failing in the printed comparison."
+    proves_clause: t5 is sorted newly_failing, never already_failing
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

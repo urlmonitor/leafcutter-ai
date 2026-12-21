@@ -70,6 +70,64 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_base_answer_names_the_full_hash_of_b_clean_and_current_names_c_dirty
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: on a git fixture with commits B and C and an edited working tree, the base answer holds B's 40-character hash with commit_dirty false and the current answer C's with commit_dirty true."
+    proves_clause: the base answer's commit is the full hash of B with commit_dirty false, and the current answer's commit is the full hash of C with commit_dirty true
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_base_run_uses_the_current_workspaces_interpreter_and_strict_setting
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the checkout of B holds no interpreter of its own, yet the base answer's interpreter path, version and strict equal the current answer's."
+    proves_clause: the base answer's interpreter (path and version) and strict value equal the current answer's, because the base run uses the current workspace's resolved interpreter and strict setting even though the checkout of B holds no interpreter of its own
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_workspace_is_byte_identical_after_the_comparison
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: after the run HEAD is still C, src/mod.py and notes.txt are byte-identical and the git status listing equals the listing taken before."
+    proves_clause: after the comparison the workspace's HEAD is still C, src/mod.py and notes.txt are byte-identical to before, and the workspace's change listing shows exactly the same entries as before
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_checks_out_base_and_restores_the_workspace
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the git fixture and asserts the base commit hash and the unchanged workspace."
+    proves_clause: the base answer's commit is the full hash of B with commit_dirty false, and the current answer's commit is the full hash of C with commit_dirty true
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

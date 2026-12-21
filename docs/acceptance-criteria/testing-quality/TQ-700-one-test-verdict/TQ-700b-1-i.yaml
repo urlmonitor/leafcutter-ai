@@ -59,6 +59,61 @@ expects_from:
   contract: "Per-test sorting of a base and a current run."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_test_missing_at_the_base_is_sorted_absent_at_base
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: with t9 added after the base commit, t9 is sorted absent_at_base."
+    proves_clause: t9 is sorted absent_at_base
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_other_requested_tests_keep_their_own_base_and_current_sorting
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t1 and t2 are sorted from their own base and current results in the same comparison."
+    proves_clause: t1 and t2 are sorted from their own base and current results
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_one_absent_id_does_not_refuse_or_discard_the_comparison
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: comparable stays true and the answer holds sorted entries for all requested ids although t9 is absent at the base."
+    proves_clause: the comparison is neither refused nor discarded because of t9
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - one absent id discards the whole baseline
+  - name: test_regression_catalog_defect_4_recovered_baseline_naming_one_absent_id
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on a baseline recovered from a main that lacks one requested id and asserts the baseline still stands."
+    proves_clause: this scenario is the regression check for catalog section 3 defect 4 (a recovered baseline naming one id absent from main discards the whole baseline) and runs the step itself
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the absent_at_base category for a missing id
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

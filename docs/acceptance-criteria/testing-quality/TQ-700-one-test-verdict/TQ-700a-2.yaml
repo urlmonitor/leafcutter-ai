@@ -72,6 +72,71 @@ expects_from:
   contract: "Resolved scope with kind ac_ids | paths | full."
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_scoped_pass_reports_passed_with_ac_ids_scope_and_whole_suite_false
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: an AC-id request on a fixture whose two linked tests pass and whose unrelated test fails answers passed, kind ac_ids, whole_suite false."
+    proves_clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_scoped_answer_never_mentions_the_unrelated_failing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_unrelated appears in no per-test entry, no failing list and no message of the scoped answer."
+    proves_clause: test_unrelated appears nowhere in the answer
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_full_suite_request_fails_naming_unrelated_test_with_whole_suite_true
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the full-suite request on the same fixture answers failed, lists test_unrelated as failed and carries whole_suite true."
+    proves_clause: a full-suite request on the same workspace answers outcome failed, names test_unrelated as failed, and carries whole_suite true
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_ki_bo_20260831_1520_scoped_pass_is_not_a_whole_change_pass
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: regression for KI-BO-20260831-1520 that executes the step itself on the fixture and never reads the fast lane green gate text."
+    proves_clause: this scenario is the regression check for KI-BO-20260831-1520 and runs the step itself, not a copy of the fast lane's green gate
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the whole_suite derivation from the resolved scope kind
+      - whole_suite is inferred from the outcome instead of the scope kind
+  - name: test_deployed_step_reports_a_scoped_pass_as_scoped
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess for the AC-id request and asserts whole_suite false in the printed answer."
+    proves_clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_scope.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

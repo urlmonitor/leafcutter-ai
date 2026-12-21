@@ -62,6 +62,57 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_both_requests_run_under_the_suites_own_worker_setting
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: on a fixture whose settings enable parallel workers, the fixture test reports a worker name such as gw0 in both an AC-id and a path request."
+    proves_clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_manual_test_runs_in_either_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a manual-marked sentinel test never runs in either request."
+    proves_clause: no test marked manual is run in either request
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_command_carries_no_step_added_worker_or_deselection_option
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the command recorded in the answer holds no -n, -p no:xdist, -m or deselect option that the step itself added."
+    proves_clause: the answer's command lists no option the step added to change the worker count or the default deselection
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_keeps_the_suites_worker_settings
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the worker name in the printed answer."
+    proves_clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_scope.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
 amended_by: []
 superseded_by: null
 covered_by: []

@@ -66,6 +66,76 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_listed_failure_is_known_failing_with_message_expiry_and_reference
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: with test_known on the project's known-failing list, its entry is known_failing with the verbatim failure message, expiry 2027-01-31 and reference TICKET-FX-1."
+    proves_clause: test_known has outcome known_failing, with its verbatim failure message, the expiry 2027-01-31 and the reference TICKET-FX-1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_known_failing_test_is_never_reported_as_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_known appears in no passed set and its outcome is never passed."
+    proves_clause: test_known is never reported as passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_with_only_a_known_failure_and_a_pass_is_passed_with_both_counts
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the run outcome is passed with counts known_failing 1 and passed 1."
+    proves_clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_unlisted_failure_beside_a_known_failure_makes_the_run_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: adding test_new, not on the list and failing, gives run outcome failed with counts known_failing 1, failed 1, passed 1."
+    proves_clause: given instead a third test test_new, which is not on the list and fails, the run outcome is failed, with known_failing 1, failed 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the on-the-list condition
+      - the gate always allows
+  - name: test_deployed_step_reports_known_failing_for_a_listed_failure
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on a fixture with a known-failing list and asserts known_failing in the printed answer."
+    proves_clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by: []

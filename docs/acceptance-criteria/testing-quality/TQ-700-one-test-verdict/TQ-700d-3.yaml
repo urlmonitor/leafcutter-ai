@@ -82,6 +82,102 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_stale_prepared_copy_is_refused_layout_stale_and_layout_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: builds its own private copy, changes templates/scripts/fx_mod.py after preparation and asserts error / layout_stale with layout refused."
+    proves_clause: the outcome is error with reason layout_stale and the answer's layout is refused
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - drop the content comparison condition
+      - staleness is judged by modification time
+  - name: test_refusal_names_the_source_file_that_differs
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_mutator: the answer's stale_sources holds templates/scripts/fx_mod.py and no other path."
+    proves_clause: the answer names templates/scripts/fx_mod.py as the source that differs from the prepared copy
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_no_test_session_is_started_for_a_stale_copy
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: a sentinel test writes a file only if it runs; the file stays absent, exit_code is null and the answer holds no per-test entry."
+    proves_clause: no test is run
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - the staleness check runs after the test session starts
+  - name: test_matching_prepared_copy_is_fresh_names_its_root_and_the_tests_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_mutator: with the copy matching its source, layout is fresh, prepared_copy is the copy's root directory and the tests ran."
+    proves_clause: given instead a workspace whose prepared copy matches its source, the answer's layout is fresh, its prepared_copy names that copy's root directory, and the tests run
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_project_without_a_prepared_copy_is_fresh_with_prepared_copy_none
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_mutator: a project importing its source directly gives layout fresh and prepared_copy none, not a guessed path."
+    proves_clause: given a project that has no prepared copy, whose tests import its source directly, the answer's layout is fresh and its prepared_copy is none, so it is never mistaken for a prepared copy that went undetected
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_regression_ki_tq_20260831_mutation_probe_lands_in_the_wrong_copy
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: executes the step after a source-only change and asserts it does not report a pass from the unchanged copy."
+    proves_clause: this scenario is the regression check for KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy (a change to the source proves nothing while the tests import the unchanged copy, and it fails green) and runs the step itself
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - drop the source-versus-prepared-copy comparison
+  - name: test_deployed_step_refuses_a_stale_prepared_copy_before_any_test_runs
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_mutator: runs the run_tests.py deployed into its own private layout as a subprocess and asserts layout_stale on stdout."
+    proves_clause: the outcome is error with reason layout_stale and the answer's layout is refused
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new modules and the data files the staleness check reads must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:

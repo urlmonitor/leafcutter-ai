@@ -65,6 +65,66 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
+test_spec:
+  - name: test_covers_lists_each_ac_with_work_status_read_from_the_store_at_run_time
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_both lists FX-100a-1 todo and FX-100a-2 done; the store is changed between two runs and the second answer shows the new status."
+    proves_clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_untagged_test_has_an_empty_covers_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_plain has covers equal to an empty list, not null or absent."
+    proves_clause: test_plain's covers is an empty list
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_failed_outcome_does_not_depend_on_the_covered_acs_work_status
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: test_both is failed with the covered ACs todo, done or active, so a done-status exemption or xfail downgrade fails."
+    proves_clause: test_both's outcome is failed whatever the work_status of the ACs it covers
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the work_status independence condition
+      - a test covering a not-done AC is downgraded to xfailed
+  - name: test_deployed_step_prints_covers_with_work_status
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess against a fixture store and asserts the covers entries in the printed answer."
+    proves_clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 amended_by: []
 superseded_by: null
 covered_by:
