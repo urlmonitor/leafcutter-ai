@@ -34,6 +34,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import pause_reply as _pause_result  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 import _workflow_engine_harness as harness  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -66,11 +67,12 @@ def _label_responses(pause_reply: dict) -> dict:
         # Triage against the CURRENT store (which holds the run's own ACs).
         "stage-0-triage": {"route": "covered", "existing_acs": ["ACD-9101"],
                            "parent_l1_id": None, "rationale": "own output"},
-        "peek-pause-record": pause_reply,
-        "read-pause-record": pause_reply,
-        "clear-pause-record": {"ok": True},
-        "clear-pause-record-verify": {"exists": False, "stale": False, "record": None},
-        "pause-persist-verify": {"exists": True, "stale": False, "record": {"run_id": _RUN_ID}},
+        "peek-pause-record": _pause_result(pause_reply),
+        "read-pause-record": _pause_result(pause_reply),
+        "orphan-scan-pause-record": _pause_result({"exists": False, "stale": False, "record": None}),
+        "clear-pause-record": _pause_result({"ok": True}),
+        "clear-pause-record-verify": _pause_result({"exists": False, "stale": False, "record": None}),
+        "pause-persist-verify": _pause_result({"exists": True, "stale": False, "record": {"run_id": _RUN_ID}}),
     }
 
 

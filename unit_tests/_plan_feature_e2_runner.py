@@ -223,6 +223,24 @@ def _run_node(script_text: str, timeout: int) -> subprocess.CompletedProcess:
 _AGENT_SHIM_JS_TEMPLATE = """
 const __workspacePermissionDefault = __DEFAULT_WORKSPACE_PERMISSION_RESPONSE__;
 const __worktreeSetupDefaults = __DEFAULT_WORKTREE_SETUP_RESPONSES__;
+// ACD-1300e-3-iii: pauseAtGate's persist read-back must carry every field the run sent. A mock that answers
+// `pause-persist-verify` with a bare identity stub (a record with no `status`, or none) means "the pause was
+// stored", so the stub is answered with the record the preceding `pause-persist` command carried; a record with
+// a `status` is a deliberate read-back and is returned untouched.
+let __lastPersistPrompt = null;
+const __echoSentPauseRecord = (label, reply) => {
+  try {
+    if (typeof label !== 'string' || !/^pause-persist-verify(-retry-[0-9]+)?$/.test(label)) { return reply; }
+    if (!reply || typeof reply.stdout !== 'string' || reply.exit_status !== 0 || __lastPersistPrompt === null) { return reply; }
+    const parsed = JSON.parse(reply.stdout);
+    if (!parsed || parsed.exists !== true) { return reply; }
+    if (parsed.record && typeof parsed.record === 'object' && parsed.record.status !== undefined) { return reply; }
+    const at = __lastPersistPrompt.indexOf('--record-encoded');
+    if (at < 0) { return reply; }
+    const token = __lastPersistPrompt.slice(at + '--record-encoded'.length + 1).split(/[ \\r\\n]/)[0];
+    return Object.assign({}, reply, { stdout: JSON.stringify(Object.assign({}, parsed, { record: JSON.parse(decodeURIComponent(token)) })) });
+  } catch (e) { return reply; }
+};
 const __agentShim = async (promptOrOpts, opts) => {
   const __realAgentType = (opts && opts.agentType) || '';
   const __label = (opts && opts.label) || null;
@@ -231,7 +249,8 @@ const __agentShim = async (promptOrOpts, opts) => {
     label: __label,
     input: { instructions: (typeof promptOrOpts === 'string') ? promptOrOpts : '' },
   };
-  const __mockResult = await mockAgent(call);
+  if (typeof __label === 'string' && /^pause-persist(-retry-[0-9]+)?$/.test(__label)) { __lastPersistPrompt = call.input.instructions; }
+  const __mockResult = __echoSentPauseRecord(__label, await mockAgent(call));
   const __isDeliberateOverride = (
     __mockResult &&
     typeof __mockResult === 'object' &&

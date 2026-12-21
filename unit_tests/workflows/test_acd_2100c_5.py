@@ -118,6 +118,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import absent_reply, pause_reply  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
 from _workflow_engine_harness import fill_workspace_answer, run_workflow_under_e2  # noqa: E402
 from unit_tests.workflows._acd_2100c_support import _cancel_answer  # noqa: E402
@@ -153,6 +154,8 @@ _DRAFTED_AC_ID = "ACD-9999-1"
 _MID_GATE_LABELS = {
     "stage-0-triage": {"route": "strategic", "existing_acs": []},
     "stage-po-author": {"status": "ok", "acs_written": [_DRAFTED_AC_ID]},
+    # ACD-1300e-3: a resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+    "peek-pause-record": absent_reply(), "orphan-scan-pause-record": absent_reply(),
 }
 
 # The one destructive/mutating dispatch each non-person exit must NEVER
@@ -266,7 +269,7 @@ class TestDraftedWorkSurvivesEveryNonPersonExit(unittest.TestCase):
         """
         # --- Scenario 1: no answer arrives (persist succeeds; waits). ---
         no_answer_result = _run_mid_gate(
-            label_overrides={"pause-persist-verify": {"exists": True}},
+            label_overrides={"pause-persist-verify": pause_reply({"exists": True})},
             run_id="acd2100c5-no-answer",
         )
         self.assertEqual(no_answer_result.error, "", f"Harness error: {no_answer_result.error}")
@@ -350,7 +353,7 @@ class TestNoNonPersonExitRecordsThePersonAsHavingChosenToStop(unittest.TestCase)
             (
                 "no-answer",
                 lambda: _run_mid_gate(
-                    label_overrides={"pause-persist-verify": {"exists": True}},
+                    label_overrides={"pause-persist-verify": pause_reply({"exists": True})},
                     run_id="acd2100c5-attrib-no-answer",
                 ),
             ),
@@ -419,7 +422,7 @@ class TestPersonChosenStopDiscardsAndRecordsThePersonAsTheSource(unittest.TestCa
         without it this invariant is unverifiable in production.").
         """
         result = _run_mid_gate(
-            label_overrides={"read-pause-record": {"exists": True, "stale": False}},
+            label_overrides={"read-pause-record": pause_reply({"exists": True, "stale": False})},
             resume_answer=_cancel_answer(_MID_GATE_ID, channel="person"),
             run_id="acd2100c5-person-cancel",
         )
@@ -492,7 +495,8 @@ class TestWorkSurvivesAMissingGateResultOnTheRealExitPath(unittest.TestCase):
             result = run_workflow_under_e2(
                 patched_script,
                 timeout=_TIMEOUT,
-                label_responses=approval_step_replies(),  # an approve would reach approval-apply
+                label_responses={**approval_step_replies(),  # an approve would reach approval-apply
+                                 "peek-pause-record": absent_reply(), "orphan-scan-pause-record": absent_reply()},
                 args=dict(_PERMITTED, run_id="acd2100c5-forced-null-final-gate"),
             )
         finally:
@@ -564,7 +568,7 @@ class TestAcd2100c5ReachableFromEntryPoint(unittest.TestCase):
         not merely present in a fixture.
         """
         person_result = _run_mid_gate(
-            label_overrides={"read-pause-record": {"exists": True, "stale": False}},
+            label_overrides={"read-pause-record": pause_reply({"exists": True, "stale": False})},
             resume_answer=_cancel_answer(_MID_GATE_ID, channel="person"),
             run_id="acd2100c5-reach-person",
         )

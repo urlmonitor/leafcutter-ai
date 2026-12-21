@@ -153,14 +153,18 @@ def _capture_instructions(plan_feature_path: str, written: list[str]) -> str:
             // obtain the decision itself. A real "resumable" record must be
             // reported here or resolveGate() fails CLOSED to
             // "nothing_to_resume" and the commit dispatch is never reached.
+            // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+            if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {{
+                return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ exists: false, stale: false, record: null }}) }};
+            }}
             if (label === 'read-pause-record') {{
-                return {{ exists: true, stale: false, record: {{ run_id: 'test-run', gate_id: 'gate-po' }} }};
+                return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ exists: true, stale: false, record: {{ run_id: 'test-run', gate_id: 'gate-po' }} }}) }};
             }}
             if (label === 'clear-pause-record') {{
-                return {{ ok: true }};
+                return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ ok: true }}) }};
             }}
             if (label === 'clear-pause-record-verify') {{
-                return {{ exists: false, stale: false, record: null }};
+                return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{ exists: false, stale: false, record: null }}) }};
             }}
             if (agentType === 'status-checker') {{
                 // With a real authoring worktree the command is anchored

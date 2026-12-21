@@ -35,6 +35,7 @@ from _rule_check_fixtures import (  # noqa: E402
     make_store,
     run_cli_subprocess,
 )
+from _pause_shell_reply import shell_labels  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 PLAN_FEATURE_JS = REPO_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -92,6 +93,7 @@ def _run_ba_stage(check_reply: dict):
         "commit-stage-output": {"status": "committed", "commit_answer": {"status": "committed", "reason_code": None, "reason": None, "sha": "abc1234"}},
         _CHECK_LABEL: check_reply,
     }
+    labels = shell_labels(labels)  # ACD-1300e-3: the pause-record steps answer as shell-runner
     args = {
         "run_id": "rule-check-run",
         "resume_answer": {
