@@ -1,0 +1,248 @@
+id: BO-4500c
+title: "Finished work reaches review the same safe way, whichever route did it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: [code, config, prompt]
+risk_surface: safety
+criteria: |
+  One way to send work for review -- your account, one review, never main.
+
+  Whichever route finished the work, it is sent for review through the same single step:
+  under the account your project names (or none, if it names none), with the description
+  the caller wrote kept exactly as written, onto the review that already exists for that
+  work rather than a second one, and never onto the shared main line. You always get one
+  clear answer -- opened, reused, refused or failed -- and "opened" or "reused" is only
+  said once the review can actually be seen.
+depends_on: [BO-4500]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: parent
+    status: exists
+    relevance: >-
+      The reserved "delivering work for review" slot (notes :94-102). The standing rule
+      (:84-92) applies to every child of this L1 as an explicit criterion: start from the
+      hardened copy; the replaced KIs' regression tests run against the step itself.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The commit step. Its one-JSON-answer contract (templates/scripts/commit_changes.py,
+      config/commit_step.json: status + required reason_code in disjoint policy_* / step_*
+      families, vocabulary in config, answer_version) is the shape this step mirrors, and
+      its "new path first, rewire only when it works" build order applies here unchanged.
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Cluster C6 (:152-172): six push/PR copies, five hard-coding a personal account;
+      consolidation target open_pr.py (account from config, GH_TOKEN cleared, body from
+      file). Cite; do not re-derive.
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "Hard-coded account in five templates, finalize reads a config file no layout has, no GH_TOKEN handling, inline bodies."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      The PR half: a reply that did nothing observable is counted as done. Fix direction --
+      completion asserted on observable state (remote branch exists, gh pr list --head
+      non-empty) -- is this step's success definition.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      NOT YET IN THIS TREE: on the unpushed branch feature/langgraph-base-runtime-adrs,
+      commit fdc0feca8. Section 3: deterministic steps are Python nodes that branch on typed
+      answer fields.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      NOT YET IN THIS TREE (commit fdc0feca8). Person gates belong to the graph and Atlas,
+      so this step never prompts.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      NOT YET IN THIS TREE (commit fdc0feca8). Section 3 (routes needing open_pr.py and
+      their tiers), 4.1-4.3 (one Python step callable from a graph node and a CLI, standing
+      rule, authored in this reserved slot), 5 (parity), 7 (freeze on E2-only mechanisms).
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - component-diagram
+  - sequence-diagram
+  - reference-doc
+notes: |
+  ORIGIN. BrainCandy, 2026-12-21, via /plan-feature (route strategic): plan, as acceptance
+  criteria only, the one shared step that delivers a branch for review, open_pr.py, which
+  every route calls -- first as a node in the LangGraph routes (ADR-084, ADR-086 section 4).
+  Goal: an approved BO-4500c tree a coder can build without asking questions, that closes
+  the known issues today's copies carry.
+
+  PLACEMENT. Third L1 under BO-4500, in the slot its notes reserve ("delivering work for
+  review"). Not a new L0: ADR-086 4.3 requires open_pr.py to be authored here and NOT a
+  second time under the migration ADR's own L0. ID rule from the request: use no other
+  prefix; parallel sessions own BO-4500d, TQ-700 and ACS-1800.
+
+  PO REFRAMING (what changed against the request, and why):
+    - Title states the user's outcome ("reaches review the same safe way"), not the
+      script name. open_pr.py is the HOW and lives in these notes and at L2.
+    - The success promise is "opened/reused only once the review can be seen", because
+      KI-BO-007's whole lesson is that a clean-looking reply is not evidence. This is the
+      one thing in the tagline a cheap implementation would skip.
+    - Out-of-scope items are made explicit below so the BA does not absorb merging,
+      confirmation or body writing into the step.
+
+  MUST BE COVERED AS EXPLICIT CRITERIA AT L2 (carried from the request; the PO does not
+  decompose -- the BA writes the Gherkin):
+    (1) ACCOUNT. The GitHub account comes from install config, never a hard-coded name.
+        Config absent -> no switch. After a switch the active account is verified (parse
+        gh auth status); a mismatch refuses, naming both accounts.
+    (2) GH_TOKEN is cleared for EVERY gh call the step makes (an environment GH_TOKEN
+        overrides the stored account, so a switch alone has no effect).
+    (3) BODY FROM A FILE, always -- CLI path and REST path alike. Never inline, never a
+        heredoc, never -f body=. The caller writes the file; the step never authors text.
+    (4) FIND-OR-REUSE. An existing open PR for the head branch is found and reused, never
+        duplicated. An unreadable or failed probe is NOT read as "no PR" (it is failed).
+    (5) PROTECTED BRANCHES. Never pushes to main, master or the repository's default
+        branch, and never opens a PR whose head is one of them (refused, policy_*). The
+        default branch is read from the repository, not assumed.
+    (6) ONE ANSWER. One JSON object mirroring BO-4500a's contract: status plus a required
+        reason_code from disjoint policy_* (stop, do not retry) and step_* (could not
+        finish, may retry) families; vocabulary, answer keys and answer_version in a config
+        file, not code. Suggested statuses: opened | reused | refused | failed. An
+        unreadable, partial or contradictory gh result is never opened or reused. opened and
+        reused are asserted against observable state (remote branch exists; gh pr list
+        --head returns the PR) before being reported, and the answer carries the PR number,
+        URL and which path was used.
+    (7) REST FALLBACK. CLI first; on the EMU createPullRequest error only, fall back to the
+        REST endpoint (repo CLAUDE.md "Pre-Drive Checklist", REST API fallback). Repo comes
+        from config or the origin remote; body still from the file. Any other CLI error is
+        not a fallback trigger.
+
+  STANDING RULE (BO-4500 :84-92, ADR-086 4.2 and 5) -- an explicit criterion on this tree,
+  not a note:
+    (a) The step starts from the HARDENED copy, named below.
+    (b) The regression test of every known issue it replaces runs against the step itself,
+        not against a retired copy. Grep-only tests do not move; they are re-proven
+        behaviourally (ADR-086 5.2; repo CLAUDE.md "Verify Behaviorally, Not by Grep").
+
+  HARDENED COPY -- the user's comparison, for the BA and IT PO to VERIFY against current
+  code, not re-derive (line numbers are the user's, at request time):
+    BASE: finalize-feature.js Pre-flight 2 + Step 1 (:600-778). The only copy that reads the
+    account from config, verifies the active account by parsing gh auth status after
+    switching, halts with gh_login_required, probes gh pr list --head and reuses an open PR,
+    and gates the REST fallback on a configured repo.
+    GRAFT: quick-fix.js:933-938 (body via --body-file, after the backtick-interpolation
+    incident); fast-lane-ship.js:1912-1928 (reply schema, declined-step classification, any
+    non-ok reply halts as error).
+    DO NOT CARRY:
+      - finalize's config path settings.json, which exists in no layout (:604);
+      - finalize's malformed-probe-means-no-PR default (:743-744);
+      - finalize's unparseable-open-continues-and-counts-step-done (:770-777);
+      - plan-feature.js:712-718, an unparseable reply returned as status ok;
+      - the hard-coded gh auth switch --user <personal account> with "continue anyway"
+        (plan-feature.js:668, fast-lane-ship.js:1884, quick-fix.js:914,
+        templates/skills/quick-fix/SKILL.md, templates/skills/build-single-ticket/SKILL.md);
+      - inline heredoc / -f body= bodies (plan-feature.js:676,691, fast-lane-ship.js:1889,
+        templates/agents/pull-request.md:356).
+
+  KNOWN ISSUES THIS TREE MUST CLOSE -- each mapped at L2 to the AC that proves it:
+    - KI-BO-20260925-templates-hardcode-a-personal-gh-account: account (1), GH_TOKEN (2),
+      body file (3).
+    - KI-BO-007, the PR half: completion asserted on observable state (6), unreadable probe
+      never "no PR" (4).
+    - EMU REST fallback (CLAUDE.md "Pre-Drive Checklist"): (7).
+  Existing tests that pin current behaviour and must be moved onto the step or re-proven
+  behaviourally:
+    - unit_tests/workflows/test_fast_lane_ship_structure.py::test_ac4_pr_uses_gh_and_emu_fallback
+      (grep-only today -> re-prove behaviourally against the step);
+    - unit_tests/test_finalize_feature_preflight_branch_detection.py (gh_target_account
+      config);
+    - tests/test_pull_request_project_context.py, which asserts this repo's project-local
+      .agents/agents/pull-request/PROJECT_CONTEXT.md names the personal account. DECIDE
+      EXPLICITLY at L2 and confirm at the gate: does that project-local value stay as this
+      repo's own setting, or move to the config key? PO recommendation: the value moves to
+      this repo's install config (the key the step reads), the PROJECT_CONTEXT.md mention
+      becomes a pointer to it, and the test asserts the config value -- otherwise the repo
+      keeps two sources for one account.
+
+  OUT OF SCOPE FOR THE STEP (record as neighbours, do not absorb):
+    - The person's confirmation. Gates belong to the graph and Atlas (ADR-085); the step
+      never prompts. The quick-fix prose confirmation (quick-fix.js:921) becomes a graph
+      gate, not step logic. This also removes the pull-request agent's Confirmation
+      Contract halt that KI-BO-007 records.
+    - Merging a PR (finalize-feature.js:1666-1679) stays with finalize / sync_with_main.py.
+    - Writing the PR title or body text. The caller writes the body file.
+
+  CONSUMERS (ADR-064) -- applicability decision and reason for each:
+    Graph route nodes (ADR-086 section 3), all APPLICABLE -- each tier needs open_pr.py as a
+    prerequisite and the step is built as a deterministic Python node for them:
+      - plan-feature, tier 1 (PR at :700);
+      - finalize, tier 2 (:754-767, :1678 -- push/open only; merge is out of scope);
+      - fast-lane-ship / AC-driven build graph stage A, tier 3 (:1887-1902);
+      - quick-fix, tier 3 (:903-935).
+    Existing JS routes, APPLICABLE but each its own migration leaf, under ADR-086 section 7:
+      - plan-feature.js deliverAuthoringBranch (:652-721);
+      - finalize-feature.js Step 1 (:729-778);
+      - fast-lane-ship.js (:1873-1928);
+      - quick-fix.js (:902-943).
+      Reason: they stay installed until their graph route passes a real run (ADR-086 5.3),
+      and they carry the KIs today. JS adoption MUST NOT add new shell-runner routing or a
+      new _shared/ block (7.1); if a JS migration cannot be done within that, its criteria
+      move to the graph node instead (precedent: 7.3 for BO-4500a-5-i/-iii). The BA states
+      per leaf which applies.
+    Prose consumers, APPLICABLE: the pull-request agent template (the only LLM consumer --
+    its brief shrinks to "run the step, relay its answer", as the commit agent's did in
+    BO-4500a-5-v); templates/skills/quick-fix/SKILL.md and
+    templates/skills/build-single-ticket/SKILL.md (their hard-coded switch is removed and
+    they point at the step).
+    All non-prose callers are deterministic code.
+
+  BUILD ORDER (BO-4500a, unchanged): new path first and proved on its own; each route
+  migration its own leaf, keeping the old recipe until its own migration passes. The step
+  leaves come before every migration leaf in depends_on.
+
+  FRAMEWORK NEUTRAL (BO-4500, ADR-086 4.1). One Python script/module callable from a graph
+  node and from a CLI. No E2-only assumption (no command-step-runner contract, no
+  _shared/ block, no workflow-body inlining) in the step's own criteria.
+
+  RISK SURFACE. Set to safety (never main) to match the family. The step also switches
+  accounts and clears a token: the IT PO should decide whether auth is the better
+  risk_surface for the guardrail selection.
+
+  NEIGHBOURS -- cite, do not duplicate: BO-4500a (commit step; answer-contract shape),
+  BO-4500b (inliner; frozen for new adoptions by ADR-086 7.1), BO-3100e-1 / BO-3100b-2
+  (observable completion, the drive-side half of KI-BO-007), BO-200 (properties of one
+  delivery), BO-4300 (a route has its own line of work to begin with), BO-4500d (owned by a
+  parallel session; not touched here).
+
+  PO GATE (BrainCandy, 2026-12-21): approved. Decisions: (a) the account moves to this repo's
+  install config (the key the step reads); .agents/agents/pull-request/PROJECT_CONTEXT.md
+  becomes a pointer to it and tests/test_pull_request_project_context.py asserts the config
+  value -- one source for one account. (b) risk_surface: the IT PO decides (safety or auth)
+  from the guardrail selection rules and records why.
+
+  DOCUMENTATION TRIGGERS. component-diagram: a new shared step plus a shrunk pull-request
+  agent role. sequence-diagram: caller -> step -> account check -> push -> find-or-open ->
+  REST fallback -> observable check -> answer is a multi-actor flow. reference-doc: the
+  one-answer contract every caller reads.
