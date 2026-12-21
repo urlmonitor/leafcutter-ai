@@ -1,10 +1,10 @@
 ---
 title: "ADR-078: Which Runtime /plan-feature's Pause, Resume and Human Gates Run On"
-description: "Open choice between hardening the E2 workflow engine (A), moving /plan-feature onto the LangGraph decision kernel (B), or shipping a standalone LangGraph graph (C). Work every option needs can start now. The shared JS gate block and a run-state script wait for the choice, because under B or C LangGraph's interrupt, checkpointer and the kernel's interaction ledger would replace both."
+description: "Accepted 2026-12-21: option C. /plan-feature's pause, resume and human gates run on a standalone LangGraph graph that imports the kernel's interaction ledger and submission check, not on the E2 engine (A) or the kernel scheduler (B). The scope widens to every route under ADR-084 (runtime), ADR-085 (Atlas answers runs) and ADR-086 (migration). The shared JS gate block and a run-state script are not built."
 type: "adr"
 status: "active"
 created: "2026-10-25"
-last_updated: "2026-10-25"
+last_updated: "2026-12-21"
 deciders:
   - BrainCandy
 components:
@@ -23,6 +23,9 @@ related_docs:
   - docs/architecture/components/decision-kernel.md
   - docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
   - docs/roadmap.md
+  - docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
 related_code:
   - templates/workflows-js/plan-feature.js
   - templates/workflows-js/finalize-feature.js
@@ -44,14 +47,18 @@ related_code:
 
 | Field | Value |
 |---|---|
-| **Status** | Proposed — awaiting decision |
-| **Date** | 2026-10-25 |
+| **Status** | Accepted — option C |
+| **Date** | 2026-10-25 (proposed); 2026-12-21 (accepted) |
 | **Author** | adr-author, for BrainCandy |
 | **Deciders** | BrainCandy |
 | **Supersedes** | None |
 
-This record sets out the options and the author's recommendation. **No option has been
-chosen.** The choice stays open until BrainCandy records it here.
+BrainCandy chose **option C** on 2026-12-21 and widened the scope from /plan-feature to
+every route. The wider decision is recorded in
+[ADR-084](ADR-084-langgraph-is-the-orchestration-runtime.md) (LangGraph is the runtime),
+[ADR-085](ADR-085-atlas-controls-runs.md) (a person starts, follows and answers runs in
+Atlas) and [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) (migration order). The
+Context below is kept as written on 2026-10-25.
 
 ---
 
@@ -75,7 +82,7 @@ The gate code has never been moved there. `plan-feature.js` (3,169 lines) and
 and at finalize-feature.js:277, :303, :328 and :395. Finalize's copy is headed "keep them in
 sync" (finalize-feature.js:263-268). The copies have already drifted. Fixes reached
 plan-feature only, so finalize's merge-to-main gate can be passed by an agent's answer. This
-is [KI-BO-20260925-finalize-gate-accepts-agent-answers](../../known-issues/build-orchestration/open-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md)
+is [KI-BO-20260925-finalize-gate-accepts-agent-answers](../../known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md)
 (blocker).
 
 ### Resume state is rebuilt from git by agents
@@ -155,9 +162,9 @@ blocker and the three high resume KIs stay open.
 
 ## Decision
 
-**Proposed — awaiting decision.** BrainCandy has not chosen between A, B and C. The
-sub-decisions below are the author's proposal. They bind only once the Status row reads
-Accepted, and §3 binds only with the option filled in.
+**Accepted 2026-12-21 with option C.** §1 and §2 bind as written. Under C, the two items in
+§2 are not built at all: LangGraph's `interrupt()`, its checkpointer and the kernel's
+interaction ledger replace them.
 
 ### 1. Work safe under every option (proposed to start now)
 
@@ -187,7 +194,21 @@ person's answer. This is the KI-BO-20260925 blocker fix, and it MUST NOT wait fo
 Under B or C, LangGraph's `interrupt()`, its checkpointer and the kernel's interaction ledger
 replace both. Building them first would be duplicate work.
 
-### 3. Runtime choice — OPEN
+### 3. Runtime choice — C, decided 2026-12-21
+
+**Decision: C.** /plan-feature runs as a standalone LangGraph graph. It MUST import the
+kernel's submission check and ledger from one shared module, never a copy. The earlier
+recommendation said C would later give way to B. ADR-084 replaces that: graphs stay
+standalone and may adopt kernel capabilities later without running on the kernel scheduler.
+
+| Question | Answer | Recorded in |
+|---|---|---|
+| Q1 Adopter shipping | Yes. langgraph and the SQLite checkpointer ship to adopters as a declared, install-relative dependency carried by a build phase. Legacy JS routes keep working without it until they are retired. | ADR-084 |
+| Q2 Answer attribution | A person's answer counts only when it arrives through a person channel (Atlas, or an interactive terminal command), and the graph records the channel. Agent sessions and host-CLI nodes are denied that channel. | ADR-085 |
+| Q3 Host handoffs | No Claude Code session drives the graph. A plain Python process runs it, and each LLM step launches the Claude Code CLI or Codex CLI as a subprocess, so the depth-1 nesting limit does not apply. | ADR-084 |
+| Q4 Paused runs | Runs paused under `.leafcutter/paused_runs/` finish under the JS route or are discarded with notice. Pause records are not migrated. | ADR-086 |
+
+The comparison and the questions below are kept as they stood when the choice was open.
 
 | | A: harden E2 | B: kernel | C: standalone LangGraph graph |
 |---|---|---|---|
@@ -246,8 +267,8 @@ gives way to B once `phase_kernel_3_workflows` ships the kernel to adopters.
 
 ## Alternatives
 
-None of A, B or C is rejected yet. They are the open options in §3. Each one's case
-against is recorded here so it can be checked when the choice is made:
+A and B were rejected on 2026-12-21 in favour of C. Each option's case against, as recorded
+while the choice was open:
 
 - **A — harden E2.** Its case against: the resume KIs come from rebuilding state by scanning
   git through agents, and a shared block does not change that. It also adds a third inlined

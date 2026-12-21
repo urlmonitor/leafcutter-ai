@@ -245,9 +245,8 @@ async function agent(promptOrOpts, opts) {
       real.exit_code = 1;
     }
     record.real_result = real;
-    var parsed = null;
-    try { parsed = JSON.parse((real.output || '').trim()); } catch (_pe) { parsed = null; }
-    response = parsed;
+    // ACD-1300e-3: the pause-record steps are shell-runner commands answered as {command, exit_status, stdout, stderr}.
+    response = { command: real.command, exit_status: real.exit_code, stdout: real.output, stderr: real.stderr };
   } else if (label !== null && Object.prototype.hasOwnProperty.call(__labelResponses__, label)) {
     response = __labelResponses__[label];
   } else {
@@ -335,7 +334,18 @@ def _strip_exports(source: str) -> str:
     return "\n".join(out)
 
 
-def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict:
+def _project_root_of(cwd: Path) -> Path:
+    """The project folder a run started in `cwd` belongs to: the parent of git's common dir (so a linked worktree
+    maps to its project), or `cwd` itself when it is not inside a repository."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=str(cwd), capture_output=True, text=True, timeout=15, check=False,
+    )
+    common = proc.stdout.strip()
+    return Path(common).parent if proc.returncode == 0 and common else cwd
+
+
+def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict, workspace: Path | None = None) -> dict:
     """Drive the REAL templates/workflows-js/plan-feature.js top-level body,
     with every dispatch whose prompt embeds a `pause_store.py` command line
     ACTUALLY EXECUTED via a real Node child_process with `cwd` set to the
@@ -348,6 +358,10 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     reaches the pause-store dispatches this file tests instead of halting at
     the workspace step. A caller-supplied entry for any label still wins
     (dict merge order below).
+
+    `workspace` is the folder the maker's answer names (ACD-1300e-3: the pause-store command is one shell-runner
+    command naming the store of THAT workspace, whatever the process cwd is); it defaults to the project root of `cwd`
+    (`cwd` itself outside a repository), so a run started inside a linked worktree still stores in the project's store.
     """
     source = fill_workspace_answer(_PLAN_FEATURE_JS.read_text(encoding="utf-8"))
     body = _strip_exports(source)
@@ -355,7 +369,7 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     shim = (
         _SHIM_TEMPLATE
         .replace("__RUN_CWD_JSON__", json.dumps(str(cwd)))
-        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(cwd), **label_responses}))
+        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(workspace or _project_root_of(cwd)), **label_responses}))
         .replace("__ARGS_JSON__", json.dumps(args))
         .replace("__SCRIPT_BODY__", body)
     )

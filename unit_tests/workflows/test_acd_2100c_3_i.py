@@ -83,6 +83,8 @@ import sys
 import tempfile
 from pathlib import Path
 from unit_tests._plan_feature_harness_defaults import worktree_setup_default_responses
+from unit_tests.workflows._pause_real_calls import _write_shaped_calls
+from unit_tests.workflows.test_acd_2100c_2 import _project_root_of  # ACD-1300e-3: the store is the project's
 from unit_tests.workflows.test_acd_2100c_3 import (  # noqa: F401 -- shared real-execution helpers
     _DESIGNED_BATCH, _after_itpo_committed, _approve_ids, _init_git_project, _labels, _pause_record_path, _permitted_args,
     _install_real_pause_store, _read_via_fresh_process, _run,
@@ -209,9 +211,8 @@ async function agent(promptOrOpts, opts) {
       real.exit_code = 1;
     }
     record.real_result = real;
-    var parsed = null;
-    try { parsed = JSON.parse((real.output || '').trim()); } catch (_pe) { parsed = null; }
-    response = parsed;
+    // ACD-1300e-3: the pause-record steps are shell-runner commands answered as {command, exit_status, stdout, stderr}.
+    response = { command: real.command, exit_status: real.exit_code, stdout: real.output, stderr: real.stderr };
   } else if (label !== null && Object.prototype.hasOwnProperty.call(__labelResponses__, label)) {
     response = __labelResponses__[label];
   } else {
@@ -311,7 +312,7 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     shim = (
         _SHIM_TEMPLATE
         .replace("__RUN_CWD_JSON__", json.dumps(str(cwd)))
-        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(cwd), **label_responses}))
+        .replace("__LABEL_RESPONSES_JSON__", json.dumps({**worktree_setup_default_responses(_project_root_of(cwd)), **label_responses}))
         .replace("__ARGS_JSON__", json.dumps(args))
         .replace("__DRAFT_RELATIVE_PATH_JSON__", json.dumps(_DRAFT_RELATIVE_PATH))
         .replace("__SCRIPT_BODY__", body)
@@ -347,23 +348,6 @@ def _run_plan_feature_real(cwd: Path, label_responses: dict, args: dict) -> dict
     payload["_stderr"] = proc.stderr
     payload["_returncode"] = proc.returncode
     return payload
-
-
-def _write_shaped_calls(payload: dict) -> list:
-    """Real-executed calls whose stdout parsed to write_record()'s own output
-    shape (presence of the "ok" key)."""
-    out = []
-    for c in payload.get("calls", []):
-        rr = c.get("real_result")
-        if not rr:
-            continue
-        try:
-            parsed = json.loads((rr.get("output") or "").strip())
-        except (ValueError, TypeError):
-            parsed = None
-        if isinstance(parsed, dict) and "ok" in parsed:
-            out.append((c, parsed))
-    return out
 
 
 def _pause_headless(worktree_path: Path, project_dir: Path, run_id: str) -> tuple:
