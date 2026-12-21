@@ -113,7 +113,8 @@ origin_agent: business-analyst
 created: 2026-08-26
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - GE-126a-4-i
 implemented_by: []
 change_target: docs
 risk_surface: contract_boundary
@@ -155,3 +156,15 @@ notes: |
   written to turn on the shipped bytes.
 
   NOT AUTHORED HERE: declares_side_effect (derived per BO-2900g-2, see KI-CG-015).
+
+  ------------------------------------------------------------------------------
+  IT PO NOTE, 2026-11-17 (GE-126a-1-i / GE-126a-4-i enrichment). Notes only: no contract field
+  of this approved record was changed.
+
+  STALE ONCE GE-126a-1-i IS BUILT. it_requirements item 5 says "Only check_ac_governance is
+  repaired by this L1". GE-126a-1-i, a child of GE-126a-1 under the same L1, widens the repair
+  to every change-set-reading check, so that sentence stops being true when it lands. What
+  still holds is the rule that item enforces: the procedure must not state or imply how many
+  checks honour the contract, until GE-126e measures it (GE-126 L0). The procedure page may
+  describe the family-wide argv contract once GE-126a-1-i is done. Rewording item 5 itself is
+  left to the user, because it is a contract field on an approved record.

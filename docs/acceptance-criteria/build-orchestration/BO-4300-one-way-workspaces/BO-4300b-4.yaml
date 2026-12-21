@@ -50,7 +50,9 @@ doc_links:
   relevance: Angle taxonomy used by this record's test_spec.
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+delivers_to:
+  agent: python-coder
+  contract: "The maker's build creates no link; install and protection paths are ordinary files or committed links. Consumed by BO-4300b-4-ii."
 expects_from:
   ac_id: BO-4300a-1
   contract: ensure with real install files, no links.
@@ -117,6 +119,7 @@ covered_by:
 - unit_tests/build_orchestration/test_bo_4300b_4_links.py
 - BO-4300b-4-i
 - BO-4300b-4-ii
+- BO-4300b-4-iii
 implemented_by:
 - tickets/00_inbox/epics/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05_TICKET-20260928-BO-4300-readiness.md
 - templates/scripts/worktree.py

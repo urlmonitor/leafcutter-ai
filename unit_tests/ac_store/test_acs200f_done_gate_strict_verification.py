@@ -32,11 +32,11 @@ makes the masking real here rather than simulated.
 """
 from __future__ import annotations
 
+import functools
 import os
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
@@ -47,6 +47,7 @@ _SCRIPTS_DIR = _REPO_ROOT / "scripts" / "ac_store"
 sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from done_proof import verify_done_eligible  # noqa: E402
+from unit_tests.ac_store._done_proof_test_helpers import write_ac, write_test_file  # noqa: E402
 
 _MARK_AC_DONE_CLI = _REPO_ROOT / "scripts" / "ac_store" / "mark_ac_done.py"
 
@@ -56,45 +57,8 @@ _MARK_AC_DONE_CLI = _REPO_ROOT / "scripts" / "ac_store" / "mark_ac_done.py"
 # ---------------------------------------------------------------------------
 
 
-def _write_ac(ac_root: Path, ac_id: str, *, work_status: str = "todo") -> Path:
-    """Write a minimal active AC record with ``yaml.safe_dump``.
-
-    Args:
-        ac_root: Root of the synthetic AC store.
-        ac_id: Identifier to write.
-        work_status: The record's work_status value.
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic AC {ac_id}",
-        "component": "ac-store",
-        "level": "L2",
-        "status": "active",
-        "work_status": work_status,
-        "readiness": "draft",
-        "priority": "medium",
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a real Python test file (dedented) into *test_root*."""
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
+_write_ac = functools.partial(write_ac, component="ac-store", title="Synthetic AC")
+_write_test_file = write_test_file
 
 
 def _gate_env(ac_root: Path) -> dict[str, str]:
@@ -288,7 +252,7 @@ class TestGateRunIsImmuneToNotYetDoneMasking(_GateFixture):
         is correct either way; the *stated cause* is not, and it sends the
         operator looking for an xfail marker that does not exist.
         """
-        verdict = self._verdict_for("ACS-TEST-200F-FAIL", _FAILING_BODY)
+        verdict = self._verdict_for("ACS-90002a-1", _FAILING_BODY)
 
         self.assertFalse(
             verdict["eligible"],
@@ -310,7 +274,7 @@ class TestGateRunIsImmuneToNotYetDoneMasking(_GateFixture):
     def test_acs200f_passing_covering_test_is_eligible_with_no_env_var(self) -> None:
         # covers: ACS-200f
         """An AC whose covering test genuinely passes is eligible, plainly."""
-        verdict = self._verdict_for("ACS-TEST-200F-PASS", _PASSING_BODY)
+        verdict = self._verdict_for("ACS-90005a-1", _PASSING_BODY)
 
         self.assertTrue(
             verdict["eligible"],
@@ -327,7 +291,7 @@ class TestGateRunIsImmuneToNotYetDoneMasking(_GateFixture):
         and the actual store write — not on a return value from an in-process
         call, and not on the presence of any string in the source.
         """
-        ac_id = "ACS-TEST-200F-CLI"
+        ac_id = "ACS-90001a-1"
         ac_path = _write_ac(self.ac_root, ac_id)
         _write_test_file(
             self.test_root,
@@ -379,7 +343,7 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
     def test_acs200f1_genuinely_failing_test_is_refused(self) -> None:
         # covers: ACS-200f-1
         """A genuinely failing covering test is refused and named."""
-        verdict = self._verdict_for("ACS-TEST-200F1-FAIL", _FAILING_BODY)
+        verdict = self._verdict_for("ACS-90010a-1", _FAILING_BODY)
 
         self.assertFalse(verdict["eligible"])
         self.assertTrue(
@@ -391,7 +355,7 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
     def test_acs200f1_no_covering_test_is_refused(self) -> None:
         # covers: ACS-200f-1
         """An AC with no covering test at all is refused, and says so."""
-        ac_id = "ACS-TEST-200F1-NONE"
+        ac_id = "ACS-90011a-1"
         _write_ac(self.ac_root, ac_id)
         with _StoreRootEnv(self.ac_root):
             verdict = verify_done_eligible(
@@ -404,7 +368,7 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
     def test_acs200f1_genuinely_skipped_test_is_refused(self) -> None:
         # covers: ACS-200f-1
         """A test skipped for its own reasons is still not proof of done."""
-        verdict = self._verdict_for("ACS-TEST-200F1-SKIP", _SKIPPED_BODY)
+        verdict = self._verdict_for("ACS-90016a-1", _SKIPPED_BODY)
 
         self.assertFalse(
             verdict["eligible"],
@@ -427,7 +391,7 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
         xfail handling — an outcome that is non-passing on its own merits stays
         non-passing.
         """
-        verdict = self._verdict_for("ACS-TEST-200F1-XFAIL", _XFAIL_BODY)
+        verdict = self._verdict_for("ACS-90017a-1", _XFAIL_BODY)
 
         self.assertFalse(
             verdict["eligible"],
@@ -447,10 +411,10 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
         test, write a test — so a single "non-passing" verdict for all three is
         not actionable.
         """
-        failed = self._verdict_for("ACS-TEST-200F1-D-FAIL", _FAILING_BODY)["reason"]
-        skipped = self._verdict_for("ACS-TEST-200F1-D-SKIP", _SKIPPED_BODY)["reason"]
+        failed = self._verdict_for("ACS-90007a-1", _FAILING_BODY)["reason"]
+        skipped = self._verdict_for("ACS-90009a-1", _SKIPPED_BODY)["reason"]
 
-        absent_id = "ACS-TEST-200F1-D-NONE"
+        absent_id = "ACS-90008a-1"
         _write_ac(self.ac_root, absent_id)
         with _StoreRootEnv(self.ac_root):
             absent = verify_done_eligible(
@@ -469,7 +433,7 @@ class TestGateStillRefusesEveryNonPassingCase(_GateFixture):
     def test_acs200f1_a_refused_run_leaves_the_record_byte_identical(self) -> None:
         # covers: ACS-200f-1
         """A refusal must not have already half-written the record."""
-        ac_id = "ACS-TEST-200F1-BYTES"
+        ac_id = "ACS-90006a-1"
         ac_path = _write_ac(self.ac_root, ac_id)
         _write_test_file(
             self.test_root,
@@ -541,7 +505,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         genuinely passed.
         """
         verdict = self._verdict_for(
-            "ACS-TEST-200F-PARAM-PASS", _PARAMETRIZED_PASSING_BODY
+            "ACS-90004a-1", _PARAMETRIZED_PASSING_BODY
         )
 
         self.assertTrue(
@@ -559,7 +523,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         unprefixed invocation — not only through a direct call to
         ``verify_done_eligible``.
         """
-        ac_id = "ACS-TEST-200F-PARAM-CLI"
+        ac_id = "ACS-90003a-1"
         ac_path = _write_ac(self.ac_root, ac_id)
         _write_test_file(
             self.test_root,
@@ -613,7 +577,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         the real one (failed), not a fallback "not run".
         """
         verdict = self._verdict_for(
-            "ACS-TEST-200F1-PARAM-FAIL", _PARAMETRIZED_FAILING_BODY
+            "ACS-90013a-1", _PARAMETRIZED_FAILING_BODY
         )
 
         self.assertFalse(verdict["eligible"])
@@ -634,7 +598,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         """A parametrized covering test that is genuinely skipped is still
         not proof of done, and the refusal must name the skip."""
         verdict = self._verdict_for(
-            "ACS-TEST-200F1-PARAM-SKIP", _PARAMETRIZED_SKIPPED_BODY
+            "ACS-90014a-1", _PARAMETRIZED_SKIPPED_BODY
         )
 
         self.assertFalse(verdict["eligible"])
@@ -652,7 +616,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         xfail — disabling the not-yet-done masking override must not disable
         pytest's native xfail handling (BO-2500a-2-i)."""
         verdict = self._verdict_for(
-            "ACS-TEST-200F1-PARAM-XFAIL", _PARAMETRIZED_XFAIL_BODY
+            "ACS-90015a-1", _PARAMETRIZED_XFAIL_BODY
         )
 
         self.assertFalse(verdict["eligible"])
@@ -673,7 +637,7 @@ class TestGateHandlesParametrizedCoveringTests(_GateFixture):
         case above, so the fix cannot pass by simply always granting
         eligibility once a bracket-suffixed nodeid is involved.
         """
-        ac_id = "ACS-TEST-200F1-PARAM-CLI-FAIL"
+        ac_id = "ACS-90012a-1"
         ac_path = _write_ac(self.ac_root, ac_id)
         _write_test_file(
             self.test_root,

@@ -194,7 +194,7 @@ class TestPreCommitHookJsIntegration(unittest.TestCase):
 
         Sub-assertion b may already pass (mocked eligible=True → no violation).
         """
-        ac_id = "BO-E5-PRECOMMIT-JS-001"
+        ac_id = "BO-92301a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
 
         # Write a .ts file with a "// covers:" tag (no .py file — JS-only).

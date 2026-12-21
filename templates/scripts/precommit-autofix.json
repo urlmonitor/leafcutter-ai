@@ -252,6 +252,17 @@
       "skills": []
     },
     {
+      "hook_id": "check-coverage-tag-parity",
+      "category": "mechanical",
+      "model": "haiku",
+      "subagent_type": "general-purpose",
+      "description": "Two of the four covers-tag readers (test_enforcement, check_done_proof, check_test_ac_tags, check_ac_coverage) disagree on a tag in a test file. Make the staged reader or test tag agree with the others; never loosen or tighten one reader alone and never edit a tag to dodge the check.",
+      "disposition": "author-clears",
+      "instruction": "Two of the four covers-tag readers (test_enforcement, check_done_proof, check_test_ac_tags, check_ac_coverage) disagree on a tag in a test file. Make the staged reader or test tag agree with the others; never loosen or tighten one reader alone and never edit a tag to dodge the check.",
+      "agent": null,
+      "skills": []
+    },
+    {
       "hook_id": "precommit-canary-pre-commit",
       "category": "mechanical",
       "model": "haiku",

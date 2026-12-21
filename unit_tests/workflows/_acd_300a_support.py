@@ -14,7 +14,6 @@ ARCHITECTURE: Drives the REAL templates/workflows-js/plan-feature.js through run
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -26,6 +25,7 @@ for _extra in ("unit_tests", "unit_tests/ac_driven_dev/file_findings"):
     sys.path.insert(0, str(REPO_ROOT / _extra))
 
 import _handback_support as hs  # noqa: E402
+from _pause_shell_reply import absent_reply, pause_reply, shell_labels, written_record  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 PLAN_FEATURE_JS = REPO_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -54,12 +54,14 @@ def fresh_table(route_reply: dict, **overrides) -> dict:
         "pt-classify": {"outcome": "none"},
         "scan-orphans-git-status": dict(_CLEAN_TREE),
         "stage-po-author": _written(), "stage-ba-author": _written(), "stage-itpo-author": _written(),
-        "pause-persist-verify": {"exists": True, "stale": False, "record": {"run_id": RUN_ID}},
-        "peek-pause-record": {"exists": False, "stale": False, "record": None},
-        "read-pause-record": {"exists": False, "stale": False, "record": None},
-        "clear-pause-record": {"ok": True}, "clear-pause-record-verify": {"exists": False, "stale": False, "record": None},
+        # ACD-1300e-3: the pause-record steps answer as shell-runner (pause_store.py's JSON is the stdout string)
+        "pause-persist-verify": pause_reply({"exists": True, "stale": False, "record": {"run_id": RUN_ID}}),
+        "peek-pause-record": absent_reply(),
+        "read-pause-record": absent_reply(),
+        "orphan-scan-pause-record": absent_reply(),
+        "clear-pause-record": pause_reply({"ok": True}), "clear-pause-record-verify": absent_reply(),
     }
-    table.update(overrides)
+    table.update(shell_labels(overrides))
     return table
 
 
@@ -67,8 +69,8 @@ def full_table(tmp_path: Path, route_reply: dict, **overrides) -> dict:
     """The _handback_support.py table (technical route to the final gate) with `route_reply` as the triage."""
     table = hs.labels(hs.prepass_reply(tmp_path), hs.holds_reply({}))
     table.update({"stage-0-triage": route_reply, "pt-classify": {"outcome": "none"},
-                  "scan-orphans-git-status": dict(_CLEAN_TREE)})
-    table.update(overrides)
+                  "scan-orphans-git-status": dict(_CLEAN_TREE), "orphan-scan-pause-record": absent_reply()})
+    table.update(shell_labels(overrides))
     return table
 
 
@@ -116,9 +118,7 @@ def pause_records(result) -> list[dict]:
     """Every pause record persisted by a `pause-persist` dispatch, in order."""
     records = []
     for call in calls(result, "pause-persist"):
-        match = re.search(r"--record '(\{.*\})'", call.prompt, re.DOTALL)
-        assert match, f"pause-persist prompt carries no record: {call.prompt[:400]}"
-        records.append(json.loads(match.group(1)))
+        records.append(written_record(call.prompt))  # ACD-1300e-3: the record is one percent-encoded argument
     return records
 
 
@@ -137,7 +137,7 @@ def covered_resume(action: str, existing: list[str] | None = None) -> tuple[dict
         "context": {"route": "covered", "existing_acs": list(existing or COVERING)},
     }}
     answer = {"gate_id": COVERED_GATE, "type": "single_choice", "action": action, "channel": "person"}
-    return record, {"resume_answer": answer}
+    return pause_reply(record), {"resume_answer": answer}
 
 
 def template_parts() -> tuple[dict, str]:

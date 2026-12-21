@@ -97,6 +97,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import absent_reply, pause_reply  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
@@ -112,7 +113,12 @@ _TIMEOUT = 30  # seconds; all agent() calls are synchronous mocks.
 # .py` already use to drive a resume decision in ONE `run_workflow_under_e2`
 # call, without a separate prior headless "discover the pause" run.
 # ACD-300c-4: the approve branch runs the approval step (dry run, then `approval-apply`); it releases one id.
-_READ_PAUSE_RECORD_OK = {"read-pause-record": {"exists": True, "stale": False}, **approval_step_replies()}
+# ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+_READ_PAUSE_RECORD_OK = {
+    "read-pause-record": pause_reply({"exists": True, "stale": False}),
+    "peek-pause-record": absent_reply(), "orphan-scan-pause-record": absent_reply(),
+    **approval_step_replies(),
+}
 
 _GATE_ID = "final-gate"
 

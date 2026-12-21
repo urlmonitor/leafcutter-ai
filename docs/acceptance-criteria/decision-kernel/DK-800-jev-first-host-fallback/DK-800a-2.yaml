@@ -1,0 +1,129 @@
+id: DK-800a-2
+title: "The template asks Jev through the kernel's one existing Jev call path"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a run with a Jev call budget of 3 calls remaining and a node set to jev_then_host,
+  When the template asks Jev one question batch that needs one call,
+  Then exactly one Jev call is reserved against the run budget and the remaining budget reads 2,
+  And the Jev usage reported for the run equals the usage of the same batch asked without the
+    template,
+  And a cancellation of the run reaches the template's Jev call through the same cancellation
+    path as every other Jev call in the run.
+depends_on:
+  - DK-800a
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/jev_support.py
+  state: existing
+it_requirements:
+- The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
+  stay in one place; no second Jev client is added (ADR-087 §1).
+- Callers of ask_jev outside the template keep today's stop-on-error results unchanged (routing and intake
+  do not use ask_jev and are not touched).
+- Jev usage from the template is reported in the same usage records as any other Jev call, so run cost
+  totals stay correct.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: exactly one Jev call is reserved against the run budget and the remaining budget reads 2
+  needs_test: true
+  reason: The reservation count is computed budget behaviour that a second client would bypass.
+- clause: the Jev usage reported for the run equals the usage of the same batch asked without the template
+  needs_test: true
+  reason: Equal usage proves no hidden extra Jev call, which a wrapper calling Jev twice would break.
+- clause: a cancellation of the run reaches the template's Jev call through the same cancellation path
+    as every other Jev call in the run
+  needs_test: true
+  reason: Cancellation reaching the template's call is behaviour a separate client would silently lose.
+notes: |
+  Source: ADR-087 §1 ("The template MUST reuse ask_jev ... so budget reservation, usage
+  accounting and cancellation stay in one place; it MUST NOT add a second Jev client").
+  Code anchor: kernel/capabilities/decision/jev_support.py (ask_jev). The equality-of-usage
+  clause is the observable form of "no second Jev client".
+test_spec:
+- name: test_template_jev_call_reserves_exactly_one_call_from_a_budget_of_three
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Counting budget with 3 Jev calls (a double like _NoBudget in test_decision_graph.py, not UnlimitedBudget) and a one-call batch: after the template asks Jev the remaining budget is 2 and ScriptedJev.call_count is 1.'
+  proves_clause: exactly one Jev call is reserved against the run budget and the remaining budget reads 2
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_decision_graph.py
+- name: test_template_usage_equals_usage_of_the_same_batch_asked_through_ask_jev
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: Asks the same batch once through the template and once through ask_jev; the Usage lists (provider, model, calls) are equal so run cost totals do not change. Follows the accounting approach of tests/kernel/scheduler/test_jev_call_accounting.py.
+  proves_clause: the Jev usage reported for the run equals the usage of the same batch asked without the template
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/scheduler/test_jev_call_accounting.py
+- name: test_cancellation_reaches_the_template_jev_call_through_the_ctx_cancel_probe
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'make_context(cancelled=True): the template stops as blocked/cancelled before ScriptedJev is called, the same result ask_jev gives every other caller.'
+  proves_clause: a cancellation of the run reaches the template's Jev call through the same cancellation path as every other Jev call in the run
+  code_file: kernel/capabilities/decision/jev_support.py
+- name: test_decision_run_with_template_reserves_jev_budget_end_to_end
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'DecisionExecutor().ainvoke under a 3-call budget: reserved calls and usage rows in the CapabilityResult match.'
+  proves_clause: exactly one Jev call is reserved against the run budget and the remaining budget reads 2
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/executor.py
+- kernel/capabilities/decision/jev_support.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+- tests/kernel/scheduler/test_jev_call_accounting.py
+file_findings:
+- file: kernel/capabilities/decision/jev_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines ask_jev with its budget reservation, cancellation and error-to-stop mapping that the template reuses for the Jev call.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/jev_support.py

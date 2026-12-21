@@ -63,7 +63,7 @@ _TARGET_LABELS = (
 )
 
 _FORBIDDEN_AGENT_TYPE = "status-checker"
-_REQUIRED_AGENT_TYPE = "worktree-agent"
+_REQUIRED_AGENT_TYPE = "shell-runner"  # ACD-1300e-3 supersedes BO-2300a-1-ii
 _REQUIRED_AGENT_BY_LABEL = {"workspace-ensure": "shell-runner"}
 
 
@@ -98,15 +98,25 @@ _PERMIT_OK = _granted_permission()
 # runs pause_store.py for real. Used by BOTH tests below so the pause
 # genuinely succeeds and the resume genuinely reaches every one of the seven
 # target dispatches in a single two-hop scenario.
+def _sh(obj: dict) -> dict:
+    """A shell-runner reply carrying pause_store.py JSON as the stdout string (ACD-1300e-3)."""
+    import json
+    return {"command": "(scripted)", "exit_status": 0, "stdout": json.dumps(obj), "stderr": ""}
+
+
 _ROUND_TRIP_LABEL_RESPONSES = {
     "workspace-ensure": workspace_ensure_reply(
         "/tmp/fake-ac-worktree",
         ac_store_path="/tmp/fake-ac-worktree/docs/acceptance-criteria",
     ),
-    "pause-persist-verify": {"exists": True, "stale": False},
-    "read-pause-record": {"exists": True, "stale": False},
-    "clear-pause-record": {"ok": True},
-    "clear-pause-record-verify": {"exists": False},
+    "pause-persist": _sh({"ok": True}),
+    "pause-persist-verify": _sh({"exists": True, "stale": False}),
+    # pause_store.py read prints this when no record exists: the resume's peek and leftover-draft look-ups see none.
+    "peek-pause-record": _sh({"exists": False, "stale": False, "record": None}),
+    "orphan-scan-pause-record": _sh({"exists": False, "stale": False, "record": None}),
+    "read-pause-record": _sh({"exists": True, "stale": False}),
+    "clear-pause-record": _sh({"ok": True}),
+    "clear-pause-record-verify": _sh({"exists": False}),
 }
 
 # The real incident's own status-checker reply (KI-BO-20260901-1620): a

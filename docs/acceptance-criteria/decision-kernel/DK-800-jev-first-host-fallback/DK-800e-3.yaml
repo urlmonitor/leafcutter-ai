@@ -1,0 +1,162 @@
+id: DK-800e-3
+title: "Jev and the host answer the same questions in paired, repeated runs"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a held-out set of 20 questions and a declared repeat count of 5,
+  When the eval runs,
+  Then each question is answered 5 times by Jev and 5 times by the host with identical inputs,
+  And each Jev answer is paired with the host answers that share its input fingerprint,
+  And the result reports, per question and per engine, the number correct out of 5, not only one
+    total score.
+depends_on:
+  - DK-800e
+  - DK-800d-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/jev_eval/paired_run.py
+  state: to_be_created
+it_requirements:
+- The eval runs offline against recorded or fake engines in CI; a live Jev or host run is an explicitly
+  labelled separate case and never stands in for the offline result.
+- 'Eval results are reproducible: the same inputs, expected answers and recorded engine answers yield
+  byte-identical result files.'
+- Both engines are reached through the template's own Jev path and host answerer port, with identical
+  batches.
+delivers_to:
+  agent: python-coder
+  contract: 'Paired eval answers: per held-out question id and engine (jev|host_llm), the list of repeat answers
+    with their input_fingerprint, plus the unpaired question ids; scored by DK-800e-4.'
+expects_from:
+  ac_id: DK-800d-3
+  contract: Full provenance records carrying input_fingerprint (str), engine (jev|host_llm) and the engine's
+    answer, as written to the trace span; pairs are joined on input_fingerprint.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by:
+  - DK-800e-3-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: each question is answered 5 times by Jev and 5 times by the host with identical inputs
+  needs_test: true
+  reason: Running the declared repeat count per engine is computed behaviour.
+- clause: each Jev answer is paired with the host answers that share its input fingerprint
+  needs_test: true
+  reason: Pairing by fingerprint is the eval's core join.
+- clause: the result reports, per question and per engine, the number correct out of 5, not only one total
+    score
+  needs_test: true
+  reason: Per-question per-engine counts are the spread the ADR asks for, instead of one score.
+notes: |
+  Source: ADR-087 §7 second and third bullets (paired runs matched by input_fingerprint; repeats
+  so the spread is measured). Uses the DK-800d provenance fingerprint for pairing.
+test_spec:
+- name: test_each_question_runs_five_times_per_engine_with_identical_inputs
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 20 questions, repeat count 5. ScriptedJev.batches has 100 batches and the host port double 100 calls; for each question all five Jev batches and five host requests share one input_fingerprint() (computed from the recorded batches).
+  proves_clause: each question is answered 5 times by Jev and 5 times by the host with identical inputs
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_jev_answers_pair_with_host_answers_by_fingerprint
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Host double returns answers in shuffled order and, for one question, an answer tagged with a different fingerprint (different input). Assert pairing is by fingerprint: the shuffled ones pair correctly, the mismatched one is not paired and is listed.'
+  proves_clause: each Jev answer is paired with the host answers that share its input fingerprint
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_result_reports_correct_out_of_five_per_question_per_engine
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Scripted rotating answers independent of the expected-answer file: q-01 Jev correct 3 of 5 and host 5 of 5, q-02 Jev 0 of 5 and host 2 of 5. Expected answers in a separate file written by the test. Assert exact counts per question and engine (3/5, 5/5, 0/5, 2/5) plus a total. An echoing fake would return the expected answer every time and could not produce 3/5.'
+  proves_clause: the result reports, per question and per engine, the number correct out of 5, not only one total score
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_eval_result_file_is_written_and_byte_identical_on_rerun
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: 'Real artifact: run the eval writing to a real tmp results directory, read the JSON result back from disk and check the per-question counts, then run again with the same recorded answers and assert the two result files are byte-identical.'
+  proves_clause: the result reports, per question and per engine, the number correct out of 5, not only one total score
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_paired_repeated_run_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public paired-run entry; both engines reached through the template''s Jev path (ask_jev) and the host answerer port, not through a private eval-only client.'
+  proves_clause: each question is answered 5 times by Jev and 5 times by the host with identical inputs
+  code_file: kernel/jev_eval/paired_run.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

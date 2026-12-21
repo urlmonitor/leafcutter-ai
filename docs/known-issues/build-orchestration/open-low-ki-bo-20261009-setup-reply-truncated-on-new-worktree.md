@@ -11,7 +11,7 @@ components:
   - worktree_manager
 related_docs:
   - docs/known-issues/build-orchestration.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260901-1620.md
 ---
 

@@ -1,0 +1,464 @@
+id: GE-126a-1-ia
+title: "A dry run over unstaged paths gives the commit's verdict for the feedback-id and secrets checks, through one shared path resolver"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And one of those paths is a ticket whose newly added sign-off heading carries no
+    feedback-id line, content that the feedback-id check refuses when that ticket is
+    staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then the feedback-id check refuses, and its refusal names that ticket's path,
+  And the dry run reports that check as failed rather than "Passed",
+  And the same dry run over the same paths with the feedback-id line added reports the
+    feedback-id check as passed,
+  And a commit-time run that names no paths still judges exactly the staged set, so the
+    verdict of an ordinary commit is unchanged by this work.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A second fixture, an unstaged source file holding an AWS-key-shaped
+  literal (the secrets check), must give the same result, so the pair is not satisfied by
+  repairing the one check named in the Given. A test that searches check sources for
+  argument handling does not cover this (CLAUDE.md, "Gate / Workflow ACs — Verify
+  Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+doc_links:
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+    relevance: "The reproduction: an unstaged ticket gives 'Passed', the same ticket staged gives 'Failed'; check_secrets.py on an unstaged leak gives exit 0, staged gives exit 1. These are this record's two fixtures."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[]: the check-feedback-id and check-secrets entries flip to pass_filenames: true, and this record defines how per-file / whole-set group membership and require_serial are recorded on an entry."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+    relevance: "Decision 5: on an ordinary commit the authored change equals git diff --cached byte for byte. The no-paths fallback clause keeps that regression budget."
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/managing-pre-commit-hooks.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Edit templates/ and scripts/build_precommit.py only; every parity assertion is made against the deployed layout and the generated .pre-commit-config.yaml, never the templates/ copy."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: templates/scripts/commit_guardian/_change_set_input.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: scripts/build_precommit.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_hook_parity.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_lint_git.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_feedback_id.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_secrets.py
+    state: existing
+it_requirements:
+  - >-
+    DESIGN DECISION (IT PO, 2026-11-17, carried from GE-126a-1-i): OPTION (a). Every check that reads
+    a change set takes its paths from argv and falls back to the staged set only when it is handed
+    none, and its hooks_manifest entry is flipped to pass_filenames: true so pre-commit actually hands
+    them. This record establishes the shared surface and converts the two checks of the coverage note;
+    GE-126a-1-ib1 to -ib4 convert the remaining per-file checks and GE-126a-1-ic the whole-set checks.
+  - >-
+    ONE SHARED RESOLVER. Every converted check gets the paths it judges from one shared helper under
+    templates/scripts/commit_guardian/. It offers both rules: the handed paths, else the staged set
+    (per-file rule), and the handed paths plus the staged set (whole-set rule, consumed by
+    GE-126a-1-ic). No check keeps a private "argv, else git diff --cached" branch of its own. The
+    existing staged-set helpers (for example _staged_ac_yaml_paths.py and _lint_git.py) route through
+    the resolver and do not stay a second staged-set reader (the GE-120e-2 "one reader" rule).
+    GE-120e-2-ii's determination recognises a legitimate no-paths fallback by this resolver.
+  - >-
+    GROUP MEMBERSHIP IS DATA. How a manifest entry records that its check follows the per-file or the
+    whole-set rule is defined here, on the manifest entry, never as a list of check names in code.
+    This record sets it for check-feedback-id and check-secrets; GE-126a-1-ib1 to -ib4 and GE-126a-1-ic
+    set it for theirs.
+  - >-
+    PER-FILE RULE for the two checks converted here. A check whose verdict on a path depends only on
+    that path's content (plus repository context it reads fresh) judges exactly the paths it is
+    handed, at their working-copy content, and reads the staged set only when it is handed none. After
+    the flip, pre-commit's files/types filter on the entry decides which staged paths reach the script
+    at commit time, so the entry's filter must select every path the script's own rule inspects, or
+    the commit verdict changes silently.
+  - >-
+    ONE SOURCE FOR THE GENERATED CONFIG. require_serial and any widened files filter live on the
+    manifest entry. scripts/build_precommit.py emits them into .pre-commit-config.yaml, and
+    check_hook_parity.py compares them, so the manifest and the generated config cannot drift. Both
+    must support require_serial in this record even though the first entry to use it lands in
+    GE-126a-1-ic. After the change, run build.py and confirm that both deployed manifest copies and
+    the generated config carry the flips and that check-hook-parity passes. argv must reach each
+    script unchanged through run_hook.py.
+  - >-
+    NO-PATHS CLAUSE IS ADR-038 DECISION 5's REGRESSION BUDGET. With no handed paths, a check routed
+    through the resolver judges exactly the staged set, byte for byte as before. This holds for every
+    consumer of the two rerouted staged-set helpers, not only the two checks converted here.
+  - >-
+    A DRY RUN CHANGES NOTHING. A check run with handed paths leaves the git index and the working copy
+    exactly as it found them: no git add, no stash, and no rewrite of a path it was not handed.
+  - >-
+    REGRESSION GUARDS STAY GREEN UNCHANGED: GE-120e-2-i (unit_tests/portability/test_ge_120e_2_i.py,
+    handed checks raise no objection to carried-in work), GE-120e-3 (the self_derived differential
+    pair), and GE-126a-1 / GE-126a-2-i (an argv-named record is judged, and a run that names nothing
+    passes).
+  - >-
+    Any module a check newly imports, the resolver included, is added to the build deploy manifest in
+    the same change and is exercised from a consumer layout (CLAUDE.md, "New Hook / Gate
+    Dependencies"). Error handling follows the four CLAUDE.md rules. If the resolver cannot list the
+    staged set, the result is a could-not-check outcome, never an empty set that prints Passed.
+  - >-
+    CONTENT SOURCE IS PART OF THE RESOLVER CONTRACT (user decision 2026-11-17). A handed path is judged
+    on its WORKING-COPY content, never on its index blob or its HEAD blob; with no handed paths the
+    staged content is judged as before. For this record that means: check_feedback_id judges a handed
+    ticket by the lines added in its working copy against HEAD, an untracked new file counting as
+    wholly added (today it reads only git diff --cached); _lint_git's index_blob is not the content
+    source for a handed path, so check_lint_gate's files mode reads the working copy while its staged
+    mode keeps judging the hook's index (GIT_INDEX_FILE included). Every per-file and whole-set child
+    (GE-126a-1-ib1 to -ib4, GE-126a-1-ic) holds its checks to the same rule, including the registry
+    checks that read "the staged version" today.
+  - >-
+    COULD-NOT-CHECK, NAMED AND NON-ZERO, NEVER AN EMPTY LIST (user decision 2026-11-17). When git cannot
+    list the staged set, the resolver reports a could-not-check outcome that exits non-zero and names
+    the failure; it never returns an empty list. This replaces the two silent-empty readers the
+    test-designer found: _staged_ac_yaml_paths.py prints a warning and returns an empty list on a git
+    failure, and check_secrets._get_staged_files returns an empty list on a git failure.
+test_intent:
+  - clause: "the feedback-id check refuses, and its refusal names that ticket's path"
+    needs_test: true
+    reason: The refusal on unstaged content is the defect being closed, and today the same run prints Passed.
+  - clause: 'the dry run reports that check as failed rather than "Passed"'
+    needs_test: true
+    reason: The pre-commit summary line is what the user reads, so the check refusing internally while pre-commit shows Passed would still be the reported defect.
+  - clause: the same dry run over the same paths with the feedback-id line added reports the feedback-id check as passed
+    needs_test: true
+    reason: The clean control stops an implementation passing by refusing every handed path unconditionally.
+  - clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    needs_test: true
+    reason: A resolver that demands paths or reads the working copy when none are named would change every ordinary commit's verdict.
+test_spec:
+  - name: test_ge126a1_ia_unstaged_ticket_without_feedback_id_is_refused_naming_its_path
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      The deployed check-feedback-id entry, run through run_hook.py with the unstaged ticket path as argv in a
+      scratch repo (tracked ticket, new sign-off heading added unstaged, nothing staged), exits 1 and its output names
+      that ticket path; the index and working copy are byte-identical before and after.
+    proves_clause: "the feedback-id check refuses, and its refusal names that ticket's path"
+    code_file: templates/scripts/commit_guardian/check_feedback_id.py
+  - name: test_ge126a1_ia_dry_run_summary_reports_feedback_id_check_failed_not_passed
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: >-
+      pre-commit run --files over the unstaged ticket (the pre-commit CLI out of process, fail_fast off, config
+      generated from the deployed manifest) prints Failed on the check-feedback-id summary line, never Passed, and the
+      process exits non-zero.
+    proves_clause: 'the dry run reports that check as failed rather than "Passed"'
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+  - name: test_ge126a1_ia_secrets_fixture_dry_run_verdict_equals_commit_verdict
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      Second fixture of the coverage note: an unstaged tracked source file gaining an AWS-key-shaped literal. Arm one is
+      pre-commit run --files over it, arm two stages it and runs the pre-commit stage; check-secrets must read Failed in
+      both and name the file and the AWS_KEY rule, so repairing only the feedback-id check cannot satisfy the pair.
+    proves_clause: 'the dry run reports that check as failed rather than "Passed"'
+    code_file: templates/scripts/commit_guardian/check_secrets.py
+    must_catch:
+      - check_secrets still reads only the staged set, so the unstaged AWS-key literal gives Passed in the dry run
+      - check_secrets scans the handed path from the index or HEAD blob instead of its working-copy content
+      - the check-feedback-id entry is converted but the check-secrets entry stays at pass_filenames false
+  - name: test_ge126a1_ia_clean_ticket_control_passes_in_both_arms
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      Same ticket with the feedback-id line added (and a pre-existing older heading in HEAD that has no feedback-id): the
+      dry run reports check-feedback-id Passed and so does the staged arm, so a refusal is caused by the missing line and
+      by nothing else.
+    proves_clause: the same dry run over the same paths with the feedback-id line added reports the feedback-id check as passed
+    code_file: templates/scripts/commit_guardian/check_feedback_id.py
+    must_catch:
+      - a check that refuses every handed ticket path whatever its content
+      - a check that judges the whole handed file instead of the lines added since HEAD, so the older heading is flagged
+      - a dry run that reports Passed because the path is handed to the wrong hook or filtered out by the entry's files filter
+  - name: test_ge126a1_ia_no_paths_run_judges_exactly_the_staged_set
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      The two checks run with no argv judge the staged set only. A staged violation is refused, and a staged-clean path
+      beside an unstaged violation in another path is passed (the working copy is never read when nothing is handed); the
+      pre-commit stage run with nothing named gives the same verdicts as the direct run.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/check_feedback_id.py
+    must_catch:
+      - the resolver reads the working copy when it is handed nothing, so an unstaged violation turns an ordinary commit red
+      - the resolver demands paths and fails or passes vacuously when none are handed
+      - the resolver returns an empty set instead of the staged set when argv is empty
+      - check_secrets with no argv returns 0 on an empty list while a leak is staged
+  - name: test_ge126a1_ia_ordinary_git_commit_through_installed_hook_is_refused
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: >-
+      After pre-commit install in the scratch repo, a real git commit of the staged ticket without the feedback-id line is
+      refused through the installed hook shim (non-zero exit, check-feedback-id named), and the commit that adds the line
+      succeeds, proving the production entry point carries the paths to the script.
+    proves_clause: "the feedback-id check refuses, and its refusal names that ticket's path"
+    code_file: templates/scripts/commit_guardian/check_feedback_id.py
+  - name: test_ge126a1_ia_resolver_gives_could_not_check_when_staged_set_cannot_be_listed
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      A converted check run with no argv where git cannot list the staged set (a directory that is not a repository, and a
+      GIT_DIR pointing nowhere) exits non-zero with a could-not-check RESULT line and never prints Passed or exits 0.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/_change_set_input.py
+    to_be_created: true
+    convention_test_file: unit_tests/portability/test_ge_120e_2_i.py
+    must_catch:
+      - the resolver returns an empty list when git fails, so the check exits 0 and pre-commit prints Passed
+      - a converted check swallows the git failure and falls back to the working copy
+  - name: test_ge126a1_ia_resolver_per_file_and_whole_set_rules_by_a_driver_run
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      A three-line driver script run out of process under the deployed layout calls the resolver with handed paths [a] and
+      staged [b]. The per-file rule returns exactly [a], the whole-set rule returns exactly [a, b] once each, and with nothing
+      handed both return [b].
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/_change_set_input.py
+    to_be_created: true
+    convention_test_file: unit_tests/portability/test_ge_120e_2_i.py
+    must_catch:
+      - the whole-set rule returns only the handed paths
+      - the per-file rule unions the staged set into the handed paths
+      - a path both handed and staged is returned twice
+  - name: test_ge126a1_ia_rerouted_staged_ac_helper_keeps_merge_narrowing
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      In a real two-parent merge in the scratch repo (MERGE_HEAD present), the deployed check-done-proof with no argv still
+      judges only the AC YAML whose result differs from both parents; a carried-in done AC without a covers tag is not
+      flagged and an author-edited one is.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+    must_catch:
+      - the rerouted helper drops the differs-from-both-parents narrowing and flags carried-in work during a merge
+      - the helper returns an empty set when git fails instead of a could-not-check outcome
+  - name: test_ge126a1_ia_lint_gate_staged_mode_still_judges_the_hook_index
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      check_lint_gate in its staged mode, run with GIT_INDEX_FILE set to a temporary index as git commit -a and git commit
+      -- paths do, inspects exactly the paths of that index and refuses a staged E741 probe; routing _lint_git through the
+      resolver does not change that set.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/_lint_git.py
+    must_catch:
+      - the rerouted staged_paths strips GIT_INDEX_FILE and judges the real index instead of the temporary one
+      - the rerouted staged_paths returns working-copy paths
+  - name: test_ge126a1_ia_require_serial_flows_from_manifest_to_generated_config_and_survives_rebuild
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: >-
+      build_precommit_config run in process twice over a fixture manifest holding one entry with require_serial true and the
+      real entries: the entry's block carries require_serial true, the second run is byte-identical with no orphaned or
+      duplicated line, and every block of an entry that declares no require_serial is byte-identical to its block before this
+      work.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: scripts/build_precommit.py
+    must_catch:
+      - _render_hook_yaml ignores require_serial so the manifest and the generated config drift
+      - a rebuild leaves an orphaned require_serial line because the block stripper does not know the key
+      - require_serial is emitted for entries that do not declare it, changing every existing block
+  - name: test_ge126a1_ia_hook_parity_names_manifest_to_generated_config_flag_drift
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      The deployed check_hook_parity run as a subprocess against a planted generated config that differs from the manifest in
+      require_serial, pass_filenames or files for one hook id exits non-zero naming that id and the field, and exits 0 on the
+      unplanted pair.
+    proves_clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    code_file: templates/scripts/commit_guardian/check_hook_parity.py
+    must_catch:
+      - parity compares hook id sets only, so a require_serial mismatch between manifest and generated config passes
+      - the planted drift is reported without naming the hook id
+  - name: test_ge126a1_ia_two_converted_entries_carry_the_flip_and_group_in_every_deployed_copy
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: >-
+      Reads both deployed manifest copies and the generated config: check-feedback-id and check-secrets are pass_filenames
+      true with per-file group membership recorded as manifest data, the two copies are equal on those fields, and
+      check_hook_parity reports no violation.
+    proves_clause: 'the dry run reports that check as failed rather than "Passed"'
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/check_feedback_id.py
+  - templates/scripts/commit_guardian/check_secrets.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/_lint_git.py
+  - templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+  - templates/scripts/commit_guardian/check_hook_parity.py
+  - scripts/build_precommit.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - unit_tests/portability/_deployed_check_harness.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+  - docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+file_findings:
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its hooks_manifest.hooks[] holds the check-feedback-id and check-secrets entries at pass_filenames false with no group-membership or require_serial field, so it is the surface the flip changes.
+    decision: null
+  - file: scripts/build_precommit.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _render_hook_yaml emits only id, name, entry, language, types, files, stages, pass_filenames, always_run and verbose, so require_serial must be added there and to _HOOK_FIELD_PREFIXES (the rebuild block stripper), or a rebuild leaves orphaned require_serial lines in .pre-commit-config.yaml.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_hook_parity.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its header lists script, manifest-id, deployed-byte and remedy-declaration legs and no comparison of per-entry pass_filenames, files or require_serial against the generated config, so that leg is new work in this file.
+    decision: null
+  - file: templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is a private staged-set reader with merge narrowing, and on a git failure it prints a warning and returns an empty list (an empty set that would print Passed), so rerouting it must keep the narrowing and turn the failure into could-not-check.
+    decision: null
+  - file: templates/scripts/commit_guardian/_lint_git.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: staged_paths is a staged-set reader that raises GitError on failure, but index_blob reads index bytes, so a handed unstaged path routed through the resolver would still be judged on stale index content unless the content source is decided too.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_feedback_id.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: main takes only --commit-msg-file and reads git diff --cached through _get_cached_diff, which returns an empty string on OSError, so it needs argv paths, a working-copy-against-HEAD diff for a handed path, and a could-not-check outcome.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_secrets.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: main takes no argv and _get_staged_files returns an empty list on a git failure, while scan_files already reads working-copy content, so handing it paths through the resolver is sufficient and the failure must become could-not-check.
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - scripts/build_precommit.py
+  - templates/scripts/commit_guardian/check_hook_parity.py
+  - templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+  - templates/scripts/commit_guardian/_lint_git.py
+  - templates/scripts/commit_guardian/check_feedback_id.py
+  - templates/scripts/commit_guardian/check_secrets.py
+
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      For GE-126a-1-ib1, -ib2, -ib3, -ib4, GE-126a-1-ic, GE-126a-1-id and GE-120e-2-ii. One shared
+      resolver module, templates/scripts/commit_guardian/_change_set_input.py, the only route by which a
+      handed check obtains its paths, offering the per-file rule (handed paths, else the staged set) and
+      the whole-set rule (handed paths plus the staged set), with a handed path judged at its
+      working-copy content, and a could-not-check outcome (non-zero, named, never an empty list) when
+      the staged set cannot be listed. The staged-set helpers _staged_ac_yaml_paths.py and _lint_git.py
+      routed through it. A manifest-entry field recording per-file or whole-set group membership, and
+      require_serial on a manifest entry emitted by scripts/build_precommit.py into
+      .pre-commit-config.yaml and compared by check_hook_parity.py. The check-feedback-id and
+      check-secrets entries at pass_filenames: true with group membership per-file.
+expects_from:
+  ac_id: GE-126a-1
+  contract: >-
+    The resolved-target collection for check_ac_governance (argv-named records are judged, not
+    counted). The shared resolver generalises that argv contract and must not change how
+    check_ac_governance resolves an argv target.
+origin_agent: it-po
+created: 2026-11-17
+amended_by:
+  - reason: final-gate decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added two it_requirements approved by the user at the final gate: the
+      working-copy content rule for a handed path as part of the resolver contract, and a named,
+      non-zero could-not-check outcome in place of an empty list when git cannot list the staged set.
+      delivers_to extended with both and re-pointed from GE-126a-1-ib to its four children
+      (GE-126a-1-ib1 to -ib4); two it_requirements re-pointed the same way.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  IT PO SPLIT OF GE-126a-1-i (2026-11-17, approved by the user at the IT PO gate), first of
+  four. Criteria are a slice of GE-126a-1-i's: its Given and When verbatim; its first, second
+  and no-paths clauses verbatim; and its clean-control clause ("reports every one of those
+  checks as passed") narrowed to the feedback-id check, the one check this record's Given
+  names. The family-wide form of that clause, and the per-check parity and manifest-read
+  clauses, are held by GE-126a-1-id. The coverage note is carried verbatim: both of its
+  fixtures (feedback-id and secrets) are this record's.
+
+  WHY THE SHARED SURFACE LANDS WITH THESE TWO CHECKS. The resolver, the group-membership
+  field and require_serial support in the config generator and parity checker are needed by
+  every later conversion. Landing them with the two checks the KI reproduces gives the first
+  build a real, failing-then-passing proof instead of an unused helper.

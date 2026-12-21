@@ -68,13 +68,16 @@ _MOCK_AGENT_JS = textwrap.dedent("""
             return { output: JSON.stringify({ verdict: 'passed', records_checked: 1,
                 findings: [], records_to_commit: [] }), exit_code: 0, stderr: '' };
         }
+        // ACD-1300e-3: the pause-record steps answer as shell-runner results (pause_store.py's JSON is the stdout string).
+        const shell = (obj) => ({ command: '(scripted)', exit_status: 0, stdout: JSON.stringify(obj), stderr: '' });
         if (label === 'peek-pause-record' || label === 'read-pause-record'
-                || label === 'pause-persist-verify') {
-            return { exists: true, stale: false,
-                record: { gate_id: 'final-gate', context: { stage: 'final', acs: ['BO-REPLAY-1'] } } };
+                || label === 'pause-persist-verify' || label === 'orphan-scan-pause-record') {
+            return shell({ exists: true, stale: false,
+                record: { gate_id: 'final-gate', context: { stage: 'final', acs: ['BO-REPLAY-1'] } } });
         }
-        if (label === 'clear-pause-record') { return { ok: true }; }
-        if (label === 'clear-pause-record-verify') { return { exists: false }; }
+        if (label === 'pause-persist') { return shell({ ok: true }); }
+        if (label === 'clear-pause-record') { return shell({ ok: true }); }
+        if (label === 'clear-pause-record-verify') { return shell({ exists: false }); }
         return { status: 'ok' };
     }
 """)

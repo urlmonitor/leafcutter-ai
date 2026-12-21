@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -84,8 +84,12 @@ amended_by:
     at: 2026-08-17
     note: "Added test_spec ONLY. criteria, readiness (approved), work_status (todo), depends_on, it_requirements, delivers_to and expects_from are byte-unchanged; the two prior amended_by entries are preserved verbatim. Four angles: criterion / failure / reachability / seam. The contract deliberately does NOT assume the reader has been narrowed by TQ-100b-4 — every entry asserts the ENFORCEMENT DECISION for a single deliberately-unresolvable tag in a purpose-built temp tree, never a count over the repository tree, so it holds identically on today's 80-value reader and on the narrowed one. The failure entry is the accidental-off-switch negative control (done-AC / todo-AC / unresolvable, asserting the third is enforced); the reachability entry runs pytest as a subprocess with the plugin active and re-runs under -p randomly to pin the once-per-session read; the seam entry pipes the real { test_id, covers_tag } records into the real TQ-100c-2 consumer rather than a hand-written list."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100b_1_ii_unresolvable_tag.py
+implemented_by:
+  - scripts/ac_store/pytest_ac_enforcement.py
+  - scripts/ac_store/test_enforcement.py
+  - scripts/ac_store/linkage_integrity_check.py
 notes: |
   Fail-safe direction: an unknown/typo'd AC id must never become an accidental
   off-switch. Unlinked == enforced; the dangling tag is also reported to the

@@ -57,9 +57,13 @@ async function mockAgent(call) {
   // dispatched under worktree-agent) -- those two fall through to this
   // mock's generic { status: 'ok' } tail, which the harness recognises as
   // a non-override and replaces with its own real default response.
-  if (agentType === 'worktree-agent') {
-    const pauseReplies = { 'pause-persist': { status: 'ok' }, 'pause-persist-verify': { exists: true, stale: false }, 'peek-pause-record': { exists: true, stale: false }, 'read-pause-record': { exists: true, stale: false }, 'clear-pause-record': { ok: true }, 'clear-pause-record-verify': { exists: false } };
-    if (Object.prototype.hasOwnProperty.call(pauseReplies, label)) { return pauseReplies[label]; }
+  if (agentType === 'worktree-agent' || agentType === 'shell-runner') { // ACD-1300e-3: the pause-record steps go to shell-runner
+    if (label === 'pause-persist') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ status: 'ok' }) }; }
+    if (label === 'pause-persist-verify') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'peek-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'read-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'clear-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ ok: true }) }; }
+    if (label === 'clear-pause-record-verify') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false }) }; }
     // approval-holds (pre-gate report and the approval step's --dry-run) and approval-apply (ACD-300c-4) release every id they get.
     if (label === 'approval-holds' || label === 'approval-apply') { return { output: JSON.stringify({ approved: /--ids (\S*)/.exec(instructions)[1].split(',').filter(Boolean), held: [], already_approved: [] }), exit_code: 0 }; }
   }
@@ -624,46 +628,6 @@ class TestResumeReconciliationSignal(unittest.TestCase):
         # …and it names the reconciliation-skipped event.
         telem = next(c for c in side["allCalls"] if c.get("label") == "pt-telemetry")
         self.assertIn("pt_reconciliation_skipped_on_resume", telem["instr"])
-
-
-class TestEntityRegistryAdmissionInstruction(unittest.TestCase):
-    """GAP 1 -- new-entity admission to entity_registry is owned by mock-data-author.
-
-    The registry-admission behaviour is a PROMPT instruction (exercised for real by
-    the plant-reviews E2E, which introduced a net-new `Review` entity). A prompt
-    cannot be driven through the E2 harness, so we assert the template now carries an
-    explicit, unambiguous admission step and that pt-classifier no longer misattributes
-    registry ownership to the generator/validator.
-    """
-
-    def _read(self, rel: str) -> str:
-        return (_REPO_ROOT / rel).read_text(encoding="utf-8")
-
-    def test_mock_data_author_admits_new_entities_to_registry(self) -> None:
-        text = self._read("templates/agents/mock-data-author.md")
-        # The template must now tell the agent to ADD a genuinely-new entity name to
-        # the authoritative entity_registry array itself.
-        self.assertIn("entity_registry", text)
-        self.assertIn("Admit a genuinely-new entity yourself (MANDATORY)", text)
-        # It must state the registry is authoritative / hand-maintained, NOT generator-derived.
-        lowered = text.lower()
-        self.assertIn("authoritative", lowered)
-        self.assertTrue(
-            "not a generator-derived field" in lowered or "never touches `entity_registry`" in text,
-            msg="template must state entity_registry is not generator-derived",
-        )
-        # It must tie the admission to the same index.json edit as the artifacts[] registration.
-        self.assertIn("artifacts[]", text)
-        self.assertIn("SAME `index.json` edit", text)
-
-    def test_pt_classifier_points_registry_write_to_mock_data_author(self) -> None:
-        """The classifier still must not write the registry, but the
-        rationale must no longer claim the generator/validator own it -- it
-        points at mock-data-author.
-        """
-        text = self._read("templates/agents/pt-classifier.md")
-        self.assertIn("mock-data-author", text)
-        self.assertNotIn("do not add to `entity_registry` (the generator/validator own it)", text)
 
 
 if __name__ == "__main__":

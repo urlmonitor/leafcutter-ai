@@ -35,6 +35,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import absent_reply, pause_reply, written_record  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
 from _workflow_engine_harness import HarnessResult, finalize_baseline_responses, run_workflow_under_e2, workspace_ensure_reply  # noqa: E402
 from workflows._bo2300_step35_replies import STEP35_RESPONSES  # noqa: E402
@@ -115,7 +116,9 @@ def _with_workspace_permission(label_responses: dict) -> dict:
     (the BO-1500f-1 regression this helper fixes). It also answers the final-gate
     approval step (ACD-300c-4: dry run, then `approval-apply`, this file's advance marker).
     """
-    return {**_WORKSPACE_PERMISSION_MOCK, **approval_step_replies(), **label_responses}
+    # ACD-1300e-3: a resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+    return {**_WORKSPACE_PERMISSION_MOCK, **approval_step_replies(),
+            "peek-pause-record": absent_reply(), "orphan-scan-pause-record": absent_reply(), **label_responses}
 
 
 # ---------------------------------------------------------------------------
@@ -145,6 +148,8 @@ def _pause_record(call) -> dict:
         return prompt  # old dict-style; backward compat
 
     text = str(prompt)
+    if "--record-encoded" in text:  # ACD-1300e-3: the record is one percent-encoded argument of the plain command
+        return written_record(text)
     marker = "--record '"
     idx = text.find(marker)
     if idx == -1:
@@ -324,7 +329,7 @@ def test_paused_state_distinct_from_cancelled():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": "test-bo2300a2-cancelled-distinct", "resume_answer": cancel_answer},
     )
@@ -657,7 +662,7 @@ def test_valid_answer_applied_by_type_and_resumes_from_pause():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": run_id, "resume_answer": approve_answer},
     )
@@ -743,7 +748,7 @@ def test_resume_preserves_committed_earlier_stages():
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
             {
-                "read-pause-record": {"exists": True, "stale": False},
+                "read-pause-record": pause_reply({"exists": True, "stale": False}),
                 # itpo was committed by run 1 (auto-approved, ACD-2500c-2): a real resume sees it in git log.
                 "scan-committed-stages": {"output": "abc1234 plan-feature(IT-PO): comp\n", "exit_code": 0},
                 "approval-holds": {"output": '{"approved": ["ACD-X"], "held": []}', "exit_code": 0},
@@ -809,7 +814,7 @@ def test_cancel_answer_graceful_keeps_stages_no_pr():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": run_id, "resume_answer": cancel_answer},
     )
@@ -894,7 +899,7 @@ def test_paused_state_durable_across_process_exit():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": "test-bo2300-durable-e1", "resume_answer": approve_answer},
     )
@@ -937,7 +942,7 @@ def test_reanswer_is_idempotent():
     run_id = rec1.get("run_id", "default-run")
 
     approve_answer = {"gate_id": gate_id, "type": "single_choice", "action": "approve"}
-    read_mock = _with_workspace_permission({"read-pause-record": {"exists": True, "stale": False}})
+    read_mock = _with_workspace_permission({"read-pause-record": pause_reply({"exists": True, "stale": False})})
 
     # Run 2: first apply.
     result2 = run_workflow_under_e2(
@@ -997,7 +1002,7 @@ def test_resume_with_no_pending_pause_is_noop():
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({"read-pause-record": {"exists": False}}),
+        label_responses=_with_workspace_permission({"read-pause-record": pause_reply({"exists": False})}),
         args={"run_id": "test-bo2300-noop-e1ii", "resume_answer": resume_answer},
     )
 
@@ -1038,11 +1043,11 @@ def test_stale_pause_fails_gracefully():
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({"read-pause-record": {
+        label_responses=_with_workspace_permission({"read-pause-record": pause_reply({
             "exists": True,
             "stale": True,
             "stale_reason": "branch diverged after pause",
-        }}),
+        })}),
         args={"run_id": "test-bo2300-stale-e1iii", "resume_answer": resume_answer},
     )
 
@@ -1290,54 +1295,4 @@ def test_pause_persist_is_verified_by_readback():
     assert "pause_store.py" in prompt and "read --run-id" in prompt, (
         "The verify dispatch must actually run the read command; a prompt without "
         f"'pause_store.py' + 'read --run-id' verifies nothing. Prompt: {prompt[:300]}"
-    )
-
-
-def test_edit_answer_preserves_feedback_through_resume():
-    """A resumed `edit` must carry the user's feedback to the re-dispatched author.
-
-    applyAnswerByType dropped `feedback`, so the mid-pipeline gate read undefined
-    and re-ran the author with an EMPTY feedback string — consuming the single
-    permitted retry and then aborting uncommitted. The user's words must reach the
-    author prompt.
-    """
-    feedback_text = "ADD-A-PER-RUN-WORKSPACE-IDENTITY-CRITERION"
-    result = run_workflow_under_e2(
-        _PLAN_FEATURE_JS,
-        timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({
-            "read-pause-record": {"exists": True, "stale": False},
-            # Force the behavioral route so the BA stage — and therefore gate-ba —
-            # is actually reached. Without this the harness routes to `technical`,
-            # which skips straight to the IT-PO stage and gate-ba never occurs.
-            "stage-0-triage": {
-                "route": "behavioral",
-                "existing_acs": [],
-                "parent_l1_id": "BO-1500a",
-                "rationale": "test fixture — force the BA stage",
-            },
-        }),
-        args={
-            "run_id": "test-bo2300-edit-feedback",
-            "resume_answer": {
-                "gate_id": "gate-ba",
-                "type": "single_choice",
-                "action": "edit",
-                "feedback": feedback_text,
-                "channel": "person",
-            },
-        },
-    )
-    assert result.error == "", f"Harness error: {result.error}"
-
-    # The feedback must appear in SOME dispatched author prompt — proving it was
-    # consumed in control flow rather than merely accepted and discarded.
-    carrying = [
-        c.label for c in result.agent_calls
-        if isinstance(c.prompt, str) and feedback_text in c.prompt
-    ]
-    assert carrying, (
-        "The edit feedback never reached any dispatched prompt — applyAnswerByType "
-        "is dropping it again. Dispatched labels: "
-        f"{[c.label for c in result.agent_calls]}"
     )

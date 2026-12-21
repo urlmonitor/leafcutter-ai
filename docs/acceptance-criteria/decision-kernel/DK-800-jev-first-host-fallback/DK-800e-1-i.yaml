@@ -1,0 +1,125 @@
+id: DK-800e-1-i
+title: "A user's own configuration may set Jev only before any eval passes"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given no passing paired eval result for decision.assess,
+  And a user's own kernel configuration sets decision.assess to jev,
+  When the kernel loads the user's configuration,
+  Then the configuration loads and the node runs as jev,
+  And the shipped-defaults check does not judge the user's configuration.
+depends_on:
+  - DK-800e-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/shipped_defaults.py
+  state: to_be_created
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+it_requirements:
+- Loading a user configuration never consults eval results; only the shipped-defaults check does.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the configuration loads and the node runs as jev
+  needs_test: true
+  reason: A user's jev setting must load and run, which an over-reaching gate would block.
+- clause: the shipped-defaults check does not judge the user's configuration
+  needs_test: true
+  reason: The shipped check must not judge user configuration, guarding the scope of the hold.
+notes: |
+  Source: ADR-087 §7 ("The hold binds the shipped default only; a user's own configuration can
+  still set engine: jev"); DK-800e L1 note (the gate blocks only a jev-only default, not
+  experimentation).
+test_spec:
+- name: test_user_config_with_jev_loads_and_node_runs_as_jev
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Write an override JSON setting jev_fallback.nodes[''decision.assess''].engine = ''jev'' to a tmp dir, with NO eval results directory present; load_kernel_config(path, env={}) must not raise and resolve ''jev''. Then run DecisionExecutor with that config and an unsure ScriptedJev: no WAITING result, provenance engine_setting ''jev'' and host_skipped ''engine_setting_jev''.'
+  proves_clause: the configuration loads and the node runs as jev
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+  must_catch:
+  - drop the shipped_config_only condition
+- name: test_shipped_check_ignores_user_configuration
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Point LEAFCUTTER_KERNEL_CONFIG (env mapping passed to load_kernel_config) at the user override with jev, then run the shipped-defaults check on the real shipped config: accepted, identical outcome with and without the override present; and on a temp copy of the shipped file with a jev default it refuses regardless of the user file.'
+  proves_clause: the shipped-defaults check does not judge the user's configuration
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_user_jev_config_loads_through_production_loader
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: only the production loader load_kernel_config(env={''LEAFCUTTER_KERNEL_CONFIG'': path}) is used (the real env-var path of kernel/config.py).'
+  proves_clause: the configuration loads and the node runs as jev
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

@@ -1,0 +1,54 @@
+id: DK-800g
+title: "The step that decides what background to look up gets the safety net first"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Deciding what to look up no longer depends on Jev alone.
+
+  The step that works out which background a request needs is the first to answer
+  through the shared safety net, so when Jev is unsure your assistant decides
+  instead. This is where the gap is widest today, so it is where users notice
+  first.
+depends_on:
+  - DK-800
+  - DK-800a
+  - DK-800b
+  - DK-800c
+  - DK-800f
+  - DK-700a-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800g-1
+  - DK-800g-2
+  - DK-800g-3
+  - DK-800g-4
+  - DK-800g-5
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - sequence-diagram
+notes: |
+  First consumer: the retrieval-needs node (unmerged branch, currently Jev-only
+  with no fallback; tuning: Jev 0/16, host 16/16). Defaults to jev_then_host; it
+  may not default to jev until it passes DK-800e. The build waits for DK-700's
+  live adapter (DK-700a-2-ii). BA: check the retrieval-needs branch state (e.g.
+  experiment/retrieval-needs-single-call, fix/retrieval-needs-verification-fields)
+  before decomposing; the node may need to merge first.

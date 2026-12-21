@@ -1,0 +1,148 @@
+id: DK-800b-4-v
+title: "In a decision, the host re-ask runs before host synthesis and both stay"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess set to jev_then_host whose Jev assessment is unsure,
+  When the template sends the assessment questions to the host and the host's decided answers
+    then conflict or stay in the undecided band when combined,
+  Then host synthesis still runs once on the combined result, as it does today,
+  And the synthesis request asks the synthesis question, not a repeat of the assessment
+    questions the host already answered,
+  And when the host's assessment answers are decided and consistent, host synthesis is not
+    invoked.
+depends_on:
+  - DK-800b-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/decision/assess.py
+  state: existing
+- path: kernel/capabilities/decision/combine.py
+  state: existing
+- path: kernel/capabilities/decision/executor.py
+  state: existing
+it_requirements:
+- The template's host re-ask and host.synthesize stay two separate steps; the synthesis request is built
+  from the combined result and never repeats the assessment questions (ADR-087 §8).
+- Host synthesis runs at most once per decision round, as today.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: host synthesis still runs once on the combined result, as it does today
+  needs_test: true
+  reason: Synthesis still running once after conflicting host answers is existing behaviour the template
+    must keep.
+- clause: the synthesis request asks the synthesis question, not a repeat of the assessment questions
+    the host already answered
+  needs_test: true
+  reason: A synthesis request that repeats the assessment questions would ask the host the same thing
+    twice.
+- clause: when the host's assessment answers are decided and consistent, host synthesis is not invoked
+  needs_test: true
+  reason: Skipping synthesis on consistent host answers avoids a needless host call and is computed from
+    the verdicts.
+notes: |
+  Source: ADR-087 §8 (needs_synthesis -> host.synthesize stays; the template answers the
+  assessment questions first) and Consequences/Negative ("The ACs must keep the two from asking
+  the host the same thing twice"); user confirmation 2026-12-21 (template before
+  host.synthesize, keep both).
+test_spec:
+- name: test_conflicting_host_assessment_answers_still_trigger_host_synthesize_once
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Jev unsure, the host answers so that combine finds a conflict (conflict probability 0.9): result needs_synthesis with one synthesis_request, as TestConflict does today.'
+  proves_clause: host synthesis still runs once on the combined result, as it does today
+  code_file: kernel/capabilities/decision/combine.py
+- name: test_synthesis_request_asks_synthesis_question_not_the_assessment_questions
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The synthesis RequestProposal payload carries the synthesis question and none of the satisfies.* / sufficient.* ids the host already answered.
+  proves_clause: the synthesis request asks the synthesis question, not a repeat of the assessment questions the host already answered
+  code_file: kernel/capabilities/decision/assess.py
+- name: test_consistent_host_assessment_does_not_invoke_synthesis
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Host answers decided and consistent: the result resolves with no synthesis request. Guards a template that always chains host.synthesize.'
+  proves_clause: when the host's assessment answers are decided and consistent, host synthesis is not invoked
+  code_file: kernel/capabilities/decision/executor.py
+  must_catch:
+  - drop the combine uncertain condition
+  - the gate always allows
+- name: test_decision_host_then_synthesis_sequence_reached_from_decision_executor
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke, wait for host assess, resume, optional synthesis wait.
+  proves_clause: host synthesis still runs once on the combined result, as it does today
+  code_file: kernel/capabilities/decision/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/combine.py
+- kernel/capabilities/decision/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/capabilities/decision/assess.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the decision.assess Jev batch and calls ask_jev, the call the template takes over for that node.
+  decision: null
+- file: kernel/capabilities/decision/combine.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds combine._outcome, the three-way pass, fail or uncertain band the unsure check must reuse.
+  decision: null
+- file: kernel/capabilities/decision/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the precedent judgement through ask_jev, converts StopCapability to results and wires the assess and synthesis steps the template hands off around.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/assess.py
+- kernel/capabilities/decision/combine.py
+- kernel/capabilities/decision/executor.py

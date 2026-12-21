@@ -1,0 +1,346 @@
+id: GE-126a-1-i
+title: "A dry run over the paths you are about to commit gives the verdict the commit will give, for every check that today reads only what is staged"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a working copy in which a set of paths has unstaged changes and nothing is staged,
+  And one of those paths is a ticket whose newly added sign-off heading carries no
+    feedback-id line, content that the feedback-id check refuses when that ticket is
+    staged and committed,
+  When the user runs the pre-commit dry run naming exactly those paths
+    (`pre-commit run --files <those paths>`),
+  Then the feedback-id check refuses, and its refusal names that ticket's path,
+  And the dry run reports that check as failed rather than "Passed",
+  And for every registered check that applies to those paths, the verdict the dry run
+    gives equals the verdict the same check gives when exactly those paths are staged and
+    committed,
+  And the same dry run over the same paths with the feedback-id line added reports every
+    one of those checks as passed,
+  And a commit-time run that names no paths still judges exactly the staged set, so the
+    verdict of an ordinary commit is unchanged by this work,
+  And the checks held to this are every check registered in the hook manifest, read when
+    the comparison runs, so a check registered later is held to it by being registered
+    and not by being added to a list.
+
+  Coverage note: cover it with a differential pair run out of process against the deployed
+  layout. Arm one: the dry run over unstaged paths. Arm two: the same paths staged and
+  committed. Assert the two verdicts are equal per check. The fixture must hold a genuine
+  violation, because a check that ignored the paths it was given also "agrees" with a commit
+  on a clean file. A second fixture, an unstaged source file holding an AWS-key-shaped
+  literal (the secrets check), must give the same result, so the pair is not satisfied by
+  repairing the one check named in the Given. A test that searches check sources for
+  argument handling does not cover this (CLAUDE.md, "Gate / Workflow ACs — Verify
+  Behaviorally, Not by Grep").
+depends_on:
+  - GE-126a-1
+doc_links:
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+    relevance: "The reproduction this record closes: an unstaged ticket gives 'Passed', the same ticket staged gives 'Failed'; check_secrets.py on an unstaged leak gives exit 0, staged gives exit 1. Also the DIAGraph session that lost about eight refusal rounds to it."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[] is the registry the held-to set is read from, and pass_filenames on each entry decides whether pre-commit hands the check the named paths at all."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: context
+    status: exists
+    relevance: "Decision 5: on an ordinary commit the authored change equals git diff --cached byte for byte. The no-paths fallback clause keeps that regression budget."
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/managing-pre-commit-hooks.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "IT PO. Edit templates/ and scripts/build_precommit.py only; every parity assertion is made against the deployed layout and the generated .pre-commit-config.yaml, never the templates/ copy."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: scripts/build_precommit.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_hook_parity.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_change_set_input.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/_authored_change.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_staged_ac_yaml_paths.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_lint_git.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_secrets.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_feedback_id.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_contract_shrinking.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_ac_limits.py
+    state: existing
+it_requirements:
+  - >-
+    DESIGN DECISION (IT PO, 2026-11-17): OPTION (a). Every check that reads a change set takes its
+    paths from argv and falls back to the staged set only when it is handed none, and its
+    hooks_manifest entry is flipped to pass_filenames: true so pre-commit actually hands them.
+    Whole-set checks stay inside (a) under the WHOLE-SET RULE below. No third change_set_source value
+    is introduced for them. The one new value that IS needed, for checks that read no change set at
+    all, belongs to GE-120e-2-ii together with the ADR-038 amendment. It is not part of this record.
+  - >-
+    ONE SHARED RESOLVER. Every converted check gets the paths it judges from one shared helper under
+    templates/scripts/commit_guardian/. No check keeps a private "argv, else git diff --cached"
+    branch of its own. The existing staged-set helpers (for example _staged_ac_yaml_paths.py and
+    _lint_git.py) route through the resolver and do not stay a second staged-set reader. Two readers
+    will disagree (the GE-120e-2 "one reader" rule). GE-120e-2-ii's determination recognises a
+    legitimate no-paths fallback by this resolver.
+  - >-
+    PER-FILE RULE. A check whose verdict on a path depends only on that path's content (plus
+    repository context it reads fresh) judges exactly the paths it is handed, at their working-copy
+    content, and reads the staged set only when it is handed none. After the flip, pre-commit's
+    files/types filter on the entry decides which staged paths reach the script at commit time, not
+    the script. So the entry's filter must select every path the script's own rule inspects, or the
+    commit verdict changes silently.
+  - >-
+    WHOLE-SET RULE (decision on cross-file checks). A check whose verdict depends on the change set
+    as a whole falls in this group: a relation between paths committed together (parent and child AC
+    records, AC tree and ticket AC limits, circular AC dependencies), paths outside its own trigger
+    filter (pre-done scope reconciliation of files_touched against everything committed, commit
+    scope, structural change, diff coverage, ADR coverage, done proof, folder density), or deletions
+    (contract shrinking). The three self_derived checks also belong here, because each judges the
+    authored change as a whole. Such a check judges the union of the
+    paths it is handed and the staged set. Its entry carries require_serial: true and a trigger
+    filter wide enough that every path its rule reads is handed to it. Group membership is recorded
+    on the manifest entry (data), never in a list of check names in code. The examples above are the
+    planning classification only: the test-designer's file findings may move a check between groups.
+  - >-
+    WHY THE WHOLE-SET RULE GIVES THE COMMIT'S VERDICT DESPITE pre-commit BATCHING. pre-commit splits
+    a handed list into several invocations. Without require_serial it makes parallel chunks, at least
+    one per worker once there are more than four files per worker. With require_serial it still
+    splits at its per-invocation command-line length cap (about 128 KiB on POSIX, less on Windows).
+    At commit time every handed path is also staged, so "handed plus staged" is the whole staged set
+    in every invocation, and the commit verdict is unchanged however pre-commit batches. In a dry run
+    with nothing staged, require_serial gives one invocation holding the whole named list below the
+    cap, so the verdict equals the commit's. Above the cap a dry run cannot see the whole set through
+    argv. That limit must be measured and handed to GE-126a-4-i, and must never be reported as
+    parity.
+  - >-
+    NO-PATHS CLAUSE IS ADR-038 DECISION 5's REGRESSION BUDGET. With no handed paths, every converted
+    check judges exactly the staged set, byte for byte as before. The self_derived checks keep taking
+    their change set from _authored_change.get_authored_change(). Handed paths extend it outside a
+    merge and must never widen a merge commit beyond the authored change (ADR-038 decisions 4 and 8).
+  - >-
+    A DRY RUN CHANGES NOTHING. A check run with handed paths leaves the git index and the working
+    copy exactly as it found them: no git add, no stash, and no rewrite of a path it was not handed.
+    A transform hook that re-stages its fix at commit time must not stage anything in a dry run.
+  - >-
+    THE HELD-TO SET IS THE DEPLOYED MANIFEST, READ WHEN THE TEST RUNS. The parity comparison iterates
+    hooks_manifest.hooks[] of the deployed manifest. An entry whose stages exclude pre-commit is
+    reported as "not run by pre-commit run", decided from its stages value and never from its id.
+    No entry count is written in code, tests or docstrings (GE-126 L0; GE-120e-2).
+  - >-
+    PARITY IS JUDGED PER CHECK, OUT OF PROCESS, ON THE DEPLOYED LAYOUT. Compare each hook id's
+    pre-commit result (Passed, Failed or Skipped, plus whether it refused) between the two arms,
+    never only the overall exit code. Run the fixture config with fail_fast off.
+  - >-
+    DELETIONS: MEASURE BEFORE CLAIMING. pre-commit drops a named path that does not exist on disk,
+    and nobody has measured how a dry run can name a deletion. Measure it and record the result in
+    the delivers_to contract. A deletion-judging check is held to dry-run parity only for what that
+    measurement shows can be named.
+  - >-
+    ONE SOURCE FOR THE GENERATED CONFIG. require_serial and any widened files filter live on the
+    manifest entry. scripts/build_precommit.py emits them into .pre-commit-config.yaml, and
+    check_hook_parity.py compares them, so the manifest and the generated config cannot drift. After
+    the change, run build.py and confirm that both deployed manifest copies and the generated config
+    carry the flips and that check-hook-parity passes. argv must reach each script unchanged through
+    run_hook.py.
+  - >-
+    REGRESSION GUARDS STAY GREEN UNCHANGED: GE-120e-2-i (unit_tests/portability/test_ge_120e_2_i.py,
+    handed checks raise no objection to carried-in work), GE-120e-3 (the self_derived differential
+    pair), and GE-126a-1 / GE-126a-2-i (an argv-named record is judged, and a run that names nothing
+    passes).
+  - >-
+    Any module a check newly imports is added to the build deploy manifest in the same change and is
+    exercised from a consumer layout (CLAUDE.md, "New Hook / Gate Dependencies"). Error handling
+    follows the four CLAUDE.md rules. If the resolver cannot list the staged set, the result is a
+    could-not-check outcome, never an empty set that prints Passed.
+  - >-
+    LATENCY. Commit-time wall clock for the full hook run on a commit of 500 staged paths must not
+    grow by more than 10% against main. Measure it and report the figure in the ticket.
+test_intent:
+  - clause: "the feedback-id check refuses, and its refusal names that ticket's path"
+    needs_test: true
+    reason: The refusal on unstaged content is the defect being closed, and today the same run prints Passed.
+  - clause: 'the dry run reports that check as failed rather than "Passed"'
+    needs_test: true
+    reason: The pre-commit summary line is what the user reads, so the check refusing internally while pre-commit shows Passed would still be the reported defect.
+  - clause: for every registered check that applies to those paths, the verdict the dry run gives equals the verdict the same check gives when exactly those paths are staged and committed
+    needs_test: true
+    reason: Per-check parity across the family is the whole guarantee, and repairing only the one named check would satisfy every other clause.
+  - clause: the same dry run over the same paths with the feedback-id line added reports every one of those checks as passed
+    needs_test: true
+    reason: The clean control stops an implementation passing by refusing every handed path unconditionally.
+  - clause: a commit-time run that names no paths still judges exactly the staged set, so the verdict of an ordinary commit is unchanged by this work
+    needs_test: true
+    reason: A resolver that demands paths or reads the working copy when none are named would change every ordinary commit's verdict.
+  - clause: the checks held to this are every check registered in the hook manifest, read when the comparison runs, so a check registered later is held to it by being registered and not by being added to a list
+    needs_test: true
+    reason: A hand-written list of the checks known today would let a planted new manifest entry escape the comparison.
+delivers_to: null
+expects_from:
+  ac_id: GE-126a-1
+  contract: >-
+    The resolved-target collection for check_ac_governance (argv-named records are judged, not
+    counted). This record generalises that argv contract to every change-set-reading check, so it
+    must not change how check_ac_governance resolves an argv target.
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+  - reason: technical-enrichment
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added estimated_complexity L, declared_files, it_requirements (design
+      option (a): per-file and whole-set rules, the batching argument, the dry run changes nothing,
+      the held-to set is read from the deployed manifest, deletions measured before any claim),
+      test_intent (6 clauses), delivers_to (GE-120e-2-ii, GE-126a-4-i), expects_from (GE-126a-1),
+      declares_side_effect false (derived), and an ADR-001 doc_link. readiness left at draft for the user.
+  - reason: split
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      Split by the IT PO split protocol, approved by the user at the IT PO gate, into GE-126a-1-ia
+      (shared resolver, require_serial support, check-feedback-id and check-secrets), GE-126a-1-ib
+      (remaining per-file checks), GE-126a-1-ic (whole-set checks, self_derived included) and
+      GE-126a-1-id (manifest-wide differential parity test, lands last). status set to superseded_by
+      and superseded_by to the four ids. delivers_to set to null because both contracts moved to the
+      children (resolver and manifest flips for GE-120e-2-ii: GE-126a-1-ia, -ib and -ic; the measured
+      parity statement for GE-126a-4-i: GE-126a-1-id) and both consumers now name those children.
+      criteria and every other field unchanged; the union of the children's criteria equals this
+      record's.
+superseded_by:
+  - GE-126a-1-ia
+  - GE-126a-1-ib
+  - GE-126a-1-ic
+  - GE-126a-1-id
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  WHY THIS IS AN L3 UNDER GE-126a-1 AND NOT AN L2 SOMEWHERE ELSE (placement, 2026-11-17).
+  The request came in as "a new L2 under GE-120a". That parent is closed: it holds six L2s
+  on an audited `child_limit_override: 6` whose own notes say a seventh needs its own
+  decision and is probably a tree split. GE-120a-4 (same sentence, "targets given, none
+  inspected") was considered next and rejected. It is work_status: done, it governs only
+  the source-only, ADR-013-exempt store validator, and GE-126's L0 notes forbid closing
+  either record with the other. GE-126a ("Pointing a check at your own file makes it
+  inspect that file") is the guarantee this behaviour belongs to, and its L0 is the
+  interrogation surface, which is what a dry run is. GE-126a is at its five-L2 cap, so this
+  sits as an L3 under GE-126a-1, the record that pins the same contract for one check
+  (check_ac_governance). This record extends that contract to the whole family through
+  the route users actually take. If the PO would rather hold it at L2, the room is a new
+  L1 under GE-126, which holds five L1s against a cap of seven.
+
+  SCOPE TENSION TO RESOLVE AT IT PO. GE-126a-4's it_requirements say "only
+  check_ac_governance is repaired by this L1". This record widens GE-126a beyond that
+  check. That sentence in GE-126a-4 becomes stale when this record is built, and the
+  procedure page GE-126a-4 produces may then describe the family-wide contract.
+
+  THE COUNT IS DELIBERATELY NOT IN THE CRITERIA. GE-126's L0 forbids any criterion in this
+  tree from stating or implying how many checks share the defect until GE-126e has measured
+  it. For context only, with its confidence label: the KI records, read from the manifest
+  on 2026-11-16 (main 8d76d670a), that 75 of 82 entries are pass_filenames: false, and a
+  text scan found a staged-set read in 59 of those 75 scripts. That is a text scan, not a
+  measurement of behaviour.
+
+  BOUNDARIES THE IT PO MUST DECIDE, raised by the BA and left out of the Gherkin on purpose:
+    - Cross-file checks. Some checks judge a relation between files (a parent and its
+      child both in the commit, tree limits). pre-commit splits a long file list into
+      several invocations, so a check that is handed files sees only part of the set in
+      each one. Moving such a check from reading the staged set to being handed files can
+      change the verdict of a real commit, which the no-paths clause forbids. Those checks
+      may need to keep reading the whole change set and say so on their manifest record
+      (see GE-120e-2-ii).
+    - Deleted paths. Committing a deletion is a change some checks judge (the
+      contract-shrinking check counts deleted tests). How a dry run names a path that no
+      longer exists on disk has not been measured. Measure it before claiming parity for
+      deletions.
+    - --all-files. Once checks are handed files, `pre-commit run --all-files` hands them
+      every tracked file and will surface pre-existing violations across the repository.
+      GE-126a-4-i keeps the integration guide truthful about that, whichever way it goes.
+    - fail_fast. A consumer config with fail_fast: true reports only the first failing
+      check. The per-check parity is still the criterion. The parity test must run with
+      fail_fast off, or it can only observe one check.
+
+  NAMED WRONG VERSIONS the test contract should catch (for the IT PO's must_catch):
+    "check keeps reading the staged set and ignores the named paths" (arm one passes while
+    arm two fails); "check reads the named paths but judges their staged blob rather than
+    their working-copy content" (unstaged content is invisible again); "check requires
+    named paths and fails when none are given" (breaks every ordinary commit, which the
+    no-paths clause catches); "held-to set is a hand-written list of the six DIAGraph
+    checks" (a planted seventh manifest entry escapes).
+
+  NOT AUTHORED HERE: declares_side_effect (derived from the Then clause per BO-2900g-2),
+  test_spec, it_requirements, estimated_complexity. Those are IT PO fields.
+
+  ------------------------------------------------------------------------------
+  IT PO ENRICHMENT, 2026-11-17. Supersedes the "NOT AUTHORED HERE" paragraph above.
+
+  THE BA'S BOUNDARIES, SETTLED. Cross-file checks: they stay argv-handed under the whole-set
+  rule (handed plus staged, require_serial: true, a wide trigger filter). They do not get a
+  third change_set_source value. The batching argument is in it_requirements. Deleted paths:
+  they are measured before anything is claimed. --all-files: GE-126a-4-i states whatever is
+  true after this record. fail_fast: the parity fixture runs with it off.
+
+  THE NEW VALUE IS NOT FOR WHOLE-SET CHECKS. A third value is still needed, for checks that
+  judge repository state and read no change set at all (canaries, drift and parity checks and
+  the like). GE-120e-2-ii's contradiction clause fails such a check while it is recorded
+  handed_by_commit_path with pass_filenames: false, and neither existing value is true of it.
+  That value and the ADR-038 amendment belong to GE-120e-2-ii.
+
+  SIZE: L, AND TOO BIG FOR ONE BUILD (proposal for the user; no record was created). The work
+  touches the manifest, the config generator, the parity checker, the new resolver and every
+  converted check script. declared_files lists only the shared surface and the scripts the KI
+  names. The full per-script list cannot be grounded without reading source (ADR-009); the
+  test-designer's file findings ground it. Proposed L3 siblings, ids per the IT PO split
+  protocol:
+    GE-126a-1-ia  resolver, require_serial support in build_precommit/check_hook_parity, and
+                  check-feedback-id plus check-secrets converted (the coverage note's two
+                  fixtures). Covers clauses 1, 2, 4 and 5 for those two checks.
+    GE-126a-1-ib  the remaining per-file checks (split again if more than about 20 scripts).
+    GE-126a-1-ic  the whole-set checks, including the three self_derived ones (union rule,
+                  require_serial, widened filters).
+    GE-126a-1-id  the manifest-wide differential parity test (clauses 3 and 6). Depends on
+                  ia, ib and ic. It lands last so that no build carries a red family-wide
+                  test.
+  If the split is accepted, GE-126a-1-i becomes superseded_by those four, and GE-120e-2-ii and
+  GE-126a-4-i should depend on GE-126a-1-id.
+
+  ------------------------------------------------------------------------------
+  SPLIT DONE, 2026-11-17 (user approved at the IT PO gate). This record is superseded_by
+  GE-126a-1-ia, -ib, -ic and -id. Clause map: clauses 1, 2 and 5 verbatim in -ia, with clause
+  4 narrowed to the feedback-id check; clause 5 verbatim and clause 3 narrowed to the per-file
+  group in -ib and to the whole-set group in -ic; clauses 3, 4 and 6 verbatim in -id. The
+  coverage note goes to -ia and -id in full and to -ib and -ic without the two named
+  fixtures. GE-120e-2-ii and GE-126a-4-i now depend on GE-126a-1-id; GE-120e-2-ii expects its
+  resolver and manifest flips from -ia, -ib and -ic, and GE-126a-4-i its parity statement from
+  -id. GE-126a-1's covered_by lists the four children in place of this record.

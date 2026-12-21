@@ -20,7 +20,6 @@ ARCHITECTURE: Drives the REAL templates/workflows-js/plan-feature.js through
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -31,6 +30,7 @@ for _extra in ("unit_tests", "unit_tests/ac_store", "scripts/ac_store"):
 import _workflow_engine_harness as harness  # noqa: E402
 from _acd_2500d_5_i_fixtures import run_prepass  # noqa: E402
 from _approval_holds import build_report  # noqa: E402
+from _pause_shell_reply import shell_labels, written_record  # noqa: E402
 from _plan_feature_harness_defaults import approval_apply_reply  # noqa: E402
 from _rule_check_fixtures import make_store, valid_record  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
@@ -113,7 +113,7 @@ def labels(prepass: dict, holds: dict, designer=None, check=None, **overrides) -
         "approval-apply": approval_apply_reply(holds),  # applies what the dry run released
     }
     table.update(overrides)
-    return table
+    return shell_labels(table)  # ACD-1300e-3: the pause-record steps answer as shell-runner (pause_store.py JSON in stdout)
 
 
 def resume_args(action: str = "approve") -> dict:
@@ -161,9 +161,7 @@ def gate_record(result) -> dict | None:
     for call in calls(result, "pause-persist"):
         if GATE not in call.prompt:
             continue
-        match = re.search(r"--record '(\{.*\})'", call.prompt, re.DOTALL)
-        assert match, f"pause-persist prompt carries no record: {call.prompt[:400]}"
-        return json.loads(match.group(1))
+        return written_record(call.prompt)  # ACD-1300e-3: the record is one percent-encoded argument
     return None
 
 

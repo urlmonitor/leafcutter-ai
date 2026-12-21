@@ -1,0 +1,166 @@
+id: BO-4300b-4-iii
+title: "A workspace whose shim paths were turned into links by a stray build is not reported ready, and the maker's build puts copies back"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a workspace made by the workspace maker, whose shim paths (for example
+    scripts/feedback, .claude/skills, .claude/hooks, .gemini) are ordinary copies,
+  And someone then runs a bare package build in it without the maker's environment,
+    so the build's default strategy turns some shim paths into links into the
+    workspace's install folder,
+  And the project has not committed those shim paths as links,
+  When the workspace is requested again for the same work,
+  Then the readiness check does not report the workspace ready while any such link
+    remains, and names each linked shim path,
+  And the maker's install build replaces each such link with an ordinary copy,
+  And after that build the workspace is reported ready and no shim path is a link.
+
+  Given a project that commits a shim path as a link to that shim's own output, as
+    BO-4300b-4-ii describes,
+  When the workspace is requested, or requested again,
+  Then that committed link is kept exactly as committed and does not make the
+    workspace unready.
+
+  Given a shim path that is an ordinary directory or file,
+  When the readiness check runs,
+  Then it is not reported, as today.
+
+  Given a workspace whose readiness fails because of linked shim paths,
+  When the maker answers the request,
+  Then its answer itself (not only a log line) names each linked shim path,
+  And says what to do: remove the links, or merge the main branch when the
+    workspace's own build still keeps them (a branch from before this change).
+
+  Given a link at a folder that contains shim paths (for example .claude or scripts),
+  When the readiness check runs,
+  Then it is reported like a link at the shim path itself.
+depends_on: [BO-4300b-4, BO-4300b-4-ii]
+doc_links:
+- path: docs/known-issues/feedback-collector/resolved/resolved-high-ki-fc-20261215-workspace-copy-reads-repo-config.md
+  relationship: describes
+  status: exists
+  relevance: "Its fix direction records this gap: 14 of 15 workspaces held copies, the 15th held links left by a bare build on 2026-12-14 and still reported ready."
+- path: scripts/build_shim_env.py
+  relationship: modifies
+  status: exists
+- path: templates/scripts/worktree_readiness.py
+  relationship: modifies
+  status: exists
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: templates/scripts/worktree_readiness.py
+    state: existing
+  - path: scripts/build_shim_env.py
+    state: existing
+  - path: unit_tests/build_orchestration/test_bo_4300b_4_iii.py
+    state: existing
+  - path: scripts/build_shim_paths.py
+    state: existing
+  - path: scripts/build.py
+    state: existing
+  - path: scripts/build_closure_guard.py
+    state: existing
+  - path: templates/scripts/worktree_admin.py
+    state: existing
+delivers_to: null
+expects_from:
+  ac_id: BO-4300b-4-ii
+  contract: "build_shim_env.kept_link decides, under LEAFCUTTER_SHIM_KEEP_LINKS=1, which existing shim links a copy build leaves in place."
+package_surface: false
+it_requirements:
+- "KEEP ONLY WHAT THE PROJECT COMMITTED. Today kept_link keeps any shim link that resolves inside the project to the shim's own output, whether or not the project committed it. BO-4300b-4-ii's criteria are about a COMMITTED link; a link a stray bare build left behind looks the same on disk and is kept for good. Keep a link only when HEAD records that shim path as a symlink (mode 120000) whose stored target equals the one on disk, the same test worktree_readiness.committed_inner_link applies for install paths. Everything BO-4300b-4-ii proves must still hold."
+- "THE READINESS CHECK LOOKS AT SHIM PATHS. Today install_paths_regular inspects only .leafcutter, .pre-commit-config.yaml and .git/hooks (worktree_readiness.py _INSTALL_PATHS), so links at shim paths never make a workspace unready. A shim path that is a link and not committed (as above) must fail readiness, naming the path."
+- "ONE SOURCE FOR THE SHIM PATHS. The list of shim paths lives in the build (build_helpers.shim_map and file_shims). Do not restate it by hand in worktree_readiness.py. If the deployed maker cannot read it today, the build must publish it where the maker can (for example a file in the output root), and that file must be in the deploy manifest (CLAUDE.md 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
+- "No link is created anywhere (BO-4300b-4). The readiness check stays read-only (lstat, git ls-tree / cat-file)."
+- "THE PUBLISHED LIST IS WHAT PRODUCTION READS, SO TEST IT. A review on 2026-12-15 found every test reading the shim list through build_helpers in sys.modules, so removing the publishing phase broke no test. At least one test must run the publishing phase and then the readiness check with build_helpers not importable."
+- "A malformed published list (not a list of strings, or empty) is treated as unreadable: warn and fall through to the next source; never read a string as a list of characters."
+- "The published file is build output like knowledge_sink.json: an install that commits its config/ directory (DIAGraph does) must not see it as a new untracked file; ignore it the same way knowledge_sink.json is ignored."
+- "build_helpers.py is over its size limit; do not grow it. Never SKIP check-file-size."
+- "Must handle errors gracefully per the project error handling policy."
+test_required: true
+test_spec:
+- name: test_a_stray_link_at_a_shim_path_makes_the_workspace_unready
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: criterion
+  description: "A workspace layout whose scripts/feedback (and separately .claude/skills, and .gemini) is an uncommitted relative link into its .leafcutter output. The real readiness check reports not ready and names the path; with the same paths as ordinary directories it reports ready."
+  must_catch:
+    - "readiness inspecting only .leafcutter, .pre-commit-config.yaml and .git/hooks"
+- name: test_the_maker_copy_build_replaces_an_uncommitted_shim_link
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: discrimination
+  description: "Under LEAFCUTTER_SHIM_STRATEGY=copy and LEAFCUTTER_SHIM_KEEP_LINKS=1, the real shim step replaces an uncommitted link at a shim path with a copy, and keeps a committed one (HEAD records mode 120000 with the same target)."
+  must_catch:
+    - "kept_link keeping a link without checking that HEAD records it"
+- name: test_a_committed_shim_link_does_not_make_the_workspace_unready
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: boundary
+  description: "A shim path committed as a link to its own output (BO-4300b-4-ii shape) passes readiness, and a link whose on-disk target differs from the committed one fails it."
+  must_catch:
+    - "accepting any link that resolves to the shim's output as committed"
+- name: test_the_readiness_answer_names_each_linked_shim_path_and_the_remedy
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: criterion
+  description: "Through the readiness answer the maker returns (prove_ready / the JSON it prints), a workspace with uncommitted links at two shim paths gets a not-ready answer whose text names both paths and the remedy (remove the links, or merge main when the branch's own build keeps them)."
+  must_catch:
+    - "path names only in a log warning"
+- name: test_readiness_reads_the_published_shim_list_without_build_helpers
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: reachability
+  description: "Run the real publishing phase into a temporary output root, make build_helpers unimportable, and run the readiness check on a workspace with a stray shim link: it is refused. A malformed list (string, empty list) falls through with a warning instead of reading characters or nothing; the published file is ignored by git like knowledge_sink.json."
+  must_catch:
+    - "the publishing phase removed and every test still green"
+    - "a string read as a list of characters"
+- name: test_a_link_at_a_folder_holding_shim_paths_is_reported
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: behavioral
+  angle: boundary
+  description: "An uncommitted link at .claude (holding .claude/skills etc.) and separately at scripts makes the workspace unready and is named."
+  must_catch:
+    - "lstat of the listed paths only"
+test_rationale: "The gap is between two real steps, the readiness check and the shim step, so the proof runs both against real links in a temporary git repository and asserts on what readiness reports and what the shim path is afterwards. No full build.py is spawned; the shim step and the readiness functions are called directly, as the BO-4300b-4-ii tests do."
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by:
+  - reason: "Authored at BrainCandy's request on 2026-12-15 (\"readiness check: please also fix this as you fixed the other problem\"), readiness approved on that request. The gap was recorded in KI-FC-20261215's fix direction."
+    by: BrainCandy
+    at: 2026-12-15
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/test_bo_4300b_4_iii.py
+implemented_by:
+- scripts/build_shim_env.py
+- scripts/build_shim_paths.py
+- scripts/build.py
+- scripts/build_closure_guard.py
+- templates/scripts/worktree_readiness.py
+- templates/scripts/worktree_admin.py
+notes: |
+  Seen 2026-12-15: in epic/once-anamed-wrong-version-is-prepared-and, scripts/feedback was a
+  symlink after a bare build.py on 2026-12-14 23:26Z; the maker's later copy builds kept it
+  (kept_link) and readiness still reported the workspace ready.

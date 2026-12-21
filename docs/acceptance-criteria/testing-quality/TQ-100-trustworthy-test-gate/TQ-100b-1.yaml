@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -72,7 +72,8 @@ covered_by:
   - TQ-100b-1-ii
   - TQ-100b-1-iii
   - TQ-100b-1-iv
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/pytest_ac_enforcement.py
 notes: |
   Mechanism (settled): the existing '# covers: <AC-ID>' tag (already mandated by
   the test-writer agent) is the linkage; a conftest/pytest plugin reads the AC

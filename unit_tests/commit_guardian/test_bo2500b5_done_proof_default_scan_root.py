@@ -249,7 +249,7 @@ class TestDefaultScanRootIsProjectRoot(unittest.TestCase):
         check_done_proof.py so main() resolves the default test_root to the
         project root itself when --test-root is omitted.
         """
-        ac_id = "BO-B5-DEFAULT-ROOT"
+        ac_id = "BO-91501a-1"
         _write_done_ac(self.root, ac_id)
         _write_source_file(
             self.root,
@@ -290,7 +290,7 @@ class TestDefaultScanRootIsProjectRoot(unittest.TestCase):
         absent. Widening the default to the project root fixes this for every
         caller that omits --test-root, not just this repo's CI command line.
         """
-        ac_id = "BO-B5-JS-TAG"
+        ac_id = "BO-91504a-1"
         _write_done_ac(self.root, ac_id)
         _write_source_file(
             self.root,
@@ -333,8 +333,8 @@ class TestDefaultScanRootIsProjectRoot(unittest.TestCase):
             that widening the default scan root to the whole project did not
             also widen it into excluded, non-source subtrees.
         """
-        legit_id = "BO-B5-EXCL-LEGIT"
-        excluded_id = "BO-B5-EXCL-NODEMODULES"
+        legit_id = "BO-91502a-1"
+        excluded_id = "BO-91503a-1"
         _write_done_ac(self.root, legit_id)
         _write_done_ac(self.root, excluded_id)
         _write_source_file(
@@ -403,7 +403,7 @@ class TestExplicitTestRootOverridesDefault(unittest.TestCase):
         already does today when the flag is passed to check_all_done_acs /
         check_changed_done_acs.
         """
-        ac_id = "BO-B5-OVERRIDE"
+        ac_id = "BO-91505a-1"
         _write_done_ac(self.root, ac_id)
         _write_source_file(
             self.root,

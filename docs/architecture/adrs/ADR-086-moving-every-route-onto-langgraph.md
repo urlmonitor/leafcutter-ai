@@ -55,8 +55,8 @@ related_code:
 
 | Field | Value |
 |---|---|
-| **Status** | Proposed: the order in §2 awaits BrainCandy's confirmation |
-| **Date** | 2026-12-21 |
+| **Status** | Accepted: BrainCandy confirmed the §2 order (tier 3 does not wait for tier 2) and the §7.4 exception for PR #1509 |
+| **Date** | 2026-12-21 (proposed and accepted) |
 | **Author** | adr-author, for BrainCandy |
 | **Supersedes** | None. Answers [ADR-078](ADR-078-plan-feature-pause-resume-runtime.md) Q4 and widens its scope from plan-feature to every route |
 
@@ -309,8 +309,9 @@ Frontmatter lists every related ADR and source. §8 winds down the [ADR-024](ADR
 
 ### Open questions
 
-1. **Order.** BrainCandy has to confirm §2, including that tier 3 does not wait for tier 2.
-2. **PR #1509.** §7.4 applies the exception. Whether to merge it or close it is BrainCandy's call.
+1. **Order.** Resolved 2026-12-21: BrainCandy confirmed §2, including that tier 3 does not wait for tier 2.
+2. **PR #1509.** Resolved 2026-12-21: BrainCandy confirmed the §7.4 exception. PR #1509 may merge under
+   §7.4's conditions.
 3. **Roadmap.** Building without tickets makes phase_acbuild_2b (ticket demotion) and the ticket half of
    phase_acbuild_3 largely moot. `docs/roadmap.json` needs a PO review; not done here.
 4. **Pause-record route identity.** Finalize run ids are `finalize-<branch>` (finalize-feature.js:1269). Not

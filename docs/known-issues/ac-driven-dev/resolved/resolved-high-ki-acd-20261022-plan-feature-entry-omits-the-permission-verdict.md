@@ -12,7 +12,7 @@ related_docs:
   - docs/known-issues/ac-driven-dev.md
   - docs/how-to/get-a-workspace.md
   - docs/known-issues/ac-driven-dev/open-high-ki-acd-20261022-rule-check-resolves-the-store-root-against-the-session-cwd.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
 ---
 
 # KI-ACD-20261022-plan-feature-entry-omits-the-permission-verdict — the /plan-feature command and skill pass only args.workspace, but the workflow halts unless args.workspace_setup_permission is also passed, so every run started as documented stops before Stage 0

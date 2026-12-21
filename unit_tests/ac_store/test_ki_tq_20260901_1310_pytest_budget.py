@@ -265,7 +265,7 @@ class TestTimeoutStillFailsClosed(unittest.TestCase):
     def test_timeout_fails_closed_with_no_passing_tests(self) -> None:
         # covers: UNKNOWN
         # angle: failure
-        ac_id = "KITQ-BUDGET-NEGCTRL-1"
+        ac_id = "KITQ-91302a-1"
         _write_ac(self.ac_root, ac_id)
         test_file = _write_test_file(
             self.test_root,
@@ -348,7 +348,7 @@ class TestTimeoutIsReportedDistinguishably(unittest.TestCase):
         timeout is not that ambiguous bare phrase and instead names the budget
         (a number of seconds) and the command (pytest) that could not complete.
         """
-        ac_id = "KITQ-BUDGET-DISTINGUISH-1"
+        ac_id = "KITQ-91301a-1"
         _write_ac(self.ac_root, ac_id)
         test_file = _write_test_file(
             self.test_root,
