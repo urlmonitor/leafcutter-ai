@@ -20,8 +20,9 @@ Usage:
     python -m scripts.ac_store.linkage_integrity_check --test-root T --ac-store-root S
     python -m scripts.ac_store.linkage_integrity_check --records F --ac-store-root S
 
-Wiring this check into the pre-pytest gate is TQ-100c-2's, which owns the
-linkage-integrity check surface.
+This check also owns two further violation classes (TQ-100c-2-i / -ii), both
+only evaluated with ``--test-root``: a done AC with zero covering tests, and a
+done -> not-done downgrade (from git history) while a covering test fails.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ import json
 import sys
 from pathlib import Path
 
-from scripts.ac_store import test_enforcement
+from scripts.ac_store import _linkage_downgrade, test_enforcement
 
 
 def find_dangling(records: list[dict], cache: dict[str, str]) -> list[dict]:
@@ -45,6 +46,20 @@ def find_dangling(records: list[dict], cache: dict[str, str]) -> list[dict]:
         The subset of *records* whose tag is absent from *cache*.
     """
     return [r for r in records if r.get("covers_tag") not in cache]
+
+
+def find_zero_coverage(records: list[dict], cache: dict[str, str]) -> list[str]:
+    """Return the ids of done ACs that no record's ``covers_tag`` names (TQ-100c-2-i).
+
+    Args:
+        records: ``{test_id, covers_tag}`` dicts read from the whole test tree.
+        cache: AC id -> work_status mapping from the AC store.
+
+    Returns:
+        Sorted ids of ACs whose work_status is done and which have zero covering tests.
+    """
+    covered = {r.get("covers_tag") for r in records}
+    return sorted(ac for ac, status in cache.items() if status == "done" and ac not in covered)
 
 
 def records_from_test_root(test_root: Path) -> list[dict]:
@@ -66,7 +81,12 @@ def records_from_test_root(test_root: Path) -> list[dict]:
 
     tags, _malformed, _unscannable = _scan_test_root_report(Path(test_root))
     return [
-        {"test_id": f"{tag['location']}::{tag.get('function')}", "covers_tag": tag["ac_id"]}
+        {
+            "test_id": f"{tag['location']}::{tag.get('function')}",
+            "covers_tag": tag["ac_id"],
+            "file": str(tag.get("file", "")),
+            "function": str(tag.get("function", "")),
+        }
         for tag in tags
     ]
 
@@ -101,13 +121,40 @@ def main(argv: list[str] | None = None) -> int:
             print(f"WARNING: linkage_integrity_check: cannot read records: {exc}", file=sys.stderr)
             return 0
 
-    dangling = find_dangling(records, test_enforcement.build_ac_work_status_cache(args.ac_store_root))
+    cache = test_enforcement.build_ac_work_status_cache(args.ac_store_root)
+    dangling = find_dangling(records, cache)
     for rec in dangling:
         print(
             f"LINKAGE-INTEGRITY: {rec.get('test_id')} covers {rec.get('covers_tag')} "
             f"which is absent from the AC store (dangling reference)."
         )
-    return 1 if dangling else 0
+    violations = len(dangling)
+    if args.test_root:
+        violations += _report_tree_violations(records, cache, args)
+    return 1 if violations else 0
+
+
+def _report_tree_violations(records: list[dict], cache: dict[str, str], args: argparse.Namespace) -> int:
+    """Print the coverage-gap and downgrade violations; return how many were found.
+
+    Only meaningful for a full test tree (``--test-root``): a records file holds
+    just the session's dangling tags, so it cannot show an AC has no tests.
+    """
+    gaps = find_zero_coverage(records, cache)
+    for ac_id in gaps:
+        print(
+            f"LINKAGE-INTEGRITY: AC {ac_id} is done but has zero covering tests "
+            f"(coverage-gap violation: a shipped feature needs a protecting test)."
+        )
+    downgrades = _linkage_downgrade.find_downgrades_while_failing(
+        records, cache, args.ac_store_root, Path(args.test_root)
+    )
+    for ac_id, status, rec in downgrades:
+        print(
+            f"LINKAGE-INTEGRITY: AC {ac_id} was downgraded from done to {status or 'no status'} "
+            f"while its covering test {rec.get('test_id')} is failing (downgrade-while-failing)."
+        )
+    return len(gaps) + len(downgrades)
 
 
 if __name__ == "__main__":

@@ -185,6 +185,46 @@ def _get_ac_cache() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+_SELF_DOWNGRADE_MARKS = frozenset({"skip", "skipif", "xfail"})
+
+
+def _without_self_downgrade(original):
+    """Wrap an ``iter_markers`` so skip/skipif/xfail markers are never yielded."""
+
+    def iter_markers(name=None):
+        for mark in original(name=name):
+            if mark.name not in _SELF_DOWNGRADE_MARKS:
+                yield mark
+
+    return iter_markers
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Ignore skip/xfail markers on tests covering a done AC (TQ-100c-2).
+
+    The enforced/informational decision comes from the covering AC's
+    work_status, never from a marker the test sets on itself; the only way to
+    accept a failing done-AC test is the tracked allowlist.
+
+    Args:
+        items: The collected test items.
+    """
+    enforcement = None
+    for item in items:
+        if not any(item.iter_markers(name=n) for n in _SELF_DOWNGRADE_MARKS):
+            continue
+        if enforcement is None:
+            try:
+                enforcement = _get_enforcement()
+            except ImportError as exc:
+                print(f"WARNING: pytest_ac_enforcement: cannot import test_enforcement: {exc}", file=sys.stderr)
+                return
+        ac_id = enforcement.extract_covers_tag(item)
+        if ac_id is not None and _get_ac_cache().get(ac_id) == "done":
+            item.iter_markers = _without_self_downgrade(item.iter_markers)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(
     item: pytest.Item,
