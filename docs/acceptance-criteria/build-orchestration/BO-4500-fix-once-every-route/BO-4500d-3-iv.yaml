@@ -35,11 +35,37 @@ doc_links:
     status: exists
     relevance: "Coverage point 3: 'Binary files (numstat \"-\") are never read as zero.'"
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A file that git reports without line counts (binary) and that differs from the shared tree is
+    reported with deleted_lines "binary", never 0, and the step never crashes on it. It stops the
+    catch-up unless an ordinary commit of the branch changed it and the shared line did not change
+    it since the merge base. Both sides changing it is a conflict (BO-4500d-4).
+  - >-
+    A binary file the shared line has and the result lacks entirely is reported with deleted_lines
+    "binary" and whole_file true.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "deleted_lines takes an integer or \"binary\"."
+  contract: "deleted_lines takes an integer >= 1 or \"binary\"; whole_file boolean."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: A numstat "-" parsed as 0 makes a lost binary look additive-only, which is the named wrong version.
+  - clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\", never 0"
+    needs_test: true
+    reason: The literal value is what consumers read, and a 0 there would read as "nothing lost".
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: The branch's own binary change must not halt, or every branch that touches an asset would stop.
+  - clause: "own_deletions lists assets/logo.png with deleted_lines \"binary\", and deleted_shared_content is empty"
+    needs_test: true
+    reason: Attribution must work for binaries too, which have no lines to compare.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

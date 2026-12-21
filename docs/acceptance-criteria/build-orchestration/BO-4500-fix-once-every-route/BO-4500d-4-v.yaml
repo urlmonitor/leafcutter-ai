@@ -33,11 +33,30 @@ doc_links:
     status: exists
     relevance: "Link the diagram from the component page."
 assigned_agent: architecture-diagram-author
-estimated_complexity: null
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - >-
+    A sequence diagram under docs/architecture/diagrams/ in the write-c4-diagram conventions. Its id
+    comes from scripts/next_diagram_seq.py, run immediately before publishing. Link it from
+    docs/architecture/components/build-orchestration.md.
+  - >-
+    Label the conflict message with the answer's real key names (conflicted_files, base_branch,
+    head_branch) and the two calls with the real command (sync_with_main.py --workspace). Draw the
+    graph node as planned (ADR-086) and the resolver as the conflict-resolver agent. Its only effect
+    is git add, and it never pushes or fetches.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-4
   contract: "The conflict hand-off and continuation as built."
+test_required: false
+test_rationale: >-
+  This record delivers one sequence diagram of a catch-up that hits a conflict, is handed to the
+  conflict resolver and is finished by a second call. The ordering it draws is proved by BO-4500d-4's
+  real-repository tests. The diagram itself has no executable behaviour and is reviewed against the
+  built step and its answer keys.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

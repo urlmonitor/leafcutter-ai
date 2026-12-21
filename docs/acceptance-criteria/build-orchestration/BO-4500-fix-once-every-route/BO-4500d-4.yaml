@@ -58,13 +58,89 @@ doc_links:
     status: exists
     relevance: "Step 2 :817-819 aborts on conflict and halts with merge_conflict. Superseded behaviour under D2 (BO-4500d-5 notes)."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    CONFLICT ANSWER. conflicted_files is git's list of unmerged paths, sorted by path. base_branch
+    is the shared_line string (e.g. "origin/main"), head_branch is the current branch's short name,
+    and reason_code is conflict_unmerged_paths. The merge stays in progress, and the step writes
+    nothing into a conflicted file beyond what git's merge wrote. It never aborts.
+  - >-
+    CONTINUATION RECORD. When the step leaves its own merge in progress (conflict, deletions_found,
+    hook_failed), it keeps a record of that merge: the commit being merged, the status that left
+    it, and the conflicted set. The record lives inside the workspace's own git directory, never in
+    the working tree, so it is never committed and never seen as a change. A later call treats a
+    merge in progress as its own continuation only when the record exists and its merged commit
+    equals the commit git is actually merging. The record is cleared when the merge commit is
+    recorded or when no merge is in progress. A stale record never causes a continuation
+    (BO-4500d-4-ii).
+  - >-
+    CONTINUATION PATH, the same safety as a first call. It fetches again, checks the recorded
+    conflicted set for markers and unmerged paths (BO-4500d-4-i), refuses changes outside the merge
+    (BO-4500d-4-iv), audits against the commit being merged (BO-4500d-3), and records the merge
+    commit with the checks running. Then, if the freshly fetched tip has moved past that commit, it
+    catches up with the new tip before answering (BO-4500d-4-iii). Staged resolutions of merge
+    paths are expected and are not dirt.
 delivers_to:
-  agent: python-coder
-  contract: "Conflict hand-off: the conflict answer carries conflicted_files, base_branch and head_branch under exactly the conflict resolver's input key names, with the merge left in progress. A caller passes them to the resolver unrenamed, then calls the step again."
+  - agent: python-coder
+    contract: >-
+      CONFLICT HAND-OFF for the graph routes' conflict edge (ADR-086 route L1s) and for the regression
+      record BO-4500d-5. On status conflict the answer carries conflicted_files (sorted list of
+      repo-relative paths), base_branch (string, the shared line, e.g. "origin/main") and
+      head_branch (string, the current branch's short name), under exactly the key names of the
+      conflict-resolver agent's input contract (templates/agents/conflict-resolver.md :48-58), with
+      merge_in_progress true and git's merge left in progress. A caller passes those three keys to
+      the resolver unrenamed (the answer reader's hand_off_resolver payload, BO-4500d-1-ii), then
+      runs the step again with the same --workspace. It never aborts the merge in between.
+      RUNTIME CONSUMER: the conflict-resolver agent, whose existing input contract this answer
+      conforms to unchanged. It receives {conflicted_files: list of repo-relative paths,
+      base_branch: string, head_branch: string} with git's merge still in progress, so its Step 1
+      (git diff --name-only --diff-filter=U, conflict-resolver.md :63-72) finds the same list. The
+      step expects it to edit and git add the conflicted files and stop (:191-192), with no commit,
+      no abort and no push. The step's second call finishes the merge and audits it. The resolver
+      template needs no change, so there is no conflict-resolver record to deliver to. The
+      pull-request agent's adoption of this hand-off is the PR sibling slot's (gate-PO decision).
 expects_from:
   ac_id: BO-4500d-1
-  contract: "conflict status and its keys; merged on the continuation."
+  contract: "conflict status and its keys; merged on the continuation; merge_in_progress."
+test_intent:
+  - clause: "the answer is conflict, with conflicted_files exactly [docs/x.md, src/a.py]"
+    needs_test: true
+    reason: The list must be complete and sorted so that two calls over the same state give the same answer.
+  - clause: "base_branch is origin/main and head_branch is feature/x, the two names the conflict resolver's input takes, alongside conflicted_files"
+    needs_test: true
+    reason: The pull-request agent already passes the wrong key names (branch, base), and the hand-off only works with exact names.
+  - clause: "no merge commit exists on feature/x after the call and HEAD is still F1"
+    needs_test: true
+    reason: Committing a conflicted merge would record conflict markers on the branch.
+  - clause: "the merge of M1 is in progress: git's own list of unmerged paths equals conflicted_files, the commit being merged is M1 (judged_against), and src/new.py is present in the working tree and staged"
+    needs_test: true
+    reason: The resolver works from git's live conflict list, so abort-then-hand-off, today's defect, gives it nothing.
+  - clause: "merge_in_progress is true"
+    needs_test: true
+    reason: Callers decide whether to call again from this flag, and it is computed rather than fixed.
+  - clause: "it treats the merge in progress as its own continuation, and does not refuse it as a dirty tree or as someone else's merge"
+    needs_test: true
+    reason: Staged resolutions look like dirt to a naive check, which would refuse the very second call D2 depends on.
+  - clause: "it fetches again before judging"
+    needs_test: true
+    reason: The shared line can move during a resolution, so a continuation that reuses the first call's tip judges a stale line.
+  - clause: "it compares the result with the fetched main exactly as a first call does"
+    needs_test: true
+    reason: A continuation that skips the audit would commit a resolution that threw away shared-line content.
+  - clause: "it records the merge commit with the workspace's commit checks running, with first parent F1 and second parent M1"
+    needs_test: true
+    reason: The continuation is a separate commit path, and it must not skip the checks or get the parent order wrong.
+  - clause: "the answer is merged, with merge_sha equal to that commit's id"
+    needs_test: true
+    reason: The id must be read after the commit is recorded, and reading it before gives the pre-merge HEAD.
+  - clause: "the step itself has changed no conflicted file's content beyond what git's merge wrote, and has not aborted the merge"
+    needs_test: true
+    reason: Resolving is the resolver's job, so any edit or abort by the step would take that state away from it.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

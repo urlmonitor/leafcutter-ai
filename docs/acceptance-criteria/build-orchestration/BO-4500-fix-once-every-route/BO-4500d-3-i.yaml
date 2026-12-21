@@ -39,11 +39,40 @@ doc_links:
     status: exists
     relevance: "2026-09-07 incident: the post-merge audit agreed with a broken tree because the local origin/main ref was stale. The recipe's own fix ('git fetch origin main immediately before the audit') is exactly the command the KI shows can leave that ref stale."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The fetch must update the exact ref, or yield the exact commit id, that the audit reads,
+    whatever the workspace's configured fetch rule for origin says. The audit compares against the
+    commit id this fetch produced, and after the call the workspace's remote-tracking ref for the
+    shared line points at that commit. Nothing may depend on remote.origin.fetch mapping the
+    default branch. The named wrong version is "fetch origin main, then compare against
+    origin/main" (KI-BO-20260909).
+  - >-
+    Every call fetches before it judges, including a call whose local ref already matches origin
+    and a continuation (BO-4500d-4). No judgement, up_to_date included, is ever made from a ref that
+    was not updated in this call.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "judged_against, audit.compared_against."
+test_intent:
+  - clause: "after the call the workspace's origin/main ref points at M1"
+    needs_test: true
+    reason: A plain fetch of a named branch updates only FETCH_HEAD under a narrowed fetch rule, which is exactly the KI-BO-20260909 finding.
+  - clause: "judged_against and audit.compared_against equal M1, never M0"
+    needs_test: true
+    reason: Judging against the stale M0 would bless a tree that lacks M1's 42 lines.
+  - clause: "the outcome reflects M1: the 42 lines are merged in, or, if the result lacks them, the answer is deletions_found naming docs/cards/c.md with 42 deleted lines"
+    needs_test: true
+    reason: An outcome computed from the stale ref reports up_to_date, so the fixture tells the two apart.
+  - clause: "it still fetches before judging, and judged_against equals M1"
+    needs_test: true
+    reason: A shortcut that skips the fetch when the local ref looks current would bring back the stale-ref risk.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

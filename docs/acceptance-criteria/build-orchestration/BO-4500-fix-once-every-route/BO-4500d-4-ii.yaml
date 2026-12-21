@@ -44,11 +44,42 @@ doc_links:
     status: exists
     relevance: "PO challenge 4: 'a merge already in progress that the step did not start' is a named refusal."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A merge in progress is foreign when there is no continuation record, or when the record's merged
+    commit differs from the commit git is merging. A foreign merge, and any rebase (either backend),
+    cherry-pick, revert or patch application in progress, is refused +
+    policy_foreign_operation_in_progress before any fetch. The reason names the operation and, for a
+    merge, the full id of the commit being merged. merge_in_progress is false in this answer
+    (BO-4500d-1 contract).
+  - >-
+    The step does not abort, finish, skip or clear the other operation's state, and does not delete
+    a stale continuation record while a foreign operation is in progress. The person decides.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "refused + policy_foreign_operation_in_progress."
+test_intent:
+  - clause: "the answer is refused with a reason stating that a merge the step did not start is in progress and naming the commit being merged"
+    needs_test: true
+    reason: '"Any merge in progress is treated as the step''s continuation", the named wrong version, would commit a person''s hand-made merge.'
+  - clause: "the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and HEAD is unchanged"
+    needs_test: true
+    reason: Cleaning up someone else's merge is exactly the kind of quiet loss this step exists to prevent.
+  - clause: "the answer is the same refusal, naming topic/y's commit, not a continuation"
+    needs_test: true
+    reason: A stale record from an aborted merge must not make a different merge look like the step's own.
+  - clause: "the answer is refused with a reason stating a rebase is in progress, and the rebase state is unchanged"
+    needs_test: true
+    reason: git keeps rebase state in a different place from merge state, so a check that looks only for a merge misses it.
+  - clause: "the answer is refused with a reason stating a cherry-pick is in progress, and the cherry-pick state is unchanged"
+    needs_test: true
+    reason: A cherry-pick has its own state marker, which a merge-only or rebase-only check misses.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

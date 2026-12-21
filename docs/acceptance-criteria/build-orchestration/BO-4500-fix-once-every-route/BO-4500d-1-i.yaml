@@ -57,11 +57,63 @@ doc_links:
     status: exists
     relevance: "The 'could not look' vs 'looked and found' confusion this record forbids for the catch-up step."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Codes: outside a working tree -> refused + policy_outside_workspace, decided before any other
+    git command, with the reason naming the absolute path that was given (or the current
+    directory). A default branch that origin names but does not hold -> refused +
+    step_shared_line_missing. A comparison command that fails, or whose output cannot be parsed ->
+    refused + step_audit_unreadable. Zero differing files while the result tree id and the shared
+    tree id differ -> refused + step_audit_inspected_nothing.
+  - >-
+    A zero count is clean only when the two tree ids are equal. This cross-check runs on every
+    audited outcome, including the up_to_date path (BO-4500d-3-iii) and a continuation
+    (BO-4500d-4), not only after a fresh merge. audit.result_tree and audit.shared_tree carry the
+    two ids, so the check can be seen in every answer.
+  - >-
+    A failed or empty comparison is never followed by a merge commit: the audit result is known
+    before the commit is attempted (BO-4500d-2 ordering). Neither audit code may ever appear with
+    status up_to_date or merged.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "One-answer contract; refused + step_/policy_ families."
+  contract: "One-answer contract; refused + policy_outside_workspace, step_shared_line_missing, step_audit_unreadable, step_audit_inspected_nothing; audit.{files_differing, compared_against, result_tree, shared_tree}."
+test_intent:
+  - clause: "the answer is refused with a reason naming /tmp/ws-parent as not a working tree"
+    needs_test: true
+    reason: Run from a workspace parent, a probe has read "examined nothing" as a finding before (KI-CG-20260901), so the refusal must be observed.
+  - clause: "judged_against and audit are null, and status is neither up_to_date nor merged"
+    needs_test: true
+    reason: Any success status here would be a clean report from a check that could not look.
+  - clause: "the answer is the same refusal naming /tmp/ws-parent"
+    needs_test: true
+    reason: Falling back to the current directory is a separate code path that could resolve to the parent's own repository.
+  - clause: "the answer is refused with a reason naming the missing shared line"
+    needs_test: true
+    reason: Treating a missing ref as "nothing to merge" would answer up_to_date, which the BA names as the wrong version.
+  - clause: "status is not up_to_date"
+    needs_test: true
+    reason: This is the exact false clean result the record exists to forbid.
+  - clause: "the answer is refused with a reason stating the comparison could not be read"
+    needs_test: true
+    reason: A comparison failure read as "no differences" is the named wrong version and passes every happy-path test.
+  - clause: "no merge commit exists on the branch after the call"
+    needs_test: true
+    reason: Recording the merge before the audit result is known would keep an unaudited merge on the branch.
+  - clause: "audit.files_differing is 3 and audit.compared_against equals judged_against"
+    needs_test: true
+    reason: The count must come from the real comparison, so a stub that always returns a fixed number fails here.
+  - clause: "the answer is refused with a reason stating the comparison inspected nothing"
+    needs_test: true
+    reason: A comparison that silently compares nothing returns zero, which looks exactly like additive-only.
+  - clause: "a zero count is reported as clean only when the two tree ids are equal"
+    needs_test: true
+    reason: Tying zero to equal tree ids is the one check that tells "found nothing" from "looked at nothing".
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

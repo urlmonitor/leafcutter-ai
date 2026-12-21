@@ -54,11 +54,54 @@ doc_links:
     status: exists
     relevance: "Sibling refusal in the commit step (whole-name match, main-followup allowed). Same shape; the difference is that here the default branch is read from the remote, per coverage point 5."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The default branch is read from origin at call time, from the remote's own advertised HEAD. It
+    is never read from a local setting (refs/remotes/origin/HEAD, init.defaultBranch, a config key)
+    and never hard-coded. When origin does not report one, the answer is refused +
+    step_default_branch_unreadable, with no fallback to main, and before any merge starts.
+  - >-
+    Protected names, matched on the whole branch name and case-sensitively: the literal main, always,
+    plus the default branch origin reports. main-followup and similar names are not protected.
+    refused + policy_protected_branch names the branch. A workspace on no branch is refused +
+    policy_detached_head. Both refusals leave HEAD, the index and the working tree untouched.
+  - >-
+    One source for two uses: the default branch origin reports is also the shared line. shared_line
+    is "origin/<that name>", and base_branch on a conflict carries the same string.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "refused + policy_protected_branch / policy_detached_head / step_default_branch_unreadable."
+  contract: "refused + policy_protected_branch / policy_detached_head / step_default_branch_unreadable; shared_line."
+test_intent:
+  - clause: "the answer is refused with a reason naming the branch main"
+    needs_test: true
+    reason: A step that commits in place must refuse on the protected line (repo CLAUDE.md), and quick-fix shipped without that guard once.
+  - clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    needs_test: true
+    reason: A refusal reached after the merge has started would leave main mid-merge, the worst place to leave it.
+  - clause: "the answer is refused with a reason naming trunk"
+    needs_test: true
+    reason: A step that hard-codes main or reads a local setting the workspace lacks would let a commit through to trunk.
+  - clause: "the shared line it catches up with is origin/trunk, and the answer's shared_line names origin/trunk"
+    needs_test: true
+    reason: Catching up with a hard-coded origin/main on a trunk project would judge against the wrong line.
+  - clause: "the answer is refused with a reason stating the workspace is on no branch"
+    needs_test: true
+    reason: A merge commit on a detached HEAD lands on no branch and is lost at the next checkout.
+  - clause: "it catches up normally and the answer is merged"
+    needs_test: true
+    reason: A prefix match on main would wrongly refuse main-followup, and the BA names that as the wrong version.
+  - clause: "the answer is refused with a reason stating the default branch could not be read from origin"
+    needs_test: true
+    reason: A silent fallback to main would hide an unreadable remote and could catch up with the wrong line.
+  - clause: "no merge is in progress after the call"
+    needs_test: true
+    reason: The refusal must come before any merge, otherwise it leaves state the answer does not describe.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

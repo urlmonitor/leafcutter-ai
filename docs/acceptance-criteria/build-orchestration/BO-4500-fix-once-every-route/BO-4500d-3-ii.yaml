@@ -36,11 +36,40 @@ doc_links:
     status: exists
     relevance: "Coverage point 1: 'A failed fetch refuses; it never judges against the old ref.' PO challenge 4: 'no remote / fetch fails'."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A failed fetch, including one that runs out of time, is refused + step_fetch_failed, with
+    judged_against null and git's error text quoted in the reason (truncated to at most 4 KB). The
+    step makes no fallback to the existing remote-tracking ref, and no ref, HEAD or file is changed.
+  - >-
+    No remote named origin is refused + policy_no_origin_remote (IT PO family decision: a missing
+    remote is a workspace fault that retrying cannot fix, unlike a network failure). The remote name
+    origin is fixed and is not an option.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "refused + step_fetch_failed."
+  contract: "refused + step_fetch_failed / policy_no_origin_remote."
+test_intent:
+  - clause: "the answer is refused with a reason stating the fetch from origin failed and quoting the error"
+    needs_test: true
+    reason: The fixture makes the old ref say "already up to date", so a step that ignores the fetch failure is caught.
+  - clause: "status is not up_to_date and judged_against is null"
+    needs_test: true
+    reason: Falling back to the existing ref is finalize Step 2's weaker ordering and would report a false up_to_date.
+  - clause: "the local origin/main ref, HEAD and the working tree are exactly as before, and no merge is in progress"
+    needs_test: true
+    reason: A partial fetch or a merge started after a failure would change state behind a refusal.
+  - clause: "the answer is refused with a reason stating there is no remote named origin"
+    needs_test: true
+    reason: A missing remote takes a different code path from a failed fetch, and it can crash instead of refusing.
+  - clause: "status is not up_to_date"
+    needs_test: true
+    reason: With no remote there is nothing to judge against, so any success status would be a clean report from nothing.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

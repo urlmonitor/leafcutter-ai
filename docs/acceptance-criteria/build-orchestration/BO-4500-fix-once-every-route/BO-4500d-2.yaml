@@ -60,11 +60,85 @@ doc_links:
     status: exists
     relevance: "Neighbour: on a merge commit pre-commit hands filename-driven checks only the conflicted files. The step runs the normal checks unchanged and does not re-scope them."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ORDER INSIDE ONE CALL, binding on every sibling. First the local refusals that need no network:
+    outside the workspace, unknown option, configuration unreadable, detached head, branch main,
+    foreign operation in progress, changes to tracked files. Then read the default branch from
+    origin and refuse on it. Then fetch. Then the merge-needed checks: unrelated history, checks not
+    installed, untracked files in the way. Then merge without committing, and answer conflict if it
+    conflicts. Then audit the merged result, and answer deletions_found if anything is lost. Then
+    record the merge commit with the checks running, and answer hook_failed if they refuse. Only
+    then merged. The audit always runs before the merge commit, so a merge that loses shared-line
+    content is never recorded.
+  - >-
+    ALWAYS A TWO-PARENT MERGE COMMIT (gate-BA decision): first parent is the branch tip, second
+    parent the fetched shared-line tip, even when a fast-forward would be possible. The step never
+    rebases, squashes or fast-forwards, and never asks git to allow unrelated histories.
+  - >-
+    THE STEP RECORDS THE MERGE COMMIT ITSELF, with the workspace's installed commit checks running,
+    NOT through commit_changes.py. The commit step builds "HEAD plus named paths" in a private index
+    and would drop the shared line's side of a merge (BA notes, PO challenge 3). No option, input or
+    environment value can switch a check off for the merge commit.
+  - >-
+    MERGE COMMIT MESSAGE: generated, never typed in an editor. It names the shared line (e.g.
+    origin/main) and the full 40-hex id of the merged tip, so the record is the same whoever calls
+    the step. It uses the workspace's configured committer identity. A missing identity is refused
+    with a step_ code naming it, never committed under an invented identity.
+  - >-
+    NEVER PUSHES. The only ref the step writes besides the branch is the workspace's own
+    remote-tracking ref for the shared line, updated by the fetch. No ref in origin changes, and no
+    pre-existing commit on the branch is rewritten.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Merge behaviour for the regression record BO-4500d-5. On status merged the branch gains one
+    two-parent merge commit (first parent the branch tip, head_before; second parent the fetched
+    tip, judged_against), recorded with the workspace's commit checks running, never a fast-forward.
+    Its 40-hex id is in merge_sha and merge_commits, and its message names the shared line and the
+    merged tip's id. No ref in origin changes on any outcome.
 expects_from:
   ac_id: BO-4500d-1
-  contract: "One-answer contract (merged, merge_sha, judged_against, head_before)."
+  contract: "One-answer contract (merged, merge_sha, merge_commits, judged_against, head_before)."
+test_intent:
+  - clause: "feature/x gains exactly one new commit, whose first parent is F2 and whose second parent is M2"
+    needs_test: true
+    reason: Parent order decides what first-parent history and later audits see, and a swapped or squashed commit looks fine otherwise.
+  - clause: "F1 and F2 keep their commit ids and remain ancestors of the new commit"
+    needs_test: true
+    reason: A rebase would rewrite ids that other workspaces or an open PR already hold, which the step must never do.
+  - clause: "the new commit's tree contains every change made by M1, M2, F1 and F2"
+    needs_test: true
+    reason: A merge built from named paths only, the commit step's model, would silently drop one side.
+  - clause: "the fixture check recorded one run for the new commit"
+    needs_test: true
+    reason: A commit made with checks bypassed looks exactly like a checked one unless the check's own run is observed.
+  - clause: "the new commit's message names the shared line origin/main and the id of M2"
+    needs_test: true
+    reason: The message is the lasting record of which shared-line commit was judged, and it is generated, not fixed text.
+  - clause: "the answer is merged, with merge_sha equal to the new commit's id, judged_against equal to M2 and head_before equal to F2"
+    needs_test: true
+    reason: Each id is read at a different moment of the call, so one read too early or too late reports the wrong commit.
+  - clause: "every ref in origin is identical before and after the call"
+    needs_test: true
+    reason: The step must never push, and only a comparison of origin's refs proves no push happened.
+  - clause: "feature/y gains one new commit with parents M0 and M2, instead of being moved to M2"
+    needs_test: true
+    reason: git fast-forwards by default, so the no-fast-forward rule fails silently unless it is tested.
+  - clause: "the fixture check recorded one run for it, and the answer is merged"
+    needs_test: true
+    reason: The branch with no commits of its own is the case where skipping the checks would be easiest to miss.
+  - clause: "every commit that was on the branch before the call is still on the branch with the same id"
+    needs_test: true
+    reason: History rewriting on any outcome path, including refusals, would lose commits the answer does not mention.
+  - clause: "no ref in origin has changed"
+    needs_test: true
+    reason: The never-push rule has to hold on every outcome, not only on merged.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

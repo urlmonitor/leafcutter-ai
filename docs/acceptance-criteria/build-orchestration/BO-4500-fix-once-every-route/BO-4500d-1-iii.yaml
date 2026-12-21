@@ -40,11 +40,46 @@ doc_links:
     status: exists
     relevance: "A worktree's deployed hooks are frozen at build time, so after merging main the gates enforce the previous ruleset. This record makes that visible in the answer; rebuilding stays the caller's (or the workspace maker's)."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+  - path: config/sync_step.json
+    state: to_be_created
+it_requirements:
+  - >-
+    The location list is one key of config/sync_step.json (check_source_locations), read when the
+    step runs. An entry ending in "/" matches every path under that directory, and any other entry
+    matches that exact path. The package default is the package's own check sources:
+    templates/scripts/commit_guardian/, templates/hooks/ and .pre-commit-config.yaml. A consumer
+    project changes the list by editing the data, never the code.
+  - >-
+    check_sources_changed is worked out from the paths the merge brings in from the shared line
+    (the shared line's changes since the merge base), not from the branch's own changes. It is
+    sorted by path. It is filled on merged, and on conflict, deletions_found and hook_failed, where
+    it describes the merge in progress. It is [] on up_to_date and refused.
+  - >-
+    The step starts no build, install, hook installation or pre-commit update, and writes nothing
+    under the workspace's deployed install. Rebuilding stays with the caller or the workspace maker
+    (BO-4300, KI-BP-004).
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "The check_sources_changed key of the one-answer contract."
+  contract: "The check_sources_changed key of the one-answer contract, and the check_source_locations key of config/sync_step.json."
+test_intent:
+  - clause: "the answer is merged and check_sources_changed lists exactly templates/scripts/commit_guardian/check_x.py and .pre-commit-config.yaml"
+    needs_test: true
+    reason: Both a directory-prefix match and an exact-path match must work, and either one could be wrong on its own.
+  - clause: "the step starts no build or install, and the workspace's deployed copies of the checks (its .leafcutter/ install and its installed git hooks) are byte-identical before and after the call"
+    needs_test: true
+    reason: A helpful rebuild inside the step would make it a second workspace maker, and only a before-and-after byte comparison shows that.
+  - clause: "check_sources_changed is an empty list"
+    needs_test: true
+    reason: A list built from every changed path would flag every merge and teach callers to ignore it.
+  - clause: "that path appears in check_sources_changed with no change to the step's code"
+    needs_test: true
+    reason: A location list hard-coded in the step passes the default case and fails only when the configuration is extended.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

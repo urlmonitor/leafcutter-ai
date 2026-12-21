@@ -34,11 +34,32 @@ doc_links:
     status: exists
     relevance: "Occurrence 2 would have deleted whole trees and ADR-041; occurrence 3 the whole ACD-2200 and ACD-2300 trees. Whole-file losses are the common shape, not an edge."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A path present in the shared tree and absent from the result is always compared. It is reported
+    with whole_file true and deleted_lines equal to its line count in the shared tree ("binary" for
+    a binary file). The finalised contract replaces the BA's "whole file: N" string with whole_file
+    true plus an integer, so no consumer parses a count out of a string. Files present on only one
+    side are never skipped.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "deleted_lines \"whole file: N\" form."
+  contract: "whole_file true with an integer deleted_lines (the finalised form of the BA's \"whole file: N\")."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: '"Only files present in both trees are compared", the named wrong version, misses whole-file losses entirely.'
+  - clause: "deleted_shared_content lists docs/adr/ADR-041.md as a whole file with 120 deleted lines"
+    needs_test: true
+    reason: Whole files and whole AC trees were the common shape of KI-BO-20260909's losses, so the count and the flag must be right.
+  - clause: "the answer is merged, and own_deletions lists tools/old.sh as a whole file with 30 deleted lines"
+    needs_test: true
+    reason: A branch's own file deletion must be listed with its full size and must not halt.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

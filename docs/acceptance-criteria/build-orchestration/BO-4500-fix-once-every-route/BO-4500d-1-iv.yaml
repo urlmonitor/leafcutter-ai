@@ -36,11 +36,50 @@ doc_links:
     status: exists
     relevance: "Sibling reference page for the commit step; same shape, and the 'tested against the config file, never a hand-typed copy' rule."
 assigned_agent: documentation-expert
-estimated_complexity: null
+estimated_complexity: M
+declared_files:
+  - path: docs/reference/sync-with-main-step.md
+    state: to_be_created
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+it_requirements:
+  - >-
+    Put the page at docs/reference/sync-with-main-step.md with the repo's doc frontmatter, and
+    register it in docs/INDEX.md through the normal doc-index path. Cross-link it both ways with the
+    commit step's page, docs/reference/shared-commit-step.md. Give every status and every reason
+    code a stable anchor, so the how-to (BO-4500d-1-v) links to them instead of restating them.
+  - >-
+    State the vocabulary in a form a test can match against config/sync_step.json: each reason code
+    listed under its family name with that family's caller action, and each answer key in a table
+    row with its type and its value when it does not apply. The page holds no other copy of
+    configuration values, and each option and default is taken from the built step's --help.
+  - >-
+    Quote example answers from running the built step against fixtures, never typed by hand. The
+    agreement test (page versus config/sync_step.json) is written by test-writer; documentation-expert
+    writes only the page.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "The one-answer contract and the configuration file it is read from."
+  contract: "The one-answer contract and the configuration file it is read from (config/sync_step.json)."
+test_intent:
+  - clause: "it lists every input the step accepts (--workspace and each other option) with its meaning and default"
+    needs_test: false
+    reason: Prose content is checked at documentation review against the built step's --help and has no executable behaviour.
+  - clause: "it lists the six statuses, and for each one what the step did to the branch and the working tree, and whether a merge is left in progress"
+    needs_test: false
+    reason: The description of each status is prose checked at review, and the agreement test already covers the status names.
+  - clause: "it lists every answer key with its type and its value when it does not apply"
+    needs_test: false
+    reason: The key names are covered by the agreement test, and their prose descriptions are checked at review.
+  - clause: "it lists every reason code with its family and what a caller does on it (stop, retry or hand off)"
+    needs_test: false
+    reason: Code and family membership are covered by the agreement test, and the action wording is checked at review.
+  - clause: "it states that the step never pushes, never rebases, never squashes, never resolves a conflict and never stashes"
+    needs_test: false
+    reason: A statement of the step's limits is prose, and the limits themselves are proved by the step's own records.
+  - clause: "every status, key and reason code on the page matches the step's configuration file exactly, with none missing and none extra"
+    needs_test: true
+    reason: Without a test reading both files, the page drifts from the configuration the first time a code is added.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

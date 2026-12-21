@@ -28,11 +28,31 @@ doc_links:
     status: exists
     relevance: "PO challenge 4: 'origin/main unrelated history' is a named refusal, never clean."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Detected after the fetch and before any merge starts, as the absence of any common ancestor
+    between HEAD and the fetched tip. The answer is refused + policy_unrelated_history, with
+    judged_against set to the fetched tip. The step never asks git to allow unrelated histories,
+    and refuses that request as an option (policy_unknown_option).
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "refused + policy_unrelated_history."
+  contract: "refused + policy_unrelated_history; judged_against set after the fetch."
+test_intent:
+  - clause: "the answer is refused with a reason stating that orphan/x and origin/main share no commit"
+    needs_test: true
+    reason: Joining two unrelated histories is a person's decision, and a step that passes the allow flag would make it silently.
+  - clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    needs_test: true
+    reason: git itself fails part-way on unrelated histories, so the refusal must be decided before any merge is attempted.
+  - clause: "judged_against names the fetched tip of origin's main"
+    needs_test: true
+    reason: This refusal comes after the fetch, and a null here would hide which tip was judged.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

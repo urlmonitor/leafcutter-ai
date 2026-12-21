@@ -44,13 +44,71 @@ doc_links:
     status: exists
     relevance: "Existing FIN-100h tests against the JS body. Per ADR-086 §5.2 their behaviour is re-proved here against the reader."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE READER, ITS OWN MODULE. templates/scripts/sync_with_main_answer.py, beside the step, is a
+    Python function plus a CLI: raw reply text on stdin in, one decision JSON object on stdout out.
+    A graph node imports it without running the step, and the same top-level templates/scripts/*.py
+    deploy phase installs it. It reads the statuses, the reason-code families and answer_version
+    from config/sync_step.json, the same file the step reads, and never from a copy. It is not a
+    _shared/ JS block (ADR-086 §7.1).
+  - >-
+    DECISION SHAPE: {decision: "continue" | "hand_off_resolver" | "hand_off_check" | "stop", reason:
+    string or null, reason_code: string or null, payload: object}. For hand_off_resolver the payload
+    is exactly {conflicted_files, base_branch, head_branch}, copied unchanged: the conflict-resolver
+    input contract (templates/agents/conflict-resolver.md :48-58). For hand_off_check it is exactly
+    {hook_name, failing_files, hook_output}. stop carries the answer's reason and reason_code, or
+    reason "unrecognised answer: <offending part>" with reason_code null.
+  - >-
+    FAIL CLOSED, no default branch to continue. Anything that is not exactly one JSON object of the
+    configured answer_version, whose status is in the configured list, whose reason_code is
+    allowed for that status's family, and which keeps the status invariants maps to stop as an
+    unrecognised answer. The invariants: up_to_date and merged carry a 40-hex judged_against;
+    merged carries a 40-hex merge_sha; conflict carries a non-empty conflicted_files and both branch
+    keys. The reason names the first offending part (the key, or "not JSON", "more than one object",
+    "empty"). The finalize fail-open default (finalize-feature.js :827-828) is the named wrong
+    version.
+  - >-
+    The reader and the step must not drift apart: the step's six real answers (BO-4500d-1), fed to
+    the reader, map to their expected decisions. This rules out a reader that accepts only
+    hand-made fixtures.
 delivers_to:
   agent: python-coder
-  contract: "A reader function and CLI that maps one reply (raw standard output) to {decision: continue | hand_off_resolver | hand_off_check | stop, reason, payload}. Graph route adoption (ADR-086 route L1s) imports it; no consumer re-implements the mapping."
+  contract: >-
+    templates/scripts/sync_with_main_answer.py: a function taking the raw reply text and returning
+    {decision: continue | hand_off_resolver | hand_off_check | stop, reason, reason_code, payload},
+    and a CLI doing the same from stdin to one JSON object on stdout. The hand_off_resolver payload
+    is the conflict-resolver agent's input object {conflicted_files: list of paths, base_branch:
+    string, head_branch: string}, unrenamed. The regression record BO-4500d-5 re-proves FIN-100h
+    against it. Graph route adoption (ADR-086 route L1s) imports it, and no consumer
+    re-implements the mapping.
 expects_from:
   ac_id: BO-4500d-1
-  contract: "One-answer contract, the published status list, reason-code families and answer_version."
+  contract: "One-answer contract, the published status list, reason-code families and answer_version, read from config/sync_step.json."
+test_intent:
+  - clause: "up_to_date and merged map to continue"
+    needs_test: true
+    reason: These are the only two statuses that may let a route go on to push, so the mapping is the safety boundary.
+  - clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged"
+    needs_test: true
+    reason: Renamed keys are the pull-request agent's existing defect, so the payload keys must be checked exactly.
+  - clause: "hook_failed maps to hand off the check failure, carrying hook_name, failing_files and hook_output unchanged"
+    needs_test: true
+    reason: A check failure folded into stop or continue would lose the information a fixer needs.
+  - clause: "deletions_found and refused map to stop, carrying the reason"
+    needs_test: true
+    reason: Lost shared-line content must stop a route, and continuing on it is the 2026-07-23 incident.
+  - clause: "every one maps to stop with the reason \"unrecognised answer\" and the offending part named"
+    needs_test: true
+    reason: Each malformed reply hits a different validation branch, and finalize already shipped a fail-open default once.
+  - clause: "none of them maps to continue or to a hand-off"
+    needs_test: true
+    reason: A hand-off on a malformed conflict answer would send an empty file list to the resolver, which is a quiet failure.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

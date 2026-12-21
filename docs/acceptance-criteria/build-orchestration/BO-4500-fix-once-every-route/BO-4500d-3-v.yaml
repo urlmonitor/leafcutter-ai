@@ -36,11 +36,34 @@ doc_links:
     status: exists
     relevance: "D1 (gate-PO): a deletion halts unless the branch's own commits made it; the branch's own deletions are listed, not halting."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Attribution is decided by the kind of commit that made the removal, not by the final tree. The
+    same lines, file and final tree must give opposite verdicts depending on whether an ordinary
+    commit or a merge commit removed them (BO-4500d-3 D1 rule). The step must never count a removal
+    as the branch's own just because it is reachable from the branch tip.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "own_deletions vs deleted_shared_content."
+test_intent:
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: '"Every deletion halts", the named wrong version, would stop the person''s deliberate removal for ever.'
+  - clause: "own_deletions lists src/export.py with 5 deleted lines"
+    needs_test: true
+    reason: The deliberate removal must stay visible in the answer even though it does not halt.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: A removal by an ordinary commit counted as shared-line loss would raise a false halt.
+  - clause: "the answer is deletions_found, and deleted_shared_content lists src/export.py with 5 deleted lines"
+    needs_test: true
+    reason: '"Any deletion reachable from the branch tip counts as own", the second named wrong version, passes only here.'
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

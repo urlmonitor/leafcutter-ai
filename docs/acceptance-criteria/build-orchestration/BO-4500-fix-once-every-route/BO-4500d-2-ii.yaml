@@ -48,11 +48,49 @@ doc_links:
     status: exists
     relevance: "The commit agent's bare git stash is the counter-example: a stash taken on someone else's behalf is work they can lose."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    "Dirty" means a staged or unstaged change to a tracked file that is not part of a merge the
+    step itself left in progress. refused + policy_dirty_tree names every such path, sorted. The
+    check runs before the fetch, so a dirty workspace refuses without touching the network.
+  - >-
+    An untracked file that the merge would overwrite is refused + policy_untracked_in_the_way,
+    naming each one. It is detected before the merge starts, so no merge is left in progress. Every
+    other untracked or ignored file is left alone, and its presence does not refuse.
+  - >-
+    The step never stashes, cleans, removes or rewrites a working-tree file to get past this check.
+    The stash list, the index and file contents are byte-identical after a refusal.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "refused + policy_dirty_tree / policy_untracked_in_the_way."
+test_intent:
+  - clause: "the answer is refused with a reason naming src/a.py"
+    needs_test: true
+    reason: Merging over an unstaged change mixes the person's work into the merge result, which is how work gets lost.
+  - clause: "src/a.py's content is unchanged, the stash list is unchanged, HEAD is unchanged and no merge is in progress"
+    needs_test: true
+    reason: A step that stashes to get past dirt would pass the refusal check while taking the person's work away.
+  - clause: "the answer is refused with a reason naming src/b.py, and the staged change is still staged"
+    needs_test: true
+    reason: A staged change is a separate dirt path, and an index reset would quietly unstage it.
+  - clause: "the catch-up proceeds and the answer is merged"
+    needs_test: true
+    reason: Refusing on every untracked scratch file would make the step unusable in a real workspace.
+  - clause: "notes.txt is still untracked with its content unchanged"
+    needs_test: true
+    reason: A clean-up of untracked files would delete a person's notes without telling them.
+  - clause: "the answer is refused with a reason naming docs/new.md"
+    needs_test: true
+    reason: git's own refusal would surface as a generic merge failure unless the step detects the clash and names the file.
+  - clause: "docs/new.md's content is unchanged and no merge is in progress"
+    needs_test: true
+    reason: The check must happen before the merge, or a half-started merge is left behind.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

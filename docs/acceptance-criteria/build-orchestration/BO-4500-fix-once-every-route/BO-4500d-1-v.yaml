@@ -36,11 +36,34 @@ doc_links:
     status: exists
     relevance: "'Post-origin/main-merge diff audit' is the prose this how-to replaces for a person; once the step ships, that section should point here (follow-up, not this record)."
 assigned_agent: documentation-expert
-estimated_complexity: null
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/catch-up-with-the-shared-line.md
+    state: to_be_created
+it_requirements:
+  - >-
+    Put the page at docs/how-to/catch-up-with-the-shared-line.md (name provisional, following
+    docs/how-to conventions) with the repo's doc frontmatter, registered in docs/INDEX.md through the
+    normal doc-index path. Show the command as an installed project runs it (scripts/sync_with_main.py
+    --workspace <path>).
+  - >-
+    Link to the reference page's anchors (BO-4500d-1-iv) for codes and keys rather than restating
+    them. Where the answer's check_sources_changed is not empty, point the reader to the workspace
+    maker (docs/how-to/get-a-workspace.md) to rebuild. Never say that the step rebuilds anything.
+  - >-
+    Show giving up a merge as the person's own git merge --abort, never as an option of the step.
+    The git restore warning cites the 2026-09-07 incident and names git checkout --ours / --theirs as
+    the safe way to drop one side of a path in the middle of a merge.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "The CLI, its six outcomes and their reason codes."
+test_required: false
+test_rationale: >-
+  This record delivers only a how-to page for a person catching a branch up from the command line.
+  Its content, the one command, the next action for each status, giving up a merge as the person's
+  own act and the git restore warning, is instructional prose judged at documentation review. The
+  answers it describes are proved by tests on BO-4500d-1 to -4, not by anything on this page.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

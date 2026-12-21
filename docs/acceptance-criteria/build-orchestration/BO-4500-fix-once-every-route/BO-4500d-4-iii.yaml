@@ -38,11 +38,42 @@ doc_links:
     status: exists
     relevance: "'main receives merges continuously ... the window between cut and push is essentially always long enough for main to move.' A conflict resolution is exactly such a window."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The recorded merge is cleared by an audit against the commit it merges, the old tip. Then, when
+    the freshly fetched tip is not contained in the new HEAD, a second merge of the fresh tip
+    follows, with the full first-call safety: merge, conflict, audit against the fresh tip, checks.
+    That makes at most two merge commits per call, because the call fetches once.
+  - >-
+    merge_commits lists every merge commit the call recorded, oldest first, and merge_sha is the
+    last one. judged_against is always the fresh tip. When the second merge conflicts, the first
+    merge commit stays on the branch, merge_commits lists it, and the answer is conflict with
+    merge_sha null and the second merge in progress.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "judged_against always names the newest fetched tip."
+  contract: "judged_against always names the newest fetched tip; merge_commits lists both commits."
+test_intent:
+  - clause: "feature/x gains the merge commit of M1 (parents F1 and M1) and then a merge commit of M2 whose first parent is the M1 merge commit"
+    needs_test: true
+    reason: Stopping after the M1 merge would answer merged on a catch-up that is already stale, the KI-BO-20260909 failure.
+  - clause: "the answer is merged, with judged_against equal to M2 and merge_sha equal to the M2 merge commit's id"
+    needs_test: true
+    reason: Two merges in one call make it easy to report the first commit or the old tip.
+  - clause: "the comparison that cleared the M2 merge was made against M2, not M1"
+    needs_test: true
+    reason: Auditing against the old tip would miss M2's content, and auditing the M1 merge against M2 would raise false deletions.
+  - clause: "the merge commit of M1 is on feature/x"
+    needs_test: true
+    reason: The finished first merge must survive a conflict on the second, or the resolver's work is lost.
+  - clause: "the answer is conflict, naming src/a.py, with judged_against equal to M2 and the merge of M2 in progress"
+    needs_test: true
+    reason: The second merge's conflict must hand the resolver the new merge, not report the old one.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

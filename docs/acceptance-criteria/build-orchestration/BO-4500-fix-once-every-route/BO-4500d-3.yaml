@@ -56,11 +56,73 @@ doc_links:
     status: exists
     relevance: "Four near-deletions in one session, each caught only by the manual additive-only audit this record automates."
 assigned_agent: python-coder
-estimated_complexity: null
-delivers_to: null
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    TWO-DOT, AGAINST THE FRESH TIP. The audit compares the result tree with the tree of the commit
+    fetched in this call (judged_against). The result tree is the merged index before any merge
+    commit, or HEAD's tree on the up_to_date path. The audit never compares against the merge base
+    (three-dot), and never against a ref this call did not just update. audit.compared_against is
+    judged_against.
+  - >-
+    D1 ATTRIBUTION RULE (gate-PO). A line, or a whole file, of the shared tree that is missing from
+    the result counts as the branch's own deletion only when an ordinary (single-parent) commit of
+    the branch removed it. Such a commit is reachable from HEAD and not from judged_against. A
+    removal made inside any merge commit, inside the merge in progress or in its resolution never
+    counts as the branch's own. Counts are per file. A file with both kinds of removal shows up in
+    both lists with each count. A rename by an ordinary commit is the branch's own.
+  - >-
+    deletions_found leaves the fresh merge in progress (merge_in_progress true) with HEAD unchanged
+    and no merge commit. The step never aborts (gate-BA decision). The audit runs on every outcome
+    that reaches a judgement: merged, up_to_date, deletions_found, and every continuation.
+  - >-
+    Deterministic: both lists are sorted by path, and two calls over the same repository state give
+    byte-identical answers. Performance: for a repository the size of this package, the audit adds
+    no more than 10 seconds to a call on CI hardware, not counting network time.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Fresh-fetch and additive-only audit behaviour for the regression record BO-4500d-5 (R1, R3,
+    R4, R5). On every audited outcome, audit is {compared_against: judged_against, files_differing,
+    result_tree, shared_tree}. deleted_shared_content and own_deletions are sorted lists of {path,
+    deleted_lines: integer >= 1 or "binary", whole_file: boolean}. deletions_found is answered
+    before any merge commit, with the merge left in progress (or, on the up_to_date path, with no
+    merge started).
 expects_from:
   ac_id: BO-4500d-1
   contract: "deletions_found, deleted_shared_content, own_deletions, audit."
+test_intent:
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: An audit that halts on the branch's own legitimate edit would stop every real branch, the reading D1 rejected.
+  - clause: "audit.compared_against and judged_against both equal M1 as fetched in this call"
+    needs_test: true
+    reason: Comparing against a ref other than the one just fetched is the 2026-09-07 stale-ref failure.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: A branch's own removal reported as shared-line loss would raise a false halt.
+  - clause: "own_deletions lists src/a.py with 1 deleted line"
+    needs_test: true
+    reason: The branch's own removals must be listed with their count, not dropped, so a reviewer can see them.
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: This is the 2026-07-23 shape, a clean merge carrying an earlier loss, and a three-dot comparison reports nothing for it.
+  - clause: "deleted_shared_content lists docs/cards/c.md with 42 deleted lines"
+    needs_test: true
+    reason: The count must come from comparing with the fresh tip, and a three-dot or merge-base comparison gives zero.
+  - clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    needs_test: true
+    reason: Auditing after the commit instead of before would record the lossy merge on the branch.
+  - clause: "the merge of M2 is left in progress with merge_in_progress true, so a person can restore the lines and call again"
+    needs_test: true
+    reason: An abort here would hide what was lost and break the continuation rule.
+  - clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
+    needs_test: true
+    reason: Splitting one file's removals between the branch and the shared line is the hardest attribution case, and a per-file yes or no gets it wrong.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

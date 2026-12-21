@@ -40,11 +40,41 @@ doc_links:
     status: exists
     relevance: "Step 2 :800-804 returns already_up_to_date on 'merge-base --is-ancestor' alone, with no audit -- the weaker copy this record replaces."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    up_to_date is never decided by ancestry alone. When the fetched tip is already contained in
+    HEAD, the step still runs the full audit of HEAD's tree against the fetched tip (BO-4500d-3
+    rules, own-deletion attribution included). It answers up_to_date only when nothing of the
+    shared line is lost.
+  - >-
+    On this path the step makes no commit and starts no merge. A deletions_found here therefore
+    carries merge_in_progress false, merge_sha null and merge_commits []. The person restores the
+    lines in an ordinary commit and calls again.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "up_to_date / deletions_found with audit figures."
+  contract: "up_to_date / deletions_found with audit figures; merge_in_progress false on this path."
+test_intent:
+  - clause: "the answer is deletions_found, not up_to_date"
+    needs_test: true
+    reason: Answering up_to_date on ancestry alone is finalize Step 2 today and would have blessed the 2026-09-07 loss.
+  - clause: "deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines"
+    needs_test: true
+    reason: The 42-line count is the incident reproduced, and it proves the audit really ran on the up-to-date path.
+  - clause: "judged_against is M1, and no new commit is made and no merge is started"
+    needs_test: true
+    reason: Starting a merge on an up-to-date branch would leave a no-op merge in progress for the next call to mistake as its own.
+  - clause: "the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal to M1"
+    needs_test: true
+    reason: The clean up-to-date case must still carry audit figures, proving the audit ran and was not skipped.
+  - clause: "own_deletions lists those removals, and HEAD is unchanged"
+    needs_test: true
+    reason: Without own-deletion attribution on this path, every branch with its own removals would halt.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

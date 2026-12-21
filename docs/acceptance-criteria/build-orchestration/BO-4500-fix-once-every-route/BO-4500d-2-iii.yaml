@@ -46,11 +46,60 @@ doc_links:
     status: exists
     relevance: "Sibling rule in the commit step: no route can switch the checks off through the shared step."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    When a check refuses, HEAD is unchanged, the merge stays in progress with the shared line's
+    changes in the working tree and the index, merge_in_progress is true, and the step records its
+    continuation record (BO-4500d-4), so the next call finishes this merge. One attempt only: no
+    retry and no autofix loop inside the step (gate-BA decision). A fixing check's rewrites stay in
+    the working tree, and the next call audits them again.
+  - >-
+    hook_name, failing_files and hook_output are taken from pre-commit's own output by reusing the
+    commit step's existing reader of that output, so both steps name a failing check the same way
+    (see the display-name versus hook-id finding, BO-4500a-4-ix). Not a second parser.
+  - >-
+    SKIP AND THE LIKE ARE DROPPED. The merge commit runs with any caller-supplied pre-commit skip
+    request removed from its environment. Every check id that the request named goes into
+    skip_request_ignored, and the step never passes a no-verify request to git.
+  - >-
+    A check refusal is told apart from a git failure by whether a check reported failing, never by
+    the exit status alone. A locked index is refused + step_index_locked, any other git failure
+    refused + step_vcs_error, and neither is ever hook_failed. check_failed is the only hook_failed
+    code.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
-  contract: "hook_failed + check_failed; refused + step_index_locked; skip_request_ignored."
+  contract: "hook_failed + check_failed; refused + step_index_locked; skip_request_ignored; merge_in_progress."
+test_intent:
+  - clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    needs_test: true
+    reason: A merge commit recorded despite a refused check is exactly a skipped check.
+  - clause: "the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files, and carrying \"bad.txt is not allowed\" in hook_output"
+    needs_test: true
+    reason: Each field is parsed from pre-commit's real output, and a parse that misses one leaves a fixer with nothing to act on.
+  - clause: "the merge is still in progress with every change from origin's main present in the working tree, and merge_in_progress is true"
+    needs_test: true
+    reason: Aborting here would throw away the merge, and a later call would then have nothing to continue.
+  - clause: "the step did not edit bad.txt"
+    needs_test: true
+    reason: The step must report, not fix, and an edit by the step would hide what the check refused.
+  - clause: "it continues the merge it left in progress and the answer is merged"
+    needs_test: true
+    reason: The continuation after hook_failed takes a different path from the one after conflict, so it needs its own proof.
+  - clause: "the fixture check still runs and the answer is still hook_failed"
+    needs_test: true
+    reason: A SKIP variable passed through from the caller's environment would switch the check off unnoticed.
+  - clause: "skip_request_ignored names the fixture check"
+    needs_test: true
+    reason: The caller must see that the request was ignored, otherwise it believes it was honoured.
+  - clause: "the answer is refused with a step_ reason code, not hook_failed"
+    needs_test: true
+    reason: Reading git's non-zero exit status as a check failure would send a lock problem to a check fixer.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

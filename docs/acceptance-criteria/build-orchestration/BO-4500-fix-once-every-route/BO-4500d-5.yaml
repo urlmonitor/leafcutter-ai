@@ -94,17 +94,78 @@ doc_links:
     status: planned
     relevance: "§4.2: the AC run MUST name the hardened copy after comparing finalize, fast-lane-ship and the CLAUDE.md recipe; §5.2: a test that only greps the JS does not move, its behaviour is re-proved. On branch feature/langgraph-base-runtime-adrs."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    PROVENANCE IN THE STEP. The step's module documentation names, for each of the nine pieces in
+    this record's HARDENED SOURCE table, the copy the step's version was taken from and the copies
+    that were rejected. It also lists FIN-100b-2 and FIN-100b-3 as superseded, with the record that
+    supersedes each (BO-4500d-4; BO-4500d-3-i and -3-iii). A reviewer checks that text against the
+    table. It is the reviewed artefact for the first scenario.
+  - >-
+    REGRESSION TESTS R1-R7 are behavioural and live in real git repositories with a local bare
+    origin. Each runs the step as a subprocess with an argument list and asserts on its answer and
+    on the repository afterwards. None reads a workflow, agent or step file to pass. The R4 fixtures
+    recreate the shape of each KI-BO-20260909 occurrence synthetically (file and line counts, whole
+    trees, a register edited on both sides). They do not copy the historical files. The wrong
+    versions each test must go red under are the "Red when" entries of the KI / INCIDENT REGRESSION
+    table, carried to the test design.
+  - >-
+    The existing finalize JS-body tests (unit_tests/workflows/test_finalize_pre_merge_safety_gate.py,
+    unit_tests/workflows/test_fin_100h_refusal_not_success.py) stay unchanged. finalize-feature.js
+    stays installed until its graph route passes a real run (ADR-086 §5.3, §6.1), and deleting or
+    editing those tests is out of scope here. They are simply not counted as regression tests of the
+    step.
+  - >-
+    The regression fixtures build their repositories with git alone. They never spawn build.py
+    (repo CLAUDE.md "Tests must not spawn their own build.py").
 delivers_to: null
 expects_from:
   - ac_id: BO-4500d-1
-    contract: "One-answer contract and answer reader."
+    contract: "One-answer contract."
+  - ac_id: BO-4500d-1-ii
+    contract: "The answer reader: a refused or unrecognised reply never maps to continue (FIN-100h re-proof, R7)."
   - ac_id: BO-4500d-2
     contract: "Merge commit behaviour."
   - ac_id: BO-4500d-3
     contract: "Fresh-fetch and additive-only audit behaviour."
   - ac_id: BO-4500d-4
     contract: "Conflict hand-off and continuation behaviour."
+test_intent:
+  - clause: "for each piece it names the copy the step's version was taken from, matching the HARDENED SOURCE table in this record's notes"
+    needs_test: false
+    reason: Provenance is a reviewer's comparison of the step's documentation with the table, as the record's notes state, and it has no executable behaviour.
+  - clause: "no piece is taken from finalize Step 2's ordering (ancestry judged before fetching), from its merge being run by a general-purpose agent, from its reading of a malformed reply as already up to date, or from the pull-request agent's abort-before-resolving"
+    needs_test: false
+    reason: This is judged at review, and each excluded behaviour is already proved absent by the sibling tests (3-i, 3-iii, 1-ii, 4).
+  - clause: "each such test runs the catch-up step itself as a command and asserts on its answer and on the resulting repository"
+    needs_test: true
+    reason: The regression tests are this record's deliverable, and they must exercise the real step in a real repository.
+  - clause: "no such test passes by reading the text of a workflow, agent or step file"
+    needs_test: false
+    reason: This is a property of the test code, checked when the tests are reviewed, not behaviour of the step.
+  - clause: "each such test fails when the protection the table names for it is removed from the step"
+    needs_test: true
+    reason: A regression test that stays green with its protection removed proves nothing, so each must go red under its "Red when" wrong version.
+  - clause: "each answer is merged"
+    needs_test: true
+    reason: The four KI-BO-20260909 histories are the real shapes that nearly lost merged work, and each must catch up cleanly.
+  - clause: "afterwards every file and every line origin's main gained since feature/x was cut is present on feature/x, and a comparison of feature/x with the fetched main shows no line of main's removed"
+    needs_test: true
+    reason: A merged answer is only worth something if the repository afterwards really holds all of main's gains.
+  - clause: "each behaviour that still holds is re-proved against the step and its answer reader: a clean merge answers merged, and a refused or unrecognised answer never maps to continue"
+    needs_test: true
+    reason: ADR-086 §5.2 requires the FIN-100b-1 and FIN-100h behaviours to be proved against the new step, not the JS body.
+  - clause: "the two behaviours this L1 deliberately changes -- aborting on conflict (FIN-100b-2) and judging up to date by ancestry before fetching (FIN-100b-3) -- are listed as superseded, with the record that supersedes each, rather than re-proved"
+    needs_test: false
+    reason: The superseded list is documentation in the step, checked at review, and the new behaviours are tested under BO-4500d-4 and -3-i.
+  - clause: "a test that only reads finalize-feature.js is not counted as a regression test of the step"
+    needs_test: false
+    reason: This is a counting rule for the review of the regression set, not behaviour of the step.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

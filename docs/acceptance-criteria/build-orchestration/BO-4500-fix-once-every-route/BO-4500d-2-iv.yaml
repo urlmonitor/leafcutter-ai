@@ -32,11 +32,36 @@ doc_links:
     status: exists
     relevance: "'Workspace pre-commit config (run the maker)': all nine package hooks were silently skipped for a whole drive because a workspace's hook config was absent."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    "Installed" means an executable pre-commit hook in the repository's effective hook location.
+    That location honours core.hooksPath and the git directory of a linked worktree. The check is
+    made only once the fetch has shown that a merge commit is needed, and before any merge starts.
+    An up_to_date call never refuses on it (second scenario). This places the check later than the
+    BA notes' first-group ordering; the criteria require it.
+  - >-
+    The answer is refused + policy_checks_not_installed with no opt-out option. An opt-out would
+    need its own record and its own answer key (BA notes). The remedy named in the reason is asking
+    the workspace maker for the workspace again (BO-4300), not installing hooks.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "refused + policy_checks_not_installed."
+test_intent:
+  - clause: "the answer is refused with a reason stating that the workspace's commit checks are not installed"
+    needs_test: true
+    reason: A commit with no hook installed looks exactly like a commit whose checks passed, which is the silent form of skipping.
+  - clause: "HEAD is unchanged and no merge is in progress"
+    needs_test: true
+    reason: The refusal must come before the merge starts, or it leaves a merge in progress the caller did not ask for.
+  - clause: "the answer is up_to_date, because no merge commit is needed"
+    needs_test: true
+    reason: Putting the check in the early refusal group would wrongly refuse a workspace that needs no commit.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

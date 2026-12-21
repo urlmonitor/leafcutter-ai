@@ -42,11 +42,39 @@ doc_links:
     status: exists
     relevance: "The resolver checks for leftover markers only in Python source files (:132-133); for every other file the step's check is the only one."
 assigned_agent: python-coder
-estimated_complexity: null
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The marker scan covers every file in the recorded conflicted set of the merge in progress (the
+    continuation record), and only those files. A marker is a line that starts with "<<<<<<< " or
+    ">>>>>>> ". A "=======" line is not a marker on its own. Binary files in the set are judged by
+    git's unmerged status only.
+  - >-
+    On a second conflict answer, conflicted_files is the sorted union of the paths still unmerged
+    and the paths still holding markers. reason_code is conflict_markers_remain when any file holds
+    markers, and conflict_unmerged_paths otherwise. Nothing is recorded, and the merge stays in
+    progress.
 delivers_to: null
 expects_from:
   ac_id: BO-4500d-1
   contract: "conflict + conflict_markers_remain / conflict_unmerged_paths."
+test_intent:
+  - clause: "the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that conflict markers remain in it"
+    needs_test: true
+    reason: Staging clears git's unmerged flag, so "only git's unmerged list is checked", the named wrong version, misses a staged file with markers.
+  - clause: "no merge commit exists after the call, and the merge is still in progress"
+    needs_test: true
+    reason: Committing a file with markers in it would ship broken content to the branch.
+  - clause: "the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists after the call"
+    needs_test: true
+    reason: A partly resolved merge is a separate path from leftover markers, and git refuses the commit with a generic error unless the step catches it first.
+  - clause: "docs/guide.md is not reported as holding conflict markers, and the answer is merged"
+    needs_test: true
+    reason: '"A lone ======= line is a marker", the named wrong version, false-halts on every setext heading in markdown.'
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
