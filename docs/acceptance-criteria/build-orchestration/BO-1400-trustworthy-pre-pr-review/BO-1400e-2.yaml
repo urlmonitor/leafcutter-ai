@@ -147,3 +147,73 @@ notes: |
     OUT - AC coverage gates (ac-validator, ac-fulfillment-gate) and documentation-verifier:
           judge evidence mapping and doc presence, not whether a part runs.
     --  - the adversarial review rounds KI-TQ-007 recorded have no packaged surface today.
+test_spec:
+  - name: test_bo_1400e_2_c1
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Given a tree holding release-readiness-review that declares a works verdict and does not grant the question set, the check exits non-zero with a message naming it and stating a works-or-not verdict without loading the question set."
+    proves_clause: "the commit is refused with a message naming \"release-readiness-review\" and stating that it gives a works-or-not verdict without loading the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    must_catch:
+      - "drop the works_verdict condition"
+      - "drop the loads_question_set condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c2
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After release-readiness-review is changed to grant the question set, the same tree passes with exit 0."
+    proves_clause: "when \"release-readiness-review\" is changed to load the question set, the same commit is accepted"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c3
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A definition declaring no works verdict with the reason 'judges code structure only' passes without the question set."
+    proves_clause: "when a commit adds a review definition that declares it gives no such verdict, with the reason \"judges code structure only\", the commit is accepted without the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c4
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A review definition added later with the declaration is checked with no list edited, because the population is read from each definition's declared property."
+    proves_clause: "the population is read from what each review definition declares, so a review added later is subject to this rule without anyone adding it to a list"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_reachable_from_real_entry
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the check script as a subprocess over a temporary templates/agents tree exits non-zero naming release-readiness-review, and the script is registered in commit_guardian.json hooks_manifest."
+    proves_clause: "the commit is refused with a message naming \"release-readiness-review\" and stating that it gives a works-or-not verdict without loading the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/scripts/commit_guardian/check_review_question_set.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+file_findings:
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The file holds the hooks_manifest registry (line 424) where the new commit check is registered."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json

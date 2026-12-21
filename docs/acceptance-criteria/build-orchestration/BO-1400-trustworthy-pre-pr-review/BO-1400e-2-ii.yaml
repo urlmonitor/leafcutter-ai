@@ -86,3 +86,60 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400e_2_ii_c1
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A definition style-pass-review declaring neither a works verdict nor no-verdict is refused with a message naming it and saying it must declare one or the other."
+    proves_clause: "the commit is refused with a message naming \"style-pass-review\" and stating that it must declare one or the other"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    must_catch:
+      - "drop the declares_neither condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_ii_c2
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A definition declaring no works verdict with an empty reason is refused with a message naming the missing reason."
+    proves_clause: "when \"style-pass-review\" declares that it gives no works verdict with an empty reason, the commit is refused with a message naming the missing reason"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    must_catch:
+      - "drop the reason_present condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_ii_c3
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A definition whose stated reason is 'will be added later' is refused with a message that a postponement is not a reason."
+    proves_clause: "when the stated reason is \"will be added later\", the commit is refused with a message stating that a postponement is not a reason"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    must_catch:
+      - "drop the postponement_phrases condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_ii_reachable_from_real_entry
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the check script as a subprocess over a temporary templates/agents tree exits non-zero naming release-readiness-review, and the script is registered in commit_guardian.json hooks_manifest."
+    proves_clause: "the commit is refused with a message naming \"style-pass-review\" and stating that it must declare one or the other"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/scripts/commit_guardian/check_review_question_set.py
+  - unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+file_findings: []
+file_findings_opened_files: []

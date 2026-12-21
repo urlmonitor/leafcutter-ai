@@ -114,3 +114,68 @@ notes: |
   follows from "not established" is owned by BO-1400d-1, not restated here.
   Boundary: BO-1400a-2 asks whether the FILE is in the package source. This record asks
   what CAUSES it to run. A file can satisfy BO-1400a-2 and have no switch-on record.
+test_spec:
+  - name: test_bo_1400b_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill defines the switch-on record so that a diff adding check-widget-names yields a record naming the version-controlled file and the line number of the entry. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output carries one switch-on record for \"check-widget-names\" that names the version-controlled file and the line number of the entry that causes it to run"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to carry the shown search: the text searched for, the locations searched and the matching line returned. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record shows the search the review ran to find that entry (the text searched for and the locations it searched) and the matching line it returned"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a record naming a file and line with no search shown beside it is reported as not established and never as found. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "a switch-on record that names a file and line without a search shown beside it is reported by the review as not established, never as found"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires one record per changed runnable part (check, guard, hook, runner, workflow step, generator), so three such parts give three records. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "every changed part of the diff that is meant to run (a check, a guard, a hook, a runner, a workflow step, a generator) has its own switch-on record, so a diff that changes three such parts carries three records"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review output carries one switch-on record for \"check-widget-names\" that names the version-controlled file and the line number of the entry that causes it to run"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition on main has no switch-on step (its Step 2c asks only whether a test reads an artifact back), so it is the right surface to gain the skills grant that loads the question set."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

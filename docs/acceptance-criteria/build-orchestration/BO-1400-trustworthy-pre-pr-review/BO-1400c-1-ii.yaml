@@ -76,3 +76,56 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400c_1_ii_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The skill states the three conditions for citing a refusal record: made against this change's version, same way in, refusal observed. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review cites the record only when the record was made against the version of \"check-widget-names\" in this change and names the same way in the review would use"
+    code_file: templates/skills/review-question-set/SKILL.md
+    must_catch:
+      - "drop the same_version condition"
+      - "drop the same_way_in condition"
+      - "drop the refusal_observed condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_ii_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to attempt the commit itself when the record is for an earlier version, a different way in, or says the refusal was not observed. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the record was made against an earlier version of the check, or names a different way in, or says the refusal was not observed, the review attempts the commit itself"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_ii_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the output to state per check whether the outcome was observed by the review or cited, and to name the record when cited. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output states for the check whether its real-way-in outcome was observed by the review or cited from a record, and names the record when cited"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_ii_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review cites the record only when the record was made against the version of \"check-widget-names\" in this change and names the same way in the review would use"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

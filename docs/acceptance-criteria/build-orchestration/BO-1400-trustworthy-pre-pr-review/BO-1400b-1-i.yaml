@@ -73,3 +73,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400b_1_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a registration found only in generated, unversioned configuration names no switching location in the record. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the switch-on record for \"check-widget-names\" names no switching location"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that such an entry reflects one machine's last build, not what a fresh clone receives, and the record says so. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record states that an entry was found in generated, unversioned configuration and that such an entry reflects one machine's last build, not what a fresh clone receives"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that the review does not report the part as switched on on the strength of generated configuration alone. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review does not report \"check-widget-names\" as switched on"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the switch-on record for \"check-widget-names\" names no switching location"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

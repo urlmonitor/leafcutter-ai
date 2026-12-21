@@ -104,3 +104,57 @@ notes: |
   This is the anti-per-item record: the questions are written once and loaded, never copied
   into each reviewer. Copying them into the pre-merge self-review alone would reproduce the
   unit KI-TQ-007 rejected.
+test_spec:
+  - name: test_bo_1400e_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The question set holds all four questions and the verdict rules in one skill, and a fifth question added there alone makes a stand-in reviewer that grants the skill ask all five for check-widget-names. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the next pre-merge self-review of a change adding the commit check \"check-widget-names\" asks all five questions for it"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400e_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A stand-in spot-check definition that grants the same skill loads byte-identical question text, so it asks the same five questions in the same words (the real panel is not built). Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the next spot-check of the same change asks the same five questions in the same words"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400e_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The reviewer definition grants review-question-set with mode always and its body holds no question or verdict rule of the set, so adding a question edits neither definition. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "neither review's own definition was edited to make that happen"
+    code_file: templates/agents/pr-reviewer.md
+  - name: test_bo_1400e_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the next pre-merge self-review of a change adding the commit check \"check-widget-names\" asks all five questions for it"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/agents/pr-reviewer.md
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the frontmatter skills list (only signoff today) where the review-question-set grant with mode always is added."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

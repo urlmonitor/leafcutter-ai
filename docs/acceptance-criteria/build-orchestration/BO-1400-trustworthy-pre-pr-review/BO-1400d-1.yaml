@@ -106,3 +106,71 @@ notes: |
   PASS / BLOCKER / INCONCLUSIVE, already approved in BO-1400a-1-i. The schema's recorded
   states stay the words for recorded verification flows; this feature writes none.
   What INCONCLUSIVE does to the merge is decided in BO-1400d-4, not here.
+test_spec:
+  - name: test_bo_1400d_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires write-release-notes to be reported INCONCLUSIVE naming each unanswered question (what switches it on; set off through the real way in). Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review reports \"write-release-notes\" as INCONCLUSIVE and names each question it could not answer for it (what switches it on; set off through the real way in)"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires check-widget-names to be reported with the answers established. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review reports \"check-widget-names\" with the answers it established"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The skill states the review's overall verdict is not a pass while any changed runnable part is INCONCLUSIVE. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review's overall verdict is not a pass while any changed runnable part is INCONCLUSIVE"
+    code_file: templates/skills/review-question-set/SKILL.md
+    must_catch:
+      - "drop the any_part_inconclusive condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill uses the single word INCONCLUSIVE for this outcome and no other word, and the reviewer's own definition does not restate it. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review uses the word INCONCLUSIVE for this outcome, the same word the review already uses for a data claim it could not check (BO-1400a-1-i), and no other word"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review reports \"write-release-notes\" as INCONCLUSIVE and names each question it could not answer for it (what switches it on; set off through the real way in)"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the classification and report steps (3-5) that produce the verdict, which this record changes to not-a-pass for an INCONCLUSIVE part; the word INCONCLUSIVE does not yet appear in it."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

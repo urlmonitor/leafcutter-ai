@@ -71,3 +71,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400b_2_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a present-but-switched-off entry to be reported as present but not switched on. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review reports \"check-widget-names\" as present but not switched on"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the report to name the reason: the disabling setting, or the file pattern with the count of tracked files it matches (0). Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the report names the reason: the disabling setting, or the file pattern together with the count of tracked files it matches (0)"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that the presence of an entry is never counted as the check being switched on. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review does not count the presence of the entry as the check being switched on"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review reports \"check-widget-names\" as present but not switched on"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

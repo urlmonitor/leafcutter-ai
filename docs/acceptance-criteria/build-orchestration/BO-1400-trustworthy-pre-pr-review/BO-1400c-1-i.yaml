@@ -71,3 +71,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400c_1_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a blocking finding naming check-widget-names, stating the attempted commit was not stopped. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review raises a blocking finding naming \"check-widget-names\", stating that the attempted commit was not stopped"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the finding to show both observations side by side: the direct call refused, the real way in did not. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the finding states that the direct call refused while the real way in did not, so a reader sees both observations side by side"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that the check is not reported as verified on the strength of the direct call. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review does not report the check as verified on the strength of the direct call"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review raises a blocking finding naming \"check-widget-names\", stating that the attempted commit was not stopped"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

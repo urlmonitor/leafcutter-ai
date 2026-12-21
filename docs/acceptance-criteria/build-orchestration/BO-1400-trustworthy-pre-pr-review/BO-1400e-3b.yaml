@@ -90,3 +90,62 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400e_3b_c1
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The ticket-build review phase and the fast-lane review step both reach a reviewer that produces the three records for check-widget-names. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    code_file: templates/workflows-js/build-ticket.js
+  - name: test_bo_1400e_3b_c2
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "All four routes load the same single question set, so the questions are the same in the same words; no route prompt carries its own copy. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the questions asked are the same in all four outputs, in the same words"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_bo_1400e_3b_c3
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The pr-reviewer dispatch prompts in build-ticket.js and fast-lane-ship.js pass change-specific context only and do not inline, remove, reword or replace a question. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when a route passes the review its own instructions, those instructions do not remove or replace any question from the question set"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_bo_1400e_3b_reachable_from_real_entry
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the routes' dispatch text without any question-set question inlined."
+    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/workflows-js/build-feature.js
+  - templates/workflows-js/build-ticket.js
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: templates/workflows-js/build-ticket.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It dispatches pr-reviewer through the one generic phase prompt (agentType: phaseName, line 1737, pr-reviewer at phaseOrder priority 11), which is the ticket-build review route."
+    decision: null
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It composes the only pr-reviewer-specific dispatch prompt (Phase 4.5 review, agentType pr-reviewer at line 1520)."
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/build-ticket.js
+  - templates/workflows-js/fast-lane-ship.js
+  - templates/workflows-js/build-feature.js

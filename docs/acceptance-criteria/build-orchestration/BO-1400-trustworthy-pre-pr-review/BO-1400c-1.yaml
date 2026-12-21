@@ -104,3 +104,58 @@ notes: |
   Boundary: BO-2900a requires the proof-of-done TEST to go in through the real way in.
   This record requires the REVIEWER's own verification to. GE-120f-1 (done) does it for
   protective checks at the store level; BO-1400c-1-ii decides when the review may cite that.
+test_spec:
+  - name: test_bo_1400c_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to stage the offending input (widgets/Bad Name.toml) in a throwaway repository copy and attempt a commit there. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review stages \"widgets/Bad Name.toml\" in a throwaway copy of the repository and attempts a commit there, so the check is reached the way a person's commit reaches it"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the output to record the way in used (an attempted commit), the input used and the observed outcome with the message shown. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output records the way in it used (an attempted commit), the input it used, and the outcome it observed: whether the commit was stopped and the message shown"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a direct call (import or hand-run script) is never recorded as a verification through the real way in. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "a verification obtained by calling the check's own code directly, by importing it or by running its script by hand, is not recorded as a verification through the real way in"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review stages \"widgets/Bad Name.toml\" in a throwaway copy of the repository and attempts a commit there, so the check is reached the way a person's commit reaches it"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the review procedure that must gain the real-way-in question through the skills grant, and today carries no such step."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

@@ -85,3 +85,51 @@ notes: |
   The parent L1 requires "reaches the person it is meant for" in the Then clauses; it is
   carried here. Severity of the unseen-warning finding (blocking vs not) is left to the IT PO
   and the verdict rules of BO-1400d; the behavior is that it is raised, not omitted.
+test_spec:
+  - name: test_bo_1400c_2_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to name the intended audience of a warning (the person committing) and the channel it was printed to. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review names the intended audience of the warning (the person committing) and the channel it was printed to"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a finding when a warning is printed but not shown to the person committing because the check lets the commit proceed. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review raises a finding stating that the warning is printed but not shown to the person committing, because the check lets the commit proceed"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to record a message as seen and quote its line when it appears in the output of an attempted commit in a throwaway copy. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the same review verifies a check whose message appears in the output of an attempted commit in a throwaway copy of the repository, the review records the message as seen and quotes the line in which it appeared"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review names the intended audience of the warning (the person committing) and the channel it was printed to"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

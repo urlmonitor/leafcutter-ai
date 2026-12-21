@@ -87,3 +87,51 @@ covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400e_2_i_c1
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The check output reports examined 8, names the 2 definitions that must load the set, and states for each whether it does."
+    proves_clause: "its output states that it examined 8 review definitions, names the 2 that must load the question set and states for each whether it does"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_i_c2
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Adding a ninth definition changes the reported count to 9."
+    proves_clause: "when a ninth review definition is added, the stated count becomes 9"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_i_c3
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Over a tree with no review definitions the check fails and states that it examined none."
+    proves_clause: "when the check finds no review definitions at all, it fails and states that it examined none, rather than passing"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_i_reachable_from_real_entry
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the check script as a subprocess over a temporary templates/agents tree exits non-zero naming release-readiness-review, and the script is registered in commit_guardian.json hooks_manifest."
+    proves_clause: "its output states that it examined 8 review definitions, names the 2 that must load the question set and states for each whether it does"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/scripts/commit_guardian/check_review_question_set.py
+  - unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+file_findings: []
+file_findings_opened_files: []

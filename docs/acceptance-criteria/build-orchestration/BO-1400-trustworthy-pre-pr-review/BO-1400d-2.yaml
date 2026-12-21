@@ -78,3 +78,51 @@ covered_by:
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400d_2_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires normalise_widget_name to be recorded as reached through other work, naming caller check-widget-names, file and line of the call, and the caller's own switch-on record. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review records \"normalise_widget_name\" as reached through other work, naming the caller \"check-widget-names\", the file and line of the call, and the caller's own switch-on record"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to appear in the review output and not be reported INCONCLUSIVE. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record is shown in the review output and is not reported as INCONCLUSIVE"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires INCONCLUSIVE when no switched-on caller can be named, and rejects 'it is a helper' without a named caller. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the review cannot name a caller that is itself switched on, the record for \"normalise_widget_name\" is INCONCLUSIVE, and the statement \"it is a helper\" without a named caller is not accepted as a reason"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review records \"normalise_widget_name\" as reached through other work, naming the caller \"check-widget-names\", the file and line of the call, and the caller's own switch-on record"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

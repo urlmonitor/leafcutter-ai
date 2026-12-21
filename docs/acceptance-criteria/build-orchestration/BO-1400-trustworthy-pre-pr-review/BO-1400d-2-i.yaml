@@ -69,3 +69,51 @@ notes: |
   Why blocking rather than INCONCLUSIVE: here the review did answer the question, and the
   answer is "nothing". That is the unwired state this goal exists to catch, not an
   unanswered question.
+test_spec:
+  - name: test_bo_1400d_2_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a blocking finding that nightly-widget-sweep is switched on by nothing. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review raises a blocking finding that \"nightly-widget-sweep\" is switched on by nothing"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states a stated follow-up is not accepted as a reason and the part is not recorded as reached through other work. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review does not record \"nightly-widget-sweep\" as reached through other work, and does not accept the stated follow-up as a reason"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the finding to quote the stated follow-up. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the finding quotes the stated follow-up, so the reader sees the reason that was refused"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review raises a blocking finding that \"nightly-widget-sweep\" is switched on by nothing"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

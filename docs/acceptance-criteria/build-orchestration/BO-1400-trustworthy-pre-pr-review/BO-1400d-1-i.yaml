@@ -73,3 +73,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400d_1_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires check-widget-names to be reported INCONCLUSIVE with the reason that the questions were not asked. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review reports \"check-widget-names\" as INCONCLUSIVE with the reason that the questions were not asked"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the output to list, for every changed runnable part, the questions asked, so a reader can count them. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output lists, for every changed runnable part, the questions it asked, so a reader can count them"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a second change with every question answered to be reported without INCONCLUSIVE in the same run. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "in the same verification run, a second change whose runnable part has every question answered is reported without INCONCLUSIVE, so the absence of INCONCLUSIVE is shown to depend on answers rather than on the review asking nothing"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review reports \"check-widget-names\" as INCONCLUSIVE with the reason that the questions were not asked"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

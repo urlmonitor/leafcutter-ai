@@ -68,3 +68,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: internal
+test_spec:
+  - name: test_bo_1400d_3_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires an explicit statement that nothing in the change runs, listing each changed file with the reason it does not run. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output states that nothing in the change runs, and lists each changed file with the reason it does not run (a document, read by people, switched on by nothing)"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_3_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the statement to appear in the output so its absence is never read as the question answered. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the statement appears in the review output, so its absence is never mistaken for the question having been answered"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_3_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a change touching docs/glossary.md and adding check-widget-names to produce a switch-on record and no 'nothing runs' statement. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the same review is given a change that modifies \"docs/glossary.md\" and adds the commit check \"check-widget-names\", the review does not state that nothing runs and produces a switch-on record for \"check-widget-names\""
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_3_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review output states that nothing in the change runs, and lists each changed file with the reason it does not run (a document, read by people, switched on by nothing)"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

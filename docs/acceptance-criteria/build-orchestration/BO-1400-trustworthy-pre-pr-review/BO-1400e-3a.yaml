@@ -72,3 +72,59 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400e_3a_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The on-demand route text (pr-review.md) and the pull-request pre-open route each leave the reviewer to emit switch-on, real-way-in and seen-by records for check-widget-names, with no question removed from the loaded set. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    code_file: templates/workflows/pr-review.md
+  - name: test_bo_1400e_3a_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Neither route's instructions list, remove, reword or replace a question of the set; they pass change-specific context only. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when a route passes the review its own instructions, those instructions do not remove or replace any question from the question set"
+    code_file: templates/workflows/pr-review.md
+  - name: test_bo_1400e_3a_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the routes' dispatch text without any question-set question inlined."
+    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/agents/pull-request.md
+  - templates/workflows-js/build-feature.js
+  - templates/workflows-js/build-ticket.js
+  - templates/workflows/pr-review.md
+  - templates/workflows/pull-request.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The frontmatter description and adopter_notes are the only places that claim pull-request invokes this reviewer as a pre-open step, while the file itself is the reviewer all routes reach."
+    decision: null
+  - file: templates/workflows/pr-review.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The on-demand /pr-review route body holds the route text that must pass change-specific context only; it passes no questions today."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md
+  - templates/workflows/pr-review.md
+  - templates/workflows/pull-request.md
+  - templates/agents/pull-request.md
+  - templates/workflows-js/build-feature.js
+  - templates/workflows-js/build-ticket.js

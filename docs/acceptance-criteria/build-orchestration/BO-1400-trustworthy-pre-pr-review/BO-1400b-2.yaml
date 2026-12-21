@@ -106,3 +106,65 @@ covered_by:
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400b_2_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to produce a fresh install of the package from the change into a throwaway location outside the working tree. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review produces a fresh install of the package from the change into a throwaway location outside the working tree"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to search that fresh install for what switches the part on and record location, line and the shown search. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review searches that fresh install for what switches \"check-widget-names\" on and records the location and line it found there, with the search shown"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The skill requires a blocking finding naming check-widget-names when the fresh install holds the check file but nothing that switches it on. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the fresh install contains the check's file but nothing in it switches the check on, the review raises a blocking finding naming \"check-widget-names\" and stating that the switch-on present in the source does not reach a fresh install"
+    code_file: templates/skills/review-question-set/SKILL.md
+    must_catch:
+      - "drop the fresh_install_contains_check_file condition"
+      - "drop the switch_on_absent_in_fresh_install condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the fresh-install record to be reported separately from the source switch-on record. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the fresh-install record is reported separately from the source switch-on record, so a reader can tell which of the two was established"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_2_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review produces a fresh install of the package from the change into a throwaway location outside the working tree"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

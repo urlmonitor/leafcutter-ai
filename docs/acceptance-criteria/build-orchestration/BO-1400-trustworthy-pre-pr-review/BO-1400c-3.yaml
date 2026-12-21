@@ -84,3 +84,51 @@ covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400c_3_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to start the workflow containing write-release-notes in a throwaway workspace the way the product starts it, not by calling the step's code. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review starts the workflow that contains \"write-release-notes\" in a throwaway workspace, the same way the product starts it, rather than calling the step's own code"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_3_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to give the way in used and whether the release-notes file exists afterwards with its first line quoted. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review records the way in it used and whether the release-notes file exists in the throwaway workspace after the run, with its first line quoted"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_3_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a blocking finding naming write-release-notes and the missing file when the workflow completes with no file. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the workflow completes and no release-notes file exists, the review raises a blocking finding naming \"write-release-notes\" and the missing file"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_3_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review starts the workflow that contains \"write-release-notes\" in a throwaway workspace, the same way the product starts it, rather than calling the step's own code"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

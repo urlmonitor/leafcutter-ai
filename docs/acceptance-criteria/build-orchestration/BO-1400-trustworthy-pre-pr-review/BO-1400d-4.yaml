@@ -92,3 +92,73 @@ notes: |
   still lets the work through. The release path keeps A from blocking work that genuinely
   cannot be exercised in a throwaway copy. The IT PO or the user may flip to B; if so, rewrite
   this record rather than let it fall out of an implementation choice.
+test_spec:
+  - name: test_bo_1400d_4_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The skill and reviewer sign-off make an INCONCLUSIVE part produce the same not-passed outcome as a blocking finding, so the build route does not continue to commit or pull-request. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review's sign-off is the not-passed outcome, the same outcome a blocking finding produces, so a build route that waits for a passing review does not continue to the commit or pull-request step"
+    code_file: templates/agents/pr-reviewer.md
+    must_catch:
+      - "drop the inconclusive_part condition"
+      - "the gate always allows"
+  - name: test_bo_1400d_4_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the sign-off to name write-release-notes and the unanswered questions as the reason. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the sign-off names \"write-release-notes\" and the unanswered questions as the reason"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_4_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a release to carry the person's stated reason, shown with the INCONCLUSIVE part side by side in the output. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when a person releases the hold, the release carries the person's stated reason, and the review output shows the release, the reason and the INCONCLUSIVE part side by side"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_4_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The skill states a release with no stated reason is not accepted. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "a release that carries no stated reason is not accepted"
+    code_file: templates/skills/review-question-set/SKILL.md
+    must_catch:
+      - "drop the stated_reason condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_4_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review's sign-off is the not-passed outcome, the same outcome a blocking finding produces, so a build route that waits for a passing review does not continue to the commit or pull-request step"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/agents/pr-reviewer.md
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the sign-off checklist and blocker status path (completion_manifest, failed-path recipe) that the not-passed hold must reuse."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md
