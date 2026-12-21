@@ -174,6 +174,11 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/covers_tag_identity.py", "covers_tag_identity.py"),
     ("scripts/ac_store/project_python.py", "project_python.py"),  # TQ-500f-3-vi: imported by done_proof + fast_lane
     ("scripts/ac_store/pytest_outcome_reader.py", "pytest_outcome_reader.py"),  # TQ-500g-4
+    # TQ-700e-1 / TQ-700g-1: the shared test-run step and its four siblings.
+    ("scripts/ac_store/run_tests.py", "run_tests.py"),
+    ("scripts/ac_store/_rt_outcomes.py", "_rt_outcomes.py"),
+    ("scripts/ac_store/_rt_plugin.py", "_rt_plugin.py"),
+    ("scripts/ac_store/_rt_request.py", "_rt_request.py"),
     # _kind_plugin.py (TQ-500f-3-i H-1) -- the pytest plugin (-p _kind_plugin)
     # done_proof_kind_support.py loads to read each test's real exception
     # type from pytest's own hook data. Must deploy alongside it.
