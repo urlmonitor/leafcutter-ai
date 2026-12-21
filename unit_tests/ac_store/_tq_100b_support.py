@@ -82,7 +82,17 @@ _SCAN_DRIVER = textwrap.dedent(
         tmp.replace(_cache)
         return built
     d._build_ac_status_map = _cached_map
-    if mode == "verdict":
+    if mode == "pre_narrowing_records":
+        # The grammar every reader used before TQ-100b-4: any non-space run after
+        # "covers:", one capture per line.
+        import re, _done_proof_tag_scan as scan
+        scan.COVERS_TAG_RE = re.compile(r"(?:#|//)\\s*covers:\\s*(\\S+)")
+        scan.covers_ids_from_match = lambda text, match: [match.group(1)]
+    if mode.endswith("records"):
+        tags = d._scan_test_root_for_covers_tags(test_root)
+        print(json.dumps([[str(t["location"]), t["ac_id"]] for t in tags
+                          if not Path(str(t["file"])).name.startswith("test_tq_100b_")]))
+    elif mode == "verdict":
         v = d.verify_done_eligible("ZZ-NOSUCH-0", ac_root=ac_root, test_root=test_root)
         print(json.dumps({"dangling": [t["id"] for t in v["dangling_tags"]],
                           "eligible": v["eligible"]}))
@@ -121,6 +131,38 @@ def run_scan(ac_store_dir: Path, test_root: Path, mode: str = "scan") -> dict:
     if proc.returncode != 0:
         raise AssertionError(f"scan driver failed rc={proc.returncode}: {proc.stderr[-1500:]}")
     return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def narrowing_mismatches(ac_store_dir: Path, test_root: Path) -> tuple[list[str], int]:
+    """Compare the reader's tag records with the pre-narrowing grammar's, live.
+
+    Both runs scan the same tree, so the comparison holds whatever tests are
+    added later. Per tag line: an id-shaped capture must be read unchanged, a
+    capture that is an id plus a comma (a comma-separated line) must be read
+    starting with that id, and any other capture must be dropped. No new tag
+    line may appear. Returns (mismatch descriptions, number of dropped captures).
+    """
+    def by_line(rows):
+        lines: dict[str, list[str]] = {}
+        for location, ac_id in rows:
+            lines.setdefault(location, []).append(ac_id)
+        return lines
+
+    old = by_line(run_scan(ac_store_dir, test_root, mode="pre_narrowing_records"))
+    new = by_line(run_scan(ac_store_dir, test_root, mode="records"))
+    mismatches = [f"{loc}: new tag line {ids}" for loc, ids in new.items() if loc not in old]
+    dropped = 0
+    for loc, (capture,) in old.items():
+        got = new.get(loc, [])
+        if ID_SHAPE.fullmatch(capture):
+            ok = got == [capture]
+        elif capture.endswith(",") and ID_SHAPE.fullmatch(capture[:-1]):
+            ok = got[:1] == [capture[:-1]]
+        else:
+            ok, dropped = got == [], dropped + 1
+        if not ok:
+            mismatches.append(f"{loc}: before {capture!r}, now {got}")
+    return mismatches, dropped
 
 
 def deployed_scripts_dir() -> Path:

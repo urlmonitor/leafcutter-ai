@@ -4,11 +4,12 @@ GOAL: RED stubs for TQ-100b-4 -- the canonical coverage-tag reader must list onl
     acceptance-criterion-id-shaped values among its unresolved captures.
 
 NOTE ON THE AC's NUMBERS: the AC quotes 80 / 16 / 680 / 600 / 2,328 measured on an
-    older tree. The committed tree has grown (165 unresolved today), so the stale
-    cap cannot be met by a pure shape filter. The test pins the AC's intent
-    exactly instead: unresolved == the id-shaped subset of the frozen pre-change
-    baseline (tests/fixtures/tq_100b_4_id_shaped_captures/baseline.json), and the
-    resolved per-id record counts are unchanged.
+    older tree. The committed tree has grown, so the stale cap cannot be met by a
+    pure shape filter. The test pins the AC's intent exactly instead, live: the
+    reader and the pre-narrowing grammar scan the same tree, and every tag line
+    keeps its id-shaped capture, drops any other capture, and gains nothing else
+    (a comma-separated line is read from its first id on). A frozen snapshot of
+    the tree would break whenever a tagged test is added.
 """
 
 from __future__ import annotations
@@ -26,7 +27,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _tq_100b_support as sup  # noqa: E402
-from tests.conftest import load_fixture  # noqa: E402
 
 _ARTIFACTS = [
     '"', "'", "{ac_id}", "{self.child_a_id}", "{nonexistent_id}", "<AC-ID>", "<id>",
@@ -66,10 +66,6 @@ def _warm_ac_status_maps():
     yield
 
 
-def _id_shaped(values):
-    return sorted(v for v in values if sup.ID_SHAPE.fullmatch(v))
-
-
 class TestIdShapedCaptures(unittest.TestCase):
     def test_unresolved_covers_captures_over_committed_tree_are_all_id_shaped(self):
         # covers: TQ-100b-4
@@ -88,13 +84,12 @@ class TestIdShapedCaptures(unittest.TestCase):
     def test_resolved_tag_set_is_unchanged_by_the_narrowing(self):
         # covers: TQ-100b-4
         # angle: criterion
-        """Unresolved == id-shaped subset of the frozen baseline (so a proper subset,
-        nothing new), and every resolved id keeps its exact record count."""
-        base = load_fixture("tq_100b_4_id_shaped_captures/baseline")
-        got = sup.run_scan(sup.SOURCE_AC_STORE, sup.UNIT_TESTS)
-        self.assertEqual(_id_shaped(base["unresolved"]), got["unresolved"])
-        self.assertLess(len(got["unresolved"]), len(base["unresolved"]))
-        self.assertEqual(base["resolved_counts"], got["resolved_counts"])
+        """Against the pre-narrowing grammar over the same tree: every id-shaped
+        capture is read unchanged (so every resolved id keeps its record count),
+        only non-id-shaped captures are dropped, and no tag line is added."""
+        mismatches, dropped = sup.narrowing_mismatches(sup.SOURCE_AC_STORE, sup.UNIT_TESTS)
+        self.assertEqual([], mismatches)
+        self.assertGreater(dropped, 0)
 
     def test_done_proof_verdict_lists_only_id_shaped_dangling_tags_via_its_entry_point(self):
         # covers: TQ-100b-4
@@ -114,12 +109,13 @@ class TestIdShapedCaptures(unittest.TestCase):
         # covers: TQ-100b-4
         # angle: deployed
         """The DEPLOYED done_proof (real build.py deploy, fresh subprocess) gives the
-        same narrowed unresolved list as the source tree."""
+        same narrowed unresolved list as the source tree, and narrows the same way."""
         deployed = sup.deployed_scripts_dir() / "ac_store"
-        got = sup.run_scan(deployed, sup.UNIT_TESTS)
-        base = load_fixture("tq_100b_4_id_shaped_captures/baseline")
-        self.assertEqual(_id_shaped(base["unresolved"]), got["unresolved"])
-        self.assertEqual(base["resolved_counts"], got["resolved_counts"])
+        self.assertEqual(sup.run_scan(sup.SOURCE_AC_STORE, sup.UNIT_TESTS)["unresolved"],
+                         sup.run_scan(deployed, sup.UNIT_TESTS)["unresolved"])
+        mismatches, dropped = sup.narrowing_mismatches(deployed, sup.UNIT_TESTS)
+        self.assertEqual([], mismatches)
+        self.assertGreater(dropped, 0)
 
 
 # --- multi-id tag lines (review finding on TQ-100b-4) -----------------------
