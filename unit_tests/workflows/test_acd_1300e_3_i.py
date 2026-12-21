@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import _acd_1300e3_support as s  # noqa: E402
+from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout  # noqa: E402  (the one sanctioned spelling of a linked checkout)
 
 _RUN_IDS = [f"acd1300e3i-run-{n}" for n in range(1, 6)]
 
@@ -98,7 +99,7 @@ class TestWorktreeAndFailure(unittest.TestCase):
         project.mkdir()
         git("init", "-q")
         git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init")
-        git("worktree", "add", "-q", str(linked))
+        link_checkout(project, [str(linked)])
         before = Path.cwd()
         os.chdir(linked)
         self.addCleanup(os.chdir, before)

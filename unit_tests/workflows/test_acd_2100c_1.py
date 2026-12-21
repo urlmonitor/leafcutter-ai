@@ -433,6 +433,13 @@ class TestFiveDecisionPointsAreOnTheUserChannel(unittest.TestCase):
 # dispatch would still fire -- exactly as it does today.
 
 
+
+def _required_match(pattern: str, text: str) -> "re.Match[str]":
+    """Return the one multi-line match of ``pattern`` in ``text`` or fail the test naming the pattern."""
+    match = re.search(pattern, text, re.M | re.S)
+    assert match, f"no match for {pattern!r}"
+    return match
+
 def _extract_function(source: str, name: str) -> str:
     """Extract a top-level `function <name>(...) { ... }` (or `async
     function <name>(...) { ... }`) by brace-counting.
@@ -483,7 +490,7 @@ def _assemble_gate_machinery_source() -> str:
         return match.group(0)
 
     fn = lambda names: [_extract_function(source, n) for n in names]  # noqa: E731
-    consts = [re.search(rf"^const {name} = .*?;$", source, re.M | re.S).group(0)
+    consts = [_required_match(rf"^const {name} = .*?;$", source).group(0)
               for name in ("SHELL_RUNNER_AGENT", "WORKSPACE_QUOTE_LIMIT", "SHELL_REPLY_SCHEMA", "DECLINE_PROSE",
                            "PAUSE_DECLINE_PROSE", "TERMINAL_GATE_STATUSES")]
     # Globals the engine script body provides to these functions.

@@ -259,7 +259,12 @@ async function pauseAtGate(gateId, runId, ctxSnapshot, descriptor) {
     return null;
   };
   // ACD-1300e-3-iii: the record read back must carry every field the run sent, with the same value (extra fields are tolerated).
-  const _mismatch = _verified.exists === true ? pauseRecordDiff(_verified.record, JSON.parse(JSON.stringify(rec)), "record") : "record";
+  // An idempotent write kept the record already stored for this run and gate (pause_store.py never rewrites it), e.g. when a
+  // resume whose answer named another decision pauses again with a question worded from less context; that record is
+  // the pause, so only its identity (run, gate, status) is checked against what was sent.
+  const _kept = _write.ran && _write.json && _write.json.idempotent === true;
+  const _sent = _kept ? { run_id: rec.run_id, gate_id: rec.gate_id, status: rec.status } : JSON.parse(JSON.stringify(rec));
+  const _mismatch = _verified.exists === true ? pauseRecordDiff(_verified.record, _sent, "record") : "record";
   if (_mismatch !== null) {
     // Fail loudly rather than advertising a resumable pause that does not exist.
     log("[plan-feature][WARNING] pause for run '" + runId + "' at gate '" + gateId + "' not confirmed; write classification: " + (_write.ran ? "result, exit status " + _write.exit_status : _write.kind));

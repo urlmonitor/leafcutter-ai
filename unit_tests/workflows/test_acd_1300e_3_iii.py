@@ -139,6 +139,8 @@ class TestReadBackConfirmsEveryField(unittest.TestCase):
     ends as an unconfirmed pause (pause_persist_failed), never as waiting. Today pauseAtGate checks only
     `exists === true`. The sent record is taken from the real pause-persist command the run dispatched."""
 
+    ws: s.Workspace
+
     @classmethod
     def setUpClass(cls):
         cls.ws = s.Workspace()

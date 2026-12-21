@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import _acd_1300e3_support as s  # noqa: E402
+from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout  # noqa: E402  (the one sanctioned spelling of a linked checkout)
 
 
 def _would_decline(cmd: str) -> bool:
@@ -136,7 +137,7 @@ class TestPlainCommands(unittest.TestCase):
         git = lambda *a: subprocess.run(["git", *a], cwd=project, check=True, capture_output=True)  # noqa: E731
         git("init", "-q")
         git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init")
-        git("worktree", "add", "-q", str(linked))
+        link_checkout(project, [str(linked)])
         before = Path.cwd()
         self.addCleanup(os.chdir, before)
         cmds = {}
