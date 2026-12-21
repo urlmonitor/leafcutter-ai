@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800c-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -40,7 +40,7 @@ declared_files:
 it_requirements:
 - Configuration errors are raised as the existing ConfigError at load time, naming the offending key path
   and value; a run never starts on a refused configuration.
-- The set of valid node ids is the six ids of ADR-084 §1, defined once and shared by the config model
+- The set of valid node ids is the six ids of ADR-087 §1, defined once and shared by the config model
   and the template.
 delivers_to: null
 expects_from: null
@@ -64,7 +64,7 @@ test_intent:
   needs_test: true
   reason: Valid keys must still load, guarding against an over-strict check.
 notes: |
-  Source: ADR-084 §2, staged amendment of 2026-12-21 ("A key under jev_fallback.nodes that names
+  Source: ADR-087 §2, staged amendment of 2026-12-21 ("A key under jev_fallback.nodes that names
   no known node id (a typo such as decision.asess) MUST also be rejected at load, naming the
   key"). User decision 2026-12-21 (Gate 2 question "Config typos": refuse both an unknown engine
   value and an unknown node id). Sibling of DK-800c-1-i, which covers the unknown value. Added by

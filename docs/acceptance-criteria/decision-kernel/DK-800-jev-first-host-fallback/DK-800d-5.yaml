@@ -25,7 +25,7 @@ depends_on:
   - DK-800d-2
   - DK-800d-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -40,7 +40,7 @@ declared_files:
 - path: docs/reference/kernel-jev-fallback-template.md
   state: to_be_created
 it_requirements:
-- States only built behaviour and links ADR-084; no planned behaviour is described as present.
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
 - States the engine values jev and host_llm and the setting value host as distinct vocabularies.
 - Field names and allowed values match the provenance record exactly, including unsure_reasons and the
   three host_skipped values.
@@ -66,9 +66,9 @@ test_required: false
 test_rationale: 'Delivered is the provenance section of the template reference: every provenance field
   including unsure_reasons, each allowed value, where the record appears (full record on the trace span, flat scalar part in the result diagnostics)
   and how an eval pairs Jev and host answers by input fingerprint. That the page explains pairing clearly
-  is a reading judgement no test observes; a reviewer checks it against ADR-084 §6.'
+  is a reading judgement no test observes; a reviewer checks it against ADR-087 §6.'
 notes: |
-  Documentation AC for DK-800d documentation_triggers: reference-doc. Source: ADR-084 §6.
+  Documentation AC for DK-800d documentation_triggers: reference-doc. Source: ADR-087 §6.
 
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons listed
   among the provenance fields).

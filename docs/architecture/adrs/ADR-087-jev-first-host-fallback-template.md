@@ -1,5 +1,5 @@
 ---
-title: "ADR-084: One Reusable Jev-First, Host-If-Unsure Template for Every Jev Node"
+title: "ADR-087: One Reusable Jev-First, Host-If-Unsure Template for Every Jev Node"
 description: "Every kernel node that asks Jev MUST go through one shared subgraph template that asks Jev first and sends the identical question to a pluggable host answerer when Jev's answer is unsure, with a per-node engine setting and recorded provenance. Jev-only defaults are held until Jev wins a paired held-out eval, because retrieval-needs Jev scored 0/16 where the host scored 16/16."
 type: adr
 status: draft
@@ -37,7 +37,7 @@ related_code:
   - config/kernel_config.schema.json
 ---
 
-# ADR-084: One Reusable Jev-First, Host-If-Unsure Template for Every Jev Node
+# ADR-087: One Reusable Jev-First, Host-If-Unsure Template for Every Jev Node
 
 ## Status
 

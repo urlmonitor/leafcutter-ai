@@ -25,7 +25,7 @@ criteria: |
 depends_on:
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -56,8 +56,8 @@ declared_files:
   state: existing
 it_requirements:
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
-- Each node's fallback outcome is the one listed in ADR-084 §5; no node gains a new outcome type.
+  already has (ADR-087 §5, ADR-053 §6).
+- Each node's fallback outcome is the one listed in ADR-087 §5; no node gains a new outcome type.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -92,9 +92,9 @@ test_intent:
   needs_test: true
   reason: Keeping failed or blocked when the host also fails guards against a silent downgrade to a guess.
 notes: |
-  Source: ADR-084 §5 table and closing paragraph; L1 note "what happens when the host is also
+  Source: ADR-087 §5 table and closing paragraph; L1 note "what happens when the host is also
   unable to answer (typed non-result, never a silent default)". The ADR calls its table the
-  starting mapping; this AC names each node's outcome as ADR-084 §5 requires.
+  starting mapping; this AC names each node's outcome as ADR-087 §5 requires.
 test_spec:
 - name: test_assess_with_jev_unsure_and_no_host_answer_returns_a_combine_verdict
   target_dir: tests/kernel/capabilities/

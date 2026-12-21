@@ -23,7 +23,7 @@ depends_on:
   - DK-800c
   - DK-800a-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -46,12 +46,12 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/template.py
   state: to_be_created
 it_requirements:
-- A missing per-node setting, and a missing jev_fallback section, both resolve to jev_then_host (ADR-084
+- A missing per-node setting, and a missing jev_fallback section, both resolve to jev_then_host (ADR-087
   §2).
 - config/kernel_config.schema.json is regenerated from the Pydantic models (render_config_schema), never
   hand-edited, so the committed schema and the models agree.
 - The resolved engine setting is recorded in the trace of every template call.
-- The shipped config/kernel_config.default.json sets no node to jev (ADR-084 §7).
+- The shipped config/kernel_config.default.json sets no node to jev (ADR-087 §7).
 delivers_to:
   agent: python-coder
   contract: 'Resolved per-node engine settings from KernelConfig.jev_fallback: for each of the six node
@@ -81,7 +81,7 @@ test_intent:
   reason: An explicit jev_then_host must match the default exactly, which guards against two code paths
     drifting.
 notes: |
-  Source: ADR-084 §2 ("A missing setting MUST mean jev_then_host"; setting recorded in the trace
+  Source: ADR-087 §2 ("A missing setting MUST mean jev_then_host"; setting recorded in the trace
   of every call). Confirms the PO's open assumption (DK-800c notes): a missing setting resolves
   to jev_then_host, never to jev-only. The unknown-value half is DK-800c-1-i.
 test_spec:

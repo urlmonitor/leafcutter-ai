@@ -23,7 +23,7 @@ depends_on:
   - DK-800c
   - DK-800c-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -41,7 +41,7 @@ declared_files:
   state: existing
 it_requirements:
 - With host.enabled false a jev_then_host node behaves as jev and adds a limitation saying the host fallback
-  was unavailable (ADR-084 §2).
+  was unavailable (ADR-087 §2).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -64,7 +64,7 @@ test_intent:
   needs_test: true
   reason: host_skipped host_disabled is a computed provenance value.
 notes: |
-  Source: ADR-084 §2 last paragraph (host.enabled: false; jev_then_host behaves as jev plus a
+  Source: ADR-087 §2 last paragraph (host.enabled: false; jev_then_host behaves as jev plus a
   limitation).
 test_spec:
 - name: test_host_disabled_rerank_returns_term_hit_ranking_without_host_request

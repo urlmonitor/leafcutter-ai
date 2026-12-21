@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800b-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -39,7 +39,7 @@ declared_files:
 it_requirements:
 - Answer validation reuses the existing contract checks (JevResult.noul / .choice, JevInvalidResponse);
   it adds no second validator with different rules.
-- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-084
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-087
   §4).
 delivers_to: null
 expects_from: null
@@ -60,7 +60,7 @@ test_intent:
   needs_test: true
   reason: The host must get the original batch, not one trimmed to the ids Jev returned.
 notes: |
-  Source: ADR-084 §3 invalid_response (JevInvalidResponse -> invalid_provider_response; checks in
+  Source: ADR-087 §3 invalid_response (JevInvalidResponse -> invalid_provider_response; checks in
   JevResult.noul / .choice and normalize_needs). The L1 "unusable answer" maps here.
 test_spec:
 - name: test_answers_for_wrong_ids_unoffered_choice_or_bad_distribution_are_invalid_response

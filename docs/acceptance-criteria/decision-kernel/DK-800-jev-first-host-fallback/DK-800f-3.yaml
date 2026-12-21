@@ -24,7 +24,7 @@ depends_on:
   - DK-800f-1
   - DK-700a-2-ii
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -45,12 +45,12 @@ declared_files:
   state: to_be_created
 it_requirements:
 - Build only after DK-700a-2-ii exists, so the host answerer port is built against both implementations
-  (ADR-084 §9).
+  (ADR-087 §9).
 - The live adapter implements the same host answerer port and returns one CapabilityResult under the same
   answer contract; neither the template nor any node changes to switch implementations.
-- Unattended launch cost and permission model are owned by DK-700; this record adds neither (ADR-084 Operational).
+- Unattended launch cost and permission model are owned by DK-700; this record adds neither (ADR-087 Operational).
 - 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
-  and host.max_input_chars (ADR-083 §8, ADR-084 §4).'
+  and host.max_input_chars (ADR-083 §8, ADR-087 §4).'
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -75,9 +75,9 @@ test_intent:
   needs_test: true
   reason: Binding back to the durable wait with an unchanged result shape is the swap test.
 notes: |
-  Source: ADR-084 §4 item 2 ("Plugging it in MUST NOT change the template or any node"), §9 (build
+  Source: ADR-087 §4 item 2 ("Plugging it in MUST NOT change the template or any node"), §9 (build
   waits for DK-700 so the port is built against both implementations). Depends on DK-700a-2-ii
-  (live Claude Code / Codex host). ADR-084 Operational: the adapter's cost per launch and
+  (live Claude Code / Codex host). ADR-087 Operational: the adapter's cost per launch and
   unattended permission model are owned by DK-700, not here.
 
   IT PO 2026-12-21 (caveat): DK-700a-2-ii is still a draft without technical enrichment, so the
@@ -123,7 +123,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

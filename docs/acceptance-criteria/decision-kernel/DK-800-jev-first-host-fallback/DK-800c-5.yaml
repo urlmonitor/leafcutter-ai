@@ -27,7 +27,7 @@ depends_on:
   - DK-800c-3
   - DK-800c-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -41,7 +41,7 @@ declared_files:
 - path: docs/how-to/set-a-kernel-node-engine.md
   state: to_be_created
 it_requirements:
-- States only built behaviour and links ADR-084; no planned behaviour is described as present.
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
 - The how-to uses the real configuration key path jev_fallback.nodes.<node id>.engine and the override
   mechanism of kernel/config.py (LEAFCUTTER_KERNEL_CONFIG).
 delivers_to: null
@@ -63,10 +63,10 @@ test_rationale: Delivered are the engine-setting section of the template referen
   three values, the missing-setting default, refusal of an unknown value or node id, host-disabled behaviour)
   and a how-to for switching one node to jev or host and reading the setting back from its trace. Whether
   a user can follow the walk-through is a reading judgement no test makes; a reviewer checks it against
-  ADR-084 §2 and §7.
+  ADR-087 §2 and §7.
 notes: |
   Documentation AC for DK-800c documentation_triggers: reference-doc and how-to (one specialist,
-  one record). Source: ADR-084 §2, §7.
+  one record). Source: ADR-087 §2, §7.
 
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (refusal of an unknown
   node id, DK-800c-1-ii).

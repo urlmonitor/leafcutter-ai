@@ -23,7 +23,7 @@ depends_on:
   - DK-800b
   - DK-800a-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -45,7 +45,7 @@ declared_files:
   state: existing
 it_requirements:
 - The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
-  stay in one place; no second Jev client is added (ADR-084 §1).
+  stay in one place; no second Jev client is added (ADR-087 §1).
 - Callers of ask_jev outside the template keep today's stop-on-error results unchanged (routing and intake
   do not use ask_jev and are not touched).
 - 'A node that waits on the host must survive a process restart: everything needed to resume lives in
@@ -79,9 +79,9 @@ test_intent:
   reason: Today the invocation stops as failed, so not stopping while a host answer is possible is the
     changed outcome.
 notes: |
-  Source: ADR-084 §3 jev_unavailable (JevUnavailable -> provider_unavailable in ask_jev today,
+  Source: ADR-087 §3 jev_unavailable (JevUnavailable -> provider_unavailable in ask_jev today,
   which stops the invocation as failed). Under engine jev the existing failed outcome stays
-  (ADR-084 §5; DK-800c-2).
+  (ADR-087 §5; DK-800c-2).
 
   IT PO 2026-12-21 (caveat): the retrieval capability (rerank) has no continuation or waiting
   support today, unlike decision and research. Serving retrieval.rerank through the durable host

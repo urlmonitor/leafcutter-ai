@@ -23,7 +23,7 @@ depends_on:
   - DK-800g-1
   - DK-800f-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
@@ -75,10 +75,10 @@ test_intent:
   reason: The existing submission checks applying to the template's host answer is a validation path a
     test must reach.
 notes: |
-  Source: ADR-084 §4 item 1 (the template's durable wait follows the _host / _wait pattern of
+  Source: ADR-087 §4 item 1 (the template's durable wait follows the _host / _wait pattern of
   needs.py; resume checks the original question and scope as interpret does there) and §1 (no
   second, node-local route). Open question to caller: today's host submission flow for retrieval
-  needs allows one correction of an invalid payload (flow branch repair-content); ADR-084 §4 says
+  needs allows one correction of an invalid payload (flow branch repair-content); ADR-087 §4 says
   an invalid host answer becomes the node's §5 outcome. This AC assumes the existing submission
   checks, including that one correction, run before the template judges the answer invalid.
 
@@ -133,7 +133,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

@@ -25,7 +25,7 @@ depends_on:
   - DK-800d
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -41,8 +41,8 @@ declared_files:
   state: to_be_created
 it_requirements:
 - The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
-  engine field; the engine setting value stays host (ADR-084 §2, §6).
-- host_reason and unsure_reasons list codes without duplicates in the fixed ADR-084 §3 order.
+  engine field; the engine setting value stays host (ADR-087 §2, §6).
+- host_reason and unsure_reasons list codes without duplicates in the fixed ADR-087 §3 order.
 - When Jev failed, its error code (as ask_jev names it today, for example provider_unavailable) replaces
   the Jev answer.
 delivers_to: null
@@ -80,7 +80,7 @@ test_intent:
   needs_test: true
   reason: The error-code branch is separate from the answer branch.
 notes: |
-  Source: ADR-084 §6 ("host_reason: the §3 reason codes that sent the question to the host";
+  Source: ADR-087 §6 ("host_reason: the §3 reason codes that sent the question to the host";
   "the Jev answer (or its error code) when Jev was asked").
 
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons equals
@@ -91,7 +91,7 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: retrieval.rerank through RepositoryRetrievalExecutor over the temp repository of tests/kernel/retrieval/test_pool_and_rerank.py. ScriptedJev answers relevant.c1 with confidence 0.30 and relevant.c2 with probability 0.55 (inside the undecided band). First ainvoke returns WAITING with one host proposal; build the host answer with support.child(...) and support.resume(...), then ainvoke again. Assert engine == 'host_llm', engine_setting == 'jev_then_host', host_reason == ['low_confidence', 'undecided_band'] (fixed ADR-084 section 3 order) and host_skipped is None.
+  description: retrieval.rerank through RepositoryRetrievalExecutor over the temp repository of tests/kernel/retrieval/test_pool_and_rerank.py. ScriptedJev answers relevant.c1 with confidence 0.30 and relevant.c2 with probability 0.55 (inside the undecided band). First ainvoke returns WAITING with one host proposal; build the host answer with support.child(...) and support.resume(...), then ainvoke again. Assert engine == 'host_llm', engine_setting == 'jev_then_host', host_reason == ['low_confidence', 'undecided_band'] (fixed ADR-087 section 3 order) and host_skipped is None.
   proves_clause: the provenance carries engine host_llm, engine setting jev_then_host, host_reason [low_confidence, undecided_band] and host_skipped null
   code_file: kernel/capabilities/jev_fallback/provenance.py
   to_be_created: true
@@ -140,7 +140,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

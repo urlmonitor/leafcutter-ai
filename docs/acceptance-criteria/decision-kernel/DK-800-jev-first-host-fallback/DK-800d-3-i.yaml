@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800d-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -61,7 +61,7 @@ test_intent:
   needs_test: true
   reason: An unchanged fingerprint across the pause is what makes pairing possible.
 notes: |
-  Source: ADR-084 §4 (continuation_state holds the batch, fingerprint, engine setting, unsure
+  Source: ADR-087 §4 (continuation_state holds the batch, fingerprint, engine setting, unsure
   reason codes and Jev usage already spent) and §6.
 test_spec:
 - name: test_resumed_result_restores_pre_pause_jev_answer_reasons_and_usage
@@ -98,7 +98,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

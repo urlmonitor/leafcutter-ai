@@ -21,7 +21,7 @@ depends_on:
   - DK-800f
   - DK-800f-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -38,7 +38,7 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/template.py
   state: to_be_created
 it_requirements:
-- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
   §4, §8).
 - Resume consumes exactly the one current host answer, matching the _child rule of research/needs.py.
 delivers_to: null
@@ -67,7 +67,7 @@ test_intent:
   needs_test: true
   reason: No Jev call on resume is the no-loop rule.
 notes: |
-  Source: ADR-084 §4 item 1 ("On resume, the template MUST check that the fingerprint is
+  Source: ADR-087 §4 item 1 ("On resume, the template MUST check that the fingerprint is
   unchanged ..., consume exactly the one current host answer, and MUST NOT call Jev again").
 test_spec:
 - name: test_resume_confirms_fingerprint_before_applying_answer
@@ -114,7 +114,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

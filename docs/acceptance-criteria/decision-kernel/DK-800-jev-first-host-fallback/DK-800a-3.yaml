@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - DK-800a
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -37,7 +37,7 @@ it_requirements:
 - kernel/scheduler/routing.py and kernel/intent/classify.py are not changed by this feature; this record
   is a regression guard only.
 - Routing and intake gain no host fallback and read no jev_fallback setting until their own later requirements
-  (ADR-084 §1).
+  (ADR-087 §1).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -60,7 +60,7 @@ test_intent:
   needs_test: true
   reason: Absence of host requests and setting reads is observable and guards the agreed scope boundary.
 notes: |
-  Source: ADR-084 §1 last paragraph; user confirmation 2026-12-21: routing
+  Source: ADR-087 §1 last paragraph; user confirmation 2026-12-21: routing
   (kernel/scheduler/routing.py, _assess_chunk) and intake (kernel/intent/classify.py) are out of
   scope now and MUST NOT gain their own host fallback wiring. Bringing them under the template is
   left to later ACs once the host answerer port can serve a caller without a
@@ -99,7 +99,7 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: 'Config with every jev_fallback node set to host: routing and intake still call Jev once and never open a host request or read the setting. Regression guard for ADR-084 section 1 (these steps stay outside the template).'
+  description: 'Config with every jev_fallback node set to host: routing and intake still call Jev once and never open a host request or read the setting. Regression guard for ADR-087 section 1 (these steps stay outside the template).'
   proves_clause: neither step issues a host request nor reads a per-node engine setting
   code_file: kernel/intent/classify.py
 - name: test_routing_and_intake_are_reached_through_the_compiled_graph

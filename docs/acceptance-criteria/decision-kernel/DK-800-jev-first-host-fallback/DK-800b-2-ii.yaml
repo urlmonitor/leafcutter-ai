@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800b-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -38,7 +38,7 @@ declared_files:
 - path: kernel/capabilities/decision/jev_support.py
   state: existing
 it_requirements:
-- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-084
+- The host receives the whole batch unchanged and the node's result never mixes Jev and host answers (ADR-087
   §4).
 - Usage of Jev calls that finished before the budget ran out is kept and reported, as ask_jev does today.
 delivers_to: null
@@ -62,7 +62,7 @@ test_intent:
   needs_test: true
   reason: A leaked partial Jev answer would be a silent mix that only inspecting the result catches.
 notes: |
-  Source: ADR-084 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
+  Source: ADR-087 §3 jev_budget_exhausted (budget_exhausted from ask_jev, JevBudgetExhausted in
   kernel/providers/jev_errors.py) and §4 (host answers the whole batch, never a mix; user
   confirmation 2026-12-21).
 test_spec:

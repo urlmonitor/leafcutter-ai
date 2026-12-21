@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - DK-800d-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -38,10 +38,10 @@ declared_files:
   state: to_be_created
 it_requirements:
 - The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
-  engine field; the engine setting value stays host (ADR-084 §2, §6).
+  engine field; the engine setting value stays host (ADR-087 §2, §6).
 - host_skipped takes exactly engine_setting_jev, host_disabled or host_budget_refused (the BA's names
-  for the ADR-084 §6 reasons, kept by the IT PO).
-- unsure_reasons holds the ADR-084 §3 codes of every unsure Jev answer whether or not the host was asked,
+  for the ADR-087 §6 reasons, kept by the IT PO).
+- unsure_reasons holds the ADR-087 §3 codes of every unsure Jev answer whether or not the host was asked,
   and is empty when Jev was sure or not asked (user decision 2026-12-21).
 delivers_to: null
 expects_from: null
@@ -74,14 +74,14 @@ test_intent:
   needs_test: true
   reason: Keeping the Jev answer in the record makes the unsure answer auditable.
 notes: |
-  Source: ADR-084 §6 host_skipped ("the reason the host was not asked although Jev was unsure
-  (engine_setting=jev, host disabled, host budget refused)"). Open question to caller: ADR-084
+  Source: ADR-087 §6 host_skipped ("the reason the host was not asked although Jev was unsure
+  (engine_setting=jev, host disabled, host budget refused)"). Open question to caller: ADR-087
   §6 defines host_reason only for questions sent to the host, so in a skip the unsure reason
   codes are not a named field; recording them (e.g. an unsure_reason field) would need an ADR or
   IT PO call.
 
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons field,
-  ADR-084 §6 staged amendment). host_skipped values engine_setting_jev, host_disabled and
+  ADR-087 §6 staged amendment). host_skipped values engine_setting_jev, host_disabled and
   host_budget_refused kept as the BA named them.
 test_spec:
 - name: test_each_skip_branch_records_its_host_skipped_value
@@ -128,7 +128,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

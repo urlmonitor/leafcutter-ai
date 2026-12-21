@@ -23,7 +23,7 @@ depends_on:
   - DK-800a-1
   - DK-800a-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -35,8 +35,8 @@ declared_files:
 - path: docs/reference/kernel-jev-fallback-template.md
   state: to_be_created
 it_requirements:
-- States only built behaviour and links ADR-084; no planned behaviour is described as present.
-- Lists the eight reason codes and three not-unsure cases exactly as named in ADR-084 §3, so the page
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
+- Lists the eight reason codes and three not-unsure cases exactly as named in ADR-087 §3, so the page
   and the code use one vocabulary.
 delivers_to: null
 expects_from: null
@@ -53,8 +53,8 @@ test_rationale: 'Delivered is the opening section of the template reference page
   the template, what a node hands it (node id, question batch, its own uncertain outcome), the eight unsure
   reason codes, the three cases that are not unsure, the no-own-wiring rule and the routing and intake
   exclusion. That a developer can follow it to adopt the template is a reading judgement that no test
-  observes; a reviewer checks it against ADR-084 §1 and §3.'
+  observes; a reviewer checks it against ADR-087 §1 and §3.'
 notes: |
-  Documentation AC for DK-800a documentation_triggers: reference-doc. Source: ADR-084 §1, §3.
+  Documentation AC for DK-800a documentation_triggers: reference-doc. Source: ADR-087 §1, §3.
 file_findings: []
 file_findings_opened_files: []

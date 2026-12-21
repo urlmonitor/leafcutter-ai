@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800b-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -38,7 +38,7 @@ declared_files:
 it_requirements:
 - The size check happens before any Jev call or budget reservation, using jev.max_state_chars.
 - 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
-  and host.max_input_chars (ADR-083 §8, ADR-084 §4).'
+  and host.max_input_chars (ADR-083 §8, ADR-087 §4).'
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -58,7 +58,7 @@ test_intent:
   needs_test: true
   reason: The host receiving the identical state under its own limit is the fallback this record defines.
 notes: |
-  Source: ADR-084 §3 payload_too_large (JevPayloadTooLarge; jev.max_state_chars) and §4 host
+  Source: ADR-087 §3 payload_too_large (JevPayloadTooLarge; jev.max_state_chars) and §4 host
   input limit (host.max_input_chars).
 test_spec:
 - name: test_state_of_120000_chars_against_max_100000_makes_no_jev_call

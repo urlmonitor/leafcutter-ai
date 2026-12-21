@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800c-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -56,7 +56,7 @@ test_intent:
   needs_test: true
   reason: Per-call trace records prove each node read its own setting.
 notes: |
-  Source: ADR-084 §2 (the host fallback is switched off "for this node"; setting is per node id).
+  Source: ADR-087 §2 (the host fallback is switched off "for this node"; setting is per node id).
 test_spec:
 - name: test_decision_assess_jev_issues_no_host_request
   target_dir: tests/kernel/capabilities/

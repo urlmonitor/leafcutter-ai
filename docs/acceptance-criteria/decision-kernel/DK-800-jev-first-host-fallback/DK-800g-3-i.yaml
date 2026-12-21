@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800g-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -55,7 +55,7 @@ test_intent:
   needs_test: true
   reason: A technical uncertain must go to the host with technical_unresolved.
 notes: |
-  Source: ADR-084 §3 ("Retrieval-needs _uncertain_choice already draws this line"; technical_unresolved
+  Source: ADR-087 §3 ("Retrieval-needs _uncertain_choice already draws this line"; technical_unresolved
   uncertain.*).
 test_spec:
 - name: test_real_none_choice_stays_decided_without_host_request
@@ -92,7 +92,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

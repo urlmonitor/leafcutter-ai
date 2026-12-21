@@ -24,7 +24,7 @@ depends_on:
   - DK-800b
   - DK-800a-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -47,7 +47,7 @@ it_requirements:
 - 'The not-unsure path leaves each node''s existing two-way routing untouched: needs_evidence, the partial
   downgrade in collect.apply_answers and the rerank drop behave exactly as today (ADR-053 §3).'
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
+  already has (ADR-087 §5, ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -75,7 +75,7 @@ test_intent:
   reason: The rerank drop and the evaluate downgrade are two more two-way cuts the template must leave
     alone.
 notes: |
-  Source: ADR-084 §3 "not unsure" first bullet; ADR-053 §3 (ask Jev again only after the
+  Source: ADR-087 §3 "not unsure" first bullet; ADR-053 §3 (ask Jev again only after the
   evidence changed); user confirmation 2026-12-21 (a decided answer below a two-way cut is not
   unsure and keeps the ADR-053 research path). Two-way cuts today: sufficiency check,
   plan_needs, collect.apply_answers, rerank relevance_threshold.

@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800b-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -61,7 +61,7 @@ test_intent:
   needs_test: true
   reason: The negative case guards against every missing confidence being sent to the host.
 notes: |
-  Source: ADR-084 §3 low_confidence ("Where a node requires a confidence (as the retrieval-needs
+  Source: ADR-087 §3 low_confidence ("Where a node requires a confidence (as the retrieval-needs
   _choice gate does), a missing confidence also counts"). The negative half guards against
   treating every missing confidence as unsure.
 test_spec:

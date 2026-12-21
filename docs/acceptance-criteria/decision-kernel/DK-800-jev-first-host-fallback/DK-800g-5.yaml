@@ -22,7 +22,7 @@ depends_on:
   - DK-800g-3
   - DK-800g-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -54,10 +54,10 @@ test_required: false
 test_rationale: 'Delivered is a sequence diagram of retrieval-needs interpretation through the template:
   request, Jev call, unsure check, durable host wait, resume with the fingerprint check, and returned
   needs with their engine field, plus the confident-Jev path that ends without a host request. A reviewer
-  checks the order of messages against ADR-084 §4 and the retrieval-needs code, since the diagram itself
+  checks the order of messages against ADR-087 §4 and the retrieval-needs code, since the diagram itself
   runs nothing.'
 notes: |
-  Documentation AC for DK-800g documentation_triggers: sequence-diagram. Source: ADR-084 §4 and the
+  Documentation AC for DK-800g documentation_triggers: sequence-diagram. Source: ADR-087 §4 and the
   Context flowchart.
 file_findings:
 - file: docs/architecture/components/decision-kernel.md

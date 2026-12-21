@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800e
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -66,8 +66,8 @@ test_intent:
   needs_test: true
   reason: Naming the set and the tuning record makes the result auditable.
 notes: |
-  Source: ADR-084 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
-  0/16, host 16/16) had no held-out set (ADR-084 Context). The size 20 is an example value, not
+  Source: ADR-087 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
+  0/16, host 16/16) had no held-out set (ADR-087 Context). The size 20 is an example value, not
   the pass bar.
 test_spec:
 - name: test_disjoint_held_out_set_runs
@@ -104,7 +104,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

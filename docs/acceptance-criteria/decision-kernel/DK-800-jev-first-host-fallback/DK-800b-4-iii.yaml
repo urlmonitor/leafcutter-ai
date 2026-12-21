@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -59,7 +59,7 @@ test_intent:
   needs_test: true
   reason: The precedent-not-judged limitation is the node outcome for this case.
 notes: |
-  Source: ADR-084 §4 ("A host answer ... that is itself unsure under §3, MUST become the node's
+  Source: ADR-087 §4 ("A host answer ... that is itself unsure under §3, MUST become the node's
   existing uncertain or insufficient outcome"), §5 (decision.precedent row), §8 / ADR-053 §6 (a
   host answer is a model answer, not verification).
 test_spec:

@@ -25,7 +25,7 @@ criteria: |
 depends_on:
   - DK-800a
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -50,9 +50,9 @@ declared_files:
   state: existing
 it_requirements:
 - Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
-  request or engine switch (ADR-084 §1).
+  request or engine switch (ADR-087 §1).
 - The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
-  stay in one place; no second Jev client is added (ADR-084 §1).
+  stay in one place; no second Jev client is added (ADR-087 §1).
 - A node adopts the template by supplying only its node id, its question batch and its existing uncertain
   outcome; the template needs no node-specific branch to serve a new node.
 - The template serves every Jev answer kind the kernel has (noul probability, choice, score) through one
@@ -60,7 +60,7 @@ it_requirements:
 - New and changed modules stay within the commit-guardian file-size and complexity limits; the template
   is split by concern rather than grown inside jev_support.py.
 - Build only after DK-700a-2-ii exists, so the host answerer port is built against both implementations
-  (ADR-084 §9).
+  (ADR-087 §9).
 delivers_to:
   agent: python-coder
   contract: 'Template entry point in kernel/capabilities/jev_fallback/ taking (node_id: str, question
@@ -95,7 +95,7 @@ test_intent:
   reason: A synthetic node proves the template is reusable without new wiring, which a regression in its
     input contract would break.
 notes: |
-  Source: ADR-084 §1 (one shared template, no per-node wiring; node id table). The L1 asks the
+  Source: ADR-087 §1 (one shared template, no per-node wiring; node id table). The L1 asks the
   L2s to prove one template serves at least two different steps unchanged: decision.assess
   (NoulAnswer batch, kernel/capabilities/decision/assess.py) and retrieval.rerank (ScoreAnswer
   batches, kernel/capabilities/retrieval/rerank.py) are deliberately different answer kinds.

@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800b-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -58,7 +58,7 @@ test_intent:
   needs_test: true
   reason: A low-probability none pick must still be unsure, guarding the opposite mistake.
 notes: |
-  Source: ADR-084 §3 "not unsure" second bullet (missing: none in assess.py; retrieval-needs
+  Source: ADR-087 §3 "not unsure" second bullet (missing: none in assess.py; retrieval-needs
   _uncertain_choice draws the same line).
 test_spec:
 - name: test_confident_none_pick_is_a_real_answer_not_unsure_no_host_request

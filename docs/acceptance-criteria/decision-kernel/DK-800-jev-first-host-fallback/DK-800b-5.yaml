@@ -18,14 +18,14 @@ criteria: |
   And a state diagram shows the states asked-Jev, decided, unsure, waiting-for-host,
     host-decided and uncertain-outcome, with every transition labelled by its reason code or
     not-unsure case,
-  And the eight reason codes and three not-unsure cases in the diagrams match ADR-084 §3.
+  And the eight reason codes and three not-unsure cases in the diagrams match ADR-087 §3.
 depends_on:
   - DK-800b
   - DK-800b-1
   - DK-800b-3
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -44,12 +44,16 @@ it_requirements:
 - 'Follows the write-c4-diagram conventions: the next free c3 number at build time (c3-039 onward were
   free on main on 2026-12-21), a declared diagram parent, and a link from the decision-kernel component
   page.'
-- Reason codes and not-unsure cases in both diagrams are spelled exactly as in ADR-084 §3.
+- Reason codes and not-unsure cases in both diagrams are spelled exactly as in ADR-087 §3.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: "ADR renumbered 084 → 087 after main took ADR-084; reference only, no behaviour change"
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -59,17 +63,17 @@ test_required: false
 test_rationale: 'Delivered are two diagrams of the unsure hand-off: a sequence from node through template,
   Jev, unsure check, host answerer port and host answer check back to the node outcome, and a state diagram
   whose transitions carry the eight reason codes and three not-unsure cases. Whether each transition reads
-  correctly is checked by a reviewer against ADR-084 §3 to §5, because a rendered diagram exposes no behaviour
+  correctly is checked by a reviewer against ADR-087 §3 to §5, because a rendered diagram exposes no behaviour
   a test could run.'
 notes: |
   Documentation AC for DK-800b documentation_triggers: sequence-diagram and state-diagram (one
-  specialist, so one record). Source: ADR-084 §3, §4, §5.
+  specialist, so one record). Source: ADR-087 §3, §4, §5.
 file_findings:
 - file: docs/architecture/components/decision-kernel.md
   verdict: consistent
   line_range: null
   found_in: null
-  reason: It is the decision-kernel component page the new diagrams must be linked from, and its related_docs already name ADR-084.
+  reason: It is the decision-kernel component page the new diagrams must be linked from, and its related_docs already name ADR-087.
   decision: null
 file_findings_opened_files:
 - docs/architecture/components/decision-kernel.md

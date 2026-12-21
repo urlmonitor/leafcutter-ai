@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -45,7 +45,7 @@ declared_files:
   state: existing
 it_requirements:
 - The template's host re-ask and host.synthesize stay two separate steps; the synthesis request is built
-  from the combined result and never repeats the assessment questions (ADR-084 §8).
+  from the combined result and never repeats the assessment questions (ADR-087 §8).
 - Host synthesis runs at most once per decision round, as today.
 delivers_to: null
 expects_from: null
@@ -72,7 +72,7 @@ test_intent:
   reason: Skipping synthesis on consistent host answers avoids a needless host call and is computed from
     the verdicts.
 notes: |
-  Source: ADR-084 §8 (needs_synthesis -> host.synthesize stays; the template answers the
+  Source: ADR-087 §8 (needs_synthesis -> host.synthesize stays; the template answers the
   assessment questions first) and Consequences/Negative ("The ACs must keep the two from asking
   the host the same thing twice"); user confirmation 2026-12-21 (template before
   host.synthesize, keep both).

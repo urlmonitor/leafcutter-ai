@@ -21,7 +21,7 @@ depends_on:
   - DK-800f
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -44,7 +44,7 @@ declared_files:
 it_requirements:
 - 'A node that waits on the host must survive a process restart: everything needed to resume lives in
   continuation_state, never in process memory (durable wait pattern of research/needs.py).'
-- The template depends only on the host answerer port; the durable wait is one implementation of it (ADR-084
+- The template depends only on the host answerer port; the durable wait is one implementation of it (ADR-087
   §4).
 - Host budget is reserved through the existing budget port before a host request is issued.
 delivers_to:
@@ -71,7 +71,7 @@ test_intent:
   reason: The continuation contents are what resume relies on, and a missing item breaks resume after
     a restart.
 notes: |
-  Source: ADR-084 §4 item 1 (waiting CapabilityResult, kernel/contracts/capability.py; one
+  Source: ADR-087 §4 item 1 (waiting CapabilityResult, kernel/contracts/capability.py; one
   RequestProposal; continuation_state contents; pattern of _host / _wait in
   kernel/capabilities/research/needs.py).
 test_spec:
@@ -107,7 +107,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

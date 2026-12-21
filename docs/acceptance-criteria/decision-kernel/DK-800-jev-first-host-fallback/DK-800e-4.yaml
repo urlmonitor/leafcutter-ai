@@ -20,7 +20,7 @@ depends_on:
   - DK-800e
   - DK-800e-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -66,7 +66,7 @@ test_intent:
   needs_test: true
   reason: Excluding and listing unscored questions keeps the score honest.
 notes: |
-  Source: ADR-084 §7 fourth bullet ("Scored against expected answers written outside both
+  Source: ADR-087 §7 fourth bullet ("Scored against expected answers written outside both
   engines (as ADR-083 §6 requires for its evals), never by agreement between the engines").
 test_spec:
 - name: test_answer_is_correct_only_when_it_matches_expected_answer
@@ -103,7 +103,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

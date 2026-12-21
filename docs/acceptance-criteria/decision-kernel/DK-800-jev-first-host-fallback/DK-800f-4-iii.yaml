@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800f-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -59,7 +59,7 @@ test_intent:
   needs_test: true
   reason: The node outcome with a limitation naming the limit is the defined result.
 notes: |
-  Source: ADR-084 §4 ("the existing host.max_input_chars limit"). The ADR names the limit but not
+  Source: ADR-087 §4 ("the existing host.max_input_chars limit"). The ADR names the limit but not
   what exceeding it yields; assumption (flagged): the §5 outcome with a limitation, never a
   truncated question (truncation would break "the identical question", §4).
 
@@ -67,7 +67,7 @@ notes: |
   packet whose required input exceeds host.max_input_chars and only trims optional evidence
   excerpts first (limitation "host evidence excerpts reduced to input allowance"). The template's
   batch state is the question itself, so trimming it would break the identical-question rule; not
-  sending and returning the §5 outcome is the consistent choice. Settled for the template; ADR-084
+  sending and returning the §5 outcome is the consistent choice. Settled for the template; ADR-087
   does not state it explicitly.
 test_spec:
 - name: test_state_over_host_input_limit_issues_no_host_request
@@ -107,7 +107,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

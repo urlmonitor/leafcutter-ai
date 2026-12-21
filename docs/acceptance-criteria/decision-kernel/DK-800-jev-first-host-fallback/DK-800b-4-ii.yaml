@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -39,7 +39,7 @@ declared_files:
   state: existing
 it_requirements:
 - The host answer is checked against the same answer contract as a Jev answer and against the node's submission_violations
-  check where one exists (ADR-084 §4).
+  check where one exists (ADR-087 §4).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -59,7 +59,7 @@ test_intent:
   needs_test: true
   reason: The partial need with a limitation is the node outcome that replaces a refused answer.
 notes: |
-  Source: ADR-084 §4 (host answer validated deterministically against the same answer contract
+  Source: ADR-087 §4 (host answer validated deterministically against the same answer contract
   and the node's submission_violations check, kernel/capabilities/host/base.py; invalid -> §5
   outcome) and §5 (research.evaluate: need stays partial with a limitation).
 test_spec:

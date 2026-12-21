@@ -23,7 +23,7 @@ depends_on:
   - DK-800d
   - DK-800d-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -43,7 +43,7 @@ it_requirements:
 - The full provenance record (including the host_reason and unsure_reasons lists and the Jev answer) is
   written to the existing trace span; CapabilityResult.diagnostics gets only its flat scalar part
   (engine, engine_setting, host_skipped, input fingerprint, and the reason lists joined as
-  comma-separated strings) and is not widened; no new store or file is created (ADR-084 §6).
+  comma-separated strings) and is not widened; no new store or file is created (ADR-087 §6).
 - CapabilityResult.diagnostics keeps its flat scalar contract (kernel/contracts/capability.py) unchanged;
   every existing result reader keeps working (user decision 2026-12-21).
 - Trace payloads respect data_policy.telemetry_excerpts and the redaction already applied to traces.
@@ -82,7 +82,7 @@ test_intent:
   reason: No new store is a property of the change's file set, checked in review rather than by an executable
     outcome.
 notes: |
-  Source: ADR-084 §6 ("The record MUST appear in the trace span and in the node's result
+  Source: ADR-087 §6 ("The record MUST appear in the trace span and in the node's result
   diagnostics, so an eval can pair Jev and host answers to the same fingerprint"); DK-800d L1
   note (survive on existing evidence and trace surfaces rather than a new store). This record is
   the raw material DK-800e-3 pairs.
@@ -121,7 +121,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

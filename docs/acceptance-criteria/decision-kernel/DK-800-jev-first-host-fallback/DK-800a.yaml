@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: planned
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -45,7 +45,7 @@ documentation_triggers:
   - component-diagram
   - reference-doc
 notes: |
-  The reusable "Jev first, host if unsure" template (ADR-084). Every kernel step
+  The reusable "Jev first, host if unsure" template (ADR-087). Every kernel step
   that asks Jev answers through it; no step wires its own fallback. ADR-053
   on_uncertain becomes the template's single routing point rather than a per-step
   choice. BA: the L2s should prove one template serves at least two different

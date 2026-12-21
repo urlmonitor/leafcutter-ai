@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800a
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -39,7 +39,7 @@ declared_files:
   state: existing
 it_requirements:
 - The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
-  stay in one place; no second Jev client is added (ADR-084 §1).
+  stay in one place; no second Jev client is added (ADR-087 §1).
 - Callers of ask_jev outside the template keep today's stop-on-error results unchanged (routing and intake
   do not use ask_jev and are not touched).
 - Jev usage from the template is reported in the same usage records as any other Jev call, so run cost
@@ -66,7 +66,7 @@ test_intent:
   needs_test: true
   reason: Cancellation reaching the template's call is behaviour a separate client would silently lose.
 notes: |
-  Source: ADR-084 §1 ("The template MUST reuse ask_jev ... so budget reservation, usage
+  Source: ADR-087 §1 ("The template MUST reuse ask_jev ... so budget reservation, usage
   accounting and cancellation stay in one place; it MUST NOT add a second Jev client").
   Code anchor: kernel/capabilities/decision/jev_support.py (ask_jev). The equality-of-usage
   clause is the observable form of "no second Jev client".

@@ -23,7 +23,7 @@ depends_on:
   - DK-800c
   - DK-800b-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -46,7 +46,7 @@ declared_files:
   state: existing
 it_requirements:
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
+  already has (ADR-087 §5, ADR-053 §6).
 - Under jev a Jev provider failure keeps the node's existing failed or blocked result from ask_jev.
 - Each unsure classification, host hand-off and host skip is logged at INFO with node id, reason codes
   and input fingerprint; the batch state is never written to logs.
@@ -78,9 +78,9 @@ test_intent:
   needs_test: true
   reason: Keeping failed or blocked on provider error is a separate branch under jev.
 notes: |
-  Source: ADR-084 §2 (jev row), §5, §6 (host_skipped); ADR-053 §6. The exact host_skipped codes
+  Source: ADR-087 §2 (jev row), §5, §6 (host_skipped); ADR-053 §6. The exact host_skipped codes
   (engine_setting_jev, host_disabled, host_budget_refused) are this BA's naming of the three
-  reasons ADR-084 §6 lists; the IT PO may rename them.
+  reasons ADR-087 §6 lists; the IT PO may rename them.
 test_spec:
 - name: test_evaluate_with_engine_jev_issues_no_host_request_and_node_runs
   target_dir: tests/kernel/capabilities/

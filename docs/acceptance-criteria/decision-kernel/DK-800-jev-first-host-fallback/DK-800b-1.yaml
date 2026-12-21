@@ -22,7 +22,7 @@ depends_on:
   - DK-800b
   - DK-800a-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -55,12 +55,12 @@ it_requirements:
 - Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
   cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
   and a node that already has a threshold key reuses it instead of a duplicate.
-- Reason codes are exactly the eight ADR-084 §3 codes, defined once in the template package and imported
+- Reason codes are exactly the eight ADR-087 §3 codes, defined once in the template package and imported
   by every consumer; no consumer spells a code as its own string literal.
 - 'The unsure check is deterministic: the same answer and configuration always yield the same reason codes,
-  in the fixed order of ADR-084 §3.'
+  in the fixed order of ADR-087 §3.'
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
+  already has (ADR-087 §5, ADR-053 §6).
 - Each unsure classification, host hand-off and host skip is logged at INFO with node id, reason codes
   and input fingerprint; the batch state is never written to logs.
 - config/kernel_config.schema.json is regenerated from the Pydantic models (render_config_schema), never
@@ -93,7 +93,7 @@ test_intent:
   needs_test: true
   reason: Passing an unsure answer on as decided is the exact failure ADR-053 §6 forbids.
 notes: |
-  Source: ADR-084 §3 reason code low_confidence (confidence on NoulAnswer / ChoiceAnswer /
+  Source: ADR-087 §3 reason code low_confidence (confidence on NoulAnswer / ChoiceAnswer /
   ScoreAnswer, kernel/providers/base.py); ADR-053 §6 (uncertain never passes silently). Today
   no caller except retrieval-needs reads confidence other than to record it, so this is new
   behaviour for research.plan_needs. The per-node minimum confidence key is IT PO territory.

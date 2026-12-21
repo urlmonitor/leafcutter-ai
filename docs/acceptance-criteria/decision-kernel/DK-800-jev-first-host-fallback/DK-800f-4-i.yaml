@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800f-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -54,7 +54,7 @@ test_intent:
   needs_test: true
   reason: The data-policy limitation must stay as today.
 notes: |
-  Source: ADR-084 §4 ("data_policy.send_repo_excerpts_to_jev applies to the host request too until
+  Source: ADR-087 §4 ("data_policy.send_repo_excerpts_to_jev applies to the host request too until
   a separate decision says otherwise"); §5 retrieval.rerank (data-policy withholding today).
 test_spec:
 - name: test_withheld_excerpts_never_reach_the_host_request
@@ -94,7 +94,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

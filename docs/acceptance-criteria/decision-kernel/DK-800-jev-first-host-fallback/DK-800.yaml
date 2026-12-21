@@ -22,7 +22,7 @@ criteria: |
   special wiring, and it keeps working as the way you run your assistant changes.
 depends_on: []
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: planned
     relevance: >-

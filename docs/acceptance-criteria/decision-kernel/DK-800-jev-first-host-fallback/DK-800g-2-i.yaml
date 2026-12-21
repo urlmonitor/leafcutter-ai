@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800g-2
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -31,10 +31,10 @@ declared_files:
 - path: kernel/capabilities/research/needs.py
   state: existing
 it_requirements:
-- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
   §4, §8).
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
+  already has (ADR-087 §5, ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -53,7 +53,7 @@ test_intent:
   needs_test: true
   reason: Exactly one host request and no Jev re-ask is the no-loop rule.
 notes: |
-  Source: ADR-084 §4 (host unsure -> §5 outcome; at most once), §5 research.interpret_needs row.
+  Source: ADR-087 §4 (host unsure -> §5 outcome; at most once), §5 research.interpret_needs row.
 test_spec:
 - name: test_host_also_unsure_ends_in_partial_unresolved_with_limitation
   target_dir: tests/knowledge/
@@ -86,7 +86,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

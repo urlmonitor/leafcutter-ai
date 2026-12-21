@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - DK-800a-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -48,10 +48,10 @@ declared_files:
   state: existing
 it_requirements:
 - Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
-  request or engine switch (ADR-084 §1).
+  request or engine switch (ADR-087 §1).
 - The retrieval-needs hard-wired engine="jev" path is replaced by the template, never kept as a second
-  switch (ADR-084 §1).
-- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+  switch (ADR-087 §1).
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
   §4, §8).
 delivers_to: null
 expects_from: null
@@ -79,7 +79,7 @@ test_intent:
   reason: Zero host requests under jev proves no node-local switch overrides the setting, which a leftover
     switch would break.
 notes: |
-  Source: ADR-084 §1 ("A node MUST NOT wire its own fallback, its own host request for the same
+  Source: ADR-087 §1 ("A node MUST NOT wire its own fallback, its own host request for the same
   question, or its own engine switch"; the retrieval-needs hard-wired engine="jev" MUST be
   replaced, not merged as a second switch). Applies the check across all six node ids.
 test_spec:

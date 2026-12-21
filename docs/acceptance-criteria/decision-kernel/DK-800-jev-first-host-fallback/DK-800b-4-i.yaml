@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-053-intelligence-selection-deterministic-jev-llm-human.md
@@ -38,10 +38,10 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/template.py
   state: to_be_created
 it_requirements:
-- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-084
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
   §4, §8).
 - No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
-  already has (ADR-084 §5, ADR-053 §6).
+  already has (ADR-087 §5, ADR-053 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -64,7 +64,7 @@ test_intent:
   reason: Ending in the node's own outcome without a further engine call is the terminal behaviour to
     pin.
 notes: |
-  Source: ADR-084 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
+  Source: ADR-087 §4 ("MUST ask the host at most once per Jev attempt; it MUST NOT loop between
   engines") and §8 (no re-ask of Jev with unchanged inputs after the host answers; ADR-053 §3).
 test_spec:
 - name: test_host_is_asked_exactly_once_when_its_answer_is_unsure_invalid_or_missing

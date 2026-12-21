@@ -21,7 +21,7 @@ criteria: |
 depends_on:
   - DK-800b-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -40,7 +40,7 @@ it_requirements:
   cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
   and a node that already has a threshold key reuses it instead of a duplicate.
 - 'The unsure check is deterministic: the same answer and configuration always yield the same reason codes,
-  in the fixed order of ADR-084 §3.'
+  in the fixed order of ADR-087 §3.'
 - The three-way band reuses the cut decision.assess already uses in combine._outcome; it is not a second
   copy of the threshold.
 delivers_to: null
@@ -63,7 +63,7 @@ test_intent:
   reason: The selected-probability gate for choice answers is a separate comparison that needs its own
     check.
 notes: |
-  Source: ADR-084 §3 undecided_band (combine._outcome three-way band,
+  Source: ADR-087 §3 undecided_band (combine._outcome three-way band,
   kernel/capabilities/decision/combine.py; retrieval-needs _noul / _choice; routing
   min_selected_probability).
 test_spec:

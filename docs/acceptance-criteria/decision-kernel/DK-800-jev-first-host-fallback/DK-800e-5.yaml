@@ -25,7 +25,7 @@ depends_on:
   - DK-800e-3
   - DK-800e-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -39,7 +39,7 @@ declared_files:
 - path: docs/reference/jev-host-paired-eval.md
   state: to_be_created
 it_requirements:
-- States only built behaviour and links ADR-084; no planned behaviour is described as present.
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
 - States that no held-out set or expected-answer set exists yet and that the pass bar is set per node
   in that node's eval requirement.
 delivers_to: null
@@ -56,10 +56,10 @@ test_required: false
 test_rationale: Delivered are a how-to for building a held-out set with outside-authored expected answers
   and running the paired, repeated Jev-versus-host eval, and a reference of the eval result fields. Whether
   a maintainer can follow the steps to a trustworthy result is a reading judgement; a reviewer checks
-  the pages against ADR-084 §7, since prose exposes nothing a test could run.
+  the pages against ADR-087 §7, since prose exposes nothing a test could run.
 notes: |
   Documentation AC for DK-800e documentation_triggers: how-to and reference-doc (one specialist,
-  one record). Source: ADR-084 §7 and Operational consequences (held-out set and expected-answer
+  one record). Source: ADR-087 §7 and Operational consequences (held-out set and expected-answer
   set do not exist today).
 file_findings: []
 file_findings_opened_files: []

@@ -22,7 +22,7 @@ depends_on:
   - DK-800d
   - DK-800a-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -39,12 +39,12 @@ declared_files:
 - path: kernel/capabilities/jev_fallback/template.py
   state: to_be_created
 it_requirements:
-- 'Provenance field names are exactly those of ADR-084 §6: engine, engine_setting, host_reason, host_skipped,
+- 'Provenance field names are exactly those of ADR-087 §6: engine, engine_setting, host_reason, host_skipped,
   unsure_reasons, input_fingerprint, the Jev answer or error code, and per-engine usage.'
 - The full provenance record (including the host_reason and unsure_reasons lists and the Jev answer) is
   written to the existing trace span; CapabilityResult.diagnostics gets only its flat scalar part
   (engine, engine_setting, host_skipped, input fingerprint, and the reason lists joined as
-  comma-separated strings) and is not widened; no new store or file is created (ADR-084 §6).
+  comma-separated strings) and is not widened; no new store or file is created (ADR-087 §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -79,7 +79,7 @@ test_intent:
   needs_test: true
   reason: No host usage on a Jev-only call guards against phantom cost.
 notes: |
-  Source: ADR-084 §6 (engine, engine_setting, host_reason, host_skipped, input_fingerprint, Jev
+  Source: ADR-087 §6 (engine, engine_setting, host_reason, host_skipped, input_fingerprint, Jev
   answer, usage of both engines).
 
   IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons is empty
@@ -139,7 +139,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

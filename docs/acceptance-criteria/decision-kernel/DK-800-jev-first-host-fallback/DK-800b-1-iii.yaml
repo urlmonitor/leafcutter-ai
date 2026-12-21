@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - DK-800b-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -41,7 +41,7 @@ declared_files:
 it_requirements:
 - Built on top of the retrieval-needs Jev path from the docs/retrieval-interpretation-truth work; that
   work must merge first (or be rebuilt here), and its hard-wired engine="jev" and "no fallback" behaviour
-  are replaced, not kept beside the template (ADR-084 §1).
+  are replaced, not kept beside the template (ADR-087 §1).
 - The template reads the node normaliser's technical-versus-semantic classification; it does not re-derive
   it from answer text.
 delivers_to: null
@@ -65,7 +65,7 @@ test_intent:
   reason: A semantic not-needed answer must stay decided, and sending it to the host would be a silent
     cost and behaviour change.
 notes: |
-  Source: ADR-084 §3 technical_unresolved (retrieval-needs normalize_needs / _accepted; uncertain.*
+  Source: ADR-087 §3 technical_unresolved (retrieval-needs normalize_needs / _accepted; uncertain.*
   and catalog_coverage_uncertain), on the unmerged docs/retrieval-interpretation-truth worktree.
 test_spec:
 - name: test_catalog_coverage_uncertain_is_technical_unresolved_and_host_gets_the_batch

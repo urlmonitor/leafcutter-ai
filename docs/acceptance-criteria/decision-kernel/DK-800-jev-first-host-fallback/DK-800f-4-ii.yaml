@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800f-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -58,7 +58,7 @@ test_intent:
   needs_test: true
   reason: The skip reason is a computed provenance value.
 notes: |
-  Source: ADR-084 §4 ("The host step MUST reserve budget through the existing budget port before it
+  Source: ADR-087 §4 ("The host step MUST reserve budget through the existing budget port before it
   is issued") and §6 (host_skipped: host budget refused).
 test_spec:
 - name: test_refused_host_budget_issues_no_host_request
@@ -108,7 +108,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

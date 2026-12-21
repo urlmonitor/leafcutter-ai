@@ -21,7 +21,7 @@ depends_on:
   - DK-800a-1
   - DK-800c-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
@@ -45,11 +45,11 @@ declared_files:
 it_requirements:
 - Built on top of the retrieval-needs Jev path from the docs/retrieval-interpretation-truth work; that
   work must merge first (or be rebuilt here), and its hard-wired engine="jev" and "no fallback" behaviour
-  are replaced, not kept beside the template (ADR-084 §1).
+  are replaced, not kept beside the template (ADR-087 §1).
 - Build only after DK-700a-2-ii exists, so the host answerer port is built against both implementations
-  (ADR-084 §9).
+  (ADR-087 §9).
 - Nodes reach Jev and the host only through the shared template; no node keeps its own fallback, host
-  request or engine switch (ADR-084 §1).
+  request or engine switch (ADR-087 §1).
 delivers_to: null
 expects_from:
   ac_id: DK-800a-1
@@ -74,12 +74,12 @@ test_intent:
   reason: Behaving like every other node under jev and host proves the node kept no engine choice of its
     own.
 notes: |
-  Source: ADR-084 §1 ("When the retrieval-needs Jev path merges, its hard-wired engine="jev" and
+  Source: ADR-087 §1 ("When the retrieval-needs Jev path merges, its hard-wired engine="jev" and
   its 'no fallback' behaviour MUST be replaced by this template"). Branch state checked
   2026-12-21: the Jev path is uncommitted on the docs/retrieval-interpretation-truth worktree
   (needs.py modified; needs_assessment.py etc. untracked); main's needs.py is host-only. The
   node's Jev path must merge (or be rebuilt) before this AC can be built; the build also waits
-  for DK-700a-2-ii (ADR-084 §9). The linked flow describes today's host-only journey
+  for DK-700a-2-ii (ADR-087 §9). The linked flow describes today's host-only journey
   (knowledge-management component); it is context, not an implements link.
 test_spec:
 - name: test_interpret_needs_with_no_setting_asks_jev_through_template
@@ -112,7 +112,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

@@ -23,7 +23,7 @@ depends_on:
   - DK-800f-3
   - DK-800f-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -58,9 +58,9 @@ test_required: false
 test_rationale: 'Delivered is a component diagram of the host answerer port: the template depending only
   on the port, the durable host wait and the live Claude Code or Codex adapter as its two implementations,
   and a marking that nothing crosses the port beyond what Jev already receives. The drawing''s fidelity
-  to ADR-084 §4 and ADR-083 §8 is judged by a reviewer, as a diagram has no behaviour to execute.'
+  to ADR-087 §4 and ADR-083 §8 is judged by a reviewer, as a diagram has no behaviour to execute.'
 notes: |
-  Documentation AC for DK-800f documentation_triggers: component-diagram. Source: ADR-084 §4.
+  Documentation AC for DK-800f documentation_triggers: component-diagram. Source: ADR-087 §4.
 file_findings:
 - file: docs/architecture/components/decision-kernel.md
   verdict: consistent

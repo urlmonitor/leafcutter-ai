@@ -21,7 +21,7 @@ depends_on:
   - DK-800e
   - DK-800d-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -75,7 +75,7 @@ test_intent:
   needs_test: true
   reason: Per-question per-engine counts are the spread the ADR asks for, instead of one score.
 notes: |
-  Source: ADR-084 §7 second and third bullets (paired runs matched by input_fingerprint; repeats
+  Source: ADR-087 §7 second and third bullets (paired runs matched by input_fingerprint; repeats
   so the spread is measured). Uses the DK-800d provenance fingerprint for pairing.
 test_spec:
 - name: test_each_question_runs_five_times_per_engine_with_identical_inputs
@@ -132,7 +132,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

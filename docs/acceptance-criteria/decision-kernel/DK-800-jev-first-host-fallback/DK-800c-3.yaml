@@ -21,7 +21,7 @@ depends_on:
   - DK-800c
   - DK-800b-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -43,7 +43,7 @@ it_requirements:
 - Host budget is reserved through the existing budget port before a host request is issued.
 - Under host no Jev budget is reserved and no Jev call is made.
 - The provenance engine takes exactly jev or host_llm, the same values as the retrieval-needs output
-  engine field; the engine setting value stays host (ADR-084 §2, §6).
+  engine field; the engine setting value stays host (ADR-087 §2, §6).
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -69,7 +69,7 @@ test_intent:
   needs_test: true
   reason: host_reason null distinguishes a configured host call from an unsure hand-off.
 notes: |
-  Source: ADR-084 §2 (host row), §4 (same question), §6 (host_reason is null when no unsure
+  Source: ADR-087 §2 (host row), §4 (same question), §6 (host_reason is null when no unsure
   reason sent the question).
 test_spec:
 - name: test_host_setting_makes_no_jev_call_and_reserves_no_jev_budget

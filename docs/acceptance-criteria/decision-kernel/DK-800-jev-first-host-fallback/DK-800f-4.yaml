@@ -22,7 +22,7 @@ depends_on:
   - DK-800f
   - DK-800f-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
@@ -43,7 +43,7 @@ declared_files:
   state: to_be_created
 it_requirements:
 - 'No new external reach: the host request carries only what the node already sends Jev, under data_policy.send_repo_excerpts_to_jev
-  and host.max_input_chars (ADR-083 §8, ADR-084 §4).'
+  and host.max_input_chars (ADR-083 §8, ADR-087 §4).'
 - Host budget is reserved through the existing budget port before a host request is issued.
 - The host request carries only the batch state and questions; the host packet path must not add evidence
   the node did not send Jev.
@@ -76,7 +76,7 @@ test_intent:
   reason: The absence of new permissions is checked by reviewing the port's surface against ADR-083 §8,
     not by a runnable outcome.
 notes: |
-  Source: ADR-084 §4 "No new external reach" (ADR-083 §8; data_policy.send_repo_excerpts_to_jev
+  Source: ADR-087 §4 "No new external reach" (ADR-083 §8; data_policy.send_repo_excerpts_to_jev
   applies to the host request; host.max_input_chars; budget reserved before issue).
 test_spec:
 - name: test_host_request_contains_exactly_the_jev_state_and_questions
@@ -123,7 +123,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

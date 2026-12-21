@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800e-4
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -53,7 +53,7 @@ test_intent:
   needs_test: true
   reason: No credit for agreement is the rule a lazy consensus scorer would break.
 notes: |
-  Source: ADR-084 §7 fourth bullet ("never by agreement between the engines").
+  Source: ADR-087 §7 fourth bullet ("never by agreement between the engines").
 test_spec:
 - name: test_agreeing_wrong_answers_are_both_incorrect
   target_dir: tests/kernel/capabilities/
@@ -89,7 +89,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

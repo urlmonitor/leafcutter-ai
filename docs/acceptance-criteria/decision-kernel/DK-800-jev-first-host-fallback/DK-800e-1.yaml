@@ -21,7 +21,7 @@ depends_on:
   - DK-800e
   - DK-800c-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -69,8 +69,8 @@ test_intent:
   needs_test: true
   reason: Not demanding an eval for jev_then_host or host guards against blocking safe defaults.
 notes: |
-  Source: ADR-084 §7 first sentence ("No node's default MUST be switched to jev until Jev passes a
-  side-by-side eval"). The pass bar per node is set in that node's eval AC (ADR-084 §7 last
+  Source: ADR-087 §7 first sentence ("No node's default MUST be switched to jev until Jev passes a
+  side-by-side eval"). The pass bar per node is set in that node's eval AC (ADR-087 §7 last
   sentence); none of the six nodes is proposed for a jev default today, so no per-node pass-bar
   AC is authored here.
 
@@ -125,7 +125,7 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-21'
 test_design_opened_files:
-- docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
 - kernel/capabilities/decision/jev_support.py
 - kernel/capabilities/research/needs.py
 - kernel/contracts/retrieval_needs.py

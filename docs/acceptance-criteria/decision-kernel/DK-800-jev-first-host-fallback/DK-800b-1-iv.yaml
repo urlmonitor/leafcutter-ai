@@ -20,7 +20,7 @@ criteria: |
 depends_on:
   - DK-800b-1
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -37,7 +37,7 @@ declared_files:
 it_requirements:
 - The abstain check reads only an explicit abstain marker from the answer contract; it never infers a
   refusal from other fields.
-- Reason codes are exactly the eight ADR-084 §3 codes, defined once in the template package and imported
+- Reason codes are exactly the eight ADR-087 §3 codes, defined once in the template package and imported
   by every consumer; no consumer spells a code as its own string literal.
 delivers_to: null
 expects_from: null
@@ -58,9 +58,9 @@ test_intent:
   needs_test: true
   reason: No inferred abstain under today's contract guards against false hand-offs.
 notes: |
-  Source: ADR-084 §3 abstain ("Jev's answer contract has no such field today; if a provider
+  Source: ADR-087 §3 abstain ("Jev's answer contract has no such field today; if a provider
   version adds one, it counts here"). The second clause prevents a refusal being inferred from
-  other fields. The L1 says "refuses"; ADR-084 maps refusal to abstain.
+  other fields. The L1 says "refuses"; ADR-087 maps refusal to abstain.
 test_spec:
 - name: test_explicit_abstain_marker_makes_the_whole_batch_of_three_unsure
   target_dir: tests/kernel/capabilities/

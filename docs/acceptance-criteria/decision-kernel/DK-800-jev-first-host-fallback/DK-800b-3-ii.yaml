@@ -19,7 +19,7 @@ criteria: |
 depends_on:
   - DK-800b-3
 doc_links:
-  - path: docs/architecture/adrs/ADR-084-jev-first-host-fallback-template.md
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
     relationship: related
     status: exists
   - path: docs/architecture/components/decision-kernel.md
@@ -55,7 +55,7 @@ test_intent:
   reason: Reserving host budget on a cancelled run would leak budget, which only counting reservations
     shows.
 notes: |
-  Source: ADR-084 §3 "not unsure" third bullet (cancelled in ask_jev stays blocked).
+  Source: ADR-087 §3 "not unsure" third bullet (cancelled in ask_jev stays blocked).
 test_spec:
 - name: test_cancel_during_jev_call_blocks_with_reason_cancelled
   target_dir: tests/kernel/capabilities/
