@@ -1,0 +1,65 @@
+id: DK-800e-5
+title: "How-to and reference explain running the paired eval and reading its result"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the paired eval exists,
+  When a maintainer prepares to change a node's shipped default to jev,
+  Then a how-to walks through building a held-out set with expected answers, running paired
+    repeated runs and reading the result,
+  And the reference lists the eval result fields (held-out set, tuning record checked, repeat
+    count, per-question per-engine correct counts, unpaired and unscored questions),
+  And both state that the pass bar is set per node in that node's eval requirement.
+depends_on:
+  - DK-800e
+  - DK-800e-1
+  - DK-800e-2
+  - DK-800e-3
+  - DK-800e-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+- path: docs/how-to/run-the-jev-host-paired-eval.md
+  state: to_be_created
+- path: docs/reference/jev-host-paired-eval.md
+  state: to_be_created
+it_requirements:
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
+- States that no held-out set or expected-answer set exists yet and that the pass bar is set per node
+  in that node's eval requirement.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: Delivered are a how-to for building a held-out set with outside-authored expected answers
+  and running the paired, repeated Jev-versus-host eval, and a reference of the eval result fields. Whether
+  a maintainer can follow the steps to a trustworthy result is a reading judgement; a reviewer checks
+  the pages against ADR-087 §7, since prose exposes nothing a test could run.
+notes: |
+  Documentation AC for DK-800e documentation_triggers: how-to and reference-doc (one specialist,
+  one record). Source: ADR-087 §7 and Operational consequences (held-out set and expected-answer
+  set do not exist today).
+file_findings: []
+file_findings_opened_files: []

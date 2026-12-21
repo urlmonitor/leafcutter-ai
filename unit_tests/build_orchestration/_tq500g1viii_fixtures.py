@@ -25,7 +25,7 @@ import unit_tests.build_orchestration._tq500g1v_gate_fixtures as g
 import unit_tests.build_orchestration._tq500g1x_fixtures as x
 import unit_tests.commit_guardian._tq500g1viii_fixtures as hk
 
-HL_AC = "TQ-FIX-8-SEAM"
+HL_AC = "TQ-94201a-1"
 RB_NA = "red-baseline reader not applicable: no source requirement"
 
 
@@ -52,7 +52,7 @@ def listing(work: Path) -> set[str]:
 
 
 def heavy_sandbox(root: Path) -> tuple[Path, Path]:
-    """A real clone whose AC TQ-FIX-8-SEAM has two newly-added tests that go red by assertion/absence (a proper red)."""
+    """A real clone whose AC TQ-94201a-1 has two newly-added tests that go red by assertion/absence (a proper red)."""
     work, _ = gitfx.make_worktree(root)
     ac_root = work / "docs" / "acceptance-criteria"
     gitfx.write_ac_yaml(ac_root, HL_AC, gitfx.t1_t2_t3_test_spec())

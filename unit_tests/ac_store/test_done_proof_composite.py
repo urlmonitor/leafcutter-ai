@@ -117,13 +117,11 @@ VERIFIED LIVE DEFECT (BO-2500a-6): on PR #414 the required CI gate
 """
 from __future__ import annotations
 
+import functools
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
-
-import yaml
 
 # ---------------------------------------------------------------------------
 # Repo path wiring — see "Why check_changed_done_acs is exercised" above for
@@ -147,6 +145,7 @@ sys.path.insert(0, str(_TEMPLATES_COMMIT_GUARDIAN_DIR))
 # to that real, patchable implementation rather than the templates/ stub
 # sibling ac_store/ (.gitkeep only).
 from check_done_proof import check_changed_done_acs, main  # noqa: E402
+from unit_tests.ac_store._done_proof_test_helpers import write_ac, write_test_file  # noqa: E402
 
 _PYTHON_EXE = sys.executable
 
@@ -156,68 +155,8 @@ _PYTHON_EXE = sys.executable
 # ---------------------------------------------------------------------------
 
 
-def _write_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    status: str = "active",
-    work_status: str = "done",
-    level: str = "L2",
-    covered_by: list[str] | None = None,
-) -> Path:
-    """Write a real AC YAML via yaml.safe_dump (never a hand-typed literal).
-
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC.
-        status: AC lifecycle status ("active", "deprecated", ...).
-        work_status: AC work status ("todo", "done", ...).
-        level: Flight level string ("L0"..."L3") — cosmetic for this test,
-            but kept realistic (composites in the real store are L0/L1).
-        covered_by: List of child AC ids. A non-empty list makes this AC a
-            COMPOSITE per the Implementation Notes' data-driven definition;
-            an empty list (the default) makes it a LEAF.
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic test AC {ac_id}",
-        "component": "build-orchestration",
-        "level": level,
-        "status": status,
-        "work_status": work_status,
-        "readiness": "reviewed",
-        "priority": "medium",
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": covered_by or [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a real Python test file to *test_root* using textwrap.dedent.
-
-    Args:
-        test_root: Directory to place the test file.
-        filename: Filename (e.g. "test_my_feature.py").
-        content: Python source; leading whitespace is dedented automatically.
-
-    Returns:
-        Path to the written test file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
+_write_ac = functools.partial(write_ac, work_status="done", readiness="reviewed")
+_write_test_file = write_test_file
 
 
 def _assert_cli_agrees(
@@ -270,9 +209,9 @@ class TestDoneCompositeWithCoveredChildrenPasses(unittest.TestCase):
         self.test_root = root / "tests"
         self.test_root.mkdir(parents=True, exist_ok=True)
 
-        self.composite_id = "BO-TEST-COMPOSITE-1"
-        self.child_a_id = "BO-TEST-COMPOSITE-1-CHILD-A"
-        self.child_b_id = "BO-TEST-COMPOSITE-1-CHILD-B"
+        self.composite_id = "BO-91001a-1"
+        self.child_a_id = "BO-91002a-1"
+        self.child_b_id = "BO-91003a-1"
 
         # The composite itself: L1-shaped, done, non-empty covered_by, and
         # crucially NO direct covers-tagged test anywhere for its own id —
@@ -326,7 +265,7 @@ class TestDoneCompositeWithCoveredChildrenPasses(unittest.TestCase):
         RED today: verify_done_eligible has no concept of composite/leaf and
         unconditionally requires `self.composite_id` to have its own
         '# covers:' tag, so it returns eligible=False with reason
-        "no linked test found for BO-TEST-COMPOSITE-1" — reproducing the
+        "no linked test found for BO-91001a-1" — reproducing the
         live ACD-400a failure verbatim (only the id differs).
 
         To make this green, verify_done_eligible must read the composite's
@@ -403,7 +342,7 @@ class TestDoneLeafWithoutTestStillFails(unittest.TestCase):
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
         self.test_root.mkdir(parents=True, exist_ok=True)
-        self.leaf_id = "BO-TEST-LEAF-NOTEST-1"
+        self.leaf_id = "BO-91006a-1"
         # A LEAF: done, empty covered_by, and NO covers-tagged test anywhere.
         _write_ac(
             self.ac_root,
@@ -617,7 +556,7 @@ class TestCompositeFailClosedEdgeCases(unittest.TestCase):
         rather than looping or (worse) treating the self-id as its own
         satisfied leaf.
         """
-        self_ref_id = "BO-TEST-SELFREF-1"
+        self_ref_id = "BO-91012a-1"
         _write_ac(
             self.ac_root,
             self_ref_id,
@@ -650,8 +589,8 @@ class TestCompositeFailClosedEdgeCases(unittest.TestCase):
         forever and the test process would hang/timeout rather than return
         a verdict.
         """
-        a_id = "BO-TEST-CYCLE-A"
-        b_id = "BO-TEST-CYCLE-B"
+        a_id = "BO-91004a-1"
+        b_id = "BO-91005a-1"
         _write_ac(
             self.ac_root,
             a_id,
@@ -690,8 +629,8 @@ class TestCompositeFailClosedEdgeCases(unittest.TestCase):
         written a covers-tagged test for must block the parent's
         eligibility, naming the uncovered child in the reason.
         """
-        composite_id = "BO-TEST-UNCOV-PARENT"
-        child_id = "BO-TEST-UNCOV-CHILD"
+        composite_id = "BO-91014a-1"
+        child_id = "BO-91013a-1"
         _write_ac(
             self.ac_root,
             composite_id,
@@ -745,10 +684,10 @@ class TestCompositeFailClosedEdgeCases(unittest.TestCase):
         false-failure mode. So: eligible=True is correct here, derived
         transitively from the two real leaf grandchildren's passing tests.
         """
-        top_id = "BO-TEST-NESTED-TOP"
-        mid_id = "BO-TEST-NESTED-MID"
-        leaf_a_id = "BO-TEST-NESTED-LEAF-A"
-        leaf_b_id = "BO-TEST-NESTED-LEAF-B"
+        top_id = "BO-91011a-1"
+        mid_id = "BO-91010a-1"
+        leaf_a_id = "BO-91008a-1"
+        leaf_b_id = "BO-91009a-1"
         _write_ac(
             self.ac_root,
             top_id,
@@ -820,7 +759,7 @@ class TestCompositeFailClosedEdgeCases(unittest.TestCase):
         entries resolve to a real AC record, so the AC must fall back to the
         original leaf message rather than the misleading composite one.
         """
-        legacy_id = "BO-TEST-LEGACY-PATH-AC"
+        legacy_id = "BO-91007a-1"
         _write_ac(
             self.ac_root,
             legacy_id,

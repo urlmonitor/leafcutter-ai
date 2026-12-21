@@ -1,0 +1,235 @@
+id: BO-4500c-4
+title: "The step reuses the open review for the branch or opens exactly one from the caller's title and body file, and never merges it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml"
+criteria: |
+  Given the branch feature/bo-9999-demo has been sent to the remote,
+  And the repository holds the open review number 42 whose head is feature/bo-9999-demo in this
+    repository,
+  When the step looks for a review,
+  Then it answers reused with pr_number 42 and review 42's address in pr_url,
+  And no second review is created,
+  And the title and description of review 42 are left exactly as they were.
+
+  Given no open review exists whose head is feature/bo-9999-demo,
+  And the caller passed the title "Add widget export" and a body file it wrote,
+  When the step opens a review through the gh command line,
+  Then exactly one review is created with head feature/bo-9999-demo, the base settled by
+    BO-4500c-3, the title "Add widget export" and the body file's text as its description,
+  And the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has
+    found that review.
+
+  Given any call of the step, whichever way it ends,
+  When the repository's reviews are read afterwards,
+  Then no review has been merged, set to merge automatically, closed, reopened or marked ready or
+    draft by the step,
+  Because merging stays with finalize and its merge step, outside this step.
+depends_on: [BO-4500c, BO-4500c-1, BO-4500c-2, BO-4500c-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED items (3) BODY FROM A FILE, (4) FIND-OR-REUSE, (6) observable state, (7) REST FALLBACK; OUT OF SCOPE: merging, writing the title or body."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for find-or-reuse: Step 1 probes gh pr list --head and skips when a PR is open (:735-751). DO NOT CARRY its 'malformed probe means not found' (:743-744) or 'unparseable open counted done' (:770-777)."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: related
+    status: exists
+    relevance: "Hardened copy for the body: written to a file and passed with --body-file after the backtick-interpolation incident (:933-938)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "The PR half: completion asserted on observable state (remote branch exists, gh pr list --head non-empty)."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Pre-Drive Checklist, 'REST API fallback (when gh pr create is EMU-blocked)': CLI first, REST only on the EMU error."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    CALL ORDER IS THE ONE IN THESE NOTES (steps 1-9); steps 1-4 change nothing outside the
+    workspace. The sequence diagram (BO-4500c-4-vii) is drawn from it, so a reordering in code is a
+    change to this record.
+  - >-
+    TARGET REPOSITORY. Every gh call that reads or creates a review, and the read-back, targets the
+    same repository: github_delivery.repository when the install configuration names it, else
+    the repository gh resolves from origin; the REST creation targets that same owner/name
+    (BO-4500c-4-v). The look-up and the creation can therefore never disagree on the repository.
+  - >-
+    CLI CREATION passes head, base, title and the caller's body file by file to gh's create command
+    with no fill, editor, web, draft or auto-merge option; the step never edits, closes, reopens,
+    readies, drafts, labels or merges a review, and never calls gh's merge or auto-merge.
+  - >-
+    The hardened source for find-or-reuse is finalize-feature.js Step 1's look-up-and-skip; do not
+    carry its "a malformed probe means not found" default or its "unparseable open counted done"
+    path (BO-4500c-4-i, -4-vi).
+test_intent:
+  - clause: it answers reused with pr_number 42 and review 42's address in pr_url
+    needs_test: true
+    reason: Reuse is the path every epic drive takes after the first ticket, and its number and address come from the look-up.
+  - clause: no second review is created
+    needs_test: true
+    reason: A duplicate review on a re-delivered branch is the failure find-or-reuse exists to prevent.
+  - clause: the title and description of review 42 are left exactly as they were
+    needs_test: true
+    reason: An edit call on the reuse path would overwrite a person's review text, which reading the review back detects.
+  - clause: exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title "Add widget export" and the body file's text as its description
+    needs_test: true
+    reason: The creation arguments are assembled by the step and each one can be wrong independently.
+  - clause: the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has found that review
+    needs_test: true
+    reason: Answering on the creation reply alone is the KI-BO-007 shape, so the dependence on the read-back must be shown.
+  - clause: no review has been merged, set to merge automatically, closed, reopened or marked ready or draft by the step, Because merging stays with finalize and its merge step, outside this step
+    needs_test: true
+    reason: A recording stand-in gh across every path shows whether any state-changing review call was made.
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      Find-or-open as built: one call of the step pushes the branch, reuses this repository's open
+      review for the head (never a fork's, never a merged or closed one), or opens exactly one from
+      the caller's title and body file (CLI, REST only on the EMU error), confirms it, and answers
+      opened or reused with pr_number and pr_url. Callers stop doing any of this by hand
+      (BO-4500c-5) and continue only on opened or reused.
+  - agent: architecture-diagram-author
+    contract: "The call order as built: the nine steps in these notes with each refused (policy_*) and failed (step_*) exit, matching templates/scripts/open_pr.py; the input of the sequence diagram BO-4500c-4-vii."
+expects_from:
+  - ac_id: BO-4500c-2
+    contract: "The settled account (string) every review call runs under, with the cleared_environment_variables removed from every child's environment."
+  - ac_id: BO-4500c-3
+    contract: "head (string) on origin at the workspace's head commit, upstream set, never forced; base (string) settled from --base or the remote's reported default branch."
+test_spec:
+  - name: test_open_review_for_the_head_is_reused_with_number_and_address
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A stateful fake gh holding open review 42 (head feature/bo-9999-demo, this repository) makes the step answer reused with pr_number 42 and 42's html address as pr_url.
+    proves_clause: "it answers reused with pr_number 42 and review 42's address in pr_url"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_reuse_creates_no_second_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After a reuse call the fake repository still holds exactly one review for the branch and no create call (CLI or REST) was recorded; the copies without a look-up (plan-feature, fast-lane) are the earlier wrong behaviour.
+    proves_clause: "no second review is created"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - skip the look-up for an existing review
+      - create before looking up
+  - name: test_reuse_leaves_title_and_description_of_the_review_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake repository's title and body of review 42 read back after the call equal what they were, and no pr edit or PATCH call was recorded.
+    proves_clause: "the title and description of review 42 are left exactly as they were"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_creation_passes_head_base_title_and_body_file_exactly_once
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With no open review the fake records one pr create with head feature/bo-9999-demo, the settled base, the title "Add widget export" and --body-file naming the caller's file, and none of fill, web, editor, draft or auto-merge options.
+    proves_clause: "exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title \"Add widget export\" and the body file's text as its description"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_opened_is_answered_only_after_the_readback_finds_the_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake whose create reply names review 99 while the later look-up lists 61 makes the answer's pr_number 61; a fake whose look-up never lists the review never yields opened (KI-BO-007 review half run against the step).
+    proves_clause: "the step answers opened with path_used cli only once the confirmation of BO-4500c-4-vi has found that review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - take pr_number from the creation reply
+      - drop the confirming read-back condition
+  - name: test_no_path_merges_closes_readies_or_auto_merges_a_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Across the opened, reused, refused and failed fixtures the recording fake shows no pr merge, no --auto, no pr close, reopen, ready or draft call and no mutating REST call other than the one creation.
+    proves_clause: "no review has been merged, set to merge automatically, closed, reopened or marked ready or draft by the step, Because merging stays with finalize and its merge step, outside this step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_opens_a_review_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv, a title and a body file against a real bare origin and the stateful fake gh and asserts exit 0 and an opened answer whose number and address match the fake repository.
+    proves_clause: "exactly one review is created with head feature/bo-9999-demo, the base settled by BO-4500c-3, the title \"Add widget export\" and the body file's text as its description"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [BO-4500c-4-i, BO-4500c-4-ii, BO-4500c-4-iii, BO-4500c-4-iv, BO-4500c-4-v, BO-4500c-4-vi, BO-4500c-4-vii]
+implemented_by: []
+notes: |
+  ORDER OF ONE CALL (also the sequence diagram's content, BO-4500c-4-vii):
+    1. read the contract file and the install configuration; check the inputs (title, body file);
+    2. check gh is present;
+    3. settle the account (BO-4500c-2), every gh call with environment tokens cleared (-2-i);
+    4. read the default branch from the repository and refuse a protected or detached head
+       (BO-4500c-3);
+    5. send the branch to the remote (BO-4500c-3, -3-iii);
+    6. look for an open review for the head (this record, -4-i, -4-ii);
+    7. if none: create through the CLI; on the EMU createPullRequest error only, through REST
+       (-4-iv, -4-v);
+    8. confirm against observable state (-4-vi);
+    9. print the one answer (BO-4500c-1).
+  Steps 1-4 change nothing outside the workspace, so every refusal they produce leaves the remote
+  and the reviews untouched.
+
+  SCOPE BOUNDARIES as criteria, not notes: no merge (third scenario here); no text authored
+  (BO-4500c-4-iii); no question asked of a person (BO-4500c-1-iii).
+
+  "IN THIS REPOSITORY" in the first scenario excludes a review from another owner's fork whose
+  branch happens to share the name (BO-4500c-4-ii).

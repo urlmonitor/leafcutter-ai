@@ -1,0 +1,76 @@
+id: DK-800a-4
+title: "Component diagram shows the template as the one route between nodes, Jev and the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the shared template, its six consuming nodes, the Jev call path and the host answerer
+    port with its durable-wait and live-adapter implementations,
+  When a reader opens the decision-kernel component documentation,
+  Then a component diagram shows the template as the single route from each listed node to Jev
+    and to the host answerer port,
+  And it shows routing and intake outside the template, labelled as deferred to later
+    requirements,
+  And every node id in the diagram matches the six node ids of ADR-087 §1.
+depends_on:
+  - DK-800a
+  - DK-800a-1
+  - DK-800a-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/c3-039-decision-kernel-jev-fallback-template.md
+  state: to_be_created
+- path: docs/architecture/components/decision-kernel.md
+  state: existing
+it_requirements:
+- 'Follows the write-c4-diagram conventions: the next free c3 number at build time (c3-039 onward were
+  free on main on 2026-12-21), a declared diagram parent, and a link from the decision-kernel component
+  page.'
+- Node ids in the diagram are the six ids of ADR-087 §1, spelled exactly as in the configuration keys.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: "ADR renumbered 084 → 087 after main took ADR-084; reference only, no behaviour change"
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: Delivered is a component diagram of the decision kernel showing the shared Jev-first template
+  as the only route from the six named nodes to Jev and to the host answerer port, with routing and intake
+  drawn outside it as deferred. Whether the boxes and arrows make that single route obvious to a reader
+  is a judgement of the drawing that no executable test can make; a reviewer checks it against ADR-087
+  §1 and §4.
+notes: |
+  Documentation AC for DK-800a documentation_triggers: component-diagram. Source: ADR-087 §1,
+  §4 (port, two implementations).
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page the new diagrams must be linked from, and its related_docs already name ADR-087.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

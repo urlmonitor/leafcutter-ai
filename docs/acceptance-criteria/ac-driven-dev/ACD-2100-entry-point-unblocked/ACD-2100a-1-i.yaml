@@ -1,0 +1,118 @@
+id: ACD-2100a-1-i
+components:
+  - ac_driven_dev
+  - worktree_manager
+readiness: draft
+priority: high
+title: "With two installs on the machine the support script that runs is the one belonging to the install the run itself came from"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given two complete installs of the route's support files exist on the machine --
+    one in an untracked parent directory that is not itself a repository, and one
+    inside the repository the run will operate on,
+  And the run's own definition is loaded from the install in the untracked parent
+    directory,
+  And the two copies of the worktree setup step differ in an externally observable
+    way, so which one ran can be told from the run's output alone,
+  And the process working directory is that untracked parent directory,
+  When the route creates the authoring worktree,
+  Then the copy that executes is the one belonging to the install the run's own
+    definition came from,
+  And the marker emitted by the other install's copy appears nowhere in the run's
+    output,
+  And the authoring worktree exists on disk afterwards as a working copy of the
+    repository being operated on, with the expected branch checked out.
+depends_on: [ACD-2100a-1]
+doc_links:
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "The report this record closes. It records the observed run (wf_734389cf-248, 2026-09-25) in which the resolved setup step was 16 days older than the definition that called it, and states why repository-anchoring selects the wrong copy in the two-install layout."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: implements
+    status: exists
+    relevance: "Canonical source of the route. The resolution the parent record installed is built around lines 2091-2124 and consumed at 2156-2168 and 2242; this record changes which install that resolution names. The deployed copy is build output and is not the place to fix it."
+  - path: docs/architecture/adrs/ADR-030-dual-engine-workflow-support.md
+    relationship: describes
+    status: exists
+    relevance: "The engine constraint that shapes any solution: the run's own body has no filesystem access, so the choice of install has to be made by the command at the moment it runs rather than in the body that issues it."
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "The only layout in which two installs coexist. An adopter project has one install at its repository root, which is why this record is scoped to the two-install case rather than replacing the parent outright."
+  - path: docs/reference/plan-feature-layout-and-startup-checks.md
+    relationship: describes
+    status: exists
+    relevance: "The page that states which copy runs from where; its table is wrong for the two-install layout until this record lands. ACD-2100d-4-i owns the correction -- cross-link rather than restate."
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+    relevance: "Component doc for the worktree-creation surface the route shells out to."
+assigned_agent: python-coder
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2100a-4-i
+    contract: "A resolution for EXECUTABLE support files that names the install the run's own definition came from. The pause store consumes it for its script location only -- its store location stays a function of the repository (ACD-2100a-4)."
+expects_from:
+  - ac_id: ACD-2100a-1
+    contract: "The single shared resolution that every support-file site already routes through, so that changing which install it names changes all of them at once rather than one site at a time."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  THIS RECORD CONTRADICTS ITS OWN PARENT'S THIRD THEN CLAUSE, DELIBERATELY, AND THE
+  PARENT NEEDS AMENDING BEFORE EITHER IS TRUE. ACD-2100a-1 is `work_status: done`
+  and its criteria say "Then the copy that executes is the one inside the repository
+  being operated on". In the two-install self-hosting layout that clause states the
+  defect: the in-repo `.leafcutter/` is gitignored build output that is refreshed only
+  when someone happens to build into it, so a run takes its definition from one build
+  and its scripts from another. The BA does not edit an approved sibling; the
+  recommended amendment is recorded here verbatim so the user can apply it at the
+  approval gate:
+
+    replace  "Then the copy that executes is the one inside the repository being
+              operated on,"
+    with     "Then the copy that executes is the one belonging to the install the
+              run's own definition came from,"
+
+  and leave the rest of ACD-2100a-1 as written -- the absolute-location clause and the
+  worktree-on-disk clause are both still correct and still needed. With that one clause
+  amended the parent covers the single-install case and this record covers the
+  two-install case, and the pair no longer disagree.
+
+  DO NOT SIMPLY INVERT THE PARENT. Selecting the untracked parent's copy unconditionally
+  is KI-ACD-004, which failed loudly at exit 128 and whose repair produced this defect.
+  The rule is not "prefer the parent" and not "prefer the repository" -- it is "prefer
+  the install this run came from", which selects the in-repo copy whenever that is where
+  the run came from. ACD-2100a-1-iii pins that direction so it cannot come back.
+
+  WHY THE SECOND GIVEN IS LOAD-BEARING. "Which install the run came from" is the whole
+  content of this record, so a fixture in which both installs are equally plausible
+  origins cannot fail. The origin has to be an established fact of the fixture, and the
+  two copies have to be distinguishable in observable output, or the Then clause is
+  unfalsifiable -- the same fixture-bias argument the parent record makes about
+  single-copy fixtures.
+
+  THE EXISTING TEST'S PREMISE IS THE ONE THAT CHANGES.
+  `unit_tests/workflows/test_acd_2100a_1.py` holds
+  `test_worktree_step_runs_the_in_repo_copy_from_an_untracked_cwd`, which asserts the
+  in-repo copy wins from an untracked working directory. That is right for a fixture
+  whose in-repo copy IS the running install and wrong as a general rule. Rewrite its
+  premise to make the in-repo copy the running install explicitly, rather than deleting
+  it -- deleted, nothing pins the KI-ACD-004 direction any more.
+
+  WHAT THE SOLUTION MAY NOT DO, from the report and from ADR-030. The run's own body has
+  no filesystem access, so the choice has to be made by the shell command at the moment
+  it runs. The installed-output placeholder is a bare relative name, so it cannot
+  identify one install from another. And an absolute install path fixed at build time
+  breaks relocation -- ACD-2100a-1-iv pins that separately.

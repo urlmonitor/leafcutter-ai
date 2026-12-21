@@ -31,8 +31,9 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)  # trend_report and tests load this file by path
 
 import feedback_reader  # noqa: E402
+import feedback_sink  # noqa: E402
 
-_OUTPUT_ROOT = Path(__file__).resolve().parents[2]
+_OUTPUT_ROOT, _COPY_ROOT = feedback_sink.reader_root(__file__)
 
 
 # ---------------------------------------------------------------------------
@@ -424,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
-    paths = feedback_reader.resolve(_OUTPUT_ROOT, "aggregate", feedback_sink=args.jsonl)
+    paths = feedback_reader.resolve(_OUTPUT_ROOT, "aggregate", _COPY_ROOT, feedback_sink=args.jsonl)
     if paths is None:
         return 1
     jsonl_path = paths["feedback_sink"]
@@ -464,6 +465,9 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-15 15:00 [python-coder]: _OUTPUT_ROOT now comes from feedback_sink.reader_root, so a copy of this
+#   script in an ordinary directory finds its install's declaration by the rule submit_feedback uses; the
+#   copy root is passed to feedback_reader.resolve for the refusal. Linked and in-install runs unchanged. (AC INF-500d-4-xiv)
 # - 2026-06-03 10:30 [TICKET-20260603-AutoResolveFeedbackOnTicketCreate]: Add --json shorthand flag. (#TICKET-20260603-AutoResolveFeedbackOnTicketCreate)
 #   business-analyst.md Step 1.5 uses `aggregate.py --unresolved --json` to obtain a
 #   plain JSON list of unresolved entries. Added --json as a distinct flag (not an alias

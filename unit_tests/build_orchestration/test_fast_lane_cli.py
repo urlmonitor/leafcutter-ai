@@ -90,11 +90,16 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
 import yaml
+
+from unit_tests.build_orchestration._fast_lane_test_support import (
+    _run_git,
+    _write_approved_ac,
+    _write_test_file,
+)
 
 # ---------------------------------------------------------------------------
 # Repo path wiring
@@ -107,68 +112,6 @@ _SCRIPT_PATH = _REPO_ROOT / "scripts" / "build_orchestration" / "fast_lane.py"
 # ---------------------------------------------------------------------------
 # Shared fixture helpers
 # ---------------------------------------------------------------------------
-
-
-def _write_approved_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    priority: str = "medium",
-    estimated_complexity: str = "S",
-    work_status: str = "todo",
-) -> Path:
-    """Write a minimal approved, active, leaf L2 AC YAML.
-
-    Uses yaml.safe_dump (fixture-authenticity mandate — no hand-typed YAML).
-
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC.
-        priority: AC priority field ("critical", "high", "medium", "low").
-        estimated_complexity: AC complexity field ("S", "M", "L", "XL").
-        work_status: AC work status ("todo", "done").
-
-    Returns:
-        Path to the written YAML file.
-    """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic AC {ac_id}",
-        "component": "build-orchestration",
-        "level": "L2",
-        "status": "active",
-        "work_status": work_status,
-        "readiness": "approved",
-        "priority": priority,
-        "estimated_complexity": estimated_complexity,
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
-
-
-def _write_test_file(test_root: Path, filename: str, content: str) -> Path:
-    """Write a Python test file to test_root using textwrap.dedent.
-
-    Args:
-        test_root: Directory to place the test file.
-        filename: Filename (e.g. "test_my_feature.py").
-        content: Python source; leading whitespace is dedented automatically.
-
-    Returns:
-        Path to the written test file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
 
 
 def _run_cli(args: list[str]) -> tuple[int, str, str]:
@@ -189,20 +132,6 @@ def _run_cli(args: list[str]) -> tuple[int, str, str]:
         timeout=30,
     )
     return result.returncode, result.stdout, result.stderr
-
-
-def _run_git(args: list[str], cwd: Path) -> None:
-    """Run a git subcommand in *cwd*, raising AssertionError on failure."""
-    import subprocess
-
-    result = subprocess.run(
-        ["git", *args], cwd=cwd, capture_output=True, text=True, timeout=15
-    )
-    if result.returncode != 0:
-        raise AssertionError(
-            f"git {' '.join(args)} failed in {cwd} (exit {result.returncode}): "
-            f"{result.stderr}"
-        )
 
 
 def _init_git_repo_with_head_commit(root: Path) -> None:
@@ -366,7 +295,7 @@ class TestSelectBatchCli(unittest.TestCase):
         With 4 ready ACs and --limit 2, the output must contain at most 2 ids.
         """
         for i in range(4):
-            _write_approved_ac(self.ac_root, f"BO-CLI-CAP-{i:03d}", priority="high")
+            _write_approved_ac(self.ac_root, f"BO-939{i:02d}a-1", priority="high")
 
         returncode, stdout, _stderr = _run_cli([
             "select_batch",
@@ -433,7 +362,7 @@ class TestVerifyRedBaselineCli(unittest.TestCase):
         4. Print json.dumps(result) to stdout
         5. Exit 0 when gate_passed is True, exit 1 when gate_passed is False
         """
-        ac_id = "BO-CLI-RED-001"
+        ac_id = "BO-93206a-1"
         _write_test_file(
             self.test_root,
             "test_red_cli_fixture.py",
@@ -491,7 +420,7 @@ class TestVerifyRedBaselineCli(unittest.TestCase):
         implementation), the gate passes and the coder may be dispatched.
         Exit 0 signals gate-pass.
         """
-        ac_id = "BO-CLI-RED-002"
+        ac_id = "BO-93207a-1"
         _write_test_file(
             self.test_root,
             "test_red_exits_0_fixture.py",
@@ -538,7 +467,7 @@ class TestVerifyRedBaselineCli(unittest.TestCase):
         establish a red baseline means the gate must block. Exit 1 signals
         gate-block — the coder must NOT be dispatched.
         """
-        ac_id = "BO-CLI-RED-003"
+        ac_id = "BO-93208a-1"
         _write_test_file(
             self.test_root,
             "test_passes_before_impl_fixture.py",
@@ -586,7 +515,7 @@ class TestVerifyRedBaselineCli(unittest.TestCase):
         `green_at_baseline`, named by its test function, when gate_passed is
         False.
         """
-        ac_id = "BO-CLI-RED-004"
+        ac_id = "BO-93209a-1"
         _write_test_file(
             self.test_root,
             "test_offender_named_fixture.py",
@@ -685,7 +614,7 @@ class TestVerifyGreenAndCoverageCli(unittest.TestCase):
         4. Prints json.dumps(result) to stdout
         5. Exits 0 when green and coverage_ok are both True; exits 1 otherwise
         """
-        ac_id = "BO-CLI-GRN-001"
+        ac_id = "BO-93201a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -728,7 +657,7 @@ class TestVerifyGreenAndCoverageCli(unittest.TestCase):
 
         Both conditions must be True for the gate to pass and staging to proceed.
         """
-        ac_id = "BO-CLI-GRN-002"
+        ac_id = "BO-93202a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -768,7 +697,7 @@ class TestVerifyGreenAndCoverageCli(unittest.TestCase):
         A failing test after the coder ran means the implementation is incomplete.
         The gate must block commit staging.
         """
-        ac_id = "BO-CLI-GRN-003"
+        ac_id = "BO-93203a-1"
         self._write_active_ac(ac_id)
         _write_test_file(
             self.test_root,
@@ -808,8 +737,8 @@ class TestVerifyGreenAndCoverageCli(unittest.TestCase):
         An AC with no covers-tagged test is not proven — commit staging must
         be blocked even if all existing tests pass.
         """
-        ac_id_covered = "BO-CLI-GRN-004a"
-        ac_id_uncovered = "BO-CLI-GRN-004b"
+        ac_id_covered = "BO-93204a-1"
+        ac_id_uncovered = "BO-93205a-1"
         self._write_active_ac(ac_id_covered)
         self._write_active_ac(ac_id_uncovered)
         _write_test_file(

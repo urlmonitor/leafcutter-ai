@@ -7,7 +7,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -112,7 +112,9 @@ amended_by:
   date: '2026-08-17'
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/test_enforcement.py
+  - scripts/ac_store/_done_proof_tag_scan.py
 notes: |
   The id-shape test in TQ-100b-4 accounts for all 64 of the measured non-id
   artifacts, but it cannot remove a false positive whose captured value happens to

@@ -89,7 +89,7 @@ _CONFIG_FILE_PHASE_BY_NAME: dict[str, str] = {
     "test_requirements.schema.json": "build_ac_store",  # BP-900b-5
     "phase_deferral.yaml": "build_ac_store",
     "feedback_categories.yaml": "build_feedback",
-    "knowledge_sink.json": "build_knowledge_sink_declaration",
+    "knowledge_sink.json": "build_knowledge_sink_declaration", "shim_paths.json": "build_shim_paths_declaration",
     "entry_kind_vocabulary.json": "build_knowledge_scripts",
     "reachability_exemptions.yaml": "build_config_scaffolds",
     "roadmap.schema.json": "build_commit_guardian",

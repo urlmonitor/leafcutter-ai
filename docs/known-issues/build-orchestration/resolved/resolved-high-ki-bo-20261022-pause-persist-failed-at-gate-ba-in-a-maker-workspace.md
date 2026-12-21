@@ -5,12 +5,14 @@ type: reference
 category: reference
 status: active
 created: '2026-10-25'
-last_updated: '2026-11-04'
+last_updated: '2026-12-21'
 components:
   - build_orchestration
 related_docs:
   - docs/known-issues/build-orchestration.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
+  - docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+  - docs/architecture/adrs/amendments/ADR-070/amendment-1-pause-store-steps.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260927-status-checker-runs-workflow-shell-commands.md
   - docs/known-issues/ac-driven-dev/open-high-ki-acd-20261022-rule-check-resolves-the-store-root-against-the-session-cwd.md
   - docs/known-issues/ac-driven-dev/resolved/resolved-high-ki-acd-20261022-plan-feature-entry-omits-the-permission-verdict.md
@@ -22,7 +24,8 @@ related_docs:
 
 - **Severity:** high. The run could not be resumed. The user has to commit the stage by hand and
   start a new run, and the drafts are at risk if they do not.
-- **Status:** open. ACs drafted 2026-11-04: ACD-1300e-3-ii..vi under ACD-1300e-3 (branch
+- **Status:** **RESOLVED 2026-12-21** under AC `ACD-1300e-3` and its children ACD-1300e-3-i..vi (PR #1509,
+  merge commit `bb586de72`). See the Resolution section at the end. Original line, preserved: open. ACs drafted 2026-11-04: ACD-1300e-3-ii..vi under ACD-1300e-3 (branch
   `ac/plan-feature-entry-and-pause-fixes`). **Mechanism established on the second occurrence (2026-10-25):
   `worktree-agent` declined the write (candidate path 2).** See the section at the end. The first
   occurrence's replies were not kept, so it may or may not have had the same cause.
@@ -142,3 +145,61 @@ The gate-ba record also nearly hit path 3. Its question text is `Interactive gat
 requires a human decision`, and the single quotes sit inside the single-quoted `--record`
 argument. The quotes fell out of the stored text, with no error, only because `gate-ba` has no
 space in it. ACD-1300e-3-iii pins this.
+
+## Resolution — 2026-12-21
+
+**Fixed by** AC `ACD-1300e-3` and its children `ACD-1300e-3-i`..`vi` (all `work_status: done`), merged as
+PR #1509 (`bb586de72`, "ACD-1300e-3 connected set"). The pause-record machinery moved out of
+`plan-feature.js` into the shared block `templates/workflows-js/_shared/pause-store.js`, which the build
+copies between the `PAUSE-STORE` markers (`plan-feature.js:1884-1885`). ADR-070 amendment 1
+(`docs/architecture/adrs/amendments/ADR-070/amendment-1-pause-store-steps.md`) records the decision.
+All three candidate paths are closed in the code:
+
+1. **Enveloped read-back: closed.** Every read (peek, resume read, persist-verify, clear-verify, leftover
+   scan) is one `pause_store.py read` command sent to `shell-runner` through `shellStepDispatch`
+   (`pause-store.js:117-128`, `:71`), which passes `SHELL_REPLY_SCHEMA` (`_shared/workspace-answer.js:146-153`).
+   The `exists` boolean is read from the relayed command's **stdout** (`pause-store.js:74`, `:121`), not
+   from the agent's own reply object. A reply that is not a result is classified (`declined`, `none`,
+   `unreadable`) and quoted, never read as "absent" (`:73-79`). See
+   `KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back`, resolved in the same change.
+2. **worktree-agent declines: closed.** No pause-store step goes to `worktree-agent` any more. The write
+   (`pause-store.js:249`), the clear (`plan-feature.js:1531`) and every read (`plan-feature.js:1511`,
+   `:1535`, `:1995`, `:2061`) go through `pauseStoreStep()` / `readPauseRecordWithRetry()`, whose only
+   executor is `shell-runner` (`SHELL_RUNNER_AGENT`, `_shared/workspace-answer.js:5`). Each is one plain
+   command with absolute, double-quoted paths and no `cd`, chaining or substitution
+   (`pauseStoreCommand()`, `pause-store.js:49-51`), so the 2026-10-25 "compound shell line" reason no
+   longer applies. A run id that cannot be made inert is never sent (`pauseArg()`, `:37-41`).
+3. **Single quote in `--record`: closed.** The record is carried as one percent-encoded argument,
+   `--record-encoded` (`pause-store.js:44-46`, `:246-249`); `'`, `!`, `(`, `)`, `*` and `~` are encoded
+   too. `scripts/pause_store.py:312` adds the option and `:359-377` decodes it strictly.
+
+**Fix direction 1 is done as well.** The write's reply is kept and a failed pause states what the write
+returned next to what the read-back found (`pausePersistFailureMessage()`, `pause-store.js:191-204`).
+
+**The 2026-11-04 stale-record variant is closed.** The read-back must carry every field the run sent,
+with the same value (`pauseRecordDiff()`, `pause-store.js:252-267`). A record still naming
+`covered-route-gate` no longer confirms a pause at `gate-ba`. Only after an idempotent write
+(`pause_store.py` kept the record already stored for this run and gate) is the check relaxed to
+`run_id`, `gate_id` and `status` (`:262-266`).
+
+**Tests** (all added by PR #1509): `unit_tests/workflows/test_acd_1300e_3.py`
+(`test_every_pause_record_op_dispatched_to_shell_runner`,
+`test_worktree_agent_refusal_symptom_does_not_recur`); `test_acd_1300e_3_ii.py`
+(`test_every_pause_store_command_is_one_plain_absolute_command`,
+`test_finalize_gate_child_1_compound_line_decline_does_not_recur`); `test_acd_1300e_3_iii.py`
+(`test_single_quote_in_record_does_not_break_the_write`,
+`test_stale_covered_route_record_read_back_is_not_a_confirmed_pause`); `test_acd_1300e_3_iv.py`
+(`test_report_quotes_write_reply_and_read_back_separately`); and
+`unit_tests/scripts/test_acd_1300e_3_iii_pause_store.py` for the script.
+
+**Not done here:**
+
+- `finalize-feature.js` keeps its own pause helpers. Its write still passes `--record '` +
+  `JSON.stringify(rec)` + `'` (`finalize-feature.js:439`), so the single-quote path is still open
+  there. This entry was about `/plan-feature` only.
+- The stage-script steps (rule check, design, approval, hand-back) still go to `worktree-agent`
+  (`scriptStepAgentId`, `plan-feature.js:1912`). That is
+  `KI-BO-20261101-plan-feature-script-steps-declined-by-worktree-agent`, which stays open.
+- A `shell-runner` reply that nests its whole answer inside `stdout` still fails the read-back. The
+  failure is now reported as an unreadable reply, quoted, not as "no record". That is
+  `KI-BO-20261101-shell-reply-schema-admits-a-wrapped-reply`, which stays open.

@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-09-27'
-last_updated: '2026-09-28'
+last_updated: '2026-12-21'
 components:
   - build_orchestration
 related_docs:
@@ -14,7 +14,8 @@ related_docs:
   - docs/known-issues/build-orchestration/resolved/resolved-blocker-ki-bo-20260925-finalize-gate-accepts-agent-answers.md
   - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-020.md
   - docs/known-issues/build-pipeline/open-high-ki-bp-008.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
+  - docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20260928-pause-verify-rejects-an-enveloped-read-back.md
 ---
 
 # KI-BO-20260927-status-checker-runs-workflow-shell-commands — six workflows still send shell, git and script commands to status-checker, the agent registered as not permitted to run them, so any of those steps fails whenever it declines
@@ -129,3 +130,18 @@ None in the product. Re-run the workflow. Refusals are not deterministic.
 3. The E2 engine gives workflow bodies no subprocess access (1620 item 3), so "call the CLI directly" is not available.
 
 **Pattern:** a fix applied at the site that failed, while the same dispatch shape stays live at about 40 other sites that simply have not failed yet.
+
+## Note 2026-12-21 — what PR #1509 changed here (still open)
+
+PR #1509 (`bb586de72`, AC `ACD-1300e-3`) moved every `/plan-feature` pause-store step (write, read,
+clear and their read-backs) from `worktree-agent` to `shell-runner`, as one plain command each
+(`templates/workflows-js/_shared/pause-store.js:49-80`, `:117-128`). That carries out this entry's
+Suggested fix item 2 for the pause-store sites only: they now use the chartered one-command executor,
+not the `worktree-agent` stopgap. Those sites were already off `status-checker` (PR #896), so #1509
+does not shrink the tables above. The line numbers in "Already moved off `status-checker`" are stale:
+the plan-feature pause-store dispatches now live in the shared block.
+
+The entry stays open. At `bb586de72`, `grep -n 'agentType: *"status-checker"' templates/workflows-js/*.js`
+still finds 53 dispatches across plan-feature, build-feature, build-ticket, build-epic, fast-lane-ship
+and finalize-feature. They include `discard-orphan-delete` / `-unstage` / `-restore`
+(`plan-feature.js:881`, `:895`, `:907`) and `step-3.5-reset-merge` (`finalize-feature.js:1218`).

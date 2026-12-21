@@ -177,19 +177,43 @@ def append_record(record: dict, log_path: Path) -> bool:
 def _declaration_path() -> Path:
     """Return the build-time declaration of THIS script's own deployed workspace.
 
-    The skill deploys to ``<output_root>/skills/agent-telemetry/scripts/`` and
-    is reached through the ``.claude/skills`` symlink, so the resolved file
-    sits three directories below ``<output_root>``, whose ``config/`` holds
+    The skill deploys to ``<output_root>/skills/agent-telemetry/scripts/``. When
+    reached through a ``.claude/skills`` link, the resolved file sits three
+    directories below ``<output_root>``, whose ``config/`` holds
     ``knowledge_sink.json``. The answer does not depend on the caller's
     current directory (AC INF-500d-4-iv; ADR-069 rule (a): configuration
     follows the workspace). The Gemini copy sits one directory deeper
     (``<output_root>/gemini/skills/...``, reached through ``.gemini``), so a
     ``gemini`` directory is stepped out of.
+
+    When that place holds no declaration, the script may be an ordinary
+    directory copy (``<project>/.claude/skills/...``, the workspace maker's
+    build): the install is then the one directory directly under ``<project>``
+    that holds ``config/knowledge_sink.json`` (AC INF-500d-4-xiii). Zero or
+    several candidates keep today's path, so the caller warns and drops the
+    event. Inline copy of ``feedback_sink.installs_under`` (standard library only).
     """
     install = Path(__file__).resolve().parents[3]
     if install.name == "gemini":
         install = install.parent
-    return install / "config" / "knowledge_sink.json"
+    declaration = install / "config" / "knowledge_sink.json"
+    if declaration.is_file():
+        return declaration
+    invoked = Path(os.path.abspath(__file__))
+    project = invoked.parents[4]
+    parts = invoked.relative_to(project).parts
+    top = project / parts[0]
+    # Only a copy looks elsewhere (same test as feedback_sink.is_copy): the project is not itself an
+    # output root (holds both files only an install holds), the top-level directory holds no config/,
+    # and no link lies anywhere between the project and this file (the top-level directory included).
+    if (project / "hooks" / "inline_work_guard.py").is_file() and (
+        project / "skills" / "agent-telemetry" / "scripts" / "emit_event.py"
+    ).is_file():
+        return declaration
+    if (top / "config").is_dir() or os.path.realpath(invoked) != os.path.join(os.path.realpath(project), *parts):
+        return declaration
+    found = sorted(path for path in project.glob("*/config/knowledge_sink.json") if path.is_file())
+    return found[0] if len(found) == 1 else declaration
 
 
 def _declared_stream(declaration: Path) -> tuple[Path | None, str]:
@@ -297,6 +321,7 @@ if __name__ == "__main__":
 
 # DECISION HISTORY
 # ================================================================================
+# - 2026-12-15 12:00 [python-coder]: _declaration_path no longer assumes a link into the output root: when the resolved install holds no declaration and the script is a COPY (invoked path; the project is not itself an output root, i.e. it does not hold both hooks/inline_work_guard.py and skills/agent-telemetry/scripts/emit_event.py as regular files; the top-level directory under the project holds no config/; no link lies anywhere between the project and this file, the top-level directory included) it takes the one directory under the project (four levels above this file) whose config/knowledge_sink.json is a regular file, never naming the output root; zero or several still warn and drop. A run through a link into an install or from the install never takes a sibling install's declaration. (AC INF-500d-4-xiii)
 # - 2026-10-21 15:00 [python-coder]: capture_attempt with --missing-target on an outcome other than `failed` is refused (nothing written, stderr warning, exit 0), so missing_target is null unless failed (pr-reviewer M-1). (#EPIC-ALearningAnAgentHasTodayActuallyGets/02) (ADR-034)
 # - 2026-10-21 12:00 [python-coder]: Added the capture_attempt event (closed
 #   outcome set, validated for that event only) and --missing-target, carried as

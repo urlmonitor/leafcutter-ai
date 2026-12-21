@@ -1,0 +1,107 @@
+id: BO-4500c-4-vii
+title: "Sequence diagram: one call of the shared review step, from the caller to the one answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given a reader who needs to know what happens in one call of the shared review step,
+  When they open its sequence diagram,
+  Then the diagram shows, in order, the caller (a graph node or a route), the step, gh and the
+    remote: inputs and configuration checked, the account settled with environment tokens cleared,
+    the default branch read and a protected head refused, the branch sent, the look-up for an open
+    review, creation through the command line, the REST attempt on the EMU error only, the
+    confirming read-back, and the one answer,
+  And every point where the call can end refused or failed is drawn as an exit carrying its
+    reason-code family,
+  And the diagram shows no merge, no question to a person and no text written by the step,
+  And every step it draws matches the step as built.
+depends_on: [BO-4500c-4, BO-4500c-2, BO-4500c-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: sequence-diagram ('caller -> step -> account check -> push -> find-or-open -> REST fallback -> observable check -> answer')."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml
+    relationship: describes
+    status: exists
+    relevance: "ORDER OF ONE CALL in its notes is the diagram's content."
+assigned_agent: architecture-diagram-author
+risk_surface: internal
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - >-
+    The diagram file itself is created under docs/architecture/diagrams/ with the id the
+    write-c4-diagram skill allocates at publish time (re-run the allocator; never an id chosen
+    now), and is linked from docs/architecture/components/build-orchestration.md, the one
+    declared file. The new diagram path is added to this record's declared_files when it is
+    published.
+  - Drawn after the step is built, from the call order in BO-4500c-4's notes as built; each exit is labelled with its family (policy_ refused, step_ failed) as config/open_pr_step.json's status_families defines them.
+test_intent:
+  - clause: 'the diagram shows, in order, the caller (a graph node or a route), the step, gh and the remote: inputs and configuration checked, the account settled with environment tokens cleared, the default branch read and a protected head refused, the branch sent, the look-up for an open review, creation through the command line, the REST attempt on the EMU error only, the confirming read-back, and the one answer'
+    needs_test: false
+    reason: The order of drawn messages is a depiction judged by review against BO-4500c-4's notes; no executable behaviour of the diagram exists to test.
+  - clause: every point where the call can end refused or failed is drawn as an exit carrying its reason-code family
+    needs_test: true
+    reason: The family labels on the exits can be checked against status_families in config/open_pr_step.json, which changes independently of the diagram.
+  - clause: the diagram shows no merge, no question to a person and no text written by the step
+    needs_test: false
+    reason: An absence in a drawing is a review judgement; the step's own records prove the behaviour it depicts.
+  - clause: every step it draws matches the step as built
+    needs_test: false
+    reason: The step's call order is not machine-readable, so the match is checked by the reviewer reading the diagram against the built step.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-4
+  contract: "The call order as built: the nine steps of BO-4500c-4's notes with each refused (policy_*) and failed (step_*) exit, matching templates/scripts/open_pr.py."
+test_spec:
+  - name: test_every_refused_or_failed_exit_in_the_diagram_carries_its_family_label
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Finds the diagram linked from the build-orchestration component page, parses its mermaid exit edges and checks each refused exit is labelled policy_ and each failed exit step_ as status_families of config/open_pr_step.json defines them, and that every code the diagram names exists in the contract file; a damaged copy with a swapped family label must make the checker name it.
+    proves_clause: "every point where the call can end refused or failed is drawn as an exit carrying its reason-code family"
+    code_file: docs/architecture/components/build-orchestration.md
+    convention_test_file: unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/architecture/components/build-orchestration.md
+  - unit_tests/reference/test_bo4500b_5_install_identity_diagram.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose Entry Points list already names the commit step and whose frontmatter children list links the component's diagrams, so it is where the new sequence diagram is linked.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500c's documentation trigger sequence-diagram. An L3 rather than an L2 because
+  BO-4500c holds its five-L2 cap with the behaviours (BO-4500a-4-vi precedent). Drawn after the
+  step is built; the write-c4-diagram skill picks the diagram id at publish time, never ahead.

@@ -194,7 +194,7 @@ def cmd_verify(args: argparse.Namespace) -> dict[str, Any]:
     checks, hub = _checks_for(workspace_path, marker)
     failed = (["identity"] if _identity_mismatch(args, marker) else []) + wr.failed_for_verify(checks)
     if failed:
-        return _err("VERIFY_FAILED", "Not ready -- untrue of the workspace: " + ", ".join(failed) + ".",
+        return _err("VERIFY_FAILED", wr.not_ready_message(failed, workspace_path),
                     checks=checks, failed_ingredients=failed)
     answer = {"status": "ok", "path": str(workspace_path), **wp.path_fields(workspace_path), "marker": marker,
               "hub": hub, **_located_fields(workspace_path, marker, checks)}

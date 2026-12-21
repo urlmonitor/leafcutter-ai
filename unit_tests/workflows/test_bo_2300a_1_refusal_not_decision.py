@@ -61,6 +61,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import pause_reply  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
 from _workflow_engine_harness import HarnessResult, run_workflow_under_e2  # noqa: E402
 
@@ -194,7 +195,12 @@ def test_ac1_genuine_approve_answer_still_accepted():
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses={"read-pause-record": {"exists": True, "stale": False}, **approval_step_replies()},
+        label_responses={
+            # ACD-1300e-3: peek and read both find the record of the gate being resumed (an unscripted peek is no longer waved through).
+            "peek-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "final-gate"}}),
+            "read-pause-record": pause_reply({"exists": True, "stale": False, "record": {"gate_id": "final-gate"}}),
+            **approval_step_replies(),
+        },
         args={"run_id": "test-bo2300a1-genuine-approve", "resume_answer": approve_answer},
     )
     assert result.error == "", f"Harness error: {result.error}"

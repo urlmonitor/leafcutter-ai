@@ -1,0 +1,207 @@
+id: BO-4500c-4-iv
+title: "The REST path is tried once, and only when command-line creation fails with the EMU createPullRequest error"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given no open review exists for feature/bo-9999-demo,
+  And command-line creation fails with "Unauthorized: As an Enterprise Managed User, you cannot
+    access this content (createPullRequest)",
+  When the step handles the failure,
+  Then it makes exactly one creation attempt through the REST endpoint, with the same head, base,
+    title and body file,
+  And when that attempt succeeds and is confirmed it answers opened with path_used rest.
+
+  Given command-line creation fails with an error that is not the EMU createPullRequest error --
+    "GraphQL: Head sha can't be blank (createPullRequest)" is not, nor is "HTTP 401: Bad
+    credentials", nor "could not resolve to a Repository" --
+  When the step handles the failure,
+  Then it makes no REST attempt,
+  And it answers failed with reason_code step_create_failed and gh's output in detail.
+
+  Given command-line creation fails with the EMU createPullRequest error and the REST attempt also
+    fails,
+  When the step handles the second failure,
+  Then it answers failed with reason_code step_rest_fallback_failed and both outputs in detail,
+  And it makes no third attempt.
+depends_on: [BO-4500c-4, BO-4500c-4-iii]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Pre-Drive Checklist, REST API fallback: try the CLI first and fall back to gh api only on the EMU error."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Hardened trigger: only 'createPullRequest' or 'Enterprise Managed User' (:754-759)."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: also falls back on any error containing 'GraphQL' (:1891), which every gh pr create error does."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: the same broad 'GraphQL' trigger (:679-680)."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE TRIGGER, PINNED. The REST attempt is made only when the CLI creation's error output contains
+    every substring of rest_fallback_trigger.all_of in config/open_pr_step.json ("Enterprise
+    Managed User" and "createPullRequest", from the error CLAUDE.md quotes verbatim: "Unauthorized:
+    As an Enterprise Managed User, you cannot access this content (createPullRequest)"). Either
+    word alone, "GraphQL", "HTTP 401" or "could not resolve to a Repository" never triggers it.
+  - >-
+    At most two creation attempts per call (one CLI, one REST); the REST attempt uses the same head,
+    base, title and body file and the repository of BO-4500c-4-v. On step_rest_fallback_failed,
+    detail holds both outputs, each introduced by the command it came from.
+  - A successful REST creation is still confirmed (BO-4500c-4-vi) before opened is answered; path_used rest is set only then.
+test_intent:
+  - clause: it makes exactly one creation attempt through the REST endpoint, with the same head, base, title and body file
+    needs_test: true
+    reason: The fallback's arguments are rebuilt for a different endpoint, so each can drift from the CLI attempt.
+  - clause: when that attempt succeeds and is confirmed it answers opened with path_used rest
+    needs_test: true
+    reason: path_used must record the branch actually taken, which a stand-in refusing the CLI with the EMU error drives.
+  - clause: it makes no REST attempt
+    needs_test: true
+    reason: The broad GraphQL trigger of two old copies is the wrong version these non-EMU errors discriminate.
+  - clause: it answers failed with reason_code step_create_failed and gh's output in detail
+    needs_test: true
+    reason: A non-EMU failure must surface its own error rather than a REST failure that hides it.
+  - clause: it answers failed with reason_code step_rest_fallback_failed and both outputs in detail
+    needs_test: true
+    reason: Both failures must reach the caller, which a detail holding only the last output would not.
+  - clause: it makes no third attempt
+    needs_test: true
+    reason: A retry loop around the fallback is a plausible addition that a count of recorded creation calls exposes.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500c-4-v
+    contract: "The resolved repository as owner/name (string), from github_delivery.repository else origin's address, or failed + step_repo_unresolved before any REST call."
+  - ac_id: BO-4500c-1-ii
+    contract: "rest_fallback_trigger.all_of (list of substrings) read from config/open_pr_step.json through the step's one loader."
+test_spec:
+  - name: test_emu_error_triggers_exactly_one_rest_attempt_with_the_same_inputs
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A stateful fake gh whose pr create fails with the verbatim EMU text from CLAUDE.md records one REST creation (gh api POST repos/<owner>/<name>/pulls) carrying the same head, base, title and body file as the CLI attempt.
+    proves_clause: "it makes exactly one creation attempt through the REST endpoint, with the same head, base, title and body file"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_confirmed_rest_creation_is_answered_opened_with_path_used_rest
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The REST-created review is found by the read-back and the answer is opened with path_used rest, pr_number and pr_url from the look-up; a REST reply the look-up never lists is not opened.
+    proves_clause: "when that attempt succeeds and is confirmed it answers opened with path_used rest"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_non_emu_creation_errors_make_no_rest_attempt
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The CLI creation failing with GraphQL Head sha can't be blank (createPullRequest), HTTP 401 Bad credentials and could not resolve to a Repository, plus an error with only Enterprise Managed User and one with only createPullRequest, never produces a gh api call (regression of the broad GraphQL trigger in fast-lane-ship and plan-feature, run against the step)."
+    proves_clause: "it makes no REST attempt"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - trigger the fallback on the word GraphQL
+      - drop the Enterprise Managed User condition
+      - drop the createPullRequest condition
+      - the gate always allows
+  - name: test_non_emu_creation_failure_is_failed_create_failed_with_gh_output
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixtures the answer is failed + step_create_failed with gh's own error verbatim in detail (not hidden behind a REST failure).
+    proves_clause: "it answers failed with reason_code step_create_failed and gh's output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_cli_emu_error_then_rest_failure_is_failed_rest_fallback_failed_with_both_outputs
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The EMU error followed by a failing gh api gives failed + step_rest_fallback_failed whose detail holds both outputs each introduced by the command that produced it.
+    proves_clause: "it answers failed with reason_code step_rest_fallback_failed and both outputs in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_rest_failure_is_never_retried
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The recorded creation calls number exactly two (one CLI, one REST) on the double-failure path, apart from the one re-look-up of 4-ii that is not a creation.
+    proves_clause: "it makes no third attempt"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_falls_back_to_rest_on_the_emu_error_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv against the EMU-refusing fake and asserts exit 0 and an opened answer with path_used rest; this replaces the grep-only test_ac4_pr_uses_gh_and_emu_fallback behaviourally and carries its covers tag for BO-2400f-4.
+    proves_clause: "when that attempt succeeds and is confirmed it answers opened with path_used rest"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - unit_tests/workflows/test_fast_lane_ship_structure.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for the EMU REST fallback (repo CLAUDE.md "Pre-Drive Checklist"), run against
+  the step with a stand-in gh. This is what re-proves
+  unit_tests/workflows/test_fast_lane_ship_structure.py::test_ac4_pr_uses_gh_and_emu_fallback
+  behaviourally (BO-4500c-5-iii).
+
+  WHY "GraphQL" IS NOT A TRIGGER. gh pr create goes through the GraphQL createPullRequest mutation,
+  so its errors are routinely prefixed "GraphQL:". A trigger on that word sends every creation
+  failure, including a bad head or a missing repository, down the REST path and hides the real
+  error. The trigger is the EMU denial: "Enterprise Managed User" together with
+  "createPullRequest" in the same error. finalize matches either word alone (:755, :759); the
+  second scenario's first example carries "createPullRequest" without the EMU denial and must NOT
+  trigger, so the either-word rule is not carried as-is. The IT PO pins the exact match against a
+  captured real EMU error (CLAUDE.md quotes one verbatim).
