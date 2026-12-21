@@ -169,7 +169,7 @@ stateDiagram-v2
     state "lost shared-line content, merge in progress<br/>status deletions_found, merge_in_progress true" as LostInMerge
     state "lost shared-line content, no merge in progress<br/>found when the branch already contained the shared line<br/>status deletions_found, merge_in_progress false" as LostNoMerge
     state "refused check, merge in progress<br/>status hook_failed, merge_in_progress true" as CheckRefused
-    state "refused<br/>status refused, merge_in_progress as before the call" as Refused
+    state "refused<br/>status refused, merge_in_progress true only if the step's own merge stays in progress" as Refused
     state second_call <<choice>>
 
     Idle --> Refused : call refused before the fetch (policy_ codes, foreign merge, rebase or cherry-pick in progress, config unreadable, fetch failed)
@@ -209,17 +209,21 @@ stateDiagram-v2
     end note
 
     note left of Refused
-        Refused leaves the branch, the index, the working tree
-        and any merge in progress as they were before the call.
-        A refusal made after the fetch has moved the workspace's
-        remote-tracking ref refs/remotes/origin/main, and nothing else.
+        Refused records nothing on the branch. A refusal made
+        after the fetch has moved refs/remotes/origin/main.
+        A refusal raised after the step started its merge
+        (audit unreadable or empty, index locked, git error at
+        the merge commit) leaves that merge in progress,
+        merge_in_progress true; the step never aborts it.
     end note
 ```
 
 - **Every state maps to the contract.** Seven states are answer statuses, two of them for
-  `deletions_found` (with and without a merge in progress). `refused` keeps whatever
-  `merge_in_progress` value the workspace had before the call: false, except after a continuation
-  refused for a change outside the merge (BO-4500d-1 contract, BO-4500d-4-iv). The other two
+  `deletions_found` (with and without a merge in progress). `refused` reports
+  `merge_in_progress` false, except when the step's own merge stays in progress: a continuation
+  refused for a change outside the merge (BO-4500d-4-iv), or a refusal raised after the step started
+  its merge, such as an unreadable audit (BO-4500d-1 contract: true when the call ends with a merge
+  the step started). The other two
   states are the workspace between calls (`merge_in_progress` false) and the moment just after the
   fetch, which is what a refusal after the fetch leaves behind: the remote-tracking ref has moved,
   and nothing else has changed (BO-4500d-2-iv, BO-4500d-2-v).

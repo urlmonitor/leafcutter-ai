@@ -75,7 +75,7 @@ Every answer carries every key below, in every status. A key that does not apply
 | `head_before` | string (40 hex) | `null` | Id of `HEAD` at the start of the call; `null` when the call refused before reading `HEAD`. |
 | `merge_sha` | string (40 hex) | `null` | Id of the merge commit when status is `merged` and the call recorded one. |
 | `merge_commits` | list of strings (40 hex) | `[]` | Ids of every merge commit this call recorded, oldest first; two when a call finishes a conflict's merge and then merges a newer tip. |
-| `merge_in_progress` | boolean | `false` | `true` when the call ends with a merge in progress that the step itself started or continued: after `conflict`, after `hook_failed`, after `deletions_found` on a call that started or continued a merge, and after a continuation refused for changes outside the merge. `false` otherwise, including `deletions_found` on the `up_to_date` path and a merge in progress that the step did not start. |
+| `merge_in_progress` | boolean | `false` | `true` when the call ends with a merge in progress that the step itself started or continued: after `conflict`, after `hook_failed`, after `deletions_found` on a call that started or continued a merge, after a continuation refused for changes outside the merge, and after a refusal raised once the step's own merge had started (`step_audit_unreadable`, `step_audit_inspected_nothing`, `step_index_locked`, or `step_vcs_error` at the merge commit). `false` otherwise, including `deletions_found` on the `up_to_date` path and a merge in progress that the step did not start. |
 | `conflicted_files` | list of strings | `[]` | Repo-relative POSIX paths sorted by path; non-empty exactly when status is `conflict`. |
 | `base_branch` | string | `null` | Equal to `shared_line` exactly when status is `conflict`: the conflict resolver's input name. |
 | `head_branch` | string | `null` | Short name of the current branch exactly when status is `conflict`: the conflict resolver's input name. |
@@ -155,9 +155,9 @@ The workspace's commit checks refused the merge commit.
 
 The step declined or could not finish. Nothing was recorded on the branch.
 
-- Branch and working tree: as before the call, except that a refusal made after the fetch has updated the workspace's own remote-tracking ref for the shared line, and that a continuation refused for changes outside the merge leaves its merge in progress.
+- Branch and working tree: as before the call, except that a refusal made after the fetch has updated the workspace's own remote-tracking ref for the shared line, and that a merge the step started or continued stays in progress (the step never aborts one).
 - Origin: no ref changes, ever.
-- Merge in progress: `false`, except a continuation refused for changes outside the merge (`true`); a merge the step did not start stays exactly as found.
+- Merge in progress: `false`, except when the step's own merge is left in progress (`true`): a continuation refused for changes outside the merge, or a refusal raised after the step started its merge (an unreadable or empty audit, a locked index, a git error at the merge commit). A merge the step did not start stays exactly as found.
 - `reason_code` is a `policy_` or `step_` code.
 
 ---
