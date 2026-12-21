@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -44,6 +44,17 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The install-relative catalog whose references must resolve after relocation."
+it_requirements:
+  - "The relocation proof must run from outside the package source tree, offline, with no credentials — a pass sourced from the package's own workspace is a false pass (ADR-083 Decision 7)."
+  - "The consumer path used in the proof must contain spaces and must be moved after the build, so install-relative resolution is genuinely exercised."
+  - "Every non-legacy active registry role must map to exactly one catalog entry, and no reference may point back at the build machine or directory."
+test_intent:
+  - clause: "every non-legacy active registry role has exactly one catalog entry, each entry's install-relative references resolve to the relocated location, and each referenced compiled prompt and output contract loads"
+    needs_test: true
+    reason: "One-entry-per-role plus resolve-and-load after relocation is the computed behaviour a broken reference or a missing role would silently fail."
+  - clause: "no reference points back at the machine or directory the package was built on"
+    needs_test: true
+    reason: "The absence of any build-machine-absolute path is a checkable property a leaked absolute reference would violate."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

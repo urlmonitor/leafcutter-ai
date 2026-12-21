@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -56,6 +56,27 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-vii
     contract: "The dynamically computed effective rights a template edit or revocation must change."
+it_requirements:
+  - "A grant change must take effect from a template edit plus rebuild alone, with no runtime (Python) code edit, proving the rights are data-driven from the declarations."
+  - "Caller-supplied data and model output must never enlarge a role's authority beyond its resolved rights."
+  - "Privileged shell/commit/network/nested-dispatch actions must be refused unless a separate existing authority already grants them, and a denied action must make no unauthorized read or write."
+  - "All checks, including the denied no-side-effect cases, must run offline from a relocated consumer exercised outside the package source tree."
+test_intent:
+  - clause: "the next invocation of that role shows the changed grant and the changed rule selection taking effect"
+    needs_test: true
+    reason: "A template-edit-plus-rebuild changing the grant with no code edit is the computed data-driven behaviour the whole mechanism rests on."
+  - clause: "when a declaration that authorized an access is revoked and the consumer is rebuilt, the same invocation is denied that access with a named rule and reason and makes no unauthorized read or write"
+    needs_test: true
+    reason: "Revocation producing a named denial with no side effect is executable behaviour a stale-grant bug would silently break."
+  - clause: "data supplied by the caller or returned by the model never enlarges the role's authority beyond its resolved rights"
+    needs_test: true
+    reason: "Resisting authority enlargement from caller or model data is the core escalation defence a test must exercise."
+  - clause: "a privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it"
+    needs_test: true
+    reason: "Refusing privileged actions without separate authority is computed behaviour an implicit grant would violate."
+  - clause: "these checks, including the denied no-side-effect cases, run offline"
+    needs_test: true
+    reason: "Running the denial checks offline with no side effects is observable behaviour a network or write leak would break."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

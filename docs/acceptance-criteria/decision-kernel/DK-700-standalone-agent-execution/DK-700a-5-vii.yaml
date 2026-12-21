@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -69,6 +69,24 @@ delivers_to:
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The compiled role declarations the rights are derived from."
+it_requirements:
+  - "Effective rights must be a strict intersection of template grants, verified caller grant, invocation scope, repository policy and provider capabilities — derived only from the canonical template declarations, never from a separate per-role permission table or parsed free text."
+  - "A rule may require a read/write/tool/skill/caller as a precondition but must never grant an access the template did not; no prompt-only enforcement."
+  - "Every required grant must be verified before invocation and re-enforced per operation during the run."
+  - "The existing kernel-owned compiler, self-description, skill-delivery and context-preparation gates and the ADR-083 admission and budget authority must continue to apply unchanged."
+test_intent:
+  - clause: "the effective rights are the intersection of the template grants, the verified caller's grant, the current invocation scope, the repository policy and the selected provider's capabilities, taken only from those declarations and never from a separate per-role permission table or from free-text prose"
+    needs_test: true
+    reason: "The intersection computed solely from declarations is the core authority behaviour, and any widening from a side table or prose is the exact escalation a test must catch."
+  - clause: "a rule that requires a particular read, write, tool, skill or caller is treated as a precondition that must be satisfied and never as something that grants an access the template did not"
+    needs_test: true
+    reason: "Treating a rule as require-only and never grant is computed behaviour a grant-through-rule bug would silently violate."
+  - clause: "every required grant is verified before the role is invoked and enforced again for each operation during the run"
+    needs_test: true
+    reason: "Pre-invocation verification plus per-operation enforcement is executable behaviour a single-check shortcut would break."
+  - clause: "the kernel-owned compiler, self-description, skill-delivery and context-preparation delivery gates and the ADR-083 admission and budget authority continue to apply unchanged"
+    needs_test: true
+    reason: "That the existing kernel gates and ADR-083 authority still apply is behaviour the new rights computation could regress."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -67,6 +67,24 @@ expects_from:
     contract: "The installed role catalog and compiled prompts — the same smallest common installed build contract."
   - ac_id: DK-700a-5-vii
     contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) the build pair is held to."
+it_requirements:
+  - "A saved test fixture must be sufficient to run python-coder alone, and test-writer must run without python-coder having run; neither role may depend on the other's live execution."
+  - "Each role must reject output and paths belonging to the other role or outside its grants, and python-coder must be refused any edit to a forbidden file or any edit to a test to force a pass."
+  - "Execution evidence may be recorded only where a run was observed; an offline run must report evidence as unavailable, never fabricate a red or verification result."
+  - "A standalone proposal confers no authority to commit, approve, merge or run arbitrary commands; privileged shell/commit/network/nested-dispatch requires a separate existing authority."
+test_intent:
+  - clause: "the test-writer produces a proposed test patch linked to the criterion with red evidence only where a run was observed, and refuses when a required design is missing, when it would change production code, or when it would claim an unobserved failing run"
+    needs_test: true
+    reason: "The test-writer producing a linked patch and refusing the three named conditions is computed behaviour a missing guard would silently relax."
+  - clause: "the python-coder, given a supplied failing test as its only trigger, produces a proposed scoped code patch linked to the criterion with verification evidence only where a run was observed, and refuses when a prerequisite is missing, when it would edit a test to force a pass, or when it would claim unobserved execution"
+    needs_test: true
+    reason: "The coder producing a scoped patch from a supplied test and refusing the three named conditions is executable behaviour a weakened check would break."
+  - clause: "each role runs from its supplied fixture without the other role having run, both reject output and paths that belong to the other role or fall outside their grants, and the coder is refused any edit to a forbidden file"
+    needs_test: true
+    reason: "Independent-fixture runs plus cross-role path rejection and the forbidden-file refusal are the isolation and authority behaviours a leak would violate."
+  - clause: "a standalone proposal from either role confers no authority to commit, approve, merge or run arbitrary commands, and any privileged shell, commit, network or nested-dispatch action requires a separate existing authority, with offline runs reporting evidence as unavailable rather than inventing it"
+    needs_test: true
+    reason: "Denying self-granted publication authority and reporting offline evidence as unavailable are computed behaviours a privilege leak or fabricated result would break."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

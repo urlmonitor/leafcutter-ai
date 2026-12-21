@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -62,6 +62,24 @@ expects_from:
     contract: "The installed role catalog and compiled prompts — the smallest common installed build contract this group reuses."
   - ac_id: DK-700a-5-vii
     contract: "The per-invocation effective rights (intersection of template grants, caller, scope, policy, provider) each planning role is held to."
+it_requirements:
+  - "The scoped contract/regression check (valid-fixture positive plus a denied action with no side effects) is the required first-delivery gate for these nine roles; it must not require a semantic grader or a live provider run."
+  - "Each role must be exercisable alone from a pinned upstream fixture; the real reciprocal handoffs are measured in a separate step and must not be folded into this group's coverage."
+  - "Per-role restrictions must hold: pt-classifier is refused any write; it-po and test-designer are refused without their verified workflow handoff; business-analyst is held to its allowed proposals; the existing BA behaviour and the workflow-only caller restrictions are preserved."
+  - "The group must reuse the one installed build contract (DK-700a-5-i) and must not require the build-pair group to run."
+test_intent:
+  - clause: "every one of the nine roles passes a scoped contract/regression check — a valid fixture with the correct installed prompt and input produces a result that passes a meaningful role-specific check, and a denied action is refused with a named rule and leaves no side effects — which is the check required for first delivery of these migrated roles, no semantic grader or live run required"
+    needs_test: true
+    reason: "The positive-plus-denied scoped check over all nine roles is the computed first-delivery gate and is exactly the behaviour under test."
+  - clause: "pt-classifier is refused any write, it-po and test-designer are each refused unless the invocation carries the verified workflow handoff they require, and business-analyst is held to the proposals its grant allows"
+    needs_test: true
+    reason: "Each per-role restriction is executable authority behaviour a missing enforcement would silently relax."
+  - clause: "the existing business-analyst behaviour and the workflow-only caller restrictions are preserved"
+    needs_test: true
+    reason: "Preserving the existing BA behaviour and workflow-only caller restrictions is behaviour the migration could regress."
+  - clause: "the group reuses the one installed build contract without requiring the build-pair group, with the reciprocal handoffs between these roles measured in a separate step rather than during this group's coverage"
+    needs_test: true
+    reason: "Reusing only the shared build contract and excluding the handoffs from this group's coverage is a checkable independence property the selector must honour."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -49,6 +49,24 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-iv
     contract: "The resolved provider model and reasoning setting to forward and record as requested."
+it_requirements:
+  - "No unapproved or unavailable provider may ever be called, and a provider marked unavailable must never silently fall back to another (ADR-083 Decision 8)."
+  - "Requested tier, requested provider/model and observed model must be recorded as three separate facts; an unreported observed model stays unknown, never copied from the requested value."
+  - "A scripted run must skip model dispatch and be labelled scripted, never reported as live-provider evidence (offline is not live proof)."
+  - "Tests must run offline through a host test double that captures the actual host arguments for both the Claude and Codex paths; live evaluation stays opt-in."
+test_intent:
+  - clause: "it never silently falls back to another provider and never makes a provider call the invocation was not authorized to make"
+    needs_test: true
+    reason: "Refusing a fallback and an unauthorized provider call is the computed safety behaviour a silent fallback would violate, with real cost consequences."
+  - clause: "the run records the requested tier, the requested provider and model, and the observed model as three separate facts, leaving the observed model unknown when the host does not report it rather than copying the requested value"
+    needs_test: true
+    reason: "Keeping requested and observed distinct, and leaving observed unknown, is computed provenance behaviour a copy-the-requested shortcut would corrupt."
+  - clause: "a scripted run skips model dispatch entirely and is labelled as scripted, never as a live-provider result"
+    needs_test: true
+    reason: "Skipping dispatch and labelling the run scripted is executable behaviour a mislabel would turn offline into false live proof."
+  - clause: "a test double captures the actual host arguments for both the Claude and the Codex paths, including the unavailable-provider and unauthorized cases, with live evaluation remaining opt-in"
+    needs_test: true
+    reason: "Capturing the actual host arguments across both paths and the denied cases is the observable evidence the offline proof depends on."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

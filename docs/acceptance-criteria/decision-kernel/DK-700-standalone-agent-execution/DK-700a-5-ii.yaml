@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -46,6 +46,21 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-i
     contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+it_requirements:
+  - "Dry-run must be strictly read-only: it reports drift and makes zero writes to any installed file."
+  - "Drift detection must compare per-role manifest hashes; an unchanged role must retain its prior hash byte-for-byte across rebuilds (idempotent regeneration)."
+  - "An overwrite rebuild must remove a retired role from the catalog; no stale entry may survive."
+  - "The existing compiler, agent-card and self-description build checks must stay green over the regenerated catalog (reused, not replaced)."
+test_intent:
+  - clause: "it reports the exact drift — the changed role entry and the retired role entry — and leaves every installed file unchanged"
+    needs_test: true
+    reason: "Reporting the precise changed and retired entries while writing nothing is the computed dry-run behaviour a wrong diff or an accidental write would break."
+  - clause: "when the build runs again without dry-run, the changed role's entry is regenerated to match the new template, the retired role's entry no longer appears in the catalog, and unchanged entries keep their prior hash"
+    needs_test: true
+    reason: "Regenerate-changed, drop-retired and preserve-unchanged-hash are three computed outcomes a faulty overwrite path would silently get wrong."
+  - clause: "the existing compiler, agent-card and self-description build checks still pass over the regenerated catalog"
+    needs_test: true
+    reason: "That the pre-existing build checks remain green over the regenerated catalog is behaviour a regression could break."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -89,6 +89,30 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-xiii
     contract: "The discovered, validated BA suite binding and the central suite contract this offline proof runs against."
+it_requirements:
+  - "The positive case must assert a STRUCTURAL match only (expected fields and links versus separate evaluator-only fixtures); there is no BA semantic grader in the runner or its config, so semantic quality must be recorded explicitly as unassessed."
+  - "The denied case must be derived from a fixture (pre-create a protected output file), not an existing named case, and must prove refusal with exit code 4, a named reason, unchanged protected-file bytes and no partial write."
+  - "Both cases must run offline from a fresh relocated consumer with no other role, neither role group, no coverage matrix, no graph and no live provider — depending only on the installed build (DK-700a-5-i) and the suite contract (DK-700a-5-xiii)."
+  - "Evaluator-only expected fixtures must stay outside the agent's inputs, tools and search roots; scripted/offline evidence must never be reported as live model quality."
+test_intent:
+  - clause: "the EVAL-A positive run produces the BA's proposed records and its expected structural fields and links are compared against the separate expected fixtures, and that structural comparison, not any semantic grader, is what the positive case asserts"
+    needs_test: true
+    reason: "Producing the BA records and asserting a structural match against separate fixtures is the computed behaviour the positive case exists to prove."
+  - clause: "the denied case, created by pre-creating a protected output file the run would have to write, is refused: the run exits with the denial code 4, names the reason, leaves the protected file's bytes unchanged and makes no partial write"
+    needs_test: true
+    reason: "The refusal with exit code 4, a named reason and byte-unchanged protected file is executable denial behaviour a partial write or wrong code would break."
+  - clause: "both cases are exercisable from the existing fixtures offline with no other role, neither role group and no live provider"
+    needs_test: true
+    reason: "That both cases run offline from existing fixtures with no other role is the independence property the slice depends on."
+  - clause: "the run records only the structural and the denial findings and marks the role's semantic quality explicitly unassessed, because no BA semantic grader exists in the runner or its config today"
+    needs_test: true
+    reason: "Recording only structural and denial findings and marking semantic quality unassessed is computed behaviour a false claim of semantic grading would violate."
+  - clause: "behavioural/semantic grading is left to the separate DK-700d-2-i effort, which this proof neither contains nor depends on"
+    needs_test: false
+    reason: "This restates a scope boundary — the proof's exclusion of and non-dependence on the separate grading effort — already observable through the offline no-other-role run, so a dedicated test would only re-assert that independence."
+  - clause: "running this slice selects nothing downstream of it — it needs only the installed build and the suite contract, not the planning group, the build pair, the coverage matrix, an interactive-retrieval capability or any pending grader work"
+    needs_test: false
+    reason: "This is a dependency-graph selectability property of what the slice resolves when selected, not a runtime behaviour the slice's own code emits, so a unit test cannot observe it."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

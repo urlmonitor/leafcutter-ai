@@ -10,7 +10,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -54,6 +54,24 @@ delivers_to:
     ac_id: DK-700a-5-vi
     contract: "The resolved provider model and reasoning setting forwarded to the host, recorded as the requested values."
 expects_from: null
+it_requirements:
+  - "Tier-to-provider resolution must come from the single versioned lookup (config/codex_agent_compatibility.v1.json), reusing the AGC-100b-2 contract — never a per-role compiled provider literal."
+  - "The neutral model_tier must never be derived from the registry's agent-hierarchy 'tier' field; the two namespaces must stay disjoint."
+  - "The build must compile native prompt frontmatter and CLI metadata from the same resolver so both agree."
+  - "An installation setting must be able to override the resolved model and reasoning, and must take precedence over a provider-specific literal in the template."
+test_intent:
+  - clause: "fast resolves to the Claude haiku alias or the policy's low-reasoning provider model, standard to sonnet or the medium-reasoning model, and smart to opus or the high-reasoning model, taken from the one versioned lookup"
+    needs_test: true
+    reason: "The tier-to-model-and-reasoning mapping is computed from the versioned lookup and a wrong entry would route a role to the wrong model."
+  - clause: "the resolved model and reasoning setting are the values the deployed CLI forwards to the chosen host"
+    needs_test: true
+    reason: "Forwarding exactly the resolved values to the host is behaviour a mismatch between resolver and dispatch would break."
+  - clause: "no provider name is compiled per role, and the tier is never taken from the registry's agent-hierarchy \"tier\" field"
+    needs_test: true
+    reason: "Absence of a per-role provider literal and of the registry-tier source is a checkable property a regression could reintroduce."
+  - clause: "an installation setting overrides the resolved model and reasoning rather than a provider-specific literal baked into the template"
+    needs_test: true
+    reason: "Installation-setting precedence over a template literal is computed override behaviour a wrong precedence order would silently invert."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

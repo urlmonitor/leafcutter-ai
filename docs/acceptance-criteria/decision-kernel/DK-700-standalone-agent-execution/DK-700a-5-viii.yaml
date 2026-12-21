@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -46,6 +46,20 @@ delivers_to: null
 expects_from:
   - ac_id: DK-700a-5-vii
     contract: "The declaration-derived required-rule set and references to validate."
+it_requirements:
+  - "Reference checking must run over the install-relative references so a relocated consumer is validated, not just the source tree."
+  - "A missing required rule must fail closed: the runner denies the invocation and names the unmet rule, never proceeding with a narrower default (ADR-083 deny-by-default, aligned with DK-700a-2-iii)."
+  - "Missing, conflicting and unknown declarations and unsupported tools must each be reported against the declaring role."
+test_intent:
+  - clause: "a reference that is missing, a declaration that conflicts with another, an unknown declaration and a tool the host does not support are each reported against the role that declares them"
+    needs_test: true
+    reason: "Each of the four gap categories being reported against the right role is computed behaviour a swallowed or misattributed gap would break."
+  - clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    needs_test: true
+    reason: "Failing closed and naming the unmet rule is the load-bearing safety behaviour a proceed-with-narrower-default bug would silently violate."
+  - clause: "a role with no unmet required rule is admitted with exactly the rights its declarations resolve to"
+    needs_test: true
+    reason: "Admitting a clean role with exactly its resolved rights is computed behaviour an over- or under-grant would break."
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []
