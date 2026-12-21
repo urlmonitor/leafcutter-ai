@@ -1,0 +1,65 @@
+id: TQ-700e
+components:
+  - testing_quality
+title: "A check that looked at nothing can never pass"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Passed means tests ran and held; anything less is named for what it is.
+
+  Every run ends in one of four plain outcomes: passed, failed, could not run, or
+  cut short. Finding no tests, running out of time, being stopped, and tests that
+  broke before they could start are each reported for what they are, never as a
+  pass and never as a list of failures that did not happen.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-20260914-1050 (a timeout reported as failing nodeids)."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Use types TW-1, TR-1, FT-3, DC-3; section 3 defects 1, 4 and 5."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+documentation_triggers:
+  - reference-doc
+notes: |
+  Request item (6).
+    - Run outcome: passed | failed | error | incomplete, with a `reason`.
+    - Zero collected is never passed (error, e.g. reason empty_selection). This
+      overrides quick-fix.js:705, which reports an empty related-tests set as
+      passed (catalog defect 5); the request's hardened semantics settle catalog
+      open question 1.
+    - Timeout or kill is `incomplete`, never a list of failing ids
+      (KI-TQ-20260914-1050; done_proof's incomplete sentinel when returncode is
+      not in {0,1}).
+    - Collection and setup ERROR lines count: catalog defect 1, finalize's
+      pytestFailedIds matches only FAILED while pytest.ini sets
+      --continue-on-collection-errors, so an erroring test exits 1 with no id and
+      can flip the deploy-parity re-run to passed.
+    - pytest exit codes 2-5 are told apart, never flattened into one run_failed
+      (catalog defect 4).
+    - Per test `kind`: assertion | absence | not-run, read from the run, never
+      from the writer's label (TW-2).
+    - TQ-100a (a broken file does not abort the run) is a TQ-100 policy; this L1
+      only reports the facts.
+    - Parity tests for every item above run against the step (L0 notes).

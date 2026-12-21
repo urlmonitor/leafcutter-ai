@@ -1,0 +1,66 @@
+id: TQ-700g
+components:
+  - testing_quality
+  - build_orchestration
+title: "One complete answer per run that people and later checks read the same way"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  A single, complete answer per run, read the same way by people and tools.
+
+  Each run gives back one complete answer, with a result for every test and the
+  facts about the run itself, usable the same way by a person at the keyboard and
+  by an automatic step inside a larger route. Later checks that prove finished
+  work can decide from this answer alone, without running the tests again or
+  reading free text.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 4 (fields the later proof step needs); use types TW-4, DC-3; section 3 defect 2."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+documentation_triggers:
+  - reference-doc
+  - component-diagram
+notes: |
+  Request item (8) and the output contract.
+    - ONE JSON object on stdout (ADR-084 §3.1); callable as a CLI and from a graph
+      node (ADR-086 §4.1); the process exit code matches the outcome.
+    - Fields `ac_proof` (a later step, ADR-086 §4.1) will need, from catalog §4:
+        per test: nodeid, file, function (AST-resolved, async and decorated
+        included), parametrised case_id, outcome, kind (assertion | absence |
+        not-run), covers (every AC id on its tag), message (verbatim);
+        per run: run_id, scope (as resolved), collected, strict, interpreter and
+        its source, layout (fresh | rebuilt | refused), commit, exit_code,
+        outcome, reason.
+      `ac_proof` must be able to decide "every case of every linked test passed"
+      from these fields alone. Every parametrised case is reported, not the first
+      match (cite KI-ACS-20260925-done-proof-parametrised-first-match, DC-3).
+    - Catalog defect 2: a malformed post-merge reply falls back to
+      `failing_tests: []` and triage answers blocks_finalization false. Here the
+      step always emits a well-formed answer, and a graph node that cannot parse
+      it treats the run as error, never as an empty failure list. Parity test runs
+      against the step and the node.
+    - Graph nodes call the step as a Python node (ADR-084 §3.1), never through an
+      agent (§3.2) or shell-runner (ADR-086 §7.1). Consumers: AC-driven build,
+      quick-fix and finalize graphs; fast_lane gates; agent templates.
+    - TQ-400 consumes `ac_proof`, not this answer directly.

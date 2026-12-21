@@ -1,0 +1,79 @@
+id: TQ-700f
+components:
+  - testing_quality
+  - build_orchestration
+title: "\"Failing as expected\" and \"now working\" each mean one thing, whoever asks"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One rule for failing as expected, one for now working, shared by everyone.
+
+  Whether new tests fail the way they should before the work, and whether they
+  pass after it, is decided by one rule each, applied to the same answer, wherever
+  the question is asked. No set of instructions carries its own competing version,
+  so a writer, a reviewer and an automatic gate can never disagree about the same
+  run.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-011 (red form) and KI-TQ-20260901-1655 (red-definition half only)."
+  - path: docs/known-issues/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "KI-BO-010, cited only: the quick-fix divergence check stays where it is; this step only supplies the verbatim failure message."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Use types TW-1, TW-2, TR-1, TR-2, DC-1, DC-2; section 3 defect 6 (four definitions of red)."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - pipeline
+  - prompt
+  - config
+risk_surface: contract_boundary
+documentation_triggers:
+  - reference-doc
+notes: |
+  Request item (7), plus the later-slot retirement.
+    - `verify_red_baseline` (fast_lane.py :268-449) is the ONE definition of red;
+      `_fl_coverage.verify_green_and_coverage` the ONE definition of green. Both
+      consume run_tests' answer (today both call done_proof
+      `_run_pytest_and_parse` directly).
+    - No agent template or route states its own red rule. Today they disagree:
+      test-writer.md:1132, :1141, :1326 ("non-zero exit, all new tests",
+      ImportError counts) vs fast_lane.py:282, :442 ("at least one newly added
+      test FAILED or XFAIL, collection ERROR inconclusive") vs quick-fix.js
+      :419-424 ("ImportError is an error, not red"); test-writer.md:958 forbids
+      xfail marks while KI-TQ-011 recommends xfail(strict=True). Template fixes
+      (test-writer, test-runner, python-coder) cite the gate instead.
+    - ADR-086 §7.1: quick-fix.js is NOT required to adopt; the quick-fix graph
+      node and the fast-lane / AC-driven build graph nodes are the adopters.
+    - Open for the BA gate (catalog §6 Q2): whether xfail(strict=True) is an
+      accepted red form, or is reported as its own outcome that
+      verify_red_baseline decides on. Must be decided by a person, not assumed.
+    - Parity (run against the step + gates): KI-TQ-011 red-form half;
+      KI-TQ-20260901-1655 red-definition half only (catalog TW-5, the
+      traceback-frame origin, is out of scope).
+    - LATER SLOT, ordered after every consumer has adopted the step: retire dead
+      config and prose -- test_command_live_trader, the
+      testing_context.test_command fallback, the live_trader suite rows in agent
+      templates and workflow docs, STRICT_NOTE. Specified only as criteria that
+      depend on the adoption criteria; never as a first step.
