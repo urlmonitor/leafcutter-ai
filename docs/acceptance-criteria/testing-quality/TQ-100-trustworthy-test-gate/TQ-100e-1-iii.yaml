@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -79,8 +79,11 @@ amended_by:
     at: '2026-12-21'
     note: "assigned_agent test-runner -> python-coder by user decision. The leaf needs a written test that runs the suite under two modes and compares outcomes; test-runner cannot write code, so a build lane stalls on it (same reassignment as TQ-100b-1-iii in #1526). Criteria unchanged."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100e_1_iii_mode_switch.py
+implemented_by:
+  - scripts/ac_store/enforcement_mode.py
+  - scripts/ac_store/pytest_ac_enforcement.py
 notes: |
   Verification behavior (run twice across two config values, compare outcomes) =>
   test-runner, mirroring the determinism edge cases. Confirms config is the sole

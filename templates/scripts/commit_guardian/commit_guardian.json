@@ -1,5 +1,9 @@
 {
   "_comment": "Commit Guardian — Central Configuration. Edit this file to customize all pre-commit hook behavior.",
+  "testing_quality": {
+    "_comment": "TQ-100e-1: staged rollout of AC-gated test enforcement. enforcement_mode is one of report-only | exclude-unbuilt | blocking; env LEAFCUTTER_TEST_ENFORCEMENT_MODE overrides. Absent key means report-only. This repo opts in to exclude-unbuilt.",
+    "enforcement_mode": "exclude-unbuilt"
+  },
   "stage_canaries": {
     "_comment": "BO-4300c-1-ii: the known-bad input the workspace maker feeds each DECLARED git stage to show the stage's protections fire (a rejected commit that stages the reserved path, a rejected commit whose first message line is the reserved line, a merge that adds the reserved path, which the post-merge hook reports as failing). The canaries are keyed on these reserved paths / this exact line, never on file or message contents, so ordinary work that merely mentions them is never rejected. precommit_canary.py --stage <stage> is the hook that rejects it. A declared stage with no entry here cannot be shown to fire and counts as not firing.",
     "pre-commit": {"path": "leafcutter-stage-canary/pre-commit"},
