@@ -138,11 +138,26 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: criterion
-    description: "Feeds the real conflict answer; asserts decision hand_off_resolver and payload equal to exactly {conflicted_files, base_branch, head_branch} with values copied unchanged, no renamed keys such as branch or base."
-    proves_clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged"
+    description: "Feeds the real conflict answer whose reason_code is conflict_unmerged_paths; asserts decision hand_off_resolver and payload equal to exactly {conflicted_files, base_branch, head_branch} with values copied unchanged, no renamed keys such as branch or base."
+    proves_clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged, when its reason_code is conflict_unmerged_paths"
     code_file: templates/scripts/sync_with_main_answer.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rename a payload key of the resolver hand-off
+  - name: test_conflict_markers_remain_answer_maps_to_stop_never_to_the_resolver
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Feeds the real conflict answer whose reason_code is conflict_markers_remain (a staged file that still holds markers); asserts decision stop with the answer's reason and reason_code carried and payload {conflicted_files}, and that decision is never hand_off_resolver."
+    proves_clause: "conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying the reason and conflicted_files, and never to a hand-off to the conflict resolver"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - map conflict to a hand-off to the resolver by status alone
+      - ignore the reason_code of a conflict answer
   - name: test_hook_failed_answer_hands_off_the_check_failure
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -156,7 +171,7 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: criterion
-    description: "Feeds the real deletions_found and refused answers; asserts decision stop with the answer's reason and reason_code carried."
+    description: "Feeds the real deletions_found answer and real refused answers, step_ codes included (for example step_shared_line_missing and step_audit_unreadable); asserts decision stop with the answer's reason and reason_code carried for each, and never a retry decision."
     proves_clause: "deletions_found and refused map to stop, carrying the reason"
     code_file: templates/scripts/sync_with_main_answer.py
     to_be_created: true
@@ -171,7 +186,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - default an unrecognised reply to continue
       - read a malformed reply as already up to date
       - drop the reason_code family condition
@@ -186,14 +200,29 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_up_to_date_or_merged_answer_breaking_a_continue_invariant_never_continues
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Starting from a real up_to_date and a real merged answer, makes one change at a time and feeds each to the reader CLI: audit null; audit.compared_against different from judged_against; deleted_shared_content non-empty; audit.files_differing 0 with audit.result_tree different from audit.shared_tree. Asserts decision stop with reason starting unrecognised answer naming the offending part for each, never continue; and that the unchanged answers, and one with files_differing 0 and equal tree ids, still map to continue."
+    proves_clause: "none of them maps to continue or to a hand-off"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the audit not null condition
+      - drop the compared_against equals judged_against condition
+      - drop the deleted_shared_content empty condition
+      - drop the files_differing or equal tree ids condition
       - the gate always allows
 test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main_answer.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

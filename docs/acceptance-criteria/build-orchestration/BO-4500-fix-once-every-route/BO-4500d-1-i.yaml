@@ -129,7 +129,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - resolve the workspace from the current directory
   - name: test_outside_workspace_answer_has_null_judged_against_and_audit
     target_dir: unit_tests/scripts/
@@ -150,26 +149,25 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - resolve the workspace from the current directory when it is the parent of the workspace
   - name: test_empty_bare_origin_is_refused_for_missing_shared_line
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: discrimination
-    description: "Workspace whose origin is an empty bare repository; asserts refused with step_shared_line_missing and a reason naming the missing shared line."
-    proves_clause: "the answer is refused with a reason naming the missing shared line"
+    description: "Workspace whose origin is an empty bare repository, run as a subprocess; the protocol is not pinned, so the test accepts reason_code step_shared_line_missing (git that advertises an unborn HEAD) or step_default_branch_unreadable (older git or protocol v0) and requires a reason naming the shared line as missing or unreadable; asserts the answer is refused either way."
+    proves_clause: "the answer is refused with reason_code step_shared_line_missing or step_default_branch_unreadable, whichever the installed git version leads to, and a reason naming the shared line as missing or unreadable"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - treat a missing shared-line ref as nothing to merge
+      - accept a reason_code outside the two step_ codes
   - name: test_missing_shared_line_is_never_up_to_date
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: failure
-    description: "Same empty-origin run; asserts status is not up_to_date and not merged."
-    proves_clause: "status is not up_to_date"
+    description: "Same empty-origin run; asserts status is neither up_to_date nor merged, on whichever step_ code the installed git leads to."
+    proves_clause: "status is neither up_to_date nor merged"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
@@ -183,7 +181,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - read a comparison failure as no differences
       - the gate always allows
   - name: test_unreadable_comparison_leaves_no_merge_commit
@@ -214,7 +211,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - report a zero count as clean without comparing tree ids
       - drop the tree id equality condition
   - name: test_zero_count_is_clean_only_when_tree_ids_are_equal
@@ -227,14 +223,13 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - drop the tree id equality condition
       - the gate always allows
 test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

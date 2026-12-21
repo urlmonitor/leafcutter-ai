@@ -89,7 +89,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - answer up_to_date on ancestry alone
       - the gate always allows
   - name: test_up_to_date_path_counts_forty_two_deleted_lines
@@ -102,7 +101,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - skip the audit when the shared line is an ancestor
   - name: test_up_to_date_path_makes_no_commit_and_starts_no_merge
     target_dir: unit_tests/scripts/
@@ -119,7 +117,7 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: criterion
-    description: "Branch holds every line of M1 apart from its own removals; asserts up_to_date, judged_against and audit.compared_against equal M1, and result_tree and shared_tree present."
+    description: "F3 fixture: M1's src/a.py has L1..L12; feature/x carries a committed merge of M1 that kept all 12 lines, after which ordinary commit F3 deleted L7; feature/x holds every other line and file of M1 and origin is still M1. Asserts status up_to_date, judged_against and audit.compared_against equal M1, and audit.result_tree and audit.shared_tree present, with files_differing greater than 0."
     proves_clause: "the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal to M1"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
@@ -128,8 +126,8 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: discrimination
-    description: "Asserts own_deletions lists the branch's own ordinary-commit removals and HEAD is unchanged."
-    proves_clause: "own_deletions lists those removals, and HEAD is unchanged"
+    description: "Same F3 / L7 fixture; asserts own_deletions equals exactly one entry for src/a.py with deleted_lines 1 and whole_file false, deleted_shared_content is an empty list, and HEAD is unchanged after the call (no new commit, no MERGE_HEAD)."
+    proves_clause: "own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty, and HEAD is unchanged"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
@@ -140,7 +138,7 @@ test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

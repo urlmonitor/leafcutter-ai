@@ -161,7 +161,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - compare against the pre-fetch ref
       - compare against the merge base
   - name: test_own_removal_is_not_reported_as_shared_content_loss
@@ -192,7 +191,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - compare three-dot against the merge base
       - skip the audit after a clean merge
       - the gate always allows
@@ -206,8 +204,8 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - compare three-dot against the merge base
+      - audit only the lines present in the merge base
   - name: test_deletions_found_is_answered_before_any_merge_commit
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -234,7 +232,7 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: discrimination
-    description: "src/a.py lacks 3 shared-line lines not removed by an ordinary commit and 1 line F1 removed; asserts deletions_found, deleted_shared_content src/a.py with 3 and own_deletions src/a.py with 1."
+    description: "Real-repository history: merge base M0 has src/a.py as L1..L10; F1 (ordinary commit) deletes L5; origin M1 appends N1, N2, N3; the earlier merge commit of M1 on feature/x leaves src/a.py as L1..L4, L6..L10 without N1..N3; origin then moves to M2 changing only src/d.py; the step merges M2 cleanly. Asserts deletions_found and deleted_shared_content src/a.py with 3 deleted lines (N1, N2, N3)."
     proves_clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
@@ -242,11 +240,24 @@ test_spec:
     must_catch:
       - attribute removals per file as a yes or no
       - drop the own ordinary commit condition
+      - subtract the branch's own deletion count from the total
+  - name: test_own_deletion_is_the_line_f1_removed_not_just_a_count_of_one
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same L1..L10 / L5 / N1..N3 history; asserts own_deletions equals exactly one entry for src/a.py with deleted_lines 1 and whole_file false. A variant fixture where the earlier merge also dropped L7, which F1 did not remove, asserts the own entry stays 1 (L5 only) while the shared count rises to 4, so the own line is matched to F1's removal of L5 and not derived from any count."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - list own deletions by count without matching the line F1 removed
+      - match own deletions by line text, ignoring which occurrence
 test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

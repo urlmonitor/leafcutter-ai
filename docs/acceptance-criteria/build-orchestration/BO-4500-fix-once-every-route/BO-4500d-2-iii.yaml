@@ -138,7 +138,7 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: reachability
-    description: "Origin main adds bad.txt and a fixture pre-commit check fails on that file name; runs the step as a subprocess; asserts HEAD is unchanged and no merge commit exists."
+    description: "Origin main adds bad.txt; feature/x's F1 added .allowlist without bad.txt; the fixture is a real pre-commit hook in .pre-commit-config.yaml with always_run true and pass_filenames false that fails with 'bad.txt is not allowed' when a bad.txt is in the tree and .allowlist does not name it; runs the step as a subprocess; asserts HEAD is unchanged and no merge commit exists."
     proves_clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
@@ -151,7 +151,7 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: criterion
-    description: "Asserts status hook_failed with reason_code check_failed, hook_name equal to the fixture check's name, failing_files [bad.txt] and hook_output containing bad.txt is not allowed, parsed from pre-commit's real output."
+    description: "Asserts status hook_failed with reason_code check_failed, hook_name equal to the fixture check's name, failing_files [bad.txt] and hook_output containing bad.txt is not allowed, parsed from pre-commit's real output. The hook receives no file names (pass_filenames false), so failing_files [bad.txt] is read the way the commit step's reader reads it: from the paths the merge in progress changes against HEAD that the check's output names."
     proves_clause: "the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files, and carrying \"bad.txt is not allowed\" in hook_output"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
@@ -180,11 +180,37 @@ test_spec:
     target_dir: unit_tests/scripts/
     framework: pytest
     angle: criterion
-    description: "Renames bad.txt to good.txt and stages it, calls the step again; asserts merged with a two-parent commit and that the continuation record is cleared."
+    description: "After the hook_failed answer the test appends the line bad.txt to .allowlist and stages .allowlist, leaving bad.txt and every other path of origin main untouched, then calls the step again; asserts status merged with a two-parent commit and that the continuation record is cleared."
     proves_clause: "it continues the merge it left in progress and the answer is merged"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_continuation_after_the_allowlist_fix_reports_no_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same .allowlist fix and second call; asserts deleted_shared_content is an empty list, so a fix confined to a branch-own path is not read as shared loss."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the branch-own path condition
+      - audit the continuation against the first attempt's tree
+  - name: test_merge_commit_holds_bad_txt_unchanged_and_the_staged_allowlist
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Same .allowlist fix and second call; reads the new merge commit back with git show: bad.txt is byte-identical to origin main's bad.txt and .allowlist carries the added bad.txt line."
+    proves_clause: "the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist with the added line"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit the tree of the first attempt instead of the index
+      - edit bad.txt in the continuation
   - name: test_skip_environment_request_does_not_switch_the_check_off
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -197,6 +223,34 @@ test_spec:
     must_catch:
       - pass the caller's SKIP variable through to git
       - the gate always allows
+  - name: test_hooks_path_and_allow_no_config_requests_do_not_switch_the_check_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Runs the first situation three times as a subprocess, each with a different request in its environment: core.hooksPath pointing at an empty do-nothing hooks directory through GIT_CONFIG_COUNT/GIT_CONFIG_KEY_0/GIT_CONFIG_VALUE_0, the same through GIT_CONFIG_PARAMETERS, and PRE_COMMIT_ALLOW_NO_CONFIG=1; asserts the fixture check still ran (its log has a line) and the answer is still hook_failed each time. The scrub set mirrors templates/scripts/commit_changes.py _scrub_environment. A core.hooksPath set in the repository's own config is left alone and is not part of this test."
+    proves_clause: "the fixture check still runs and the answer is still hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - pass core.hooksPath from GIT_CONFIG_PARAMETERS through to git
+      - pass core.hooksPath from the numbered GIT_CONFIG variables through to git
+      - pass PRE_COMMIT_ALLOW_NO_CONFIG through to git
+      - the gate always allows
+  - name: test_skip_request_ignored_lists_every_dropped_request
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Runs the first situation with SKIP naming the fixture check, PRE_COMMIT_ALLOW_NO_CONFIG=1 and a core.hooksPath override in the environment; asserts skip_request_ignored holds the fixture check id, PRE_COMMIT_ALLOW_NO_CONFIG and core.hooksPath, each once."
+    proves_clause: "skip_request_ignored names the fixture check"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the core.hooksPath request without listing it
+      - drop the PRE_COMMIT_ALLOW_NO_CONFIG request without listing it
   - name: test_skip_request_ignored_names_the_check
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -221,7 +275,7 @@ test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

@@ -103,6 +103,32 @@ test_spec:
     must_catch:
       - check only git's unmerged list
       - drop the marker scan condition
+  - name: test_marker_answer_carries_reason_code_conflict_markers_remain
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; asserts reason_code is conflict_markers_remain. A second run where src/a.py is left unmerged and docs/x.md still holds markers asserts the code is still conflict_markers_remain, and a run with only an unmerged file asserts conflict_unmerged_paths."
+    proves_clause: "reason_code is conflict_markers_remain"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer conflict_unmerged_paths for a staged file that holds markers
+      - drop the marker scan condition
+  - name: test_answer_reader_decides_stop_for_the_real_markers_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; pipes the step's real stdout into the published answer reader CLI (templates/scripts/sync_with_main_answer.py, declared by BO-4500d-1-ii) as a subprocess; asserts decision stop with the answer's reason and payload conflicted_files [src/a.py], and never hand_off_resolver."
+    proves_clause: "the published answer reader decides stop for this answer, for a person, carrying the reason and src/a.py, and never decides a hand-off to the conflict resolver"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - map conflict to a hand-off to the resolver by status alone
+      - hand a staged file with markers to the conflict resolver
   - name: test_marker_refusal_records_nothing_and_keeps_the_merge
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -138,7 +164,7 @@ test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

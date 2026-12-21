@@ -185,26 +185,96 @@ test_spec:
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
-  - name: test_each_regression_goes_red_when_its_protection_is_removed
+  - name: test_r1_clean_merge_carrying_an_earlier_loss_is_stopped
     target_dir: unit_tests/scripts/
     framework: pytest
+    type: unit
     angle: discrimination
-    description: "For R1 to R7 the harness runs the same regression against variant copies of the step with one protection removed (audit removed or run three-dot or skipped after a clean merge; continuation audit skipped; a restore or reset issued mid-merge; comparison reads a ref this call did not update; up_to_date answered on ancestry alone; fetch origin main then compare against origin/main; any of the four could-not-look cases reported clean; reader defaulting an unrecognised reply to continue) and asserts each regression fails for its variant."
+    description: "R1 (2026-07-23): real repository with a local bare origin where an earlier merge on feature/x dropped main's lines and the next merge is clean; runs the step as a subprocess and asserts deletions_found and no merge commit. Its must_catch list is the table's Red when for R1; the repository's wrong-version runner removes each protection from the step's real source, and no variant copy, switch or environment value exists."
     proves_clause: "each such test fails when the protection the table names for it is removed from the step"
     code_file: templates/scripts/sync_with_main.py
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - remove the audit
       - run the audit three-dot
       - skip the audit after a clean merge
+  - name: test_r2_restore_mid_merge_is_caught_and_never_issued_by_the_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R2 (2026-09-07): a resolution that put the card back to 1 line is answered deletions_found on the continuation, and a recording git wrapper shows the step issued no restore or reset mid-merge. Must_catch is the table's Red when for R2."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
       - skip the audit on a continuation
       - issue git restore mid-merge
+      - issue git reset mid-merge
+  - name: test_r3_stale_ref_and_committed_bad_merge_are_caught
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R3 (2026-09-07): narrowed fetch rule leaves origin/main stale, and a committed lossy merge is judged on the already-contained path; asserts the step answers from the ref it just fetched and answers deletions_found, not up_to_date. Must_catch is the table's Red when for R3."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
       - read a ref the call did not just update
       - answer up_to_date on ancestry alone
+  - name: test_r4_four_ki_20260909_shapes_keep_every_line_of_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R4 (KI-BO-20260909): the four synthetic occurrence repositories; asserts merged and every gained file and line present. Must_catch is the table's Red when for R4."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer merged without merging the fetched tip
+      - compare only files present in both trees
+  - name: test_r5_narrowed_fetch_rule_does_not_leave_the_comparison_ref_stale
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R5 (KI-BO-20260909 finding): the narrowed-fetch fixture of BO-4500d-3-i; asserts the workspace origin/main ref equals the fetched tip after the call. Must_catch is the table's Red when for R5."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
       - fetch origin main then compare against origin/main
+  - name: test_r6_a_check_that_could_not_look_is_never_reported_clean
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R6 (KI-CG-20260901 style): the four could-not-look cases of BO-4500d-1-i (outside the working tree, missing shared line, unreadable comparison, zero count with differing trees); asserts refused each time, never up_to_date or merged. Must_catch is the table's Red when for R6."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
       - report a could-not-look case as clean
+      - read a comparison failure as no differences
+  - name: test_r7_reader_never_defaults_an_unrecognised_reply_to_continue
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "R7 (FIN-100h): refused and unrecognised replies are piped into the answer reader CLI; asserts none maps to continue. Must_catch is the table's Red when for R7."
+    proves_clause: "each such test fails when the protection the table names for it is removed from the step"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
       - default an unrecognised reply to continue
   - name: test_four_ki_20260909_histories_each_answer_merged
     target_dir: unit_tests/scripts/
@@ -246,7 +316,7 @@ test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

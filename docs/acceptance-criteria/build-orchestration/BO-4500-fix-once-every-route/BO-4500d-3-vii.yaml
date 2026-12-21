@@ -72,6 +72,65 @@ test_intent:
   - clause: "no merge commit exists on feature/x after the call, and the merge of M2 is left in progress with merge_in_progress true"
     needs_test: true
     reason: Recording the merge commit or aborting would either keep the loss on the branch or hide it from the person who must restore it.
+test_spec:
+  - name: test_count_subtraction_fixture_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Real repository with a local bare origin: M0 docs/x.md is A..E; F1 (ordinary commit) deletes B; M1 deletes B and appends F; feature/x's earlier merge commit of M1 leaves A, C, D, E; origin moves to M2 changing only src/d.py. Runs sync_with_main.py as a subprocess and asserts status deletions_found, never merged."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - subtract the branch's own deletion count from the total
+      - match own deletions by count per file instead of line by line
+      - the gate always allows
+  - name: test_lost_line_f_is_listed_as_one_shared_line_of_docs_x
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; asserts deleted_shared_content equals exactly one entry for docs/x.md with deleted_lines 1 and whole_file false (the line F)."
+    proves_clause: "deleted_shared_content lists exactly docs/x.md with 1 deleted line and whole_file false"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - subtract the branch's own deletion count from the total
+      - match own deletions by count per file instead of line by line
+  - name: test_own_deletions_is_empty_because_b_is_not_in_the_fetched_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; asserts own_deletions is an empty list, since B is absent from M2's docs/x.md and so is not a two-dot deletion."
+    proves_clause: "own_deletions is empty, because the line \"B\" is not in M2's docs/x.md"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - list every line the branch deleted as an own deletion regardless of the fetched tip
+  - name: test_count_subtraction_fixture_leaves_the_merge_in_progress_with_no_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; asserts HEAD is unchanged, no new commit exists, MERGE_HEAD equals M2 and merge_in_progress is true."
+    proves_clause: "no merge commit exists on feature/x after the call, and the merge of M2 is left in progress with merge_in_progress true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge on deletions found
+      - record the merge commit before the audit
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

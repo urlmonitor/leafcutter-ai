@@ -114,7 +114,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - skip the audit on a continuation
       - the gate always allows
   - name: test_lossy_continuation_records_nothing_and_keeps_the_merge
@@ -139,7 +138,6 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
-      - revert the fix
       - issue git restore mid-merge
       - issue git reset mid-merge
       - issue git stash
@@ -166,11 +164,37 @@ test_spec:
     convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
     must_catch:
       - tidy the unrelated change with a restore
+  - name: test_staged_branch_own_and_new_paths_are_not_refused_as_outside_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Real repository: F1 added .allowlist (origin main does not have it); after a conflict answer on src/a.py the test resolves and stages src/a.py, edits and stages .allowlist and creates and stages tools/new.sh (a path neither side has); runs the step again as a subprocess; asserts the answer is not refused and not policy_dirty_tree."
+    proves_clause: "neither .allowlist nor tools/new.sh is refused as changed outside the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - refuse every path the merge did not bring in as outside the merge
+      - drop the staged condition
+  - name: test_staged_branch_own_and_new_paths_land_in_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Same fixture; asserts status merged and reads the new two-parent merge commit back with git show: it holds the staged .allowlist edit and tools/new.sh with their staged content."
+    proves_clause: "the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit only the merged paths
+      - drop the staged branch-own and new paths from the merge commit
 test_design_authorship:
   step: test-designer
   date: "2026-12-21"
 test_design_opened_files:
-  - templates/scripts/sync_with_main.py
+  - templates/scripts/commit_changes.py
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21

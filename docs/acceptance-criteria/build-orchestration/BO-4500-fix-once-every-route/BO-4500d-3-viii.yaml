@@ -127,6 +127,127 @@ test_intent:
   - clause: "own_deletions does not list assets/logo.png, because F1 replaced P0, not P2"
     needs_test: true
     reason: Listing the binary in both lists would show the content match was not made against the fetched tip's content.
+test_spec:
+  - name: test_all_four_fail_closed_fixtures_answer_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Four real repositories with a local bare origin, one per scenario (repeated brace in src/b.js; tools/old.sh deleted by F1 then extended by M1; docs/a.md renamed by F1 then extended by M1; assets/logo.png replaced by F1 with P1 and by M1 with P2); each has an earlier merge commit of M1 on feature/x and origin then moves to M2 changing only src/d.py. Runs sync_with_main.py as a subprocess in each and asserts status deletions_found, never merged."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+      - a binary the branch ever changed is the branch's own
+      - the gate always allows
+  - name: test_repeated_brace_appended_by_main_is_one_shared_loss_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 1 fixture; asserts deleted_shared_content has src/b.js with deleted_lines 1 (the closing brace M1 appended)."
+    proves_clause: "deleted_shared_content lists src/b.js with 1 deleted line, the \"}\" that M1 appended"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+      - subtract the branch's own deletion count from the total
+  - name: test_branch_own_two_lines_of_src_b_js_are_still_listed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 1 fixture; asserts own_deletions has src/b.js with deleted_lines 2 (b() { and the brace F1 removed)."
+    proves_clause: "own_deletions lists src/b.js with 2 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+  - name: test_lines_main_added_to_a_deleted_file_are_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 2 fixture; asserts deleted_shared_content has tools/old.sh with deleted_lines 5 and whole_file true."
+    proves_clause: "deleted_shared_content lists tools/old.sh with 5 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_branch_share_of_the_deleted_file_is_its_thirty_lines
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 2 fixture; asserts own_deletions has tools/old.sh with deleted_lines 30 and whole_file true, not the 35 lines of the shared tree."
+    proves_clause: "own_deletions lists tools/old.sh with 30 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - give the branch the whole file's line count in the shared tree
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_lines_main_added_to_a_renamed_path_are_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 3 fixture; asserts deleted_shared_content has docs/a.md with deleted_lines 4 and whole_file true, the same whether or not git reports the change as a rename."
+    proves_clause: "deleted_shared_content lists docs/a.md with 4 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_lines_the_old_path_had_at_the_rename_are_the_branch_own
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 3 fixture; asserts own_deletions has docs/a.md with deleted_lines 20 and whole_file true."
+    proves_clause: "own_deletions lists docs/a.md with 20 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+      - drop the own ordinary commit condition
+  - name: test_newer_binary_from_main_is_shared_loss_reported_as_binary
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 4 fixture; asserts deleted_shared_content has assets/logo.png with deleted_lines \"binary\" (a string, never 0)."
+    proves_clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\""
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - a binary the branch ever changed is the branch's own
+  - name: test_binary_replaced_by_f1_from_p0_is_not_an_own_deletion
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 4 fixture; asserts own_deletions does not list assets/logo.png, since F1 replaced P0 and the fetched tip has P2."
+    proves_clause: "own_deletions does not list assets/logo.png, because F1 replaced P0, not P2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - a binary the branch ever changed is the branch's own
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
