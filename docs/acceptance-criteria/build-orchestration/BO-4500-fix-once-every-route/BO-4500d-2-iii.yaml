@@ -15,9 +15,12 @@ change_target: code
 risk_surface: safety
 created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
 criteria: |
-  Given feature/x behind origin's main, where origin's main adds bad.txt, and the workspace's
-    commit checks include a fixture check that fails on any file named bad.txt with the output
-    "bad.txt is not allowed",
+  Given feature/x behind origin's main, where origin's main adds bad.txt,
+  And feature/x's own ordinary commit F1 added the file .allowlist, which origin's main does not
+    have and which does not name bad.txt,
+  And the workspace's commit checks include a fixture check that fails, with the output
+    "bad.txt is not allowed", whenever the tree holds a file named bad.txt that .allowlist does not
+    name,
   When the catch-up step is called and the merge itself is clean,
   Then no merge commit exists on feature/x after the call and HEAD is unchanged,
   And the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files,
@@ -26,9 +29,13 @@ criteria: |
     working tree, and merge_in_progress is true,
   And the step did not edit bad.txt.
 
-  Given that answer, and bad.txt then renamed to good.txt and staged by the caller,
+  Given that answer, and the caller then adds the line "bad.txt" to .allowlist and stages
+    .allowlist, leaving bad.txt and every other path origin's main has untouched,
   When the step is called again,
-  Then it continues the merge it left in progress and the answer is merged.
+  Then it continues the merge it left in progress and the answer is merged,
+  And deleted_shared_content is empty,
+  And the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist
+    with the added line.
 
   Given the caller's environment asks for the fixture check to be skipped (SKIP naming it),
   When the step is called in the first situation above,
@@ -192,7 +199,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-fix-touches-no-shared-content
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -208,6 +217,23 @@ notes: |
 
   The second scenario relies on the D2 continuation rule (BO-4500d-4): a merge the step itself left
   in progress -- for hook_failed as for conflict -- is its own continuation, not dirt.
+
+  SECOND SCENARIO REWRITTEN (independent review B1, 2026-12-21). It used to rename bad.txt to
+  good.txt. bad.txt is the shared line's file, so that fix removed a path the shared line has inside
+  the merge in progress, which D1 never counts as the branch's own (BO-4500d-3, -3-vi): the correct
+  answer to it was deletions_found, not merged. The fix now touches no content of the shared line:
+  it edits .allowlist, a file only the branch has, and stages it. A staged edit to a branch-own or
+  new path is part of the resolution, not a change outside the merge (BO-4500d-4-iv fourth
+  scenario).
+
+  CONSEQUENCE FOR FIXING CHECKS (review B1/S6). A check that rewrites lines of a file the shared
+  line has -- a formatter reflowing main's code, for example -- changes the shared line's content
+  inside the merge. On the next call the audit counts each rewritten line as shared loss and answers
+  deletions_found, and SKIP is ignored. A fix inside the merge that only touches branch-own or new
+  paths goes through. When the check fails on the shared line's OWN content there is no way through
+  the step: the person aborts the merge, the fix lands on the shared line first, and the catch-up is
+  run again (stated in the how-to BO-4500d-1-v, the reference page BO-4500d-1-iv and the state
+  diagram BO-4500d-4-vi).
 
   KI-CG-20261012 (merge checks see only conflicted files) is a neighbour: the step runs the checks
   as installed and does not re-scope them.

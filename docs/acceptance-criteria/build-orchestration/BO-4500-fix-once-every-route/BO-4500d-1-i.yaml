@@ -28,8 +28,10 @@ criteria: |
   Given a workspace whose origin is reachable but has no branch named by origin's default
     branch (an empty bare repository),
   When the step is called,
-  Then the answer is refused with a reason naming the missing shared line,
-  And status is not up_to_date.
+  Then the answer is refused with reason_code step_shared_line_missing or
+    step_default_branch_unreadable, whichever the installed git version leads to, and a reason
+    naming the shared line as missing or unreadable,
+  And status is neither up_to_date nor merged.
 
   Given a workspace behind origin's main, where comparing the merged result with the fetched
     main fails to produce a readable result,
@@ -234,7 +236,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-git-version-independent-fixture
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -254,3 +258,11 @@ notes: |
   fixture choice for the IT PO, not part of the behaviour.
 
   Proposed codes: policy_outside_workspace, step_shared_line_missing, step_audit_unreadable.
+
+  INDEPENDENT REVIEW S8 (2026-12-21): THE EMPTY-ORIGIN SCENARIO DOES NOT DEPEND ON THE GIT VERSION.
+  With git 2.31 or later over protocol v2, an empty bare origin advertises its unborn HEAD, so the
+  default branch is readable and the branch is missing (step_shared_line_missing). With older git or
+  protocol v0 the default branch cannot be read at all (step_default_branch_unreadable, the same code
+  BO-4500d-2-i's last scenario uses). The scenario therefore accepts either step_ code and asserts
+  what matters for coverage point 7: refused, never up_to_date and never merged. A test-designer who
+  wants the single code may pin the protocol in the fixture instead; the criterion holds either way.

@@ -1,0 +1,113 @@
+id: BO-4500d-3-viii
+title: "Attribution fails closed: a repeated line, lines added after the branch deleted or renamed a file, and a newer binary from the shared line all count as shared loss unless an ordinary commit removed exactly that content"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a merge base M0 in which src/b.js has the 4 lines "a() {", "}", "b() {", "}",
+  And feature/x's own ordinary commit F1 deleted lines 3 and 4 ("b() {" and "}"),
+  And origin's main at M1 appended the lines "c() {" and "}", so M1's src/b.js has 6 lines,
+  And feature/x carries an earlier merge commit of M1 whose src/b.js is "a() {", "}", "c() {",
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists src/b.js with 1 deleted line, the "}" that M1 appended,
+  And own_deletions lists src/b.js with 2 deleted lines.
+
+  Given a merge base M0 in which tools/old.sh has 30 lines,
+  And feature/x's own ordinary commit F1 deleted tools/old.sh,
+  And origin's main at M1 appended 5 lines to tools/old.sh,
+  And feature/x carries an earlier merge commit of M1 that resolved the modify/delete conflict by
+    keeping the deletion, so its tree has no tools/old.sh,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists tools/old.sh with 5 deleted lines and whole_file true,
+  And own_deletions lists tools/old.sh with 30 deleted lines and whole_file true.
+
+  Given a merge base M0 in which docs/a.md has 20 lines,
+  And feature/x's own ordinary commit F1 renamed docs/a.md to docs/b.md without changing a line,
+  And origin's main at M1 appended 4 lines to docs/a.md,
+  And feature/x carries an earlier merge commit of M1 whose tree has docs/b.md with its 20 lines and
+    no docs/a.md,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/a.md with 4 deleted lines and whole_file true,
+  And own_deletions lists docs/a.md with 20 deleted lines and whole_file true.
+
+  Given a merge base M0 in which the binary file assets/logo.png has content P0,
+  And feature/x's own ordinary commit F1 replaced assets/logo.png with content P1,
+  And origin's main at M1 replaced assets/logo.png with content P2,
+  And feature/x carries an earlier merge commit of M1 that kept P1,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists assets/logo.png with deleted_lines "binary",
+  And own_deletions does not list assets/logo.png, because F1 replaced P0, not P2.
+depends_on: [BO-4500d-3, BO-4500d-3-vii]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml
+    relationship: parent
+    status: exists
+    relevance: "D1 attribution, line by line and fail-closed (BO-4500d-3 notes)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "Whole-file reporting. Its second scenario (a file the branch deleted and the shared line never changed) stays own; scenarios 2 and 3 here are the case where the shared line changed the file afterwards."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3-iv.yaml
+    relationship: related
+    status: exists
+    relevance: "Binary files are reported as \"binary\", never 0. Scenario 4 here adds which binary change is the branch's own."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found, deleted_shared_content and own_deletions entries {path, deleted_lines, whole_file}."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  INDEPENDENT REVIEW B2 (2026-12-21), the three neighbour cases of BO-4500d-3-vii. One behaviour:
+  attribution fails closed. A line (or a binary's content) of the fetched tip that is missing from
+  the result is the branch's own ONLY when it can be matched, uniquely, to the removal of that same
+  line by an ordinary commit of the branch. Anything that cannot be matched that way is shared loss.
+
+  SCENARIO 1, REPEATED CONTENT. Matching by line text ("is '}' among the lines F1 deleted?") calls
+  both missing "}" lines own and answers merged. F1 removed the "}" on line 4; the "}" M1 appended on
+  line 6 was never removed by an ordinary commit. Named wrong version: "match own deletions by line
+  text, ignoring which occurrence".
+
+  SCENARIOS 2 AND 3, WHOLE FILES. "A file the branch deleted or renamed in an ordinary commit is the
+  branch's own" is true only for the lines the file had when the branch removed it. Lines the shared
+  line added to that path afterwards were never removed by an ordinary commit: a modify/delete
+  resolution that keeps the deletion, or a rename that leaves the shared line's new lines behind on
+  the old path, loses them inside a merge, and under D1 that is never the branch's own. The path is
+  absent from the result, so both entries carry whole_file true, each with its own share of the
+  lines. Named wrong version: "attribute a whole missing file to the branch because an ordinary
+  commit deleted or renamed it".
+
+  SCENARIO 4, BINARIES. A binary has no lines, so it is judged by content: it is the branch's own
+  only when an ordinary commit of the branch replaced or deleted exactly the content the fetched tip
+  has. "Changed by an ordinary commit" judged per file would let the earlier merge drop the shared
+  line's newer P2. Named wrong version: "a binary the branch ever changed is the branch's own".
+
+  ESCAPE, UNCHANGED (BO-4500d-3-v): a branch that really wants its own version of any of these
+  restores the shared line's content so the catch-up completes, then replaces it in an ordinary
+  commit, which is explicit and reviewable.

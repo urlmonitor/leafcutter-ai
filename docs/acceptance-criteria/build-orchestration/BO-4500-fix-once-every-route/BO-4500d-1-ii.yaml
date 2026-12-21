@@ -20,7 +20,9 @@ criteria: |
   When it is given a well-formed answer of each status,
   Then up_to_date and merged map to continue,
   And conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch
-    and head_branch unchanged,
+    and head_branch unchanged, when its reason_code is conflict_unmerged_paths,
+  And conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying
+    the reason and conflicted_files, and never to a hand-off to the conflict resolver,
   And hook_failed maps to hand off the check failure, carrying hook_name, failing_files and
     hook_output unchanged,
   And deletions_found and refused map to stop, carrying the reason.
@@ -182,7 +184,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-markers-remain-stops
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -203,3 +207,9 @@ notes: |
 
   The conflict_unmerged_paths-on-refused case checks the family rule from BO-4500d-1's notes: a
   code from the conflict family under refused is a contract violation, not a refusal.
+
+  conflict IS TWO DECISIONS, BY reason_code (independent review S2, 2026-12-21). The resolver works
+  from git's unmerged list (conflict-resolver.md :68-72); a file with leftover markers that has been
+  staged is no longer on that list, so handing conflict_markers_remain to the resolver gives it
+  nothing to do and a graph would loop. conflict_unmerged_paths -> hand off to the resolver;
+  conflict_markers_remain -> stop, for a person (BO-4500d-4-i first scenario).

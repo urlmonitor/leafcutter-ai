@@ -267,9 +267,13 @@ notes: |
        BEFORE fetching (:806-807) and uses the same stale-prone command; PR fetches (:328) only on a
        push failure; FL never fetches. -> BO-4500d-3-i, -3-ii, -3-iii.
     2. Merge kind -> the request (merge commit only, never squash or rebase) with F's no-fast-forward
-       (:810). F's deferred commit run by a general-purpose agent (:796-823) is NOT taken (ADR-084
-       §3.2: a deterministic step is never routed through an agent); the step records the merge
-       commit itself with the checks running. -> BO-4500d-2, -2-iii, -2-iv.
+       (:810). F's merge is a throw-away test merge: --no-commit --no-ff, run by a general-purpose
+       agent (:823), never committed in Step 2 (:783-784, "no merge commit is written to the
+       feature branch"), and aborted by Step 3.5 sub-step A (:1209-1217). Neither the agent run
+       (ADR-084 §3.2: a deterministic step is never routed through an agent) nor the throw-away
+       shape is taken; the step records the merge commit itself with the checks running.
+       (Corrected per independent review S1, 2026-12-21: an earlier text said F defers the commit
+       to a later step; F never commits the merge.) -> BO-4500d-2, -2-iii, -2-iv.
     3. Additive-only audit -> CM: two-dot against the freshly fetched shared line, correct before or
        after the commit, never three-dot, every deletion explainable. F has no audit after a clean
        merge (it relies on step-3 tests -- the 2026-07-23 failure); PR and FL have none. D1 makes

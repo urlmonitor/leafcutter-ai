@@ -20,12 +20,19 @@ criteria: |
     does from there,
   When they open the state diagram,
   Then it shows the states fetched, up to date, merged, conflicted with the merge in progress,
-    stopped on lost shared-line content with the merge in progress, stopped on a refused check with
-    the merge in progress, and refused,
+    stopped on lost shared-line content with the merge in progress, stopped on lost shared-line
+    content with no merge in progress (found when the branch already contained the shared line),
+    stopped on a refused check with the merge in progress, and refused,
   And it shows each transition labelled with the event that causes it, including: a second call
     from each in-progress state, markers or unmerged paths still present, the shared line having
-    moved between calls, and a person aborting the merge,
-  And it shows that refused leaves the workspace in the state it was in before the call,
+    moved between calls, the lost lines restored in an ordinary commit followed by a new call from
+    the no-merge stopped state, and a person aborting the merge,
+  And it shows, from the refused-check state, that when the check fails on the shared line's own
+    content the way out is the person aborting the merge, the fix landing on the shared line first,
+    and a new call,
+  And it shows that refused leaves the branch, the index, the working tree and any merge in progress
+    as they were before the call, and that a refusal made after the fetch has moved the workspace's
+    remote-tracking ref for the shared line,
   And every state on it maps to one of the step's six answer statuses or to the workspace's state
     between calls.
 depends_on: [BO-4500d-4]
@@ -69,7 +76,9 @@ file_findings_opened_files:
   - docs/architecture/components/build-orchestration.md
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-states-and-way-out
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -78,3 +87,13 @@ notes: |
   conflicted-in-progress / halted-on-deletion / refused, with explicit transitions (D2)"). The
   hook_failed in-progress state is added to the L1's list because BO-4500d-2-iii leaves the merge in
   progress there too. Diagram id: run the next-free-number allocator immediately before publishing.
+
+  CHANGED AFTER THE INDEPENDENT REVIEW (2026-12-21):
+  - Nit: added the deletions_found state with no merge in progress (the up_to_date path,
+    BO-4500d-3-iii), whose way forward is an ordinary commit, not a second call into a merge.
+  - Nit: "refused leaves the workspace in the state it was in before the call" was false after the
+    fetch (BO-4500d-2-iv and -2-v refuse after it, and the remote-tracking ref has moved). The
+    clause now names what a refusal leaves alone and what it does not.
+  - S6: the way out of the refused-check state when the check fails on the shared line's own
+    content (abort by a person, fix on the shared line first, new call). Fixing that content inside
+    the merge leads to the lost-content state, not to merged (BO-4500d-2-iii notes).

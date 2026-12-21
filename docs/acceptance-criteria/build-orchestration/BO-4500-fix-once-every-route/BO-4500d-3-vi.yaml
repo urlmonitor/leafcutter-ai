@@ -114,4 +114,7 @@ notes: |
   Named wrong version: "only files present in both trees are compared".
 
   A file the branch deleted while the shared line modified it is a conflict (modify/delete), so it
-  lands in BO-4500d-4, not here.
+  lands in BO-4500d-4, not here. If that conflict is resolved by keeping the deletion, the lines the
+  shared line added to the file are shared loss, not the branch's own (BO-4500d-3-viii scenarios 2
+  and 3; independent review B2). The second scenario above stays own because the shared line never
+  changed tools/old.sh after the merge base.

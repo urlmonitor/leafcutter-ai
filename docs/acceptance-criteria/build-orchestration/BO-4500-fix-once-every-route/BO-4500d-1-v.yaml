@@ -22,9 +22,16 @@ criteria: |
   Then it gives the one command to run, with --workspace,
   And for each of the six statuses it says what happened and the next action: up_to_date and
     merged -- push; conflict -- resolve the named files (or hand them to the conflict resolver),
-    stage them, run the same command again; deletions_found -- restore the named lines of the
-    shared line and run again, or remove them deliberately in an ordinary commit of the branch;
-    hook_failed -- fix the named check failure and run again; refused -- act on the reason,
+    stage them, run the same command again; deletions_found with a merge left in progress --
+    restore the named lines of the shared line in the merge, stage them and run again;
+    deletions_found with no merge in progress (the branch already contained the shared line) --
+    restore the named lines in an ordinary commit of the branch and run again; in either case, to
+    remove the lines on purpose, first restore them so the catch-up completes, then remove them in
+    an ordinary commit of the branch; hook_failed -- fix the named check failure by changing only
+    the branch's own or new files, stage the fix and run again; refused -- act on the reason,
+  And it says that when a check fails on the shared line's own content, fixing that content inside
+    the merge ends in deletions_found, so the person aborts the merge, lands the fix on the shared
+    line first, and runs the catch-up again,
   And it shows how to give up a merge the step left in progress, stated as the person's own
     decision and never as something the step does,
   And it warns that running git restore on a path while a merge is in progress throws away the
@@ -66,13 +73,25 @@ test_rationale: >-
   answers it describes are proved by tests on BO-4500d-1 to -4, not by anything on this page.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-restore-paths-and-way-out
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   Satisfies BO-4500d's documentation trigger how-to ("a person running the catch-up from the
   CLI"). Placement per docs/how-to conventions (documentation-expert decides).
+
+  CHANGED AFTER THE INDEPENDENT REVIEW (2026-12-21):
+  - Nit: "restore the named lines ... and run again" led to policy_dirty_tree on the up_to_date
+    path, where no merge is in progress and an uncommitted restore is just a dirty tree. The two
+    deletions_found cases are now separate: in the merge (stage and run again) and with no merge
+    in progress (an ordinary commit, as BO-4500d-3-iii says). Deliberate removal is restore first,
+    then remove in an ordinary commit (BO-4500d-3-v).
+  - S6: the way out when a check fails on the shared line's own content (abort, land the fix on the
+    shared line first, run again), and hook_failed fixes limited to branch-own or new files
+    (BO-4500d-2-iii second scenario, BO-4500d-4-iv fourth scenario).
 
   FOLLOW-UP, NOT HERE: shrinking the CLAUDE.md "Post-origin/main-merge diff audit" section to a
   pointer at this how-to once the step exists. That is a project-rules edit the user should decide

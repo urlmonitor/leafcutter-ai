@@ -23,12 +23,15 @@ criteria: |
   And deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines,
   And judged_against is M1, and no new commit is made and no merge is started.
 
-  Given feature/x already contains origin's main M1 and holds every line M1 has, apart from lines
-    feature/x's own ordinary commits removed,
+  Given origin's main at M1 has src/a.py with the 12 lines "L1" to "L12",
+  And feature/x carries a committed merge of M1 that kept all 12 lines, after which feature/x's own
+    ordinary commit F3 deleted the line "L7" from src/a.py,
+  And feature/x holds every other line and file M1 has, and origin's main is still M1,
   When the step is called,
   Then the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal
     to M1,
-  And own_deletions lists those removals, and HEAD is unchanged.
+  And own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty,
+    and HEAD is unchanged.
 depends_on: [BO-4500d-3]
 doc_links:
   - path: CLAUDE.md
@@ -141,7 +144,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-concrete-up-to-date-values
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -155,3 +160,6 @@ notes: |
 
   No merge is started on this path, so nothing is left in progress; the person restores the lines
   in an ordinary commit and calls again.
+
+  INDEPENDENT REVIEW S7 (2026-12-21): the second scenario now has a concrete history (F3, an
+  ordinary commit after the merge, deletes "L7" of a 12-line file) and concrete expected values.

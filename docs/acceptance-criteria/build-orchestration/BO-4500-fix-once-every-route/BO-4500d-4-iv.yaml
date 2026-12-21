@@ -37,6 +37,15 @@ criteria: |
   When the step is called again,
   Then the answer is refused with a reason naming README.md as changed outside the merge,
   And README.md's content is unchanged, and the merge is still in progress.
+
+  Given the step's previous call answered conflict on [src/a.py], which has since been resolved and
+    staged,
+  And .allowlist, which feature/x's own ordinary commit F1 added and origin's main does not have,
+    has since been edited and staged,
+  And tools/new.sh, which neither feature/x nor origin's main has, has since been created and staged,
+  When the step is called again,
+  Then neither .allowlist nor tools/new.sh is refused as changed outside the merge,
+  And the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh.
 depends_on: [BO-4500d-4]
 doc_links:
   - path: CLAUDE.md
@@ -156,7 +165,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-staged-branch-own-edits-are-resolution
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -174,3 +185,12 @@ notes: |
   Third scenario: the D2 continuation does not tidy unrelated working-tree changes (that would need
   a restore); it refuses and names them. Staged resolutions of merge paths are expected and are not
   dirt.
+
+  FOURTH SCENARIO (independent review B1, 2026-12-21): WHAT COUNTS AS PART OF THE RESOLUTION. A
+  staged edit to a branch-own path (one the shared line does not have) or to a new path (one neither
+  side has) is part of the resolution, not a change outside the merge, and it goes into the merge
+  commit. BO-4500d-2-iii's second scenario relies on this: the fix for a refused check is a staged
+  edit to the branch's own .allowlist. Only an UNSTAGED change to a path outside the merge is
+  refused (third scenario). Every staged change, to any path, is judged by the continuation's audit
+  (BO-4500d-3): a staged edit that removes or rewrites a line of the shared line's content is shared
+  loss and answers deletions_found (first scenario), whatever the path.

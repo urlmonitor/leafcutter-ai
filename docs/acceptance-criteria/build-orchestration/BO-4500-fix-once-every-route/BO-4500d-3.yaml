@@ -34,13 +34,16 @@ criteria: |
   And the merge of M2 is left in progress with merge_in_progress true, so a person can restore
     the lines and call again.
 
-  Given a result in which src/a.py lacks 3 lines that origin's main has and that no ordinary
-    commit of feature/x removed, and also lacks 1 line that feature/x's ordinary commit F1
-    removed,
-  When the step judges the result,
+  Given a merge base M0 in which src/a.py has the 10 lines "L1" to "L10",
+  And feature/x's own ordinary commit F1 deleted the line "L5",
+  And origin's main at M1 appended the 3 lines "N1", "N2", "N3" to src/a.py,
+  And feature/x carries an earlier merge commit of M1 whose src/a.py is "L1" to "L4" and "L6" to
+    "L10", without "N1", "N2" and "N3",
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the step is called and git merges M2 without a conflict,
   Then the answer is deletions_found,
   And deleted_shared_content lists src/a.py with 3 deleted lines,
-  And own_deletions lists src/a.py with 1 deleted line.
+  And own_deletions lists src/a.py with 1 deleted line, the line "L5" that F1 removed.
 depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2]
 doc_links:
   - path: CLAUDE.md
@@ -235,9 +238,11 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-line-by-line-fail-closed-attribution
+    by: business-analyst
 superseded_by: null
-covered_by: [BO-4500d-3-i, BO-4500d-3-ii, BO-4500d-3-iii, BO-4500d-3-iv, BO-4500d-3-v, BO-4500d-3-vi]
+covered_by: [BO-4500d-3-i, BO-4500d-3-ii, BO-4500d-3-iii, BO-4500d-3-iv, BO-4500d-3-v, BO-4500d-3-vi, BO-4500d-3-vii, BO-4500d-3-viii]
 implemented_by: []
 notes: |
   COVERAGE POINTS 1 AND 3, D1.
@@ -252,7 +257,8 @@ notes: |
 
   D1 -- WHICH DELETIONS STOP (BrainCandy, gate-PO: PROPOSED accepted). A line of the shared line
   absent from the result stops the catch-up UNLESS an ordinary (non-merge) commit of the branch
-  removed it. "The branch's own commits" means its ordinary commits: a removal that happened inside
+  removed that very line (line by line, fail-closed: see "HOW A DELETION IS ATTRIBUTED" below).
+  "The branch's own commits" means its ordinary commits: a removal that happened inside
   a merge -- an earlier merge commit (second scenario, the 2026-07-23 shape), the merge in progress,
   or a resolution of it (BO-4500d-4-iv, the 2026-09-07 shape) -- is never counted as the branch's
   own. Without that clause D1 would bless both incidents. The escape for a deliberate removal of the
@@ -264,7 +270,35 @@ notes: |
   never aborts a merge. ASSUMPTION; risk if wrong: a caller that wants a clean tree back runs the
   abort itself, as the how-to (BO-4500d-1-v) says.
 
+  D1 -- HOW A DELETION IS ATTRIBUTED: LINE BY LINE, FAIL-CLOSED (independent review B2,
+  2026-12-21). This restates the gate-PO decision precisely; it does not change it.
+  - The two-dot deletions are the lines (or, for a binary, the content) present in the tree of the
+    fetched tip and absent from the result. Only these are judged. own_deletions is a SUBSET of the
+    two-dot deletions: a line the branch removed that the fetched tip no longer has either is not a
+    deletion and is not listed (BO-4500d-3-vii: own_deletions empty).
+  - Each two-dot deletion is matched to the removal of THAT line by an ordinary commit of the
+    branch -- the same occurrence, matched line by line, never by count. A file's shared loss is
+    never "lines missing minus lines the branch deleted": a deleted line of the branch cannot
+    cancel out a different line the shared line added (BO-4500d-3-vii, the reviewer's fixture,
+    where the count rule answers merged and loses main's line silently).
+  - FAIL-CLOSED: a deletion that cannot be matched uniquely to such a removal counts as shared loss.
+    Repeated line text is not a match on its own (BO-4500d-3-viii scenario 1).
+  - Lines the shared line added to a file after an ordinary commit of the branch deleted or renamed
+    it are shared loss. The ordinary commit removed the lines the file had then, not lines that
+    did not exist yet (BO-4500d-3-viii scenarios 2 and 3).
+  - A binary is the branch's own only when an ordinary commit replaced or deleted exactly the
+    content the fetched tip has (BO-4500d-3-viii scenario 4).
+  - Counts in both lists are the number of matched (own) and unmatched (shared) lines per file; a
+    file can appear in both lists.
+  The third scenario above gives the history that produces 3 shared and 1 own deletion in one file.
+  Named wrong versions for the test-designer: "subtract the branch's own deletion count from the
+  total"; "match own deletions by line text, ignoring which occurrence"; "attribute a whole missing
+  file to the branch because an ordinary commit deleted or renamed it"; "a binary the branch ever
+  changed is the branch's own".
+
   PO CHALLENGE 2 (audit when already up to date) is BO-4500d-3-iii.
 
-  RENAMES: a file the branch renamed in an ordinary commit shows as a removal of the old path; it is
-  the branch's own and is listed, not stopped. No separate record; the IT PO may add a test.
+  RENAMES: a file the branch renamed in an ordinary commit shows as a removal of the old path. The
+  lines the old path had when the rename was made are the branch's own and are listed, not stopped.
+  Lines the shared line added to the old path after the rename are shared loss when the result
+  lacks them (BO-4500d-3-viii scenario 3).

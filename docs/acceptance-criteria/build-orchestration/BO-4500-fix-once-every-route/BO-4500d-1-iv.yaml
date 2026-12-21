@@ -27,6 +27,9 @@ criteria: |
     hand off),
   And it states that the step never pushes, never rebases, never squashes, never resolves a
     conflict and never stashes,
+  And it states the way out when a check fails on the shared line's own content: fixing that
+    content inside the merge ends in deletions_found and a skip request is ignored, so the person
+    aborts the merge, the fix lands on the shared line first, and the catch-up is run again,
   And every status, key and reason code on the page matches the step's configuration file
     exactly, with none missing and none extra.
 depends_on: [BO-4500d-1]
@@ -107,7 +110,9 @@ file_findings_opened_files:
   - docs/reference/shared-commit-step.md
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-way-out-for-check-on-shared-content
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -115,3 +120,11 @@ notes: |
   Satisfies BO-4500d's documentation trigger reference-doc ("the one-answer contract every
   consumer reads"). The last clause is checkable mechanically (page vocabulary vs the config file);
   the IT PO decides whether that check is a test or a reviewer's reading.
+
+  WAY OUT WHEN A CHECK FAILS ON THE SHARED LINE'S OWN CONTENT (independent review S6, 2026-12-21).
+  Changing a line of the shared line's content inside the merge is a removal made inside a merge,
+  which D1 never counts as the branch's own (BO-4500d-3), so the next call answers deletions_found;
+  SKIP is ignored (BO-4500d-2-iii) and the step never retries. A fix that only touches branch-own or
+  new paths goes through (BO-4500d-4-iv fourth scenario). Otherwise the page must say: abort the
+  merge yourself, land the fix on the shared line first, then run the catch-up again. The same way
+  out is in the how-to (BO-4500d-1-v) and the state diagram (BO-4500d-4-vi).

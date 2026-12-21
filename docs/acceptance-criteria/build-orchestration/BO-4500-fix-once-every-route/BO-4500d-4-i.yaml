@@ -22,6 +22,9 @@ criteria: |
   When the catch-up step is called again,
   Then the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that
     conflict markers remain in it,
+  And reason_code is conflict_markers_remain,
+  And the published answer reader decides stop for this answer, for a person, carrying the reason
+    and src/a.py, and never decides a hand-off to the conflict resolver,
   And no merge commit exists after the call, and the merge is still in progress.
 
   Given the step's previous call answered conflict on [docs/x.md, src/a.py], and only docs/x.md has
@@ -127,7 +130,9 @@ test_design_opened_files:
   - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: independent-review-2026-12-21-markers-remain-stops
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -139,6 +144,16 @@ notes: |
   Which files are checked for markers: every file that was in the merge's conflicted set (the
   step's own record of the first call). A whole-tree scan would flag fixture files that legitimately
   contain marker text; a scan of only git's current unmerged list misses staged files.
+
+  WHY conflict_markers_remain IS STOP, NOT A HAND-OFF (independent review S2, 2026-12-21). The
+  conflict resolver works from git's own unmerged list; the caller's list is a hint only
+  (conflict-resolver.md :68-72). Once src/a.py is staged, git's unmerged list is empty, so a
+  resolver handed this answer would find nothing to do, and a graph that hands it off again on the
+  next call loops. The answer reader (BO-4500d-1-ii) therefore maps conflict + conflict_markers_remain
+  to stop, for a person, who removes the markers, stages the file and calls again. conflict +
+  conflict_unmerged_paths (second scenario) still maps to a hand-off, because those paths are on
+  git's unmerged list. When both kinds are present the code is conflict_markers_remain and the
+  decision is stop.
 
   The third scenario is the false positive a naive "=======" match produces on a markdown setext
   heading. Named wrong versions: "only git's unmerged list is checked" (fails 1); "a lone ======= line

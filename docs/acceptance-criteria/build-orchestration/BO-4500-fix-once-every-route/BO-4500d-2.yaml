@@ -50,7 +50,7 @@ doc_links:
   - path: templates/workflows-js/finalize-feature.js
     relationship: describes
     status: exists
-    relevance: "Step 2 :796-824 merges with --no-commit --no-ff and leaves the commit to a later step, run by a general-purpose agent. Not the hardened source for how the merge is recorded (BO-4500d-5 notes)."
+    relevance: "Step 2 :796-824 runs a throw-away test merge with --no-commit --no-ff, the merge itself run by a general-purpose agent (:823); Step 2 never commits it (:783-784, 'no merge commit is written to the feature branch'), and Step 3.5 sub-step A aborts it (:1209-1217). The catch-up step instead always records a merge commit (corrected per independent review S1). Not the hardened source for how the merge is recorded (BO-4500d-5 notes)."
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
     relationship: describes
     status: exists
@@ -309,6 +309,13 @@ notes: |
   refused check (hook_failed) from a step failure (refused + step_), as BO-4500a does.
 
   NEVER PUSHES: third scenario. Pushing stays with the caller and BO-4500's PR sibling slot.
+
+  FINALIZE DIFFERS IN KIND, NOT ONLY IN ORDER (independent review S1, 2026-12-21). finalize Step 2
+  makes a throw-away test merge (--no-commit --no-ff, the merge run by a general-purpose agent) that
+  it never commits; Step 3.5 sub-step A aborts it. This step always records a merge commit. A
+  finalize route that adopts the step therefore records a merge commit where it used to leave none,
+  and Step 3.5's abort no longer has a test merge to undo. That is for the finalize route L1 to
+  decide (BO-4500d CONSUMERS note), not a criterion here.
 
   REAL-REPO TEST SHAPE (for the IT PO): a scratch repository with a local bare origin; M1/M2 made
   in a second clone and pushed to the bare origin; the fixture check is a pre-commit hook script

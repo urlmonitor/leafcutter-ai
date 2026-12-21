@@ -207,7 +207,13 @@ notes: |
   real call sites. Each is in scope because the answer contract must serve it, not because this
   L1 rewires it:
     - finalize graph (ADR-086 tier 2): replaces finalize Step 2; needs "already up to date" to be
-      a fresh, named judgement, never a fail-open default.
+      a fresh, named judgement, never a fail-open default. NOTE FOR THE FINALIZE ROUTE L1
+      (independent review S1, 2026-12-21; a note, not a criterion of this L1): today Step 2 makes a
+      throw-away test merge (--no-commit --no-ff) that it never commits, and Step 3.5 sub-step A
+      aborts it. The step always records a merge commit, so adopting it turns finalize Step 2 into
+      a recorded merge commit on the feature branch, and Step 3.5's abort changes meaning (there is
+      no uncommitted test merge left to abort). The finalize route L1 must decide that behaviour
+      change explicitly.
     - fast-lane-ship graph / AC-driven build graph stage A close step, before push: KI-BO-20260909
       names the close step as a path that pushes stale work.
     - quick-fix graph, before push (Phase 7.1): same KI, same reason.

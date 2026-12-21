@@ -1,0 +1,72 @@
+id: BO-4500d-3-vii
+title: "A line the shared line added is never cancelled out by a different line the branch deleted -- own deletions are matched line by line, never subtracted as a count"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a merge base M0 in which docs/x.md has the 5 lines "A", "B", "C", "D", "E",
+  And feature/x's own ordinary commit F1 deleted the line "B" from docs/x.md,
+  And origin's main at M1 also deleted the line "B" and appended the line "F", so M1's docs/x.md is
+    "A", "C", "D", "E", "F",
+  And feature/x carries an earlier merge commit of M1 whose docs/x.md is "A", "C", "D", "E",
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists exactly docs/x.md with 1 deleted line and whole_file false,
+  And own_deletions is empty, because the line "B" is not in M2's docs/x.md,
+  And no merge commit exists on feature/x after the call, and the merge of M2 is left in progress
+    with merge_in_progress true.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml
+    relationship: parent
+    status: exists
+    relevance: "D1 attribution: a missing line is the branch's own only when an ordinary commit of the branch removed THAT line. This record is the fixture that tells line-by-line matching from count subtraction."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit': every deletion must be one you can explain. A deletion explained by a different line's removal is not explained."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found, deleted_shared_content, own_deletions, merge_in_progress."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  INDEPENDENT REVIEW B2 (2026-12-21), the exact fixture the reviewer gave. Real-repository history,
+  no hand-made trees.
+
+  WHY THIS FIXTURE. The obvious implementation of D1 -- per file, shared loss = lines missing
+  against the fresh tip MINUS the number of lines the branch's ordinary commits deleted -- gives
+  1 - 1 = 0 here and answers merged, and the line "F" that the shared line added is silently gone.
+  Every other BO-4500d-3 scenario passes under that implementation. Under D1 "F" was never removed
+  by an ordinary commit of the branch, so it is shared loss.
+
+  WHY own_deletions IS EMPTY. own_deletions is a subset of the two-dot deletions: lines present in
+  the fetched tip's tree and absent from the result. "B" is absent from both M2 and the result, so it
+  is not a two-dot deletion at all, and it is not listed. F1 removing "B" earns the branch nothing it
+  can spend on a different line.
+
+  NAMED WRONG VERSION for the test-designer's must_catch: "subtract the branch's own deletion count
+  from the total". Also: "match own deletions by count per file instead of line by line".
+
+  Neighbours: the duplicate-line, whole-file-after-own-delete or rename, and binary cases of the same
+  rule are BO-4500d-3-viii.
