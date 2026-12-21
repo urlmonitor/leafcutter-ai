@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -33,13 +33,30 @@ doc_links:
     relationship: related
     status: exists
     relevance: "gr-build-0301, gr-build-0311 and gr-baseline-0300 are the worked example."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/how-to/read-graph-run-step-costs.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - Every command in the guide must be one the installed standalone command actually offers, with its real output shape.
+  - The page must be listed in docs/INDEX.md and link to the DK-800c-4 reference page.
+test_required: false
+test_rationale: DK-800c-5 is a how-to guide that walks a reader through one run's per-step costs against the baseline; it is instructional text and holds nothing a test could execute.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

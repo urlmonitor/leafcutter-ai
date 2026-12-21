@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -26,15 +26,39 @@ doc_links:
     relationship: related
     status: exists
     relevance: "context_budget_tokens 40,000 on every model node; the dataset has no over-allowance case, this AC defines it."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_model_step.py
+    state: to_be_created
+it_requirements:
+  - The allowance check must run before any provider call.
+  - The starting context is either sent whole or the step stops; it is never trimmed to fit.
+  - The blocked reason must carry the step id, the allowance and the measured size as structured fields as well as in plain words.
+test_intent:
+  - clause: the model is not called and the step has no usage record
+    needs_test: true
+    reason: Calling the model over the allowance is the cost overrun this check exists to stop.
+  - clause: the run ends "blocked" with a reason naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens
+    needs_test: true
+    reason: The blocked status and the reason's three values are what the person reads to fix the step.
+  - clause: the starting context is never cut down to fit without saying so
+    needs_test: true
+    reason: Silent trimming would let a step work from an incomplete assignment, and only a test comparing sent and assembled context catches it.
 delivers_to: null
 expects_from:
   ac_id: DK-800b-2
   contract: "A model step with a stated allowance and a measured starting context."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

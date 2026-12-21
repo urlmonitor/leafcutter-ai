@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,11 +37,25 @@ doc_links:
     relevance: "Component doc the diagram is linked from."
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-graph-build-run-sequence.md
+    state: to_be_created
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - The diagram must be linked from the build-orchestration component doc.
+  - Model steps and code steps must be visually distinct, and the failed-red-gate stop must be its own path.
+test_required: false
+test_rationale: DK-800b-4 is a Markdown sequence diagram of one ten-step build run; it describes the run for readers and has no executable part a test could exercise.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

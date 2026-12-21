@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -26,15 +26,38 @@ doc_links:
     relationship: related
     status: exists
     relevance: "source provider-response on every live usage record; the dataset has no missing-usage case, this AC defines it."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_usage.py
+    state: to_be_created
+it_requirements:
+  - Unknown must be a value distinct from 0 in the record and in every sum; any sum containing an unknown is marked incomplete and names the step ids involved.
+  - A live step with missing usage must be logged at warning level with its run id and step id.
+test_intent:
+  - clause: its usage record marks all four counts as unknown and names "provider response carried no usage" as the reason
+    needs_test: true
+    reason: Marking the counts unknown with the named reason is how missing usage stays visible instead of looking free.
+  - clause: the run's total is marked incomplete, naming that step
+    needs_test: true
+    reason: The incomplete flag naming the step tells the person which figure to distrust.
+  - clause: the step is never recorded as, or summed as, 0 tokens
+    needs_test: true
+    reason: Summing an unknown as zero would understate cost, which is the risk this record guards.
 delivers_to: null
 expects_from:
   ac_id: DK-800c-1
   contract: "The usage record of a live model step."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,15 +28,41 @@ doc_links:
     relationship: related
     status: exists
     relevance: "RunCheckpoint.resume_attempts records every attempt (accepted or refused); status resumed iff resumed_by is set."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_resume.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_pause.py
+    state: to_be_created
+it_requirements:
+  - The refusal must be decided from the pause record alone, before any provider call.
+  - Recording a refused attempt must only append to the attempts list and never change the record's status or its continuing invocation.
+  - Two continuation attempts racing on the same pause record must yield exactly one accepted continuation.
+test_intent:
+  - clause: the attempt is refused with a "blocked" result whose reason says the pause was already continued by "inv-graph-itpo-0202"
+    needs_test: true
+    reason: The refusal and its named reason are the visible outcome of the already-continued check, which a wrong status test would skip.
+  - clause: no model is called for the attempt and neither a second continuation nor a fresh run is started
+    needs_test: true
+    reason: A second continuation or fresh run would fork or redo work, and only the run and usage records show it.
+  - clause: the refused attempt is added to ckpt-0201's continuation attempts while its status stays "resumed" and its continuing invocation stays "inv-graph-itpo-0202"
+    needs_test: true
+    reason: The attempts list must grow while status and continuing invocation stay fixed, which a careless update would overwrite.
 delivers_to: null
 expects_from:
   ac_id: DK-800a-2
   contract: "A resumed pause record naming its continuing invocation."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

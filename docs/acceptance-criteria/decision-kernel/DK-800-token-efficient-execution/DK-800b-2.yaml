@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,15 +34,50 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Each model step is the same specialist contract the one-node wrapper runs."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: kernel/standalone_agent/graph_model_step.py
+    state: to_be_created
+it_requirements:
+  - A model step's starting context must be assembled only from named run-state keys, and the step record lists the keys it read.
+  - Each model step starts a fresh provider session; no conversation from an earlier model step is carried in.
+  - The measured starting-context size must equal what the provider then reports as new input plus cache-write plus cache-read for the same request; an estimate that can disagree with the provider is not acceptable.
+  - The allowance is a per-step setting read from configuration (default 40,000 tokens), not a constant in code.
+  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - 'Unmet dependency: DK-700f-1 is on PR #1513, not on main, and its record declares no delivers_to; this AC must not be built before it merges.'
+test_intent:
+  - clause: 'its starting context is built only from the run''s recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer''s conversation'
+    needs_test: true
+    reason: Leaking the earlier step's conversation into the starting context is the growth this AC removes and is visible in the recorded state keys.
+  - clause: its starting context is 37,800 tokens, within the 40,000 allowance, and equals its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400)
+    needs_test: true
+    reason: The measured size must match the provider's counts and stay within the allowance, which a wrong measure would break.
+  - clause: the write-failing-tests step likewise starts from the criterion text, the flow, the mock-data records and the target files only, at 21,000 tokens
+    needs_test: true
+    reason: The test-writing step's context sources and size are computed the same way and can drift independently.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800b-2-i
+    contract: A model step with a stated allowance (context_budget_tokens, int) and a measured starting-context size (context_tokens, int) known before the provider call.
 expects_from:
   ac_id: DK-700f-1
   contract: "One specialist run inside a graph node returning the same validated result as a direct run."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800b-2-i

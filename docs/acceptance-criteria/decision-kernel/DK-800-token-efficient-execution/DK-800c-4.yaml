@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -38,13 +38,33 @@ doc_links:
   - path: docs/architecture/components/agent-telemetry.md
     relationship: related
     status: exists
+  - path: docs/reference/build-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/graph-run-step-usage.md
+    state: to_be_created
+  - path: docs/architecture/components/agent-telemetry.md
+    state: existing
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - The page must link to docs/reference/build-telemetry.md for the shared fields rather than restating that record.
+  - Field names on the page must match the implemented usage record exactly.
+  - The page must be listed in docs/INDEX.md and linked from the agent-telemetry component doc.
+test_required: false
+test_rationale: DK-800c-4 is a Diataxis reference page describing the per-step usage record, run totals and baseline record; it is prose for readers, so there is no behaviour for a test to observe.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

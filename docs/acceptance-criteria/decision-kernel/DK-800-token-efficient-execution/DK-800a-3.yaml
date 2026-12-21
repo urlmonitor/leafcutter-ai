@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -33,8 +33,34 @@ doc_links:
     relationship: related
     status: exists
     relevance: "RunCheckpoint ckpt-0205 (refused-stale, refusal_reason), GraphNodeRun nr-0205-3 (resume-check code step, zero tokens), GraphRun gr-plan-0205 (blocked)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/graph_resume.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_pause.py
+    state: to_be_created
+it_requirements:
+  - Staleness is decided by comparing assignment fingerprints only; the step must not ask a model whether the change matters.
+  - The refusal reason must name both fingerprints and every assignment input whose identity changed.
+  - The step must decide before any provider call is made and must record no usage.
+  - On refusal neither a continuation nor a fresh run may start.
+test_intent:
+  - clause: a check step compares the two fingerprints before any model step runs and refuses the continuation as stale
+    needs_test: true
+    reason: The check must run and refuse before any model step, which an ordering bug would reverse.
+  - clause: the result is "blocked" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i
+    needs_test: true
+    reason: The reason must carry both fingerprints and the changed criterion so the person knows what changed.
+  - clause: the check step records zero model tokens and no fresh run is started in place of the paused one
+    needs_test: true
+    reason: Zero tokens on the check step and no fresh run are the cost guarantee and are visible in the run's records.
+  - clause: ckpt-0205 becomes "refused-stale" with that reason and lists the refused attempt "inv-graph-itpo-0206", and the run's status becomes "blocked"
+    needs_test: true
+    reason: The refused-stale status, the listed attempt and the blocked run status are what later attempts and DK-800a-3-i read.
 delivers_to:
   - agent: python-coder
     ac_id: DK-800a-3-i
@@ -44,7 +70,11 @@ expects_from:
   contract: "An open pause record carrying the assignment fingerprint it was saved from."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800a-3-i

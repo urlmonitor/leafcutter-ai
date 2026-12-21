@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -41,15 +41,59 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Same-session continuation after an authorized retrieval; this AC is the question/handback counterpart."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: kernel/contracts/work.py
+    state: existing
+  - path: kernel/standalone_agent/graph_resume.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_pause.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - The resume reason must be the mock's 'handback_answered' (with its question counterpart) added to the existing continuation resume reasons, not a parallel list of values.
+  - The continuing step's starting context must be built only from the pause record (completed steps, saved draft) and the answer; the assignment's original sources must not be read again.
+  - Marking the pause record resumed and recording the continuing invocation must happen together, so a crash cannot leave one without the other.
+  - Continuing in the same session must go through the standalone provider seam; no provider-specific session handling outside the provider modules.
+  - Continuing a run must be reachable both as a library call and from the installed standalone command; the command loads graph modules only when a graph subcommand is used.
+  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+test_intent:
+  - clause: the run continues in the same run thread "thread-plan-0201" and the same session as the paused step, carrying continuation state "cont-itpo-0201" and the resume reason "handback answered"
+    needs_test: true
+    reason: Continuing in the same thread and session with the saved state is the core promise, and a fresh thread would silently redo work.
+  - clause: the continuing step reads only the saved completed steps, the saved draft and the answer, and does not read the four source criteria again
+    needs_test: true
+    reason: Re-reading the source criteria is exactly the cost the L1 removes and is observable in the step's recorded inputs.
+  - clause: it produces only the remaining enrichment for DK-700a-3 and none of the three saved enrichments a second time
+    needs_test: true
+    reason: Producing a saved enrichment a second time is duplicated model work that a test can count.
+  - clause: ckpt-0201 becomes "resumed", naming the continuing invocation "inv-graph-itpo-0202" and the time of continuation, and lists that invocation among its continuation attempts
+    needs_test: true
+    reason: The resumed status and continuing invocation are what DK-800a-2-i reads to refuse a second continuation.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800a-2-i
+    contract: 'A resumed pause record: status ''resumed'', resumed_by (continuing invocation id, string), resumed_at (ISO-8601 string) and resume_attempts (list of attempt records, the accepted one included).'
 expects_from:
   ac_id: DK-800a-1
   contract: "An open pause record with continuation state, completed steps and assignment fingerprint."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800a-2-i

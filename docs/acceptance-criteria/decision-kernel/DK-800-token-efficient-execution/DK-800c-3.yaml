@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,15 +37,47 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Existing fast lane vs heavy pipeline comparison report; this comparison is against the session-driven baseline instead."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: kernel/standalone_agent/graph_baseline.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - Baseline records must be stored as fixed records named by id; the comparison reads their stored figures and never recomputes them.
+  - 'The comparison must label each figure''s source: session transcript for the baseline, live per-step records for the run.'
+  - An offline-scripted run must get no comparison.
+  - The comparison must be readable from the installed standalone command as one JSON document, and that command path must not import LangGraph.
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+test_intent:
+  - clause: it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window
+    needs_test: true
+    reason: Setting the run's breakdown beside the named baseline's figures is the comparison the person reads, and a missing field hides the saving.
+  - clause: the baseline's figures are shown exactly as recorded and are never recomputed when shown
+    needs_test: true
+    reason: A recomputed baseline would move the number being compared against.
+  - clause: the baseline is labelled as measured from a session transcript, distinct from the run's live per-step records
+    needs_test: true
+    reason: Without the source label a transcript estimate could be mistaken for live per-step records.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800c-3-i
+    contract: Baseline records stored by id (id, time window start/end, the four counts, total_tokens, wake_ups, wake_up_tokens, fresh_restarts, usage_kind session-transcript) and live runs that name one by baseline_ref.
 expects_from:
   ac_id: DK-800c-2
   contract: "A run's per-step breakdown and total."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800c-3-i

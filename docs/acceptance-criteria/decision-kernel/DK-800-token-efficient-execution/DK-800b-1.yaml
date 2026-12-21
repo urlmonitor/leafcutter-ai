@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,13 +37,55 @@ doc_links:
   - path: docs/architecture/components/build-orchestration.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: L
-delivers_to: null
+declared_files:
+  - path: kernel/standalone_agent/graph_run.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_build.py
+    state: to_be_created
+it_requirements:
+  - The red gate, green gate and wrong-version check must call the fast lane's existing scripted gate decisions as commands and read their output; no gate rule is re-implemented in the graph (BO-2400f, BO-2400a-3, ADR-081).
+  - Choosing the next step must be deterministic code over the recorded run state; nothing between steps calls a model.
+  - Each model step must run through the same single-specialist entry the one-node graph wrapper uses (DK-700f-1, ADR-083 Decision 5); the build graph defines no second specialist contract.
+  - Must not add lines to templates/workflows-js/fast-lane-ship.js, which is over its file-size limit and cannot grow.
+  - The run record must state for every step whether a model was called and its starting-context size.
+  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - 'Exactly one run-record shape (graph run plus its step runs) is shared by DK-800a, DK-800b and DK-800c: kernel/standalone_agent/graph_run.py is created by whichever of them is built first and extended, never duplicated, by the others.'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - 'Unmet dependency: DK-700f-1 (one-node graph wrapper, graph_node.py) is on PR #1513 and not yet on main; this AC must not be built before it merges.'
+test_intent:
+  - clause: exactly two steps, write failing tests and implement, call a model, and each of them has one usage record
+    needs_test: true
+    reason: Which steps call a model is the whole cost claim, and a misrouted step would call one silently.
+  - clause: each of the other eight steps calls no model, has no usage record and sends a starting context of 0 tokens
+    needs_test: true
+    reason: Code steps with no usage record and zero starting context prove routine work is free, which a stray model call would break.
+  - clause: the run reports 2 model steps and 8 code steps
+    needs_test: true
+    reason: The model and code step counts are computed from the run and would be wrong if a step's kind were misrecorded.
+  - clause: the run's total model usage, 70,100 tokens, equals the sum of the two model steps' usage, with nothing charged for deciding which step runs next
+    needs_test: true
+    reason: The run total must equal the two model steps' usage, so any hidden orchestration charge shows up as a difference.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800b-1-i
+    contract: A build run whose merge-watch steps are code steps, with a run record listing each step run (id, node_id, node_kind model|code, model_called bool, context_tokens int, outcome) and the run status waiting | completed | failed | blocked.
+  - agent: python-coder
+    ac_id: DK-800b-1-ii
+    contract: A build run whose red gate is a code step calling the fast lane's existing red-baseline decision, recorded as one step run like any other.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800b-1-i

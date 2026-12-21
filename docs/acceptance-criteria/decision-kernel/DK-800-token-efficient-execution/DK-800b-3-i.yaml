@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,15 +32,45 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Checks run first and fixable failures get bounded fix-and-retries inside the shared step."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_delivery.py
+    state: to_be_created
+it_requirements:
+  - Any answer status other than committed must end the run as failed before the push step.
+  - The stored answer must be equal to the shared step's printed JSON object after parsing; no field is dropped, renamed or rewritten.
+  - A remedy or handoff carried in the answer is passed on to the caller and never acted on inside the run.
+test_intent:
+  - clause: the push and merge-watch steps do not run
+    needs_test: true
+    reason: Pushing after a failed commit would deliver an incomplete branch.
+  - clause: the run ends "failed" and its record carries the shared step's answer unchanged, including the status, the hook name and the failing file
+    needs_test: true
+    reason: The unchanged answer is what the caller needs to repair the failure, and a rewritten field would mislead it.
+  - clause: the same holds for the answers "refused" and "nothing_to_commit"
+    needs_test: true
+    reason: The other two non-committed statuses take the same stop path and each needs its own check.
+  - clause: no model step is started inside this run to repair the failure
+    needs_test: true
+    reason: A repair model step started inside the run would add uncounted cost and is visible in the step records.
 delivers_to: null
 expects_from:
   ac_id: DK-800b-3
   contract: "The run's commit step and the shared step's answer it keeps."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,15 +32,43 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The same offline/live separation already required for evaluation runs."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_costs.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_usage.py
+    state: to_be_created
+it_requirements:
+  - Whether usage is offline or live must be derived from the provider that served the step (the scripted provider means offline-scripted), never from a caller-supplied flag.
+  - A run that has any offline-scripted step must not be reported as live.
+test_intent:
+  - clause: its usage record has model id "scripted-offline", usage kind "offline-scripted", source "scripted-fixture" and all four counts 0
+    needs_test: true
+    reason: The scripted stand-in's record values are what mark it as offline, so a wrong value lets it pass as live.
+  - clause: the record is marked as not counted in live totals and the run's usage kind is "offline-scripted"
+    needs_test: true
+    reason: The not-in-live-totals mark and the run's usage kind keep practice runs out of real figures.
+  - clause: no live total, and no summary across live runs, includes it
+    needs_test: true
+    reason: Including a practice run in any live total would overstate savings, and only a cross-run sum shows it.
+  - clause: the run names no baseline and shows no comparison against one
+    needs_test: true
+    reason: Comparing a practice run with the baseline would give a false saving figure.
 delivers_to: null
 expects_from:
   ac_id: DK-800c-2
   contract: "Run totals summed from usage records."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

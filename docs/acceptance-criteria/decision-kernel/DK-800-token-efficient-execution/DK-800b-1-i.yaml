@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,15 +28,42 @@ doc_links:
     relationship: related
     status: exists
     relevance: "GraphNodeRun nr-0301-9 (waiting) and nr-0301-10 (passed), trigger background-notification, zero tokens; contrast gr-baseline-0300's 107 wake-ups costing 68,000,000 tokens."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/graph_build.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_run.py
+    state: to_be_created
+it_requirements:
+  - The merge-watch step reads the pull request's required-check and merge state through a command, with no model, and decides waiting or completed from it.
+  - The set of required checks must come from the repository's configuration, not a hard-coded count.
+  - A waiting build run must continue on a notification received by a later process without re-running or re-reading earlier steps.
+  - A notification arriving after the run completed must not reopen or change it.
+test_intent:
+  - clause: each notification starts one merge-watch step that calls no model and has no usage record
+    needs_test: true
+    reason: Each wake-up being a model-free step is the largest saving against the baseline and is visible in the step records.
+  - clause: after the first notification the run is still "waiting", and after the second it is "completed"
+    needs_test: true
+    reason: The waiting then completed status sequence is decided from check state, which a wrong rule would end early or never.
+  - clause: neither notification causes the output of any earlier step to be read again
+    needs_test: true
+    reason: Re-reading earlier step output on wake-up is the hidden cost being removed and shows up in the step's recorded inputs.
 delivers_to: null
 expects_from:
   ac_id: DK-800b-1
   contract: "A build run whose merge-watch is a code step."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

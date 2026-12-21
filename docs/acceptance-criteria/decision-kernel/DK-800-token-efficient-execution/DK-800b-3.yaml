@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,15 +42,50 @@ doc_links:
     relationship: related
     status: exists
     relevance: "GraphNodeRun nr-0301-7 (commit, 2 files) and nr-0301-8 (push, pull request opened), both code steps."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: kernel/standalone_agent/graph_delivery.py
+    state: to_be_created
+it_requirements:
+  - The commit step must call the shared commit step (commit_changes.py, path resolved install-relative) as a command with exactly the changed files and a message file, and store its one JSON answer unchanged (answer_version 1, BO-4500a-4).
+  - The run must not stage, commit, push or open a pull request by any means other than the shared steps.
+  - 'Unmet dependency: the push step needs a shared push and open-pull-request step from BO-4500; no AC or script for it exists yet (BO-4500''s L0 names delivering, BO-4500a covers commit only). The push half must not be built until that shared step exists, and no local push procedure may stand in for it.'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+test_intent:
+  - clause: the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record
+    needs_test: true
+    reason: Passing exactly the changed files and keeping the shared step's answer unchanged is the reuse contract, which a local copy would break.
+  - clause: the push step delivers the branch through the shared delivery step the other routes use, and the run's record names the pushed branch and the opened pull request
+    needs_test: true
+    reason: The pushed branch and opened pull request in the run record are what the merge-watch step and the person read.
+  - clause: neither step calls a model
+    needs_test: true
+    reason: A model call in commit or push would put orchestration cost back into the run.
+  - clause: the run carries no commit or push procedure of its own besides those shared steps
+    needs_test: false
+    reason: Having no own commit or push procedure is a code-structure property that review and the shared-step call checks above cover, not a runtime outcome.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800b-3-i
+    contract: 'The commit step''s stored answer: the shared commit step''s JSON object verbatim (status committed | nothing_to_commit | refused | hook_failed, hook_name string or null, failing_files list of paths, reason string or null, plus every other BO-4500a-4 key).'
 expects_from:
   ac_id: BO-4500a-4
   contract: "One machine-readable answer per shared-commit call, with status committed | nothing_to_commit | refused | hook_failed."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800b-3-i

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -25,15 +25,35 @@ doc_links:
     relationship: related
     status: exists
     relevance: "baseline_ref points each live run at one baseline record by id."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/graph_baseline.py
+    state: to_be_created
+it_requirements:
+  - Baseline ids must be unique, and a write that would change an existing baseline must be refused.
+  - A run's baseline reference must never be rewritten when a newer baseline is added.
+test_intent:
+  - clause: it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged
+    needs_test: true
+    reason: A new measurement overwriting the old baseline would silently change every earlier comparison.
+  - clause: gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures
+    needs_test: true
+    reason: Runs must keep the baseline they named, which a 'latest baseline' lookup would break.
 delivers_to: null
 expects_from:
   ac_id: DK-800c-3
   contract: "Live runs that name a baseline record by id."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by: []
 implemented_by: []

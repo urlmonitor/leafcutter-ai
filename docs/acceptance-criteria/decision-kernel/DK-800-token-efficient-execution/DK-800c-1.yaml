@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -44,8 +44,35 @@ doc_links:
   - path: docs/architecture/components/agent-telemetry.md
     relationship: describes
     status: exists
+  - path: docs/reference/build-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/graph_usage.py
+    state: to_be_created
+it_requirements:
+  - 'The usage record is a sibling of the BO-2400d telemetry record, not an extension of it: the shared fields (input_tokens, output_tokens, cache_read_tokens, agent identity) keep BO-2400d-1''s names, types and meanings exactly, and the standalone runtime must not import scripts/agent-health, which does not ship with it.'
+  - Counts must be taken from the provider-reported usage on the specialist result, never estimated.
+  - total_tokens must be computed as input + output + cache_write + cache_read, never supplied separately.
+  - Recording the same step twice must not create a second record.
+  - Code steps must get no usage record.
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+test_intent:
+  - clause: exactly one usage record exists for that step, naming run gr-build-0301 and step nr-0301-4
+    needs_test: true
+    reason: Exactly one record per live step is what every total is summed from, so a duplicate or missing record corrupts the totals.
+  - clause: it carries input_tokens 7,100, output_tokens 7,400, cache_write_tokens 18,300, cache_read_tokens 12,400 and total_tokens 45,200
+    needs_test: true
+    reason: The four counts and the computed total are arithmetic a wrong mapping would silently change.
+  - clause: it carries model id "claude-opus-5-5", provider "claude", usage kind "live" and source "provider-response"
+    needs_test: true
+    reason: Model, provider, usage kind and source decide whether the record counts as live, so a wrong value moves it between totals.
+  - clause: input_tokens, output_tokens and cache_read_tokens carry the same names and meanings as in the existing per-agent-invocation telemetry record, and the record names the agent that ran the step ("python-coder") as that record does
+    needs_test: true
+    reason: Shared field names and the agent identity must match the existing telemetry record so the two can be read together.
 delivers_to:
   - agent: python-coder
     ac_id: DK-800c-2
@@ -55,7 +82,11 @@ expects_from:
   contract: "The per-invocation telemetry record field names input_tokens, output_tokens, cache_read_tokens."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800c-1-i

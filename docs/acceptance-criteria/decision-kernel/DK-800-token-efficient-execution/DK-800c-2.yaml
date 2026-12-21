@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,15 +31,53 @@ doc_links:
     relationship: related
     status: exists
     relevance: "GraphRun.totals == per-field sum of its live NodeTokenUsage records; gr-build-0301 (70,100) and gr-plan-0201 (65,800)."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+  - path: kernel/standalone_agent/graph_costs.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_run.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+it_requirements:
+  - A run's total must always equal the per-field sum of its live usage records; a stored total that disagrees is an error, never shown.
+  - A step without a usage record contributes 0 and shows no model.
+  - The breakdown must work for any graph run, build or planning, with no graph-specific code.
+  - The breakdown must be readable from the installed standalone command as one JSON document, following the command's existing output conventions, and that command path must not import LangGraph.
+  - 'Exactly one run-record shape (graph run plus its step runs) is shared by DK-800a, DK-800b and DK-800c: kernel/standalone_agent/graph_run.py is created by whichever of them is built first and extended, never duplicated, by the others.'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+test_intent:
+  - clause: it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0
+    needs_test: true
+    reason: Listing every step in run order with its counts is computed from the run and usage records and can drop or misorder steps.
+  - clause: the run total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400 and total 70,100, the per-field sum of the two live records
+    needs_test: true
+    reason: The per-field sum is arithmetic that a wrong filter or field mix-up would silently change.
+  - clause: for run gr-plan-0201, whose IT PO step paused and was continued, the paused step (34,400) and the continuation (31,400) are listed as two rows and the total is 65,800
+    needs_test: true
+    reason: A paused and a continued step must stay two rows, which merging by step name would collapse.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-800c-2-i
+    contract: 'Run totals: input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens (int each) summed from live usage records only, plus incomplete (bool) and the run''s usage_kind (live | offline-scripted).'
+  - agent: python-coder
+    ac_id: DK-800c-3
+    contract: 'A run''s per-step breakdown (rows in run order: step id, node_id, the four counts, total_tokens, model_id or null) and its totals, as one JSON document.'
 expects_from:
   ac_id: DK-800c-1
   contract: "One usage record per live model step."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800c-2-i

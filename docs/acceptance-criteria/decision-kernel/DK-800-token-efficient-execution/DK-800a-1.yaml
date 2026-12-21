@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -40,8 +40,39 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The five-state result lifecycle the 'waiting' status belongs to."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: kernel/contracts/work.py
+    state: existing
+  - path: kernel/standalone_agent/graph_run.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_pause.py
+    state: to_be_created
+it_requirements:
+  - 'Must add the question and handback pause kinds to DK-700c-1''s ''waiting'' result and its continuation state; no second result format and no second continuation type (mock invariant: the pause id appears in the paused result''s pending requests).'
+  - 'A saved pause record must survive a process restart: a later process in the same workspace reads it unchanged.'
+  - 'The assignment fingerprint must be deterministic: the same assignment inputs give the same fingerprint across processes and platforms, independent of line endings and key order.'
+  - The fingerprint must keep the identity of each assignment input (for example each criterion id) so a later stale check can name which input changed (needed by DK-800a-3).
+  - Saving a pause must call no model and add no usage to the run.
+  - 'The direct standalone run must stay free of any LangGraph import: graph-run modules are imported only by graph callers, and any new third-party dependency goes into the opt-in graph requirements file, never into requirements-standalone-agent.txt (DK-700f-1-i).'
+  - 'Must ship install-relative with the standalone runtime: no absolute or source-checkout paths, and no dependency on the kernel decision scheduler, the kernel run root or any running service (ADR-083).'
+  - 'Exactly one run-record shape (graph run plus its step runs) is shared by DK-800a, DK-800b and DK-800c: kernel/standalone_agent/graph_run.py is created by whichever of them is built first and extended, never duplicated, by the others.'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials.
+  - 'Unmet dependency: DK-700c-1 (the ''waiting'' result with continuation state) is unbuilt and still draft; this AC must not be built before it.'
+test_intent:
+  - clause: the step's result is the same "waiting" result with continuation state that a mid-run request for more context returns, carrying pause kind "handback" and the handback id "handback-itpo-0201" among its pending requests
+    needs_test: true
+    reason: The pause kind and pending handback id on the existing waiting result are the contract the continuation reads, and a second format would break it.
+  - clause: the run saves a pause record ckpt-0201 holding that continuation state "cont-itpo-0201", the three completed steps, a plain-words summary of what it is waiting for, and a fingerprint of the assignment the step was working from
+    needs_test: true
+    reason: Each saved field is what a later continuation and stale check read, so a missing field silently forces re-work.
+  - clause: the run's status is "waiting" and the pause record's status is "open"
+    needs_test: true
+    reason: The run and pause-record status values gate whether a continuation is allowed, so a wrong value lets the wrong path run.
 delivers_to:
   - agent: python-coder
     ac_id: DK-800a-2
@@ -51,7 +82,11 @@ expects_from:
   contract: "The 'waiting' result carrying pending requests and continuation state for the same run."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
 superseded_by: null
 covered_by:
   - DK-800a-1-i
