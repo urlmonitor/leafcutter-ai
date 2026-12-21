@@ -36,8 +36,9 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)  # tests and callers load this file by path
 
 import feedback_reader  # noqa: E402
+import feedback_sink  # noqa: E402
 
-_OUTPUT_ROOT = Path(__file__).resolve().parents[2]
+_OUTPUT_ROOT, _COPY_ROOT = feedback_sink.reader_root(__file__)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -89,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     args = _build_parser().parse_args(argv)
 
-    paths = feedback_reader.resolve(_OUTPUT_ROOT, "resolve_feedback", feedback_sink=args.jsonl)
+    paths = feedback_reader.resolve(_OUTPUT_ROOT, "resolve_feedback", _COPY_ROOT, feedback_sink=args.jsonl)
     if paths is None:
         return 1
     jsonl_path = paths["feedback_sink"]
@@ -144,6 +145,9 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-15 15:00 [python-coder]: _OUTPUT_ROOT now comes from feedback_sink.reader_root, so a copy of this
+#   script in an ordinary directory finds its install's declaration by the rule submit_feedback uses; the
+#   copy root is passed to feedback_reader.resolve for the refusal. Linked and in-install runs unchanged. (AC INF-500d-4-xiv)
 # - 2026-06-03 09:15 [TICKET-20260603-FeedbackResolutionTracking]: Initial implementation. (#TICKET-20260603-FeedbackResolutionTracking)
 #   New script following link_feedback.py pattern (_load_jsonl, _write_jsonl).
 #   Adds resolved_at (ISO 8601 UTC), optional resolution_ticket, resolution_note.

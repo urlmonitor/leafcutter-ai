@@ -1,0 +1,274 @@
+id: INF-500d-4-xi
+components:
+  - feedback_collector
+  - knowledge_system
+title: "The sink location query refuses a stale log-root declaration instead of reporting a dead location as usable"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an installed project whose log-root declaration names the operational log
+    root /workspaces/dia-graph/debugging/logs,
+  And the enduring project root that should hold it, /workspaces/dia-graph, does not
+    exist on this machine,
+  When the operator runs the sink location query for the feedback stream,
+  Then the query exits non-zero,
+  And nothing is printed on stdout,
+  And stderr carries one error line that names the declaration file and states that
+    the declared log root is stale because its enduring root does not exist,
+  And no file and no directory is created anywhere.
+
+  Given the same stale declaration,
+  When the location query is run for the telemetry stream, the knowledge stream and
+    the root in turn,
+  Then each of the three exits non-zero with nothing on stdout.
+
+  Given an installed project whose declared enduring project root exists,
+  And the log directory beneath it has not been created yet (a fresh install with no
+    record filed),
+  When the location query is run for the feedback stream,
+  Then it exits 0 and prints exactly one absolute path, the declared feedback stream,
+  And the log directory still does not exist afterwards.
+
+  Given the stale install of the first scenario,
+  When the operator follows the documented pre-drive "Feedback sink reachable" check,
+  Then the check fails at its location-query step, before the writability step runs.
+depends_on:
+  - INF-500d-4
+  - INF-500d-4-iii
+doc_links:
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-20261116-tracked-sink-declaration-stays-stale.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: constrains
+    status: exists
+    relevance: "Its implementation record states that --print-location tests shape but not staleness. This record changes that, so the record needs a matching update."
+  - path: docs/architecture/feedback-lifecycle.md
+    relationship: describes
+    status: exists
+  - path: scripts/knowledge/sink_resolution.py
+    relationship: modifies
+    status: exists
+  - path: docs/acceptance-criteria/infrastructure/INF-500-operational-observability/INF-500d-4-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The writers already refuse a stale declaration (condition 'stale'). This record brings the location query to the same verdict, so the query and the writers can no longer disagree."
+  - path: docs/acceptance-criteria/infrastructure/INF-500-operational-observability/INF-500d-4-ix.yaml
+    relationship: related
+    status: exists
+    relevance: "Pins every copy of the stale-root rule to one canonical verdict, including 'a missing log directory under a live enduring root is NOT stale'. The third scenario here keeps the query on that verdict."
+  - path: docs/architecture/components/knowledge-system.md
+    relationship: describes
+    status: exists
+  - path: templates/skills/building-epics/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "Carries a shell copy of the documented pre-drive reachability check (section 1.0) whose first step is this location query; the fourth scenario is met through that step, with no edit to the snippet."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/knowledge/sink_resolution.py
+    state: existing
+  - path: unit_tests/feedback/test_inf_500d_4_xi.py
+    state: to_be_created
+it_requirements:
+  - "One stale rule: --print-location decides staleness by calling the existing canonical rule in scripts/knowledge/sink_resolution.py (enduring_root_exists / enduring_holder, the rule INF-400c-4-v, INF-500d-4-i and INF-500d-4-ix pin). No second copy of the rule is written, and the inline copies pinned by INF-500d-4-ix (emit_event.py, inline_work_guard.py and the shell snippets) are not touched."
+  - "The refusal applies to all four names (root, feedback, telemetry, knowledge) through the one query handler, so the four answers cannot disagree."
+  - "Refusal precedence is stable: a declaration that is absent, missing a key, not absolute or fails the usable-stream rule keeps its existing refusal reason; staleness is reported only for a declaration that would otherwise be answered."
+  - "Existing location-query tests keep passing with their assertions unchanged (paths corrected 2026-11-17; there is no test_inf_500d_4_iii.py under unit_tests/feedback/). The INF-500d-4-iii query tests are in unit_tests/portability/test_inf_500d_4_iii.py: test_location_query_reports_each_stream_and_creates_nothing and test_location_query_refuses_when_the_declaration_is_absent. The refusal-reason tests that fix precedence are unit_tests/feedback/test_inf_500d_4_i_feedback_sink_rule.py (test_print_location_feedback_refuses_a_sink_that_is_not_directly_under_the_root) and unit_tests/feedback/test_inf_500d_4_i_no_log_root_writers.py (test_print_location_telemetry_refuses_instead_of_printing_a_worktree_path, test_print_location_knowledge_refuses_instead_of_printing_a_worktree_path). Also in scope: the --print-location root call in unit_tests/portability/test_inf_500d_4_e2e.py (test_config_guard_and_log_roots_hold_simultaneously_in_one_worktree) and the composed telemetry command in unit_tests/workflows/test_inf_500d_4_iv.py. The 'must not fail as a stale install' assertion at unit_tests/portability/test_inf_500d_4_iii.py:404-412 belongs to test_sink_parity_check_rejects_a_split_or_relative_log_root, which drives scripts/ci/check_sink_parity.py and not the query; it must stay green, and this record does not change that check."
+  - "A test whose fixture declares a log root with no live enduring root but expects the query to answer was modelling a stale install as live. Such a fixture may be corrected to create the enduring root (the fresh-install model the parity test already uses at unit_tests/portability/test_inf_500d_4_iii.py:383-385), with the assertions left as they are; each such fixture change is named in the implementation's sign-off. The inherited_worktree fixture of test_inf_500d_4_iii.py (log root <base>/enduring/logs) is the case to check first."
+  - "The stale refusal is one stderr line in the existing refusal form (ERROR: prefix, the declaration path <output_root>/config/knowledge_sink.json, the word stale, and that the enduring root does not exist), with nothing on stdout and the same non-zero exit as every other refusal; no new exit status."
+  - "Side-effect free: the query creates, opens for writing and touches no file and no directory, and gives the same answer from every working directory."
+  - "A missing log directory under a live enduring root is not stale (INF-500d-4-ix's canonical verdict); the query answers it with exit 0."
+  - "The writers' existing stale handling (resolve_sink_or_log_stale, --status never refusing) is unchanged."
+  - "The deployed copy behaves the same as the source: sink_resolution.py is deployed whole under <output_root>/scripts/knowledge/, so no new dependency is introduced that the deploy manifest does not already carry."
+test_intent:
+  - clause: the query exits non-zero
+    needs_test: true
+    reason: Exit 0 on a stale root is the exact defect seen in DIAGraph, and the documented check keys on the exit code.
+  - clause: nothing is printed on stdout
+    needs_test: true
+    reason: The documented check treats any stdout as a usable path, so a refusal that still prints one would pass the check.
+  - clause: stderr carries one error line that names the declaration file and states that the declared log root is stale because its enduring root does not exist
+    needs_test: true
+    reason: The message is how the operator learns to rebuild rather than chase a permissions issue, and it must name the stale cause, not a generic refusal.
+  - clause: no file and no directory is created anywhere
+    needs_test: true
+    reason: A query that created the enduring root or the log directory would hide the staleness and plant a fake install.
+  - clause: each of the three exits non-zero with nothing on stdout
+    needs_test: true
+    reason: Root and the non-feedback streams take different branches in the query, so one branch could still answer a stale root.
+  - clause: it exits 0 and prints exactly one absolute path, the declared feedback stream
+    needs_test: true
+    reason: Keying on the log directory instead of the enduring root is the easy wrong implementation and would refuse every fresh install.
+  - clause: the log directory still does not exist afterwards
+    needs_test: true
+    reason: Creating the missing log directory to make the answer true would be a side effect the query must not have.
+  - clause: the check fails at its location-query step, before the writability step runs
+    needs_test: true
+    reason: The shipped pre-drive snippet is executable, and only running it on a stale install shows it now stops at the query.
+test_spec:
+  - name: test_stale_feedback_query_exits_with_the_existing_refusal_status_from_every_cwd
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: "Marker shared_layout_reader. Takes the DEPLOYED sink_resolution.py from the shared reference layout (.leafcutter/scripts/knowledge/) and copies it to scripts/knowledge/ of a temp install whose declaration the real build helper wrote (h.declare with a log root under a vanished project, as _gone_install in test_inf_500d_4_i_fresh_install). Runs it as a subprocess with --print-location feedback from the project root and from an unrelated directory. Asserts a non-zero exit equal to the exit of an undeclared-install refusal (no new status), and the same result from both cwds. Proves the deployed file needs no new dependency."
+    proves_clause: the query exits non-zero
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - the query still exiting 0 and printing the stale path (the DIAGraph defect)
+      - a new exit status such as 2 for the stale case
+      - an answer that depends on the working directory
+  - name: test_stale_query_prints_nothing_on_stdout_while_a_live_install_prints_its_path
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "Cheap install (h.deploy_install plus h.declare), CLI as a subprocess. Stale install: stdout is exactly the empty string for the feedback stream. Control in the same test: a live install prints one path, so the empty stdout is the staleness verdict and not a broken script. Query-versus-writer agreement: h.submit on the stale install is refused and on the live install succeeds, so the query and the writers can no longer disagree."
+    proves_clause: nothing is printed on stdout
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - a refusal that prints the path to stdout before the error, which the documented check reads as usable
+      - a warning written to stdout instead of stderr
+  - name: test_stale_query_stderr_is_one_error_line_naming_the_declaration_and_the_stale_cause
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "Cheap install, stale declaration. stderr has exactly one non-blank line, starting ERROR:, containing the declaration path <output_root>/config/knowledge_sink.json. After h.without_paths strips tmp_path (whose name contains the word stale) the line still has the words stale, enduring root and does not exist. Precedence companion: a declaration that is absent, lacks a key, is not absolute, or whose stream is not directly under the root keeps its existing reason (and the word stale does not appear) even when the enduring root is also gone."
+    proves_clause: stderr carries one error line that names the declaration file and states that the declared log root is stale because its enduring root does not exist
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - the generic no usable feedback_sink refusal with no stale cause
+      - a message that names the log directory instead of the enduring root as missing
+      - a stale line that spans several lines or comes with a second error line
+      - staleness tested before the usable-stream rule so existing refusal reasons are overwritten
+  - name: test_stale_query_creates_no_file_and_no_directory_anywhere
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "Cheap install, stale declaration. h.snapshot of the whole tmp tree (project, deployed install, the places where the vanished enduring root, debugging and the log directory would be) before and after the query is identical; the vanished enduring root, debugging and log directory still do not exist; the declaration file is byte-identical (h.sha256). Run for all four names and from two cwds."
+    proves_clause: no file and no directory is created anywhere
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - a query that runs mkdir -p on the declared root to test it
+      - a query that touches or opens the stream for writing to test usability
+      - a query that rewrites the declaration to mark it stale
+  - name: test_stale_query_refuses_root_telemetry_and_knowledge_in_turn
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Cheap install, one stale declaration. Runs --print-location root, telemetry and knowledge in turn: each exits non-zero (the same status as the feedback refusal) with nothing on stdout and one ERROR line on stderr. Live control: the same three names on a fresh install each exit 0 and print their declared path. The root name takes a different branch in handle_print_location (read_declared_value, not read_usable_stream), so it is asserted on its own."
+    proves_clause: each of the three exits non-zero with nothing on stdout
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - staleness checked only inside the stream branch so root still answers a stale path
+      - staleness checked for feedback only
+      - a handler that refuses only on the first name asked
+  - name: test_fresh_install_still_answers_exactly_one_absolute_feedback_path
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "Cheap installs, CLI as a subprocess, each with the enduring root live and the log directory not created. (a) ordinary build, conventional layout: project exists, no debugging directory (h.declare with no log root, like _fresh_install); (b) flat root enduring/logs with enduring existing; (c) inherited root outside the project (worktree shape). For each: exit 0, stdout is exactly one line, an absolute path equal to the declared feedback stream, stderr empty, from two cwds. The conventional layout is the discriminating row because its enduring holder is the project above debugging, not the log root's parent."
+    proves_clause: it exits 0 and prints exactly one absolute path, the declared feedback stream
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - staleness keyed on the log directory existing, which refuses every fresh install
+      - staleness keyed on the log root's parent only, which refuses the conventional fresh install because debugging is missing
+      - a second stale rule written inline instead of enduring_root_exists, drifting from enduring_holder
+  - name: test_fresh_install_query_leaves_the_log_directory_absent
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: "The three fresh layouts of the previous test. After the query for each of the four names: the log directory, and for the conventional layout debugging too, still do not exist, and h.snapshot of the tree is unchanged. The preceding test asserts the answer, this one the absence of the side effect."
+    proves_clause: the log directory still does not exist afterwards
+    code_file: scripts/knowledge/sink_resolution.py
+    must_catch:
+      - creating the missing log directory so the printed path is true
+      - creating debugging as a side effect of the holder test
+  - name: test_predrive_probe_from_the_deployed_skill_stops_at_the_location_query_on_a_stale_install
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: seam
+    description: "Marker shared_layout_reader. Lifts the fenced block marked pre-drive-reachability-check from the deployed building-epics SKILL.md of the shared layout (same lifting as _probe_blocks in test_inf_500d_4_i_fresh_install, and the deployed epic-supervisor check 7 block too), points it at the temp install and runs it with bash -x from the worktree root via _inf_500d_4_vi_helpers._shell. Stale install: SINK_OK=0, the printed warning reads Path: (no declared telemetry stream) (before this change it printed the stale path, so this line discriminates), and the bash trace holds no -w test, so the writability step never ran. Live fresh install: SINK_OK=1 and the declared path printed. The snippets are executed, never grepped, and are not edited by this record."
+    proves_clause: the check fails at its location-query step, before the writability step runs
+    code_file: scripts/knowledge/sink_resolution.py
+    convention_test_file: unit_tests/feedback/test_inf_500d_4_i_fresh_install.py
+    must_catch:
+      - a query that still answers the stale path so the probe fails at its own holder test and not at the query
+      - a probe that reaches the writability test on a stale install
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - scripts/knowledge/sink_resolution.py
+  - unit_tests/feedback/_inf_500d_4_helpers.py
+  - unit_tests/feedback/_inf_500d_4_vi_helpers.py
+  - unit_tests/feedback/test_inf_500d_4_i_fresh_install.py
+  - unit_tests/feedback/test_inf_500d_4_iii_harvest_inherited_root.py
+  - unit_tests/feedback/test_inf_500d_4_ix.py
+  - templates/skills/building-epics/SKILL.md
+file_findings:
+  - file: scripts/knowledge/sink_resolution.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds handle_print_location (lines 239-268), read_usable_stream and the canonical enduring_root_exists / enduring_holder rule, and the query never calls the stale rule today.
+    decision: null
+file_findings_opened_files:
+  - scripts/knowledge/sink_resolution.py
+delivers_to:
+  agent: documentation-expert
+  contract: "The location query's stale refusal as implemented: nothing on stdout, one stderr ERROR line naming the declaration file and the stale cause, the same non-zero exit as every other refusal, for all four names; a missing log directory under a live enduring root still answered with exit 0. Consumed by INF-500d-4-xii, which documents it in CLAUDE.md, ADR-069 and feedback-lifecycle.md."
+expects_from:
+  ac_id: INF-500d-4-iii
+  contract: "The side-effect-free location query (stream name feedback | telemetry | knowledge | root -> one absolute path on stdout and exit 0, or nothing on stdout, a stderr line naming the declaration and a non-zero exit). This record adds 'the enduring root does not exist' to its refusal conditions."
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+  - reason: "IT PO, while enriching INF-500d-4-xii: delivers_to null -> documentation-expert, carrying the stale-refusal contract that INF-500d-4-xii expects, so the producer/consumer pair is declared on both sides. Criteria, readiness and every other field unchanged."
+    by: it-po
+    at: 2026-11-17
+  - reason: "IT PO, final-gate decision: corrected the location-query regression-test paths in it_requirements (the INF-500d-4-iii tests live in unit_tests/portability/, and the 'must not fail as a stale install' assertion belongs to the sink parity check test), named the precedence tests in unit_tests/feedback/, and added the rule for a fixture that models a stale install as live. Criteria, readiness and every other field unchanged."
+    by: it-po
+    at: 2026-11-17
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Source: KI-BP-20261116-tracked-sink-declaration-stays-stale. In DIAGraph the query
+  printed /workspaces/dia-graph/debugging/logs/feedback.jsonl with exit 0 while every
+  writer refused that same location as stale, so the documented pre-drive check said
+  the sink was usable and every sign-off recorded feedback-id: (submit-failed).
+
+  WORDING REFINED FROM THE REQUEST. The request says "refuse when the declared
+  operational_log_root does not exist". Taken literally that would refuse a healthy
+  fresh install, where the log directory is created by the first write under a live
+  enduring root. The project's one stale rule (INF-400c-4-v, INF-500d-4-i, pinned
+  across copies by INF-500d-4-ix) keys on the ENDURING ROOT — the log root's parent,
+  or the project above it when that parent is debugging — not on the log directory.
+  The criteria follow that rule: the first scenario refuses, the third answers. The
+  query must apply the same canonical stale rule the writers use, not a new copy.
+
+  Out of scope here (both are fix directions in the same KI, not requested): the
+  build warning when the declaration is already tracked by git, and the workspace
+  maker inheriting a dead root as --log-root. Each needs its own record.
+
+  Documentation follow-on: CLAUDE.md "Feedback sink reachable" and ADR-069's
+  implementation record describe the query as not checking staleness and keep a
+  manual enduring-root step. Once this lands those texts should say the query itself
+  refuses a stale root.

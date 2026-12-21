@@ -1,0 +1,106 @@
+id: ACD-2100d-4-i
+components:
+  - ac_driven_dev
+  - documentation_system
+readiness: approved
+priority: high
+title: "The reference page tells a reader which install supplied a run's scripts and where its data landed"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given a reader holding the recorded output of a run that names an absolute support-file
+    location and an identifier of the install that location belongs to,
+  And more than one install of the route's support files exists on their machine,
+  When they open the project's reference page about which copy of the route runs from
+    where,
+  Then the page states that the executable support files a run uses come from the install
+    the run's own definition came from,
+  And it states separately that a run's pause records are located by the repository being
+    operated on rather than by the install that supplied the script,
+  And it explains how to read the resolved location and the install identifier a run
+    reports so the reader can name which install supplied the file without re-running the
+    route,
+  And no statement on the page asserts that the copy inside the repository being operated
+    on is the one that runs.
+depends_on: [ACD-2100d-4, ACD-2100a-1-i, ACD-2100a-1-ii, ACD-2100a-4-i]
+doc_links:
+  - path: docs/reference/plan-feature-layout-and-startup-checks.md
+    relationship: implements
+    status: exists
+    relevance: "THE TARGET FILE AND THIS RECORD'S SOLE DELIVERABLE -- AMENDED IN PLACE. Published by ACD-2100d-4 at this exact path and linked by sixteen sibling records, so it is corrected where it stands and never renamed or replaced. The relationship is 'implements' rather than 'describes' because this record edits the page; that is what puts it on the generated ticket's surface, which is the defect ACD-2100d-4's own notes record."
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "The report whose Detection section is the reader's current alternative -- comparing two directory listings by hand while the machine is still in the state the run left it."
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "The only layout in which more than one install coexists, which is the Given the page's new statements are scoped to."
+  - path: docs/INDEX.md
+    relationship: describes
+    status: exists
+    relevance: "The generated index the page is already registered in. This record amends an existing page and must not create a second one."
+  - path: docs/architecture/components/ac-driven-dev.md
+    relationship: describes
+    status: exists
+    relevance: "The component the page declares so the correction lands in the same view as the criteria it explains."
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from:
+  - ac_id: ACD-2100a-1-i
+    contract: "The delivered rule for which install supplies an executable support file, stated as behaviour that has landed rather than as intent."
+  - ac_id: ACD-2100a-1-ii
+    contract: "The shape of the two statements a run makes about its own resolution -- an absolute location and an install identifier -- which the page quotes and explains rather than re-derives."
+  - ac_id: ACD-2100a-4-i
+    contract: "The established split between where the pause-store script comes from and where a pause record is located."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  THE PAGE IS CURRENTLY WRONG AND IT IS WRONG IN THE MOST MISLEADING WAY AVAILABLE. Its
+  which-copy-runs-where table states the behaviour ACD-2100a-1 delivered, which the report
+  establishes as the defect in the two-install layout. A reader following it concludes that
+  the in-repository copy running is correct, and stops investigating at exactly the point
+  the investigation should start. Leaving the page alone while the behaviour changes is
+  worse than having no page.
+
+  THE LAST THEN CLAUSE IS AN ABSENCE ON PURPOSE. Adding a paragraph about the two-install
+  case while the old table still says the in-repository copy wins produces a page that
+  contradicts itself, and a reader matching their situation to a table will find the table
+  first. The correction is not additive.
+
+  THE PAUSE-STORE CLAUSE IS THE ONE A DOC AUTHOR WILL BE TEMPTED TO SIMPLIFY AWAY. Scripts
+  resolve one way and data resolves another, which reads like an inconsistency worth
+  smoothing over. It is deliberate -- the store's home is settled by ACD-2100a-4 and by
+  KI-ACD-009 cause 1 -- and a page that states one rule for both sends someone looking for
+  a pause record in the wrong tree.
+
+  INHERITS ACD-2100d-4's CONSTRAINTS IN FULL and does not restate them: reference page and
+  not a troubleshooting guide, organised around the reader's situation and not around the
+  directory trees, every statement describing delivered behaviour and naming the record
+  that delivers it, verbatim quotation of anything the reader is matching against their
+  screen, the underscore component spelling in the frontmatter, and the generated index
+  left to the build. The boundary against ACD-2100c's subject is unchanged.
+
+  NO TEST CONTRACT IS AUTHORED HERE. The parent record established that this page's facts
+  are owned and enforced by the behaviours that deliver them, and the same holds for the
+  three new statements -- they are owned by ACD-2100a-1-i, ACD-2100a-1-ii and
+  ACD-2100a-4-i. Left for the it-po to record explicitly rather than inferred, so
+  test-writer skips with a stated reason rather than silently.
+
+  ORDERING NOTE FOR THE IT PO. This record cannot be written honestly before its three
+  upstream behaviours land, and all three are carried in depends_on rather than only in
+  expects_from -- the build sequencer reads depends_on only (KI-ACD-015, open), which is the
+  ordering gap the parent record hit and recorded.
