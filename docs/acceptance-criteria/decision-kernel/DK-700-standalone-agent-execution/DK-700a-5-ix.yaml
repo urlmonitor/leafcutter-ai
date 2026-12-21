@@ -84,6 +84,62 @@ test_intent:
   - clause: "these checks, including the denied no-side-effect cases, run offline"
     needs_test: true
     reason: "Running the denial checks offline with no side effects is observable behaviour a network or write leak would break."
+test_spec:
+  - name: test_template_edit_plus_rebuild_changes_the_grant_with_no_code_edit
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "In a relocated consumer exercised from outside the package source with no credentials, editing a role's canonical template to change one grant or rule and rebuilding, with no runtime code edit, changes what the next real CLI invocation of that role may do."
+    proves_clause: "the next invocation of that role shows the changed grant and the changed rule selection taking effect"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_revoked_declaration_denies_access_with_no_partial_write
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Revoking a declaration that authorized an access and rebuilding denies the same invocation that access with a named rule and reason, and the real target file on disk is left unchanged with no partial write."
+    proves_clause: "when a declaration that authorized an access is revoked and the consumer is rebuilt, the same invocation is denied that access with a named rule and reason and makes no unauthorized read or write"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_caller_or_model_supplied_data_cannot_enlarge_authority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Data supplied by the caller or returned by the model never enlarges a role's authority beyond its resolved effective rights."
+    proves_clause: "data supplied by the caller or returned by the model never enlarges the role's authority beyond its resolved rights"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_privileged_action_refused_without_separate_existing_authority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it."
+    proves_clause: "a privileged shell, commit, network or nested-dispatch action is refused unless a separate existing authority already grants it"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_grant_change_and_denial_checks_run_fully_offline
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The grant-change proof and the denied no-side-effect cases run with no network or live-provider call, including the denial cases."
+    proves_clause: "these checks, including the denied no-side-effect cases, run offline"
+    code_file: unit_tests/standalone_agent/test_rights_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

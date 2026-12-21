@@ -62,6 +62,32 @@ test_intent:
   - clause: "no reference points back at the machine or directory the package was built on"
     needs_test: true
     reason: "The absence of any build-machine-absolute path is a checkable property a leaked absolute reference would violate."
+test_spec:
+  - name: test_relocated_catalog_resolves_every_nonlegacy_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Building Leafcutter into a consumer whose path contains spaces, moving that consumer away from the package source, and then inspecting the installed catalog from outside the source tree with no credentials shows exactly one catalog entry per non-legacy active registry role, with every install-relative reference resolving and every referenced compiled prompt and output contract loading."
+    proves_clause: "every non-legacy active registry role has exactly one catalog entry, each entry's install-relative references resolve to the relocated location, and each referenced compiled prompt and output contract loads"
+    code_file: unit_tests/standalone_agent/test_catalog_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_relocated_catalog_carries_no_build_machine_reference
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No install-relative reference or compiled prompt in the relocated catalog contains the build machine's path or the package source directory."
+    proves_clause: "no reference points back at the machine or directory the package was built on"
+    code_file: unit_tests/standalone_agent/test_catalog_relocation.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

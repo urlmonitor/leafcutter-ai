@@ -104,6 +104,96 @@ test_intent:
   - clause: "a standalone proposal from either role confers no authority to commit, approve, merge or run arbitrary commands, and any privileged shell, commit, network or nested-dispatch action requires a separate existing authority, with offline runs reporting evidence as unavailable rather than inventing it"
     needs_test: true
     reason: "Denying self-granted publication authority and reporting offline evidence as unavailable are computed behaviours a privilege leak or fabricated result would break."
+test_spec:
+  - name: test_test_writer_produces_linked_patch_and_refuses_the_three_conditions
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The test-writer produces a criterion-linked test patch with red evidence only where observed, and refuses when the required design is missing, when it would touch production code, or when it would claim an unobserved failing run."
+    proves_clause: "the test-writer produces a proposed test patch linked to the criterion with red evidence only where a run was observed, and refuses when a required design is missing, when it would change production code, or when it would claim an unobserved failing run"
+    code_file: kernel/standalone_agent/providers.py
+    must_catch:
+      - drop the required design present condition
+      - drop the test-only scope condition
+      - drop the observed failing run condition
+      - the gate always allows
+  - name: test_python_coder_produces_linked_patch_and_refuses_the_three_conditions
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Given a supplied failing test as its only trigger, python-coder produces a criterion-linked scoped code patch with verification evidence only where observed, and refuses when a prerequisite is missing, when it would edit the test to force a pass, or when it would claim unobserved execution."
+    proves_clause: "the python-coder, given a supplied failing test as its only trigger, produces a proposed scoped code patch linked to the criterion with verification evidence only where a run was observed, and refuses when a prerequisite is missing, when it would edit a test to force a pass, or when it would claim unobserved execution"
+    code_file: kernel/standalone_agent/providers.py
+    must_catch:
+      - drop the prerequisite present condition
+      - drop the no-test-edit condition
+      - drop the observed execution condition
+      - the gate always allows
+  - name: test_build_pair_roles_run_independently_and_reject_each_others_scope
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Each build-pair role runs from only its own supplied fixture without the other role having run; each rejects output and paths belonging to the other role or outside its own grants; python-coder is refused any edit to a forbidden file."
+    proves_clause: "each role runs from its supplied fixture without the other role having run, both reject output and paths that belong to the other role or fall outside their grants, and the coder is refused any edit to a forbidden file"
+    code_file: kernel/standalone_agent/runner.py
+    must_catch:
+      - drop the own-fixture isolation condition
+      - drop the cross-role path rejection condition
+      - drop the forbidden-file refusal condition
+      - the gate always allows
+  - name: test_standalone_proposal_confers_no_publication_authority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A standalone proposal from either build-pair role confers no authority to commit, approve, merge or run arbitrary commands, and a privileged shell/commit/network/nested-dispatch action still requires a separate existing authority; an offline run reports evidence as unavailable rather than inventing it."
+    proves_clause: "a standalone proposal from either role confers no authority to commit, approve, merge or run arbitrary commands, and any privileged shell, commit, network or nested-dispatch action requires a separate existing authority, with offline runs reporting evidence as unavailable rather than inventing it"
+    code_file: kernel/standalone_agent/runner.py
+    must_catch:
+      - drop the separate existing authority condition
+      - drop the offline-evidence-honesty condition
+      - the gate always allows
+  - name: test_build_pair_group_is_reachable_through_the_real_cli
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running python-coder through the installed `leafcutter agent run python-coder` launcher as a real subprocess from a supplied failing-test fixture, with the test-writer never having run, produces the scoped code patch end to end."
+    proves_clause: "the python-coder, given a supplied failing test as its only trigger, produces a proposed scoped code patch linked to the criterion with verification evidence only where a run was observed, and refuses when a prerequisite is missing, when it would edit a test to force a pass, or when it would claim unobserved execution"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_proposed_patch_is_written_as_a_real_file_with_no_production_edits
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The test-writer's proposed test patch is written to a real file under the output directory, read back from disk, and contains only test-file changes linked to the criterion, with no production-code edit."
+    proves_clause: "the test-writer produces a proposed test patch linked to the criterion with red evidence only where a run was observed, and refuses when a required design is missing, when it would change production code, or when it would claim an unobserved failing run"
+    code_file: kernel/standalone_agent/providers.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/runner.py
+  - kernel/standalone_agent/providers.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The same scripted execution path generalizes to produce and validate the test-writer and python-coder build-pair proposals and denials offline."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The same admission/dispatch logic generalizes to admit and run test-writer and python-coder through the one installed build contract."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/runner.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

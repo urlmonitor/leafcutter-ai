@@ -77,6 +77,66 @@ test_intent:
   - clause: "the roles whose registry alias and template alias disagree are reported for reconciliation rather than silently resolved either way"
     needs_test: true
     reason: "Reporting the disagreement instead of silently picking a side is behaviour a silent resolution would violate."
+test_spec:
+  - name: test_legacy_alias_migrates_to_matching_tier_preserving_choice
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role template declaring only a legacy alias (haiku/sonnet/opus) is converted to the matching neutral tier (fast/standard/smart), and the resolved model matches the role's existing compiled choice."
+    proves_clause: "a legacy alias with no neutral tier is accepted and converted to the matching tier (haiku to fast, sonnet to standard, opus to smart), preserving the existing compiled choice"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_conflicting_tier_and_legacy_alias_declaration_is_refused
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A template that declares both a neutral model_tier and a conflicting legacy alias is refused, with a diagnostic naming the role and both declared values."
+    proves_clause: "a template that declares both a neutral tier and a conflicting legacy alias is refused with a diagnostic naming the role and both declared values"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_unknown_unmapped_or_unsupported_declarations_each_refuse
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "An unknown tier, a tier the policy does not map, and an unsupported provider are each refused on their own, with a diagnostic naming the role and the unmet mapping; resolution never proceeds on any one of the three conditions being unmet."
+    proves_clause: "an unknown tier, a tier with no mapping in the policy, and an unsupported provider are each refused with a diagnostic naming the role and the unmet mapping"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+    must_catch:
+      - drop the known tier condition
+      - drop the tier mapping condition
+      - drop the supported provider condition
+      - the gate always allows
+  - name: test_registry_template_alias_disagreement_is_reported_not_resolved
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role whose registry alias and template alias disagree (e.g. brainstorm-lead, worktree-agent) is reported for reconciliation rather than silently resolved to either the registry or the template value."
+    proves_clause: "the roles whose registry alias and template alias disagree are reported for reconciliation rather than silently resolved either way"
+    code_file: scripts/model_tier_resolution.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_identity_check.py
+  - name: test_legacy_alias_migration_is_reachable_through_real_build
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real build (scripts/build.py) for a role template declaring only a legacy sonnet alias resolves and compiles to the standard-tier provider model through the real build phase, with no runtime code edit."
+    proves_clause: "a legacy alias with no neutral tier is accepted and converted to the matching tier (haiku to fast, sonnet to standard, opus to smart), preserving the existing compiled choice"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - unit_tests/scripts/test_bo4500b_2_identity_check.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

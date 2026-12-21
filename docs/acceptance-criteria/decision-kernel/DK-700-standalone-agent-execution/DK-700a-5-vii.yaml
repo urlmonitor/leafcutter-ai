@@ -106,6 +106,91 @@ test_intent:
   - clause: "the kernel-owned compiler, self-description, skill-delivery and context-preparation delivery gates and the ADR-083 admission and budget authority continue to apply unchanged"
     needs_test: true
     reason: "That the existing kernel gates and ADR-083 authority still apply is behaviour the new rights computation could regress."
+test_spec:
+  - name: test_effective_rights_are_the_strict_five_way_intersection
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A role's effective rights equal the intersection of its template grants, the verified caller's grant, the invocation scope, the repository policy and the selected provider's capabilities; dropping any one of those five sources, or sourcing from a side permission table or free-text prose, must not still grant the access."
+    proves_clause: "the effective rights are the intersection of the template grants, the verified caller's grant, the current invocation scope, the repository policy and the selected provider's capabilities, taken only from those declarations and never from a separate per-role permission table or from free-text prose"
+    code_file: kernel/standalone_agent/effective_rights.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+    must_catch:
+      - drop the template grant condition
+      - drop the verified caller grant condition
+      - drop the invocation scope condition
+      - drop the repository policy condition
+      - drop the provider capability condition
+      - the gate always allows
+  - name: test_rule_requires_a_grant_but_never_creates_one
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A rule that requires a read, write, tool, skill or caller is enforced only as a precondition; it never widens the effective rights beyond what the template already grants."
+    proves_clause: "a rule that requires a particular read, write, tool, skill or caller is treated as a precondition that must be satisfied and never as something that grants an access the template did not"
+    code_file: kernel/standalone_agent/effective_rights.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_required_grants_verified_before_and_enforced_during_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Every required grant is checked before the role is invoked, and the same grant is re-enforced for each operation performed during the run."
+    proves_clause: "every required grant is verified before the role is invoked and enforced again for each operation during the run"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_existing_kernel_gates_and_adr083_authority_still_apply
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The pre-existing kernel-owned compiler, self-description, skill-delivery and context-preparation gates and the ADR-083 admission and budget authority continue to apply unchanged once effective rights are computed dynamically."
+    proves_clause: "the kernel-owned compiler, self-description, skill-delivery and context-preparation delivery gates and the ADR-083 admission and budget authority continue to apply unchanged"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_effective_rights_are_reachable_through_the_real_cli
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess with a narrower caller grant than the role's template declares yields exactly the intersected access, not the template's wider grant alone."
+    proves_clause: "the effective rights are the intersection of the template grants, the verified caller's grant, the current invocation scope, the repository policy and the selected provider's capabilities, taken only from those declarations and never from a separate per-role permission table or from free-text prose"
+    code_file: kernel/standalone_agent/effective_rights.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_build_emits_declaration_derived_rights_metadata_into_catalog
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After a real build, the installed catalog's per-role rights/rule metadata read back from disk matches the role's own template grants, with no separate hand-written permission table generated."
+    proves_clause: "the effective rights are the intersection of the template grants, the verified caller's grant, the current invocation scope, the repository policy and the selected provider's capabilities, taken only from those declarations and never from a separate per-role permission table or from free-text prose"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/runner.py
+  - scripts/build_phases_agents_skills.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_assignment is where every required grant must be verified before invocation and re-enforced per operation, the real integration point for the computed effective rights."
+    decision: null
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "This is the build phase that already reads each role's canonical declarations and is the site that must emit the declaration-derived rights metadata into the installed catalog."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/runner.py
+  - scripts/build_phases_agents_skills.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

@@ -68,6 +68,45 @@ test_intent:
   - clause: "the existing compiler, agent-card and self-description build checks still pass over the regenerated catalog"
     needs_test: true
     reason: "That the pre-existing build checks remain green over the regenerated catalog is behaviour a regression could break."
+test_spec:
+  - name: test_dry_run_reports_drift_and_writes_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real build (scripts/build.py) in dry-run mode after a template changes for one role and is retired for another reports exactly those two drifted entries and leaves every installed file byte-for-byte unchanged."
+    proves_clause: "it reports the exact drift — the changed role entry and the retired role entry — and leaves every installed file unchanged"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_overwrite_rebuild_regenerates_retires_and_preserves_hashes
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Running the real build without dry-run after the same template drift regenerates the changed role's manifest entry, drops the retired role's entry, and leaves every unchanged role's manifest hash identical, read back from the installed catalog file."
+    proves_clause: "when the build runs again without dry-run, the changed role's entry is regenerated to match the new template, the retired role's entry no longer appears in the catalog, and unchanged entries keep their prior hash"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_existing_build_checks_stay_green_over_regenerated_catalog
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The existing compiler, agent-card and self-description build checks still pass when run over the regenerated catalog produced after a template drift and rebuild."
+    proves_clause: "the existing compiler, agent-card and self-description build checks still pass over the regenerated catalog"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+file_findings:
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The same build_agents() phase that compiles each role's prompt is the site where per-role manifest-hash drift detection and dry-run/overwrite handling must be added."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agents_skills.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

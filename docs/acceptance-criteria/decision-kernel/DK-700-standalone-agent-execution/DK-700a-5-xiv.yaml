@@ -120,6 +120,52 @@ test_intent:
   - clause: "running this slice selects nothing downstream of it — it needs only the installed build and the suite contract, not the planning group, the build pair, the coverage matrix, an interactive-retrieval capability or any pending grader work"
     needs_test: false
     reason: "This is a dependency-graph selectability property of what the slice resolves when selected, not a runtime behaviour the slice's own code emits, so a unit test cannot observe it."
+test_spec:
+  - name: test_eval_a_positive_run_matches_separate_expected_fixtures
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed scripted BA EVAL-A on a fresh relocated consumer through the real CLI produces the BA's proposed records, and their structural fields and links are compared against separate evaluator-only expected fixtures — a structural comparison, not a semantic grader."
+    proves_clause: "the EVAL-A positive run produces the BA's proposed records and its expected structural fields and links are compared against the separate expected fixtures, and that structural comparison, not any semantic grader, is what the positive case asserts"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_denied_case_from_a_protected_file_exits_4_with_unchanged_bytes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Pre-creating a protected output file the EVAL-A run would have to write and then running it is refused with exit code 4, a named reason, and the protected file's real bytes on disk left unchanged with no partial write."
+    proves_clause: "the denied case, created by pre-creating a protected output file the run would have to write, is refused: the run exits with the denial code 4, names the reason, leaves the protected file's bytes unchanged and makes no partial write"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_both_eval_a_cases_run_offline_with_no_other_role_or_group
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Both the positive and the denied EVAL-A case run from the existing fixtures offline, with no other role, neither role group and no live provider involved."
+    proves_clause: "both cases are exercisable from the existing fixtures offline with no other role, neither role group and no live provider"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_run_marks_semantic_quality_explicitly_unassessed
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The recorded run carries only the structural and the denial findings and explicitly marks the role's semantic quality as unassessed, since no BA semantic grader exists in the runner or its config today."
+    proves_clause: "the run records only the structural and the denial findings and marks the role's semantic quality explicitly unassessed, because no BA semantic grader exists in the runner or its config today"
+    code_file: unit_tests/standalone_agent/test_ba_eval_a_offline.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

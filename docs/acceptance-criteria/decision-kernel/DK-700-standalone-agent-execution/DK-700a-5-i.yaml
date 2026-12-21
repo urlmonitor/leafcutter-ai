@@ -112,6 +112,72 @@ test_intent:
   - clause: "the existing Claude, Gemini and agent-card generation still produce their current outputs from the same build"
     needs_test: true
     reason: "Deploy-parity of the pre-existing generators is behaviour the new phase could regress and a test must guard."
+test_spec:
+  - name: test_catalog_phase_reads_frontmatter_before_header_filter
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The build's agents/skills phase reads each active role's canonical template self-description and frontmatter before the platform-header filter runs, compiling the installed prompt from the build's existing configuration rather than a parallel compile path."
+    proves_clause: "the build reads each active role's canonical template self-description and frontmatter before the platform-header filter runs and compiles that role's installed prompt from the same configuration the build already uses"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_role_catalog_manifest_written_with_one_entry_per_active_role
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After a real build, the installed role-catalog manifest on disk holds exactly one entry per active registry role, each with install-relative references to that role's compiled prompt and output contract."
+    proves_clause: "a versioned, machine-readable role-catalog manifest is written to the installed runtime directory, holding one entry per active role with install-relative references to that role's compiled prompt and output contract"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_catalog_has_no_second_hand_authored_role_list
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The generated catalog is produced only by the build from the canonical templates; no committed, hand-authored role list exists beside it."
+    proves_clause: "the catalog is produced only by the build, never hand-authored, so no second author-maintained list of roles exists"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_launcher_discovers_catalog_entries_generically
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess exercises the same generic catalog-lookup code path for business-analyst (the shipped, runnable base, which still executes and completes) and for a second role the catalog recognizes but does not yet run — the second role is refused with its own distinct recognized-but-unavailable reason, never claimed to execute — versus a role name absent from the catalog entirely, which the launcher refuses as unknown instead; no per-role branch distinguishes the two known roles from one another."
+    proves_clause: "a single launcher discovers every catalog entry without a per-role code path"
+    code_file: kernel/standalone_agent/catalog.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - name: test_existing_claude_gemini_and_agent_card_outputs_are_unaffected
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After the catalog phase runs as part of a real build, the deployed Claude agent definitions, Gemini agent definitions and agent cards still match their pre-existing content."
+    proves_clause: "the existing Claude, Gemini and agent-card generation still produce their current outputs from the same build"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - kernel/standalone_agent/cli.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "build_agents() here is the existing phase that already compiles each active role's canonical template self-description and frontmatter, the exact site the catalog-manifest emission attaches to."
+    decision: null
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the installed launcher that must discover catalog entries generically instead of a per-role code path."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - kernel/standalone_agent/cli.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

@@ -74,6 +74,66 @@ test_intent:
   - clause: "a test double captures the actual host arguments for both the Claude and the Codex paths, including the unavailable-provider and unauthorized cases, with live evaluation remaining opt-in"
     needs_test: true
     reason: "Capturing the actual host arguments across both paths and the denied cases is the observable evidence the offline proof depends on."
+test_spec:
+  - name: test_provider_dispatch_requires_authorization_and_availability
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A provider call is only dispatched when the provider is both authorized for the invocation and available per policy; dropping either condition must refuse rather than fall back to another provider."
+    proves_clause: "it never silently falls back to another provider and never makes a provider call the invocation was not authorized to make"
+    code_file: kernel/standalone_agent/providers.py
+    must_catch:
+      - drop the provider authorization condition
+      - drop the provider availability condition
+      - the gate always allows
+  - name: test_requested_and_observed_model_are_recorded_as_separate_facts
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A run records the requested tier, the requested provider and model, and the observed model as three distinct facts, leaving the observed model unknown rather than copied from the requested value when the host does not report it."
+    proves_clause: "the run records the requested tier, the requested provider and model, and the observed model as three separate facts, leaving the observed model unknown when the host does not report it rather than copying the requested value"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_scripted_run_skips_dispatch_and_is_labelled_scripted
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A scripted run never calls model dispatch and its diagnostics label the run scripted, never as a live-provider result."
+    proves_clause: "a scripted run skips model dispatch entirely and is labelled as scripted, never as a live-provider result"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_host_double_captures_claude_and_codex_dispatch_arguments
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "An offline host test double captures the actual arguments both the Claude and the Codex dispatch paths would send, including for the unavailable-provider and unauthorized-invocation cases, while live evaluation stays behind a separate opt-in."
+    proves_clause: "a test double captures the actual host arguments for both the Claude and the Codex paths, including the unavailable-provider and unauthorized cases, with live evaluation remaining opt-in"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_cli_refuses_unauthorized_provider_with_no_host_call
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role> --provider claude` launcher as a real subprocess against an unauthorized or unavailable provider refuses without any host call and without falling back to the scripted provider."
+    proves_clause: "it never silently falls back to another provider and never makes a provider call the invocation was not authorized to make"
+    code_file: kernel/standalone_agent/providers.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/cli.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_provider/_run_scripted already distinguish the scripted path from any live provider and already refuse any provider outside SUPPORTED_PROVIDERS, the exact seam where authorized-only dispatch and the three-fact requested/observed recording belong."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

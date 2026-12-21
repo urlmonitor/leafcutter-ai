@@ -99,6 +99,85 @@ test_intent:
   - clause: "the matrix is run over any selected subset offline with no graph, network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role"
     needs_test: true
     reason: "Offline subset execution, no blanket grants and excluding structural parents while counting executable roles are observable behaviours a selector bug would break."
+test_spec:
+  - name: test_matrix_keeps_inventory_execution_and_semantic_quality_distinct
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For roles with only a catalog entry, only a scripted-only run, or a real verified run, the matrix reports inventory, verified execution and semantic quality as three distinct dimensions and never promotes a catalog entry or a scripted-only run to verified execution, nor verified execution to semantic quality."
+    proves_clause: "the matrix reports three dimensions per role kept distinct from one another and never conflated — inventory (the role has an installed catalog entry and a resolvable prompt and result contract), verified execution (the role has an admissible positive run with a meaningful role-specific check plus a denied run through its installed prompt and result contract) and semantic quality (the role's output has been scored by a grader) — so that a present catalog entry or a scripted-only run is never counted as verified execution and verified execution is never counted as semantic quality"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_unimplemented_stub_and_scripted_only_roles_report_not_verified
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "An unimplemented role, a refusal-only stub role and a role demonstrated only by a scripted response are each reported as not verified rather than covered."
+    proves_clause: "a role that is unimplemented, a refusal-only stub or demonstrated by a scripted response alone is reported honestly as not verified rather than covered"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_selected_group_role_failing_its_check_fails_its_own_acceptance
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "For a role in a selected migration group, failing its own scoped contract/regression check fails that role's acceptance in the matrix; the gate must not pass a selected role whose own check failed."
+    proves_clause: "for the roles in a selected migration group the verified-execution dimension is a gate: a selected role that fails its scoped contract/regression check fails that role's own acceptance"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+    must_catch:
+      - drop the scoped contract/regression check condition
+      - the gate always allows
+  - name: test_out_of_scope_coverage_gaps_are_informational_and_non_blocking
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Missing evaluation coverage for a role outside the selected migration groups is reported as an informational gap that does not fail the matrix run and does not block first delivery."
+    proves_clause: "missing evaluation coverage for any role outside the selected migration groups is reported as an informational gap that neither blocks first delivery nor holds the shared outcome open"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_newly_registered_role_appears_immediately_as_uncovered
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real coverage_matrix.py CLI against a freshly built, real installed catalog after adding a role to the registry shows that role immediately as an uncovered inventory row, with no second hand-authored role list to update."
+    proves_clause: "a role newly added to the registry appears in the matrix immediately as an uncovered inventory row"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_matrix_runs_offline_over_a_subset_with_no_blanket_grants
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The matrix runs over a selected subset of roles with no network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role."
+    proves_clause: "the matrix is run over any selected subset offline with no graph, network or credentials, grants no role a blanket right, and excludes structural parent roles from the production selector while still counting every executable role"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+  - name: test_matrix_report_persists_classifications_to_a_real_artifact
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Writing the generated matrix to its real output location and reading it back shows the same not-verified classification for an unimplemented, stub or scripted-only role as the in-memory computation."
+    proves_clause: "a role that is unimplemented, a refusal-only stub or demonstrated by a scripted response alone is reported honestly as not verified rather than covered"
+    code_file: scripts/evals/coverage_matrix.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_eval_selector.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/evals/test_eval_selector.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

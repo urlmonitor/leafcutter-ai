@@ -99,6 +99,67 @@ test_intent:
   - clause: "the group reuses the one installed build contract without requiring the build-pair group, with the reciprocal handoffs between these roles measured in a separate step rather than during this group's coverage"
     needs_test: true
     reason: "Reusing only the shared build contract and excluding the handoffs from this group's coverage is a checkable independence property the selector must honour."
+test_spec:
+  - name: test_each_of_the_nine_planning_roles_passes_its_scoped_check
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "For each of the nine planning roles, running it through the installed CLI from a pinned upstream fixture produces a result that passes a meaningful role-specific check, and a denied action for that role is refused with a named rule and leaves no side effects."
+    proves_clause: "every one of the nine roles passes a scoped contract/regression check — a valid fixture with the correct installed prompt and input produces a result that passes a meaningful role-specific check, and a denied action is refused with a named rule and leaves no side effects — which is the check required for first delivery of these migrated roles, no semantic grader or live run required"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_per_role_planning_restrictions_are_each_enforced
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "pt-classifier is refused any write, it-po and test-designer are each refused without their verified workflow handoff, and business-analyst is refused a proposal its grant does not allow."
+    proves_clause: "pt-classifier is refused any write, it-po and test-designer are each refused unless the invocation carries the verified workflow handoff they require, and business-analyst is held to the proposals its grant allows"
+    code_file: kernel/standalone_agent/runner.py
+    must_catch:
+      - drop the pt-classifier no-write condition
+      - drop the it-po workflow handoff condition
+      - drop the test-designer workflow handoff condition
+      - drop the business-analyst allowed-proposal condition
+      - the gate always allows
+  - name: test_existing_ba_behaviour_and_workflow_only_restrictions_preserved
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The existing business-analyst behaviour and the workflow-only caller restriction are unchanged once business-analyst runs as one member of the nine-role planning group."
+    proves_clause: "the existing business-analyst behaviour and the workflow-only caller restrictions are preserved"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_planning_group_selectable_without_the_build_pair_group
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Selecting and running the nine-role planning group exercises only the shared installed build contract and does not require the build-pair group's roles or fixtures to run, and does not measure the reciprocal handoffs between the planning roles as part of its own coverage."
+    proves_clause: "the group reuses the one installed build contract without requiring the build-pair group, with the reciprocal handoffs between these roles measured in a separate step rather than during this group's coverage"
+    code_file: kernel/standalone_agent/runner.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/runner.py
+  - kernel/standalone_agent/providers.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_provider/_run_scripted is the shared scripted execution path today wired only to the BA backend, the real site to generalize to the nine planning roles."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_assignment's SUPPORTED_ROLES-gated admission is the shared runtime admission/dispatch the nine-role planning group must run through."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/runner.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

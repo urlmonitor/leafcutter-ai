@@ -88,6 +88,72 @@ test_intent:
   - clause: "the caller, tool and approval restrictions the role carries in the project still hold when it is invoked through the CLI"
     needs_test: true
     reason: "Preserving the role's caller, tool and approval restrictions across the CLI surface is authority behaviour a dropped restriction would silently relax."
+test_spec:
+  - name: test_cli_runs_named_role_from_catalog_with_evidence
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess for a catalog role executes exactly that role from its installed compiled instructions and returns one validated receipt carrying execution evidence."
+    proves_clause: "the command runs exactly that role from its installed compiled instructions and returns one validated result in the role's own declared output format, carrying the execution evidence for the run"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_two_catalog_roles_share_the_same_contract_code_path
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Running two different catalog roles end to end through the installed CLI both succeed through the identical runner and cli modules, with no per-role branch added for the second role."
+    proves_clause: "one shared contract governs every role so that adding a role needs no new per-role acceptance file"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_each_admission_failure_category_is_distinct_and_side_effect_free
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "An invalid assignment, a missing required authority, an unavailable provider and an unknown role each produce their own distinct, named refusal with no write and no provider start."
+    proves_clause: "an invalid assignment, a missing required authority, an unavailable provider and an unknown role each yield a distinct, named failure that makes no unauthorized write and starts no provider it is not allowed to"
+    code_file: kernel/standalone_agent/runner.py
+    must_catch:
+      - drop the valid assignment condition
+      - drop the required authority condition
+      - drop the provider availability condition
+      - drop the known role condition
+      - the gate always allows
+  - name: test_caller_tool_and_approval_restrictions_hold_through_the_cli
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The role's caller, tool and approval restrictions in the project still hold when the role is invoked through the CLI rather than directly."
+    proves_clause: "the caller, tool and approval restrictions the role carries in the project still hold when it is invoked through the CLI"
+    code_file: kernel/standalone_agent/cli.py
+    must_catch:
+      - drop the caller restriction condition
+      - drop the tool restriction condition
+      - drop the approval restriction condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/standalone_agent/cli.py
+  - kernel/standalone_agent/runner.py
+file_findings:
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the installed `leafcutter agent run <role>` entry point that already resolves a role and dispatches run_assignment, the exact surface this shared contract generalizes."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines run_assignment and the role admission/dispatch logic, currently scoped to a single SUPPORTED_ROLES entry, that is the real site for the shared one-contract-for-every-role behaviour."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/cli.py
+  - kernel/standalone_agent/runner.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []

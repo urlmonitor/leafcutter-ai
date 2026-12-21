@@ -73,6 +73,61 @@ test_intent:
   - clause: "a role with no unmet required rule is admitted with exactly the rights its declarations resolve to"
     needs_test: true
     reason: "Admitting a clean role with exactly its resolved rights is computed behaviour an over- or under-grant would break."
+test_spec:
+  - name: test_each_declaration_gap_category_is_reported_against_its_role
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A missing reference, a conflicting declaration, an unknown declaration and an unsupported tool are each reported against the specific role that declares them, over the install-relative references."
+    proves_clause: "a reference that is missing, a declaration that conflicts with another, an unknown declaration and a tool the host does not support are each reported against the role that declares them"
+    code_file: scripts/build_phases_agent_validation.py
+  - name: test_unresolved_required_rule_fails_closed_naming_the_rule
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "When a role requires a rule that cannot be resolved, the runner denies the invocation and names the unmet required rule, rather than admitting the role with a narrower default set of rights."
+    proves_clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_role_with_no_unmet_rule_is_admitted_with_exact_resolved_rights
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A role with no unmet required rule is admitted with exactly the rights its declarations resolve to, neither more nor less."
+    proves_clause: "a role with no unmet required rule is admitted with exactly the rights its declarations resolve to"
+    code_file: kernel/standalone_agent/runner.py
+  - name: test_fail_closed_denial_is_reachable_through_the_real_cli
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the installed `leafcutter agent run <role>` launcher as a real subprocess for a role whose required rule cannot be resolved is denied end to end, naming the unmet rule, rather than silently running with a narrower default."
+    proves_clause: "when a role requires a rule that cannot be resolved, that role fails closed — the runner denies the invocation and names the unmet required rule — rather than proceeding with a narrower default"
+    code_file: kernel/standalone_agent/runner.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agent_validation.py
+  - kernel/standalone_agent/runner.py
+file_findings:
+  - file: scripts/build_phases_agent_validation.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "validate_agent_self_description() here already aggregates per-role declaration problems across all agents, the exact validator the missing/conflicting/unknown/unsupported-tool reference checks extend."
+    decision: null
+  - file: kernel/standalone_agent/runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "run_assignment is where a role is currently admitted or refused, the real site for fail-closed denial naming an unmet required rule."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agent_validation.py
+  - kernel/standalone_agent/runner.py
 origin_agent: business-analyst
 created: 2026-12-20
 amended_by: []
