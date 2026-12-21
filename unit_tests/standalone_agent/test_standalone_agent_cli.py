@@ -124,11 +124,14 @@ def test_typed_result_is_linked_and_costed(deployed, workspace):
 
 def test_unavailable_host_does_not_fall_back_to_scripted(deployed, workspace, monkeypatch):
     # covers: DK-700a-2
-    # Clear PATH so this assertion holds even once DK-700a-2-ii implements a real
-    # Claude Code adapter -- it must never depend on whether a live "claude" CLI
-    # happens to be installed on the machine running the suite (it always is, in
-    # this very environment). See docs/acceptance-criteria DK-700a-2-ii.
-    monkeypatch.setenv("PATH", "")
+    # Drop every PATH entry that holds a "claude" executable so this assertion holds
+    # even once DK-700a-2-ii implements a real Claude Code adapter -- it must never
+    # depend on whether a live "claude" CLI happens to be installed on the machine
+    # running the suite. PATH is filtered, not emptied: the POSIX launcher's
+    # "#!/usr/bin/env sh" shebang still has to find sh. See DK-700a-2-ii.
+    kept = [d for d in os.environ.get("PATH", "").split(os.pathsep)
+            if d and shutil.which("claude", path=d) is None]
+    monkeypatch.setenv("PATH", os.pathsep.join(kept))
     receipt, _ = run_cli(deployed, workspace, provider="claude", code=3)
     assert "claude" in receipt["error"].lower()
 
