@@ -42,7 +42,13 @@
     "ContextReference",
     "RetrievalRequest",
     "RunnerEvalCase",
-    "RoleContract"
+    "RoleContract",
+    "LintSubgraphRun",
+    "BaLintRound",
+    "AcStoreSnapshot",
+    "RuleCheckVerdict",
+    "LintViolation",
+    "SpecialistGraphCase"
   ],
   "artifacts": [
     {
@@ -1613,6 +1619,79 @@
         "total": 7,
         "asof": "2026-12-20"
       }
+    },
+    {
+      "id": "leafcutter/ba-lint-subgraph",
+      "type": "mock_data",
+      "title": "BA draft-lint-correct subgraph",
+      "summary": "The canonical dataset for the independently-runnable BA draft->lint->correct subgraph under DK-700f: seven pinned offline scenarios (first-pass, fail-then-pass, fail-twice, failed-checker, interrupted-replay, scope-guard, empty-diff), each a disposable complete AC-store snapshot at a pinned base where the standalone BA proposes the free identifiers UXP-920a-1 / UXP-920a-1-i and the BA-stage checker adds the one UXP-920a parent back-link. Carries the real BA-stage requirement_rule_check plus the six real precommit verdicts (check-ac-schema, check-ac-tree-limits, check-ac-governance, check-ac-parent-covered-by, check-ac-circular-deps, check-ac-pattern-refs), a reproducible non-auto-repaired stale-test-intent lint from a bare '.' then-clause, at most two BA calls with replay and correction identities kept distinct, scope-breach and empty-diff stops with evidence after exactly one BA call, and per-run disposition/usage/cost preserved for separate evaluation.",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/ba-lint-subgraph.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 4,
+      "entities": [
+        "LintSubgraphRun",
+        "BaLintRound",
+        "AcStoreSnapshot",
+        "RuleCheckVerdict",
+        "LintViolation",
+        "SpecialistGraphCase"
+      ],
+      "tags": [
+        "ba-lint-subgraph",
+        "draft-lint-correct",
+        "requirement-rule-check",
+        "ac-store-snapshot",
+        "replay-vs-correction",
+        "stale-test-intent",
+        "scope-breach",
+        "empty-diff-guard",
+        "fast-lane",
+        "dk-700f",
+        "eval-a",
+        "offline",
+        "generic-configurable-graph",
+        "trusted-hooks",
+        "recorded-boundary"
+      ]
+    },
+    {
+      "id": "leafcutter/ba-lint-correction",
+      "type": "flow",
+      "title": "Draft, lint and correct criteria in a bounded subgraph",
+      "summary": "A bounded subgraph runs one specialist, lints its staged criteria offline, and accepts only a passing batch.",
+      "kind": "data",
+      "source": "real",
+      "component": "decision-kernel",
+      "path": "flows/leafcutter/ba-lint-correction.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "Ac",
+        "AcStore",
+        "GuardrailFinding",
+        "RunnerEvalCase"
+      ],
+      "tags": [
+        "standalone-runner",
+        "decision-kernel",
+        "business-analyst",
+        "ac-store",
+        "lint",
+        "eval",
+        "target-design"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 11,
+        "total": 11,
+        "asof": "2026-12-21"
+      }
     }
   ],
   "by_component": {
@@ -1635,6 +1714,7 @@
     },
     "decision-kernel": {
       "flows": [
+        "leafcutter/ba-lint-correction",
         "leafcutter/standalone-agent-cli",
         "leafcutter/standalone-agent-execution",
         "leafcutter/standalone-agent-wrapper",
@@ -1643,6 +1723,7 @@
         "leafcutter/standalone-context-retrieval"
       ],
       "mock_data": [
+        "leafcutter/ba-lint-subgraph",
         "leafcutter/standalone-agent-runner"
       ],
       "mockups": []
@@ -1726,6 +1807,9 @@
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
         ],
+        "decision-kernel": [
+          "leafcutter/ba-lint-correction"
+        ],
         "ux-prototyping": [
           "leafcutter/author-product-truth",
           "leafcutter/define-a-feature"
@@ -1743,8 +1827,23 @@
       "flows": {
         "ac-driven-dev": [
           "leafcutter/ac-lifecycle"
+        ],
+        "decision-kernel": [
+          "leafcutter/ba-lint-correction"
         ]
       }
+    },
+    "AcStoreSnapshot": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
+    "BaLintRound": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
     },
     "Commit": {
       "canonical_mock_data": {},
@@ -1913,6 +2012,22 @@
       "canonical_mock_data": {
         "guardrail-engine": "guardrails/frontend-ac-declarations"
       },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/ba-lint-correction"
+        ]
+      }
+    },
+    "LintSubgraphRun": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
+    "LintViolation": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
       "flows": {}
     },
     "MockData": {
@@ -2001,15 +2116,28 @@
       },
       "flows": {}
     },
+    "RuleCheckVerdict": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
     "RunnerEvalCase": {
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/standalone-agent-runner"
       },
       "flows": {
         "decision-kernel": [
+          "leafcutter/ba-lint-correction",
           "leafcutter/standalone-agent-execution"
         ]
       }
+    },
+    "SpecialistGraphCase": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
     },
     "SpecialistInvocation": {
       "canonical_mock_data": {
@@ -2017,6 +2145,7 @@
       },
       "flows": {
         "decision-kernel": [
+          "leafcutter/ba-lint-correction",
           "leafcutter/standalone-agent-cli",
           "leafcutter/standalone-agent-execution",
           "leafcutter/standalone-agent-wrapper",
@@ -2030,6 +2159,7 @@
       },
       "flows": {
         "decision-kernel": [
+          "leafcutter/ba-lint-correction",
           "leafcutter/standalone-agent-cli",
           "leafcutter/standalone-agent-execution",
           "leafcutter/standalone-agent-wrapper",
@@ -2167,6 +2297,29 @@
         "not_started": 3,
         "total": 10,
         "asof": "2026-10-05"
+      },
+      "expands": [],
+      "parents": []
+    },
+    "leafcutter/ba-lint-correction": {
+      "component": "decision-kernel",
+      "level": "agent",
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "Ac",
+        "AcStore",
+        "GuardrailFinding",
+        "RunnerEvalCase"
+      ],
+      "path": "flows/leafcutter/ba-lint-correction.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 11,
+        "total": 11,
+        "asof": "2026-12-21"
       },
       "expands": [],
       "parents": []
