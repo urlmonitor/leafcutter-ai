@@ -1374,8 +1374,8 @@
     {
       "id": "leafcutter/plan-a-feature-langgraph",
       "type": "flow",
-      "title": "Plan a feature as a kernel LangGraph flow",
-      "summary": "Plan a feature as a kernel LangGraph flow: Jev scopes the planning, a person answers each gate, one shared step commits.",
+      "title": "Plan a feature in its own LangGraph graph",
+      "summary": "Plan a feature in its own LangGraph graph: Jev scopes the planning, a person answers each gate, one shared step commits.",
       "kind": "user",
       "source": "real",
       "component": "ac-driven-dev",

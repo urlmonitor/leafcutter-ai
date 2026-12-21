@@ -2,9 +2,9 @@
   "id": "leafcutter/plan-a-feature-langgraph",
   "component": "ac-driven-dev",
   "product": "Leafcutter",
-  "name": "Plan a feature as a kernel LangGraph flow",
+  "name": "Plan a feature in its own LangGraph graph",
   "level": "pipeline",
-  "summary": "Plan a feature as a kernel LangGraph flow: Jev scopes the planning, a person answers each gate, one shared step commits.",
+  "summary": "Plan a feature in its own LangGraph graph: Jev scopes the planning, a person answers each gate, one shared step commits.",
   "kind": "user",
   "source": "real",
   "realization": "spec",
@@ -91,7 +91,7 @@
             "contract": "planning_request",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the request this migration was planned from; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the request this migration was planned from; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/Request/records/0"
@@ -120,8 +120,8 @@
     {
       "id": "startRun",
       "label": "Start a planning run",
-      "description": "The decision kernel starts a planning run for the request on its own saved checkpoint thread, so the run can pause and resume where it stopped.",
-      "agent": "decision kernel (plan-feature graph)",
+      "description": "The plan-feature graph starts a planning run for the request on its own saved checkpoint thread, so the run can pause and resume where it stopped.",
+      "agent": "plan-feature graph (its own LangGraph graph, reusable as a sub-graph)",
       "actor_kind": "deterministic",
       "order": 2,
       "reads": [
@@ -228,7 +228,7 @@
             "contract": "planning_request",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the request the run is started for; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the request the run is started for; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/Request/records/0"
@@ -243,7 +243,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "reconstructed",
-            "label": "Output: run pf-20261025-7c1e as it stood when it started, reconstructed from its stored record (which shows the finished run); not a live kernel run",
+            "label": "Output: run pf-20261025-7c1e as it stood when it started, reconstructed from its stored record (which shows the finished run); not a live plan-feature graph run",
             "value": {
               "id": "pf-20261025-7c1e",
               "request_id": "req-20261025-1",
@@ -258,9 +258,9 @@
         ],
         "missing_bindings": [
           {
-            "name": "Kernel entry for starting a planning run",
+            "name": "Graph entry for starting a planning run",
             "direction": "consumes",
-            "reason": "The design names a plan-feature graph run on its own checkpoint thread, but no kernel command, task input or run envelope for starting or naming that graph is defined yet.",
+            "reason": "The design names a plan-feature graph run on its own checkpoint thread, but no entry command, task input or run envelope for starting or naming that graph, on its own or as a sub-graph, is defined yet.",
             "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
           }
         ]
@@ -287,7 +287,7 @@
       "id": "triage",
       "label": "Triage the request",
       "description": "An AI agent classifies the request as strategic, behavioral, technical or already covered, and lists any existing criteria it overlaps.",
-      "agent": "ac-triage",
+      "agent": "ac-triage, invoked as `leafcutter agent run ac-triage --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 3,
       "reads": [
@@ -436,7 +436,7 @@
             "contract": "planning_request",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the request text and component; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the request text and component; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/Request/records/0"
@@ -455,7 +455,7 @@
               "route": "strategic",
               "existing_acs": [],
               "parent_l1_id": null,
-              "rationale": "No existing criterion covers running plan-feature as a kernel LangGraph flow, so a new top-level requirement is needed.",
+              "rationale": "No existing criterion covers running plan-feature in its own LangGraph graph, so a new top-level requirement is needed.",
               "anomalies": []
             }
           },
@@ -463,7 +463,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the triage stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the triage stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/0"
@@ -479,6 +479,14 @@
               "attempts": 1,
               "output_ref": "route=strategic"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of ac-triage",
+            "direction": "both",
+            "reason": "This step runs ac-triage through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting ac-triage, with its assignment and result shapes, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -653,7 +661,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: Jev's planning-scope decision for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: Jev's planning-scope decision for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/0"
@@ -680,7 +688,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the planning-scope stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the planning-scope stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/1"
@@ -731,7 +739,7 @@
       "id": "classifyPt",
       "label": "Classify the product-truth drafts",
       "description": "An AI agent decides which product-truth drafts the request needs, from none up to mock data, mockups and a flow.",
-      "agent": "pt-classifier",
+      "agent": "pt-classifier, invoked as `leafcutter agent run pt-classifier --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 5,
       "reads": [
@@ -885,7 +893,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the concerns Jev decided apply; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the concerns Jev decided apply; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/2"
@@ -925,7 +933,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the classification stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the classification stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/2"
@@ -941,6 +949,14 @@
               "attempts": 1,
               "output_ref": "outcome=full-set"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of pt-classifier",
+            "direction": "both",
+            "reason": "This step runs pt-classifier through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting pt-classifier, refused any write, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -970,7 +986,7 @@
       "id": "draftPt",
       "label": "Draft the next product-truth artifact",
       "description": "An AI authoring agent drafts the next product-truth artifact in fixed order: the mock data first, then the mockups, then the flow.",
-      "agent": "mock-data-author, then mockup-author, then flow-author",
+      "agent": "mock-data-author, then mockup-author, then flow-author, one call each, invoked as `leafcutter agent run <role-id> --provider P --input FILE --output DIR` (role-id mock-data-author, mockup-author or flow-author) through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 6,
       "reads": [
@@ -1075,7 +1091,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the mock-data drafting stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the mock-data drafting stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/3"
@@ -1091,6 +1107,14 @@
               "attempts": 1,
               "output_ref": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of mock-data-author, mockup-author and flow-author",
+            "direction": "both",
+            "reason": "This step runs each of the three authors through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting the three authors, with their assignment and result shapes, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -1233,7 +1257,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the drafted mock data awaiting review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the drafted mock data awaiting review; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/3"
@@ -1248,7 +1272,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the approval at the mock-data gate of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the approval at the mock-data gate of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/0"
@@ -1398,7 +1422,7 @@
             "contract": "gate_decision",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the approval that releases the commit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the approval that releases the commit; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/0"
@@ -1462,7 +1486,7 @@
       "id": "authorPo",
       "label": "Product owner writes the top requirement",
       "description": "The product owner agent writes the top-level acceptance criterion, shaped by the concerns and evidence Jev chose.",
-      "agent": "product-owner",
+      "agent": "product-owner, invoked as `leafcutter agent run product-owner --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 9,
       "reads": [
@@ -1569,7 +1593,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: route, concerns and evidence for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: route, concerns and evidence for run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/0"
@@ -1598,14 +1622,14 @@
             "value": {
               "id": "ACD-3200",
               "component": "ac-driven-dev",
-              "criteria": "Given a feature request, When plan-feature runs, Then the decision kernel runs it as a LangGraph flow in which Jev decides the planning scope and a person answers every gate."
+              "criteria": "Given a feature request, When plan-feature runs, Then it runs in its own LangGraph graph in which Jev decides the planning scope and a person answers every gate."
             }
           },
           {
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: the product-owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the product-owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/9"
@@ -1616,6 +1640,14 @@
               "status": "done",
               "output_ref": "docs/acceptance-criteria/ac-driven-dev/ACD-3200.yaml"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of product-owner",
+            "direction": "both",
+            "reason": "This step runs product-owner through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting product-owner, with its assignment and result shapes, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -1715,7 +1747,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the product-owner stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the product-owner stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/9"
@@ -1729,7 +1761,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the approval at the product-owner gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the approval at the product-owner gate; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/3"
@@ -1765,7 +1797,7 @@
       "id": "authorBa",
       "label": "Business analyst writes the behaviours",
       "description": "The business analyst agent writes the behaviour criteria beneath the approved requirement, one per behaviour the person will see.",
-      "agent": "business-analyst",
+      "agent": "business-analyst, invoked as `leafcutter agent run business-analyst --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 11,
       "reads": [
@@ -1876,7 +1908,7 @@
             "label": "Input: illustrative approved top-level criterion; not an existing store record",
             "value": {
               "id": "ACD-3200",
-              "criteria": "Given a feature request, When plan-feature runs, Then the decision kernel runs it as a LangGraph flow in which Jev decides the planning scope and a person answers every gate."
+              "criteria": "Given a feature request, When plan-feature runs, Then it runs in its own LangGraph graph in which Jev decides the planning scope and a person answers every gate."
             }
           },
           {
@@ -1894,7 +1926,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the business-analyst stage of run pf-20261025-7c1e, re-run once after an edit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the business-analyst stage of run pf-20261025-7c1e, re-run once after an edit; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/11"
@@ -1910,6 +1942,14 @@
               "attempts": 2,
               "output_ref": "ACD-3200a, ACD-3200b"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI assignment and proposal hand-off for business-analyst",
+            "direction": "both",
+            "reason": "business-analyst is the one role the installed runner on main admits (SUPPORTED_ROLES): it runs through leafcutter agent run and the single-node LangGraph wrapper with the scripted or claude provider, and codex is refused as unavailable. Its input is the standalone CLI assignment (goal, parent criterion, flow, nodes, mock data, role policy, limits) and it writes validated proposals into the output directory, not into the AC store. How this step builds that assignment from the approved criterion and hands the proposals on to the gate and commit is not defined yet.",
+            "source": "docs/product-truth/schemas/standalone-cli-assignment.schema.json"
           }
         ]
       },
@@ -2052,7 +2092,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the business-analyst stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the business-analyst stage under review; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/11"
@@ -2067,7 +2107,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the final approval at the business-analyst gate after one edit round; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the final approval at the business-analyst gate after one edit round; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/5"
@@ -2109,7 +2149,7 @@
       "id": "authorItpo",
       "label": "IT product owner adds the technical constraints",
       "description": "The IT product owner agent adds the technical constraints, routing and what each outcome must prove beneath the approved behaviours.",
-      "agent": "it-po",
+      "agent": "it-po, invoked as `leafcutter agent run it-po --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 13,
       "reads": [
@@ -2222,14 +2262,14 @@
             "value": {
               "id": "ACD-3200a-1",
               "component": "ac-driven-dev",
-              "criteria": "Given the kernel flow and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
+              "criteria": "Given the plan-feature graph and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
             }
           },
           {
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: the IT product owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the IT product owner stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/13"
@@ -2240,6 +2280,14 @@
               "status": "done",
               "output_ref": "ACD-3200a-1"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of it-po",
+            "direction": "both",
+            "reason": "This step runs it-po through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting it-po, refused unless the invocation carries its verified workflow handoff, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -2373,14 +2421,14 @@
             "label": "Input: illustrative technical constraint to check; not an existing store record",
             "value": {
               "id": "ACD-3200a-1",
-              "criteria": "Given the kernel flow and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
+              "criteria": "Given the plan-feature graph and the existing workflow, When either commits a stage, Then both call the same shared commit step with no framework-specific code inside it."
             }
           },
           {
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the passed rule-check stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the passed rule-check stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/14"
@@ -2421,7 +2469,7 @@
       "id": "designTests",
       "label": "Design the tests",
       "description": "The test designer agent writes how each criterion will be proved, so every approved criterion arrives with a test design.",
-      "agent": "test-designer",
+      "agent": "test-designer, invoked as `leafcutter agent run test-designer --provider P --input FILE --output DIR` through the single-node LangGraph wrapper",
       "actor_kind": "llm",
       "order": 15,
       "reads": [
@@ -2539,7 +2587,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the test-design stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the test-design stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/15"
@@ -2555,6 +2603,14 @@
               "attempts": 1,
               "output_ref": "test_spec on 4 records"
             }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Standalone CLI admission of test-designer",
+            "direction": "both",
+            "reason": "This step runs test-designer through leafcutter agent run and the single-node LangGraph wrapper, but the installed runner on main admits only business-analyst (SUPPORTED_ROLES) and its assignment schema accepts only that role. Admitting test-designer, refused unless the invocation carries its verified workflow handoff, depends on DK-700a-5-x, the nine planning roles group, which is not built yet.",
+            "source": "docs/analysis/standalone-cli-role-generation.md"
           }
         ]
       },
@@ -2705,7 +2761,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the test-design stage before the final gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the test-design stage before the final gate; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/15"
@@ -2719,7 +2775,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the final-gate approval at priority high; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the final-gate approval at priority high; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/6"
@@ -2740,7 +2796,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: the priority recorded on run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the priority recorded on run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/0"
@@ -2911,7 +2967,7 @@
             "contract": "gate_decision",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the final-gate answer; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the final-gate answer; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/6"
@@ -2925,7 +2981,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: run pf-20261025-7c1e completed with its committed criteria; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: run pf-20261025-7c1e completed with its committed criteria; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/0"
@@ -2945,7 +3001,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the approval stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the approval stage of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/17"
@@ -3111,7 +3167,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: Jev's no-planning decision for run pf-20261025-31d8; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: Jev's no-planning decision for run pf-20261025-31d8; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/3"
@@ -3128,7 +3184,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the confirmation at the covered-route gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the confirmation at the covered-route gate; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/8"
@@ -3171,8 +3227,8 @@
       "from": "classifyPt",
       "condition": "The request needs no product-truth drafts",
       "label": "No drafts: go straight to the criteria",
-      "description": "The kernel skips the product-truth drafting and gates and moves straight to the first acceptance-criteria author for the triaged route.",
-      "agent": "decision kernel (plan-feature graph)",
+      "description": "The plan-feature graph skips the product-truth drafting and gates and moves straight to the first acceptance-criteria author for the triaged route.",
+      "agent": "plan-feature graph (its own LangGraph graph, reusable as a sub-graph)",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -3281,7 +3337,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: behavioural run pf-20261025-b402 goes straight to the business analyst; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: behavioural run pf-20261025-b402 goes straight to the business analyst; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/21"
@@ -3322,8 +3378,8 @@
       "from": "commitStage",
       "condition": "A product-truth draft was just committed and the outcome still calls for a later artifact",
       "label": "Draft the next artifact",
-      "description": "The kernel returns to drafting for the next product-truth artifact in order, so mockups follow mock data and the flow follows mockups.",
-      "agent": "decision kernel (plan-feature graph)",
+      "description": "The plan-feature graph returns to drafting for the next product-truth artifact in order, so mockups follow mock data and the flow follows mockups.",
+      "agent": "plan-feature graph (its own LangGraph graph, reusable as a sub-graph)",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -3425,7 +3481,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the full-set outcome of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the full-set outcome of run pf-20261025-7c1e; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/0"
@@ -3438,7 +3494,7 @@
             "contract": "planning_stage",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the mockup drafting stage that follows the mock-data commit; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the mockup drafting stage that follows the mock-data commit; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/5"
@@ -3479,8 +3535,8 @@
       "from": "gateBa",
       "condition": "The person answers a gate with edit and feedback",
       "label": "Edit: re-draft and ask again",
-      "description": "The kernel sends the person's feedback back to that stage's author, which drafts again, and the same gate is asked again.",
-      "agent": "decision kernel (plan-feature graph)",
+      "description": "The plan-feature graph sends the person's feedback back to that stage's author, which drafts again, and the same gate is asked again.",
+      "agent": "plan-feature graph (its own LangGraph graph, reusable as a sub-graph)",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -3588,7 +3644,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Input: the edit answer at the business-analyst gate; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the edit answer at the business-analyst gate; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/4"
@@ -3609,7 +3665,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: the business-analyst author ran a second time; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the business-analyst author ran a second time; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/11"
@@ -3776,7 +3832,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the mock-data gate of run pf-20261025-e9a3; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the mock-data gate of run pf-20261025-e9a3; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/27"
@@ -3789,7 +3845,7 @@
             "contract": "gate_decision",
             "mode": "full",
             "origin": "observed",
-            "label": "Output: the cancel answer with its reason; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: the cancel answer with its reason; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/GateDecision/records/7"
@@ -3810,7 +3866,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: run pf-20261025-e9a3 ended cancelled; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: run pf-20261025-e9a3 ended cancelled; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/2"
@@ -3848,8 +3904,8 @@
       "from": "gateBa",
       "condition": "A gate is reached and the person has not answered yet",
       "label": "Pause, then resume where it stopped",
-      "description": "The kernel saves the run at the waiting gate, and when the person answers later the run continues on the same thread without re-running approved stages.",
-      "agent": "decision kernel (plan-feature graph)",
+      "description": "The plan-feature graph saves the run at the waiting gate, and when the person answers later the run continues on the same thread without re-running approved stages.",
+      "agent": "plan-feature graph (its own LangGraph graph, reusable as a sub-graph)",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -3922,7 +3978,7 @@
             "contract": "planning_stage",
             "mode": "projection",
             "origin": "observed",
-            "label": "Input: the business-analyst gate still waiting in run pf-20261025-b402; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Input: the business-analyst gate still waiting in run pf-20261025-b402; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningStage/records/22"
@@ -3936,7 +3992,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: run pf-20261025-b402 paused on its checkpoint thread; stored design sample from leafcutter/plan-feature-runs v2, not a live kernel run",
+            "label": "Output: run pf-20261025-b402 paused on its checkpoint thread; stored design sample from leafcutter/plan-feature-runs v2, not a live plan-feature graph run",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json",
               "pointer": "/entities/PlanningRun/records/1"
@@ -3953,7 +4009,7 @@
           {
             "name": "Gate answer delivered on resume",
             "direction": "consumes",
-            "reason": "The design resumes the saved run when the person answers, but no serialized resume request carrying the run, the waiting gate and the answer to the kernel is defined yet.",
+            "reason": "The design resumes the saved run when the person answers, but no serialized resume request carrying the run, the waiting gate and the answer to the plan-feature graph is defined yet.",
             "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
           }
         ]
@@ -4108,7 +4164,7 @@
       "for": "startRun",
       "given": "a recorded feature request",
       "when": "planning starts",
-      "then": "the decision kernel starts one planning run for it as a LangGraph graph on its own checkpoint thread, rather than the JavaScript workflow running it"
+      "then": "the plan-feature graph, its own LangGraph graph, starts one planning run for it on its own checkpoint thread, rather than the JavaScript workflow running it"
     },
     {
       "for": "triage",
@@ -4249,28 +4305,34 @@
       "by": "flow-author (plan-feature product-truth phase)",
       "date": "2026-10-25",
       "note": "Created: no existing flow covers running plan-feature as a decision-kernel LangGraph flow. ac-lifecycle describes the built AC data path and define-a-feature the product-truth drafting loop; this spec flow is the proposed orchestration (ADR-064 section 5, ADR-054, ADR-052, ADR-053, BO-4500). Wired to screen plan-feature-gate-review and dataset leafcutter/plan-feature-runs v2. Product-truth drafting and its gate are one looped step pair because the three authors and their gates repeat one pattern. The it-po hand-back rounds, orphaned-draft recovery and authoring-branch delivery of the current workflow are not modelled here. Run, stage, gate answer, commit and request shapes are illustrative_design schemas transcribed from the dataset; undefined kernel entry, Jev scope, gate question, shared commit request and resume interfaces are explicit missing bindings. implements left empty for the business-analyst."
+    },
+    {
+      "action": "extended",
+      "by": "Claude (agent-node rewrite after merging origin/main)",
+      "date": "2026-12-21",
+      "note": "Host reworded: plan-feature gets its own LangGraph graph, reusable as a sub-graph, instead of running inside the decision kernel (the ADR for this follows in its own PR). Agent nodes rewritten as the blueprint for a LangGraph build of /plan-feature: each of the nine planning roles (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) runs as leafcutter agent run <role-id> --provider P --input FILE --output DIR, through the single-node LangGraph wrapper kernel/standalone_agent/graph_node.py (DK-700f-1, ADR-083 Decision 5). The CLI and that wrapper call the same library entry, run_assignment, under one contract. Current state on main is recorded per node as a missing binding: only business-analyst is admitted (SUPPORTED_ROLES in kernel/standalone_agent/runner.py; providers scripted and claude run, codex is refused as unavailable); the other eight depend on DK-700a-5-x. Human gates, Jev, the rule check, the commit step and approve-acs are unchanged."
     }
   ],
   "contract_definitions": {
     "planning_request": {
       "schema": "docs/product-truth/schemas/plan-feature-request.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: request shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Request (v2). No kernel entry point or runtime validation exists."
+      "note": "PROPOSED, not implemented: request shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.Request (v2). No plan-feature graph entry point or runtime validation exists."
     },
     "planning_run": {
       "schema": "docs/product-truth/schemas/plan-feature-run.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: run shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun (v2). No plan_feature kernel graph, state model or runtime validation exists; cross-field rules live in the dataset's invariants."
+      "note": "PROPOSED, not implemented: run shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun (v2). No plan_feature graph, state model or runtime validation exists; cross-field rules live in the dataset's invariants."
     },
     "planning_stage": {
       "schema": "docs/product-truth/schemas/plan-feature-stage.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: node-execution shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningStage (v2). No kernel node record or runtime validation exists."
+      "note": "PROPOSED, not implemented: node-execution shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningStage (v2). No graph node record or runtime validation exists."
     },
     "gate_decision": {
       "schema": "docs/product-truth/schemas/plan-feature-gate-decision.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: gate-answer shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision (v2). No kernel interrupt payload or runtime validation exists."
+      "note": "PROPOSED, not implemented: gate-answer shape transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.GateDecision (v2). No graph interrupt payload or runtime validation exists."
     },
     "stage_commit": {
       "schema": "docs/product-truth/schemas/plan-feature-commit.schema.json",
