@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The review questions live in one written question set that every review loads, so changing it once changes every review"
 component: build-orchestration
@@ -49,12 +49,49 @@ doc_links:
     relationship: context
     status: exists
     relevance: "Correction 2: per-item is the wrong unit; an obligation remembered by the author of item nineteen is the defect class."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- The question set is one skill with the stable id review-question-set under templates/skills/; a review definition
+  declares that it loads the set through its existing frontmatter skills grant (mode always), so no new loading
+  mechanism or key is introduced.
+- After this record no question or verdict rule of the set appears in the reviewer's own body; the body only refers
+  to the set.
+- The set ships to consumer projects through the normal build from templates/ (ADR-001); deployed copies are regenerated,
+  never hand-edited.
+- The spot-check panel (BO-1300) is not built; its side of this record is met when that panel's definition grants
+  the same skill, and this record must not create a stand-in panel.
 delivers_to:
   agent: python-coder
-  contract: "The question set exists as one loadable unit with a stable name that a review definition declares it loads. BO-1400e-2's commit-time check reads that declaration."
+  contract: Skill id 'review-question-set' at templates/skills/review-question-set/SKILL.md; a review definition
+    loads it by listing that id in its frontmatter skills (mode always). BO-1400e-2's commit-time check reads that
+    grant as the load declaration.
 expects_from: null
+test_intent:
+- clause: the next pre-merge self-review of a change adding the commit check "check-widget-names" asks all five
+    questions for it
+  needs_test: true
+  reason: Adding a question once and seeing every review ask it is the outcome that removes the per-item unit.
+- clause: the next spot-check of the same change asks the same five questions in the same words
+  needs_test: true
+  reason: The spot-check asking the same questions in the same words proves the set is shared, not copied.
+- clause: neither review's own definition was edited to make that happen
+  needs_test: true
+  reason: Leaving the review definitions unedited is the proof that the set, not each reviewer, carries the questions.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

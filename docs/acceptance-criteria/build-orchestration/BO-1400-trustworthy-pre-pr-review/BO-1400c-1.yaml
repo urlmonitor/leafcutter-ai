@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The review sets each changed runnable part off through the way in the product uses, and records which way in it used"
 component: build-orchestration
@@ -44,14 +44,52 @@ doc_links:
     relationship: context
     status: exists
     relevance: "Detection question 3. Rounds one to five verified by importing the module or running the script directly."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- The throwaway copy is created outside the working tree under review (a temporary clone, or a workspace from the
+  project's single workspace maker), is never pushed, never alters the reviewed tree's index, history or build outputs,
+  and is removed after the review even when the review fails.
+- The throwaway copy has the commit checks installed the way a person's checkout has them (hooks installed, and
+  any build outputs they run from generated); a copy without installed hooks lets every commit through and is reported
+  INCONCLUSIVE, never as 'commit not stopped'.
+- The recorded way in reuses the entry_point wording of config/verification_flow.schema.json (the real production
+  way in, not an internal helper import); no second definition is minted.
+- The real-way-in run must be bounded by a time limit; exceeding it yields INCONCLUSIVE (BO-1400d-1) naming the
+  limit, never an indefinite wait and never PASS.
+- Each record is emitted in the review output as a labelled block with the contract's field names, so a reader or
+  a later check can count records per changed part.
 delivers_to:
   agent: llm-expert
-  contract: "One real-way-in record per changed runnable part: {part, way_in, input, observed: {stopped_or_effect, message}}. Consumed by BO-1400c-2 (who sees the result) and BO-1400d-1 (the verdict when no real-way-in record exists)."
+  contract: 'One real-way-in record per changed runnable part, as a labelled block in the review output: {part:
+    str, way_in: str (entry_point wording of config/verification_flow.schema.json), input: str, observed: {stopped_or_effect:
+    str, message: str | null}, source: observed | cited, cited_record: str | null}. Consumed by BO-1400c-1-i, BO-1400c-1-ii,
+    BO-1400c-2, BO-1400c-3 and BO-1400d-1.'
 expects_from:
   ac_id: BO-1400b-1
   contract: "The switch-on record naming what switches the part on; the way in the review uses follows from it."
+test_intent:
+- clause: the review stages "widgets/Bad Name.toml" in a throwaway copy of the repository and attempts a commit
+    there, so the check is reached the way a person's commit reaches it
+  needs_test: true
+  reason: Attempting the commit in a throwaway copy is the real way in, and a reviewer calling the code directly
+    is the six-round failure.
+- clause: 'the review output records the way in it used (an attempted commit), the input it used, and the outcome
+    it observed: whether the commit was stopped and the message shown'
+  needs_test: true
+  reason: The recorded way in, input and outcome are the evidence a reader checks, so their absence must be caught.
+- clause: a verification obtained by calling the check's own code directly, by importing it or by running its script
+    by hand, is not recorded as a verification through the real way in
+  needs_test: true
+  reason: Refusing to count a direct call as real-way-in verification is the rule this feature exists to enforce.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

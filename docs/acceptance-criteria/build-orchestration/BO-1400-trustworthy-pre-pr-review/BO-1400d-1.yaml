@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A question the review could not answer is reported INCONCLUSIVE for that part, and the review is not a pass"
 component: build-orchestration
@@ -49,12 +49,49 @@ doc_links:
   - path: templates/agents/pr-reviewer.md
     relationship: describes
     status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: S
-delivers_to: null
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- The outcome words are exactly PASS / BLOCKER / INCONCLUSIVE, shared with BO-1400a-1-i; no synonym (for example
+  'unverified', 'skipped', 'unknown') appears in review output for this outcome, and the verification_flow schema's
+  recorded states are not reused.
+- 'The overall verdict is derived from the per-part outcomes: any part at BLOCKER or INCONCLUSIVE makes the overall
+  verdict not a pass.'
+- Each INCONCLUSIVE part lists every unanswered question in the question set's own wording.
+- Upstream records are the switch-on record (BO-1400b-1, expects_from) and the real-way-in record (BO-1400c-1);
+  a part missing either is INCONCLUSIVE.
+delivers_to:
+  agent: llm-expert
+  contract: 'Per changed runnable part an outcome {part: str, outcome: PASS | BLOCKER | INCONCLUSIVE, questions:
+    list[{question: str, answered: bool, answer_ref: str | null}]} plus an overall verdict that is not a pass while
+    any part is BLOCKER or INCONCLUSIVE. Consumed by BO-1400d-1-i, BO-1400d-2 and BO-1400d-4.'
 expects_from:
   ac_id: BO-1400b-1
   contract: "Switch-on records and (from BO-1400c-1) real-way-in records; a part missing either is INCONCLUSIVE."
+test_intent:
+- clause: the review reports "write-release-notes" as INCONCLUSIVE and names each question it could not answer for
+    it (what switches it on; set off through the real way in)
+  needs_test: true
+  reason: Reporting an unanswerable part as INCONCLUSIVE with its questions is the outcome that ends quiet passes.
+- clause: the review reports "check-widget-names" with the answers it established
+  needs_test: true
+  reason: Showing the answered part's answers proves the verdict is per part rather than blanket.
+- clause: the review's overall verdict is not a pass while any changed runnable part is INCONCLUSIVE
+  needs_test: true
+  reason: The overall verdict staying not-a-pass is the load-bearing rule, and a regression here re-opens the six-round
+    failure.
+- clause: the review uses the word INCONCLUSIVE for this outcome, the same word the review already uses for a data
+    claim it could not check (BO-1400a-1-i), and no other word
+  needs_test: true
+  reason: One outcome word keeps reviews comparable, and a synonym would split the vocabulary GE-120f forbids.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

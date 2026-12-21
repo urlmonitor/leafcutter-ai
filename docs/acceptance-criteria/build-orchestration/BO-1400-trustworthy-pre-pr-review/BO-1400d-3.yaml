@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "\"Nothing in this change runs\" is recorded as an answer with its basis, not skipped"
 component: build-orchestration
@@ -31,12 +31,35 @@ doc_links:
   - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
     relationship: parent
     status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- The 'nothing in this change runs' answer lists every changed file with its reason; a file the reviewer cannot
+  classify is treated as runnable and gets a switch-on record.
+- The statement uses one fixed phrase from the question set so its presence or absence is detectable in review output.
 delivers_to: null
 expects_from:
   ac_id: BO-1400b-1
   contract: "The switch-on record that a change with runnable parts produces instead."
+test_intent:
+- clause: the review output states that nothing in the change runs, and lists each changed file with the reason
+    it does not run (a document, read by people, switched on by nothing)
+  needs_test: true
+  reason: Stating 'nothing runs' with per-file reasons is the recorded answer that replaces a silent skip.
+- clause: the statement appears in the review output, so its absence is never mistaken for the question having been
+    answered
+  needs_test: true
+  reason: The statement being present is what keeps absence from being read as an answer.
+- clause: when the same review is given a change that modifies "docs/glossary.md" and adds the commit check "check-widget-names",
+    the review does not state that nothing runs and produces a switch-on record for "check-widget-names"
+  needs_test: true
+  reason: The paired case with a runnable part proves the statement is not printed by default.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

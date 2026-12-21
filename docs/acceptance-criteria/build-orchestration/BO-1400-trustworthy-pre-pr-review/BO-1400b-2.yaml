@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The review confirms the switch-on survives into a fresh install, not only the source tree"
 component: build-orchestration
@@ -48,14 +48,55 @@ doc_links:
     relationship: context
     status: exists
     relevance: "Detection question 2: does it survive into a consumer layout? Build one and look."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- The fresh install uses the package's existing install entry point (python scripts/build.py --target-dir <throwaway
+  dir>, as in docs/how-to/ac-driven-build-loop.md); no new helper is introduced, and where BO-1400a-2's reachability
+  probe exists its install is reused, not built twice.
+- The throwaway location is outside the working tree under review, never changes that tree or its build outputs,
+  and is removed after the review even when the review fails.
+- Per ADR-001 the development workspace's own build outputs (.claude/, .leafcutter/, generated scripts/) are never
+  evidence of what a fresh install receives.
+- When the install cannot run or fails, the fresh-install question is reported INCONCLUSIVE (BO-1400d-1) naming
+  the failure, never PASS.
+- The install must be bounded by a time limit; exceeding it yields INCONCLUSIVE naming the limit.
 delivers_to:
-  agent: python-coder
-  contract: "A deterministic fresh-install step: input = the working tree of the change; output = the path of a throwaway fresh install produced by the package's normal install, outside the working tree. The reviewer searches it; the step performs no judgment. Shares its install with BO-1400a-2's reachability probe where that exists."
+  agent: llm-expert
+  contract: 'One fresh-install switch-on record per changed runnable part, reported separately from the source record:
+    {part: str, install_path: str, switched_on_by: {file: str, line: int} | null, search: {text: str, locations:
+    list[str], result_lines: list[str]}}. Consumed by BO-1400b-2-i, which refines when a found entry counts as switched
+    on.'
 expects_from:
   ac_id: BO-1400b-1
   contract: "The source switch-on record this check carries into the fresh install."
+test_intent:
+- clause: the review produces a fresh install of the package from the change into a throwaway location outside the
+    working tree
+  needs_test: true
+  reason: Producing the install outside the working tree is the step that makes the check about a consumer layout,
+    and skipping it is the defect.
+- clause: the review searches that fresh install for what switches "check-widget-names" on and records the location
+    and line it found there, with the search shown
+  needs_test: true
+  reason: The fresh-install location and line are the evidence that the switch-on survives, so they must appear.
+- clause: when the fresh install contains the check's file but nothing in it switches the check on, the review raises
+    a blocking finding naming "check-widget-names" and stating that the switch-on present in the source does not
+    reach a fresh install
+  needs_test: true
+  reason: The blocking finding when the switch-on does not reach the install is the outcome that catches an undeployable
+    part.
+- clause: the fresh-install record is reported separately from the source switch-on record, so a reader can tell
+    which of the two was established
+  needs_test: true
+  reason: Reporting the two records separately lets a reader tell which was established, and merging them would
+    hide a gap.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

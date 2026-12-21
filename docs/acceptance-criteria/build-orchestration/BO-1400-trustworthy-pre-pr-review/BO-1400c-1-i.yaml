@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A part that refuses when called directly but does nothing through the real way in fails the review"
 component: build-orchestration
@@ -34,12 +34,35 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The same distinction for the store-level liveness run; this record applies it to the review."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- Both observations, the direct call and the attempted commit, are reported in one finding with their inputs and
+  outputs; a direct call is evidence of the check's logic only, never of verification.
+- Before raising 'attempted commit not stopped' the reviewer confirms the throwaway copy had the commit checks installed
+  (BO-1400c-1); otherwise the outcome is INCONCLUSIVE.
 delivers_to: null
 expects_from:
   ac_id: BO-1400c-1
   contract: "The real-way-in record; this case is the one where it disagrees with a direct call."
+test_intent:
+- clause: the review raises a blocking finding naming "check-widget-names", stating that the attempted commit was
+    not stopped
+  needs_test: true
+  reason: The blocking finding on an unstopped commit is the catch for a part that works alone but not in place.
+- clause: the finding states that the direct call refused while the real way in did not, so a reader sees both observations
+    side by side
+  needs_test: true
+  reason: Showing both observations side by side is what lets a reader see the disagreement.
+- clause: the review does not report the check as verified on the strength of the direct call
+  needs_test: true
+  reason: Reporting the check verified from a direct call is the exact false pass to prevent.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

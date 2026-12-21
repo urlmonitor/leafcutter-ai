@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A registration found only in generated, unversioned configuration is not a switch-on record"
 component: build-orchestration
@@ -35,12 +35,36 @@ doc_links:
     relevance: >-
       Correction 1 to the entry's own remedy: the generated hook configuration is gitignored
       build output; a first pass that measured against it reported 5 phantom ids. Do not regress it.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- Before naming a file as a switching location the reviewer confirms that the path is tracked in version control;
+  an untracked or ignored match is reported as found in generated configuration, never as a location.
+- The rule lives in the shared question set (BO-1400e-1), not in the reviewer's own body.
 delivers_to: null
 expects_from:
   ac_id: BO-1400b-1
   contract: "The switch-on record; this edge case fixes which sources may fill switched_on_by."
+test_intent:
+- clause: the switch-on record for "check-widget-names" names no switching location
+  needs_test: true
+  reason: Treating the generated hook configuration as a location is the regression KI-TQ-007 corrected, so it needs
+    a guard.
+- clause: the record states that an entry was found in generated, unversioned configuration and that such an entry
+    reflects one machine's last build, not what a fresh clone receives
+  needs_test: true
+  reason: The explanation that the entry reflects one machine's build is what keeps the reader from trusting the
+    phantom entry.
+- clause: the review does not report "check-widget-names" as switched on
+  needs_test: true
+  reason: Reporting the check as switched on from generated configuration is the false pass this case exists to
+    stop.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

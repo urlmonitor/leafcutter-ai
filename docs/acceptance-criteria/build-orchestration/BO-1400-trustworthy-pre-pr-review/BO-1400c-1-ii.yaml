@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The review may cite a check's existing refusal record only when it was made for this change's version through the same way in"
 component: build-orchestration
@@ -37,12 +37,37 @@ doc_links:
       Done on main: each protective check's declared known-bad input is put through the entry
       point the protected surface uses, and the record says what was observed. The parent L1
       left "may the review cite it" to the BA; this record answers yes, under conditions.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- '''Made against this version'' is judged by a content identity of the check (for example the source blob hash
+  recorded versus in the change), never by date or record age.'
+- Any doubt about version or way in resolves to attempting the commit (fail toward observation).
+- A cited outcome names the cited record's path in the review output.
 delivers_to: null
 expects_from:
   ac_id: BO-1400c-1
   contract: "The real-way-in record; this case decides when it may be filled from an existing store record."
+test_intent:
+- clause: the review cites the record only when the record was made against the version of "check-widget-names"
+    in this change and names the same way in the review would use
+  needs_test: true
+  reason: Citing a record only for the same version and way in is the condition that keeps a stale record from standing
+    in.
+- clause: when the record was made against an earlier version of the check, or names a different way in, or says
+    the refusal was not observed, the review attempts the commit itself
+  needs_test: true
+  reason: Falling back to attempting the commit when the record does not match is the outcome that stops stale citations.
+- clause: the review output states for the check whether its real-way-in outcome was observed by the review or cited
+    from a record, and names the record when cited
+  needs_test: true
+  reason: Stating observed versus cited lets a reader weigh the evidence, and omitting it hides a citation.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

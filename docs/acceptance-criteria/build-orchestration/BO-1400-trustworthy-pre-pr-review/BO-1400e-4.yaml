@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "Reference: the review question set, written where the author of the next review will find it"
 component: build-orchestration
@@ -36,12 +36,26 @@ doc_links:
     relationship: describes
     status: planned
     relevance: "The single page; BO-1400b-4 and BO-1400d-5 own its switch-on and verdict sections."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: describes
+    status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/reference/review-question-set.md
+  state: to_be_created
+- path: docs/how-to/creating-an-agent-template.md
+  state: existing
 delivers_to: null
 expects_from:
   ac_id: BO-1400e-1
   contract: "The question set this page documents."
+test_required: false
+test_rationale: The deliverable is the population and joining-rules page docs/reference/review-question-set.md and
+  a link to it from docs/how-to/creating-an-agent-template.md; both are prose with no executable behaviour.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

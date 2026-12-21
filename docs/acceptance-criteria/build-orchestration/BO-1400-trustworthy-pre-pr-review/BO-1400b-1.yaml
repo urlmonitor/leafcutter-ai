@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "For each changed part that is meant to run, the review names the committed place that switches it on and shows the search that found it"
 component: build-orchestration
@@ -47,12 +47,58 @@ doc_links:
     relevance: >-
       Detection question 1, "with a grep and not from memory: name the file and the line".
       The parent L1 links the pre-2026-11-17 filename (open-blocker-...); this is the live path.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
 assigned_agent: llm-expert
 estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- 'The question and its record format are written once in the shared review question set (templates/skills/review-question-set/SKILL.md,
+  BO-1400e-1) that the reviewer loads; the reviewer''s own definition must not restate it (KI-TQ-007 correction
+  2: per-item is the wrong unit).'
+- 'The question-set wording must resolve in any project the package is installed into: switch-on surfaces are named
+  by their role (commit-check list, session settings, CI job definitions, workflow step definitions, runner definitions)
+  with how to locate each, not by this repository''s paths alone.'
+- A switching location must be a version-controlled file in the change's tree; generated or gitignored configuration
+  (for example the hook configuration produced by a local build) is never accepted as one (KI-TQ-007 correction
+  1).
+- 'The shown search must be reproducible: the exact pattern and every location searched are recorded so a reader
+  re-running them gets the same matching line.'
+- Each record is emitted in the review output as a labelled block with the contract's field names, so a reader or
+  a later check can count records per changed part.
+- Deciding whether a changed part is meant to run is reviewer judgment; an ambiguous part is treated as runnable
+  and gets a record (fail-visible), never silently skipped.
 delivers_to:
   agent: llm-expert
-  contract: "One switch-on record per changed runnable part: {part, switched_on_by: {file, line} | null, search: {text, locations, result_lines}}. Consumed by BO-1400b-2 (fresh-install survival), BO-1400b-3 (every switch-on surface) and BO-1400d-1 (the verdict when switched_on_by is null)."
+  contract: 'One switch-on record per changed runnable part, as a labelled block in the review output: {part: str,
+    switched_on_by: {file: str (repo-relative, version-controlled), line: int} | null, search: {text: str, locations:
+    list[str], result_lines: list[str]}, established: bool} (established is false when no search is shown). Consumed
+    by BO-1400b-1-i, BO-1400b-2, BO-1400b-3, BO-1400c-1, BO-1400d-1 and BO-1400d-3.'
 expects_from: null
+test_intent:
+- clause: the review output carries one switch-on record for "check-widget-names" that names the version-controlled
+    file and the line number of the entry that causes it to run
+  needs_test: true
+  reason: Naming the file and line of the entry is the core outcome, and a reviewer that answers from memory would
+    silently omit it.
+- clause: the record shows the search the review ran to find that entry (the text searched for and the locations
+    it searched) and the matching line it returned
+  needs_test: true
+  reason: The shown search is the evidence that separates found from remembered, so its absence must be caught.
+- clause: a switch-on record that names a file and line without a search shown beside it is reported by the review
+    as not established, never as found
+  needs_test: true
+  reason: Downgrading an unsearched claim to not established is a rule a reviewer could skip without anyone noticing.
+- clause: every changed part of the diff that is meant to run (a check, a guard, a hook, a runner, a workflow step,
+    a generator) has its own switch-on record, so a diff that changes three such parts carries three records
+  needs_test: true
+  reason: One record per runnable part is a countable outcome, and a review that records only the first part would
+    pass unnoticed otherwise.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []
