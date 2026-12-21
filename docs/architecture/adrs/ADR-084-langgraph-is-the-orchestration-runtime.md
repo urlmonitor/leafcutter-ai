@@ -24,6 +24,7 @@ related_docs:
   - docs/architecture/adrs/ADR-033-agent-model-tiers.md
   - docs/architecture/adrs/ADR-006-flatten-supervisor-chain.md
   - docs/architecture/adrs/ADR-055-capability-registry-starts-empty.md
+  - docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
 related_code:
   - kernel/standalone_agent/runner.py
   - kernel/standalone_agent/cli.py
@@ -48,6 +49,7 @@ related_code:
 | **Author** | adr-author, recording BrainCandy's decision |
 | **Deciders** | BrainCandy |
 | **Supersedes** | None as a whole. As [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) moves each route, this ADR supersedes ADR-030, ADR-070 and ADR-024 for that route (see Consequences). |
+| **Amended** | 2026-12-21 — Amendment 1 (§5 run state stays in SQLite and is visible across all worktrees through the shared root; Neo4j is a derived, rebuildable run index no run needs; the checkpointer sits behind one port; Accepted). See [Amendment 1](amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md). |
 | **Implementation** | Planned. Only the items marked "exists" in the Context table are built. Everything else here is planned work that needs its own ACs. |
 
 ## Context
