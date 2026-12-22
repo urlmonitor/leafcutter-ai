@@ -1,0 +1,144 @@
+id: DK-700f-5-iii
+title: "Stop a spent correction budget or a checker failure without publishing, and never treat a fail-open check as a pass"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given either a first failure already corrected once whose re-check still fails,
+  or a check that is skipped, empty or fail-open or that cannot resolve a required
+  bundled asset,
+  When the loop evaluates the verdict,
+  Then it stops without publishing — a rejected-with-evidence disposition once the
+  single correction budget is spent, or a stopped-checker-failure disposition for
+  the unsound check, including on the first round before any correction,
+  And the retained evidence covers exactly the rounds actually run — both rounds
+  for a spent budget, only the first round for a first-round checker failure — and
+  no evidence is recorded for a round that never ran,
+  And a skipped, empty or fail-open check (records_checked zero) is never counted
+  as a pass and never triggers a correction.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The correctionExhausted and checkerError branches — stop without claiming a pass."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-fail-twice (rejected-with-evidence after 2 calls) and
+      run-failed-checker (stopped-checker-failure; bundled-asset fail-open is a
+      checker error, never a pass).
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- 'Checker soundness must be asserted for every check: records_checked above zero, scope equal to the proposal scope, every expected check result present and no fallback or fail-open evaluation; any breach is a checker error.'
+- Checker, renderer and infrastructure failures must never be routed to the specialist as BA-fixable.
+- Round evidence must be written atomically per round, with no placeholder record for a round that never ran.
+test_intent:
+- clause: it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction
+  needs_test: true
+  reason: The disposition chosen for a spent budget versus an unsound check is control logic a wrong branch would turn into a publish or a pointless correction.
+- clause: the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran
+  needs_test: true
+  reason: Evidence that covers exactly the rounds run is computed and a test can count it for both stop paths.
+- clause: a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction
+  needs_test: true
+  reason: Refusing to count a records_checked-zero check as a pass is the guard against fabricated success that a regression would silently remove.
+test_spec:
+  - name: test_spent_budget_rejects_and_unsound_check_stops_without_publish
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Fail-twice gives rejected-with-evidence; first-round checker failure gives stopped-checker-failure; neither publishes."
+    proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the spent budget condition"
+      - "drop the checker soundness condition"
+      - "the gate always allows"
+  - name: test_evidence_covers_exactly_the_rounds_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Two rounds of evidence for a spent budget, one for a first-round checker failure, no placeholder."
+    proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_records_checked_zero_is_never_a_pass_or_a_correction_trigger
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A skipped, empty or fail-open check is a checker error, not a pass, and triggers no correction."
+    proves_clause: "a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the records_checked condition"
+      - "the gate always allows"
+  - name: test_stop_dispositions_are_reachable_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives the loop entry with fail-twice and failed-checker fixtures."
+    proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_round_evidence_is_written_and_read_back
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Writes round evidence to the real location and reads it back."
+    proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/correctionExhausted and checkerError; the
+  checker-failure and passed-requires-records-checked invariants. A checker failure
+  is never a BA-fixable failure and never triggers a correction.

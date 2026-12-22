@@ -1,0 +1,118 @@
+id: UXP-1001-2
+components:
+  - atlas_frontend
+title: "A refused request does not set the mock cookie"
+component: ux-prototyping
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given Atlas is running in development mode on 127.0.0.1 port 4319, where the ?mock=1
+    override is honoured,
+  When a request for /flows?mock=1 arrives with Host "evil.example:4319",
+  Then the response carries no Set-Cookie header, so the refused request does not set the
+    mock cookie,
+  And the same request with Host "127.0.0.1:4319" still sets the mock cookie as it did before
+    the change.
+depends_on:
+  - UXP-1001
+assigned_agent: frontend-coder
+estimated_complexity: S
+declares_side_effect: false
+declared_files:
+  - path: leafcutter-web/middleware.ts
+    state: existing
+it_requirements:
+  - "The Host refusal returns before any of the middleware's existing side effects run, so a refused response carries no cookie or header that the mock-mode logic would have added."
+  - "The mock-mode decisions of UXP-593, UXP-607 and UXP-608 stay unchanged for accepted requests."
+test_intent:
+  - clause: >-
+      the response carries no Set-Cookie header, so the refused request does not set the mock cookie
+    needs_test: true
+    reason: A Host check added after the existing cookie logic would still let a rebinding page change the person's data source, which only the refused response's headers reveal.
+  - clause: >-
+      the same request with Host "127.0.0.1:4319" still sets the mock cookie as it did before the change
+    needs_test: true
+    reason: Reordering the middleware can break the cookie on accepted requests, which a test of the accepted request catches.
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: UXP-1001
+  contract: "The Host check in leafcutter-web/middleware.ts that runs on every path before the mock-cookie logic and returns one fixed 4xx response on mismatch."
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  The middleware's only side effect today is the mock cookie (ADR-085 "Atlas today",
+  middleware.ts). A Host check placed after that logic would refuse the page but still let a
+  DNS-rebinding page set or clear the person's mock cookie, switching their Atlas between real
+  and fixture data.
+test_spec:
+  - name: test_refused_request_sets_no_cookie
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      With NODE_ENV=development, feeds the real middleware() a NextRequest for /flows?mock=1 with Host "evil.example:4319"
+      (started port 4319) and asserts a 4xx, no Set-Cookie header at all (response.headers and response.cookies empty) and no
+      x-mock-active forwarding header. A check placed after the cookie logic would still carry mock=1.
+    proves_clause: the response carries no Set-Cookie header, so the refused request does not set the mock cookie
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - run the Host check after the mock cookie logic
+      - the gate always allows
+  - name: test_accepted_request_still_sets_mock_cookie
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: >-
+      The same /flows?mock=1 request with Host "127.0.0.1:4319" in NODE_ENV=development still yields a Set-Cookie of mock=1
+      (path=/, HttpOnly, SameSite=lax) and forwards x-mock-active "1", as route-gating.test.ts already pins for accepted requests.
+    proves_clause: the same request with Host "127.0.0.1:4319" still sets the mock cookie as it did before the change
+    code_file: leafcutter-web/middleware.ts
+  - name: test_running_server_refused_flows_mock_request_has_no_set_cookie
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: >-
+      Starts `npm run dev -- -p <free port>` as a subprocess and sends GET /flows?mock=1 over node:http: with Host
+      "evil.example:<port>" the raw response has no set-cookie header; with Host "127.0.0.1:<port>" it carries set-cookie
+      mock=1. Proves the ordering holds in the real server and not only for a hand-built request.
+    proves_clause: the response carries no Set-Cookie header, so the refused request does not set the mock cookie
+    code_file: leafcutter-web/middleware.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/uxp-591-1/uxp-591-1-iii.test.ts
+file_findings:
+  - file: leafcutter-web/middleware.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its response.cookies.set("mock") call (lines 113-119) is the side effect a refused request must not reach, so the ordering change lands here
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/middleware.ts

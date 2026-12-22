@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -35,6 +35,8 @@ it_requirements:
   - "Must cover the full anti-rot lifecycle: tracked/valid -> (expiry passes) expired-flagged; tracked/valid -> (named test starts passing) now-passing-flagged; and the rejected/invalid state for an entry missing ticket_ref or expiry."
   - "Transition triggers must name the actual mechanism: expiry date passing, the named test starting to pass, and a required field being absent."
   - "Place the diagram where a fresh consumer install can reach it if it is a deliverable doc (ADR-001) — under docs/, not a build-output-only path."
+test_required: false
+test_rationale: "Documentation-only deliverable (a Mermaid state diagram) with no executable surface a test could drive. The allowlist behaviour it depicts is tested under TQ-100d-1; frontmatter, naming and diagram complexity are enforced by the commit hooks."
 delivers_to: null
 expects_from:
   ac_id: TQ-100d-1
@@ -48,7 +50,8 @@ amended_by:
     note: "Added it_requirements (Mermaid stateDiagram passing check-mermaid-* hooks; full anti-rot lifecycle incl. rejected/invalid; name real transition triggers; deliverable doc placement). Confirmed architecture-diagram-author / S — satisfies parent L1 documentation_triggers: [state-diagram]."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - docs/architecture/diagrams/c3-040-known-failing-allowlist-entry-states.md
 notes: |
   Satisfies the parent L1 documentation_triggers: [state-diagram]. Covers the
   full anti-rot lifecycle (added -> tracked -> expired/now-passing -> flagged) so

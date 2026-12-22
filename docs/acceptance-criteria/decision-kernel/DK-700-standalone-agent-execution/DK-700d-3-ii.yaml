@@ -1,0 +1,140 @@
+id: DK-700d-3-ii
+title: "Prove the catalog-selected installed BA body reaches the host and its recorded response determines the proposed YAML"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the recorded-boundary case driving provider claude in host_mode recorded —
+  the same production Claude adapter faked at the subprocess boundary with a
+  recorded transport — and the catalog-selected installed business-analyst compiled
+  prompt built from the real consumer assignment, carrying an installed prompt
+  marker,
+  When the graph runs that single adapter call,
+  Then the installed prompt marker reaches the host request, and the recorded
+  response marker reaches the validated proposal, its final AC title and the test
+  evidence,
+  And exactly one adapter call and one publish occur with zero external calls, no
+  credentials used and no live model-quality claim,
+  And this seam is proven with the claude provider and recorded transport, never
+  with the scripted provider.
+depends_on:
+  - DK-700d-3
+  - DK-700a-2-ii
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-recorded-claude-boundary: prompt_marker reaches
+      host_received_marker; response_marker reaches proposal_received_marker,
+      final_ac_title and test_evidence_ref; external_call_count 0;
+      live_quality_claim false.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — the live adapter launches the specialist via the Claude Code CLI; DK-700a-2-ii owns live provider execution."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/providers.py
+  state: existing
+it_requirements:
+- 'Must run fully offline with the recorded transport: no network access, no credentials and no live host process are required or used.'
+- The production Claude adapter code path above the subprocess boundary must run unchanged; only the transport is substituted.
+- Recorded fixtures must contain no secrets or personal data and must be pinned so that a changed recording is detectable.
+- Results must be labelled as recorded-boundary evidence and must never be reported as live-provider or model-quality proof.
+- Must reuse the existing DK-700a-2-ii Claude adapter contract; no new provider or second adapter may be introduced.
+test_intent:
+- clause: the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence
+  needs_test: true
+  reason: Marker propagation from installed prompt to host request and from recorded response to proposal is the seam under test, and a wrong prompt source or a bypassed response would silently break it.
+- clause: exactly one adapter call and one publish occur with zero external calls, no credentials used and no live model-quality claim
+  needs_test: true
+  reason: Call, publish and external-call counts are computed behaviour that a stray retry or a live call would change.
+- clause: this seam is proven with the claude provider and recorded transport, never with the scripted provider
+  needs_test: true
+  reason: Proving the seam with the scripted provider would bypass the installed instructions, so the provider used is a checkable property a test must pin.
+test_spec:
+  - name: test_installed_prompt_marker_reaches_host_and_response_marker_reaches_proposal
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Claude adapter with recorded transport: the installed prompt marker is in the host request and the recorded response marker is in the validated proposal, final AC title and test evidence."
+    proves_clause: "the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_one_adapter_call_one_publish_zero_external_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Counts exactly one adapter call and one publish, zero external calls, no credentials read."
+    proves_clause: "exactly one adapter call and one publish occur with zero external calls, no credentials used and no live model-quality claim"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_seam_uses_claude_provider_never_scripted
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The case provider is claude with the recorded transport; the scripted provider is rejected as proof for this seam."
+    proves_clause: "this seam is proven with the claude provider and recorded transport, never with the scripted provider"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_recorded_claude_seam_is_reachable_through_run_provider
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives run_provider with provider claude and the recorded transport through the production dispatch and asserts the new seam behaviour."
+    proves_clause: "the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence"
+    code_file: kernel/standalone_agent/providers.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - kernel/standalone_agent/providers.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the claude and scripted provider dispatch whose seam this record proves."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Moved from DK-700f-4-vi (gate-ba handback) so it is separately selectable under
+  the offline/live evidence L2 DK-700d-3 and the generic-graph group DK-700f-4 no
+  longer pulls the live adapter. This is an integration test over the existing
+  provider API: DK-700a-2-ii (Claude adapter) and DK-700f-4 (graph factory) are
+  plain test prerequisites in depends_on; no new delivery is expected from either
+  (expects_from null).
+  Separate recorded Claude adapter seam, kept distinct from the offline fake-runner
+  baseline (DK-700f-4-i). New provider execution stays owned by DK-700a-2-ii; this
+  proves only that the catalog-selected installed BA body reaches the host request
+  and the recorded response determines the proposed YAML. Scripted provider is
+  never valid proof for this seam (it runs ba_scripted and bypasses the installed
+  instructions).

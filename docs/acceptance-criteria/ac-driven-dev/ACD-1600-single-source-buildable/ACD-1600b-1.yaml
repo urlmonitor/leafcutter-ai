@@ -66,3 +66,7 @@ notes: |
   the ACD-1600a-1 dependency; it remains only as a non-blocking expects_from contract note.
   The agent can resolve source_ac independently of thinning (source_ac already exists on
   tickets today), so the dual-read change is buildable first.
+
+  2026-12-22: the non-blocking expects_from on ACD-1600a-1 now points at a retired record
+  (retired 2026-12-22 because phase 2b, phase_acbuild_2b_ticket_demotion, was dropped on
+  2026-12-21), and this record still stands because source_ac already exists on tickets.

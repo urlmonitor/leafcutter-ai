@@ -6,11 +6,18 @@ priority: medium
 title: "Unresolvable source AC aborts generation rather than embedding a partial copy"
 component: ac-driven-dev
 level: L3
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given the ticket generator is invoked for an AC id that cannot be resolved to a store file,
   When it runs,
   Then it aborts with an error naming the unresolved AC id,
@@ -35,25 +42,44 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its three
+      descriptors moved to notes) and test_required: false added. superseded_by stays
+      null; roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1600a-1.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
-test_spec:
-  - name: test_unresolvable_source_ac_aborts_naming_id
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "Invoking the generator for an AC id absent from the store aborts with an error that names the unresolved id."
-  - name: test_no_partial_criteria_embedded_on_abort
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The abort path never writes a ticket body containing any copied criteria text."
-  - name: test_no_ticket_file_written_on_abort
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "No ticket file (and no partial file) exists on disk after an aborted generation."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): aborting thin-ticket generation on an unresolvable source AC belongs to a generator change that will not be built. Its three former unit tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
+notes: |
+  RETIRED 2026-12-22. This edge case of ACD-1600a-1 (the thin generated ticket) belongs
+  to roadmap phase phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by
+  the user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+  left to thin: build-ticket, build-feature and build-epic are not ported to LangGraph,
+  and one AC-driven build graph builds from acceptance criteria with no ticket.
+  Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN AC").
+  superseded_by stays null because what replaces this record is a mechanism, not a
+  criterion. roadmap_phase is left as is: it records where the record came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  All three were unit tests under unit_tests/ac_store/ (unittest), against
+  scripts/ac_store/generate_ticket_from_ac.py:
+    (1) test_unresolvable_source_ac_aborts_naming_id: invoking the generator for an AC
+        id absent from the store aborts with an error that names the unresolved id.
+    (2) test_no_partial_criteria_embedded_on_abort: the abort path never writes a
+        ticket body containing any copied criteria text.
+    (3) test_no_ticket_file_written_on_abort: no ticket file (and no partial file)
+        exists on disk after an aborted generation.

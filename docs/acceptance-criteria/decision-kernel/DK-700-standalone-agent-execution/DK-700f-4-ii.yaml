@@ -1,0 +1,127 @@
+id: DK-700f-4-ii
+title: "Fire trusted-registry hooks in declared phase order around the one provider call, independent of the role"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a graph configuration declaring, in order, a template-declared preparation
+  hook, a trusted-extra pre-node hook and a trusted-extra post-validator hook, each
+  named by a dotted registry identifier that resolves in the trusted callable
+  registry, driving a distinct injected fake role that is not enabled as a CLI role,
+  When the factory builds and runs the graph,
+  Then the hooks fire in declared phase order around the single provider call —
+  preparation, pre-node, provider call, post-validator, validate, publish —
+  And the same declared order holds whether the role is the real catalog role or
+  the injected fake role, so hook ordering is role-independent,
+  And the injected fake role is never admitted as a CLI-invocable role.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-hook-order: three hooks fire in declared phase order
+      around one call to fake-specialist@1 (role_enabled_as_cli false).
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: related
+    status: exists
+    relevance: "The injected-specialist run-ba step the hooks wrap."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph_hooks.py
+  state: to_be_created
+it_requirements:
+- Hooks must be resolved only through the trusted callable registry the caller supplies in code; template data may name hooks only by dotted registry identifier.
+- 'Hook execution order must be deterministic: an identical configuration yields an identical event sequence across runs and platforms.'
+- A test-only injected role must never be added to the installed role catalog or to the CLI's admitted role set.
+- Each hook invocation must be recorded in the run's event trace with its hook id and phase.
+test_intent:
+- clause: the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —
+  needs_test: true
+  reason: Phase ordering around the single provider call is computed by the factory and a wrong ordering would run validators before the output exists.
+- clause: the same declared order holds whether the role is the real catalog role or the injected fake role, so hook ordering is role-independent
+  needs_test: true
+  reason: Role independence of the order is behaviour a role-specific branch would silently break.
+- clause: the injected fake role is never admitted as a CLI-invocable role
+  needs_test: true
+  reason: Admitting an injected test role as a CLI role would widen the installed command surface, which a test can check directly.
+test_spec:
+  - name: test_hooks_fire_in_declared_phase_order_around_single_provider_call
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Preparation, pre-node, provider call, post-validator, validate, publish appear in that order in the trace."
+    proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the phase ordering condition"
+      - "drop the single provider call condition"
+      - "the gate always allows"
+  - name: test_hook_order_is_identical_for_real_and_injected_fake_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same declared order for the catalog role and the injected fake-specialist role."
+    proves_clause: "the same declared order holds whether the role is the real catalog role or the injected fake role, so hook ordering is role-independent"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_injected_fake_role_is_never_admitted_as_cli_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The injected fake role does not appear in the catalog or the CLI admitted role set."
+    proves_clause: "the injected fake role is never admitted as a CLI-invocable role"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_hook_graph_runs_through_factory_with_trusted_registry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs the factory with a trusted registry and the three hooks, asserting the real trace."
+    proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: sgc-hook-order. Proves role-independent ordering with the v4 second
+  injected test role (fake-specialist@1) and adds no new CLI admission.

@@ -482,12 +482,6 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
         if (scripts_src / fname).is_file():
             manifest.add(f"scripts/ac_store/{fname}")
 
-    # Backward-compatibility: honour a templates/scripts/ mirror if one is ever added.
-    templates_scripts = package_root / "templates" / "scripts"
-    for fname in ("goal_to_epic.py", "build_ac_mode_detection.py"):
-        if (templates_scripts / fname).is_file():
-            manifest.add(f"scripts/{fname}")
-
     # scripts/release/check_changelog_presence.py: deployed by the dedicated
     # _deploy_fast_lane_release_dependency() helper (called from
     # build_build_orchestration_scripts) rather than a generic glob, because it
@@ -539,6 +533,7 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
         "diagram_types.json",
         "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
         "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
         # config/reachability_exemptions.yaml: read by both
         # scripts/commit_guardian/_reachability_inventory.py (the shared
         # BO-2900d seam) and scripts/commit_guardian/check_done_proof.py.
@@ -609,6 +604,7 @@ def _guard_source_paths_core_config(package_root: Path) -> set[str]:
         "diagram_types.json",
         "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
         "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
         "reachability_exemptions.yaml",
         "entry_kind_vocabulary.json",
         # Read by check_roadmap_schema.py; undeclared until KI-CG-010 fixed its path.
