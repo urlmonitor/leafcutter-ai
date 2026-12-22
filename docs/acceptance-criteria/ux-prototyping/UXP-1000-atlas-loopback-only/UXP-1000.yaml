@@ -78,3 +78,79 @@ notes: |
   scripts/port_registry.py but did not touch Atlas. Authored by the IT PO on the technical route
   of /plan-feature (no BA stage). Sibling UXP-1001 adds the Host-header check that defends
   against DNS rebinding, which a loopback bind alone does not stop.
+test_spec:
+  - name: test_dev_script_refuses_connections_on_lan_address
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: >-
+      Starts the real server with `npm run dev -- -p <free port>` as a subprocess in leafcutter-web/ (not argv inspection: a
+      flag the started Next.js 14.2.35 process ignores would still read correctly in package.json, and it_requirements say
+      the guarantee is the address the process actually listens on). Waits until 127.0.0.1:<port> answers, then opens a TCP
+      connection to the same port on the machine's first non-loopback IPv4 address (os.networkInterfaces) and asserts
+      ECONNREFUSED, i.e. no answer from Atlas. Skips with a visible reason when the host has no non-loopback address.
+    proves_clause: the request gets no answer from Atlas, because Atlas is not listening on that address
+    code_file: leafcutter-web/package.json
+  - name: test_dev_script_listening_socket_is_loopback_only_not_wildcard
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: >-
+      Starts `npm run dev -- -p <free port>` and reads the kernel listen table (/proc/net/tcp and /proc/net/tcp6, Linux
+      only, skipped elsewhere) for the entry in state LISTEN on that port; asserts its local address is 127.0.0.1
+      (0100007F) and that no entry for the port has local address 0.0.0.0 or :: . Also asserts a connect to [::1]:<port> is
+      refused. This observes the bound address itself, which the LAN-connect test cannot prove for IPv6.
+    proves_clause: "Atlas is not listening on either all-interfaces address, 0.0.0.0 or ::"
+    code_file: leafcutter-web/package.json
+    must_catch:
+      - revert the fix
+      - drop the --hostname 127.0.0.1 flag from the dev script
+      - bind 0.0.0.0 instead of 127.0.0.1
+      - bind localhost instead of 127.0.0.1
+  - name: test_dev_script_answers_on_127_0_0_1_with_caller_port
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs the real `npm run dev -- -p <free port>` entry point as a subprocess and sends GET http://127.0.0.1:<port>/ ;
+      asserts the response is an answered page (status below 500), and that the server picked up the caller-supplied port
+      (the loopback bind must not fix the port). Uses a port other than 4319 to show the port stays caller-controlled.
+    proves_clause: a request from the same machine to http://127.0.0.1:4319/ is answered as it was before the change
+    code_file: leafcutter-web/package.json
+  - name: test_start_script_listens_on_loopback_only
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: >-
+      Builds once (`npm run build`, a beforeAll with a long timeout; the build script itself stays unchanged), then starts
+      `npm run start -- -p <free port>` and repeats the listen-table check, the LAN-address ECONNREFUSED check and the
+      127.0.0.1 answer. The start script is a separate entry point from dev, so each script gets its own real run. Concern kept
+      on record: a test that reads only the dev script would leave the start script unguarded.
+    proves_clause: this holds for both scripts in leafcutter-web/package.json, each of which passes --hostname 127.0.0.1, so neither way of starting Atlas listens on all interfaces
+    code_file: leafcutter-web/package.json
+    must_catch:
+      - revert the fix
+      - drop the --hostname 127.0.0.1 flag from the start script
+      - fix the bind in the dev script only
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - leafcutter-web/package.json
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/uxp-591-1/uxp-591-1-iii.test.ts
+file_findings:
+  - file: leafcutter-web/package.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its dev and start scripts (lines 6-8) are the plain next dev and next start that the criteria change, so it is the right surface
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/package.json

@@ -74,3 +74,94 @@ notes: |
   dot, a leading zero in the port, an upper-case "LOCALHOST") reach the same socket but are not
   one of the two exact Hosts ADR-085 §4.1 names (127.0.0.1:<port> and localhost:<port>, amended
   2026-12-22), so they are refused.
+test_spec:
+  - name: test_forwarding_headers_never_admit_a_foreign_host
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Feeds the real middleware() a NextRequest with Host "evil.example:4319" plus X-Forwarded-Host "127.0.0.1:4319", and
+      another with Forwarded "host=127.0.0.1:4319", X-Real-IP and X-Forwarded-Proto set; asserts a 4xx refusal for each (started
+      port 4319). Note the request URL passed to NextRequest names 127.0.0.1:4319 as well, so a check that reads the derived URL
+      would pass the forgery.
+    proves_clause: the request is refused as UXP-1001 describes, because only the Host header decides
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - read X-Forwarded-Host instead of the Host header
+      - read the Forwarded header
+      - compare against the host of the parsed request URL
+      - the gate always allows
+  - name: test_forged_x_forwarded_host_does_not_refuse_a_loopback_host
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Host "127.0.0.1:4319" with X-Forwarded-Host "evil.example:4319" must pass through (not 4xx, x-middleware-next set); the same
+      for Host "localhost:4319". The converse case separates a check reading Host from one reading the forwarding header.
+    proves_clause: a request with Host "127.0.0.1:4319" and X-Forwarded-Host "evil.example:4319" is not refused
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - read X-Forwarded-Host instead of the Host header
+  - name: test_missing_empty_or_repeated_host_is_refused
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Builds a NextRequest with no Host header (URL http://127.0.0.1:4319/), one with an empty Host, and one with a combined
+      "127.0.0.1:4319, 127.0.0.1:4319" value; asserts each is refused with the same fixed 4xx. A fallback to the URL host would
+      accept the first.
+    proves_clause: a request that carries no Host header at all is refused
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - allow a request with no Host header
+      - fall back to the request URL host when the Host header is absent
+      - the gate always allows
+  - name: test_lookalike_host_spellings_are_each_refused
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Table-driven (it.each) over "127.0.0.1:04319", "127.0.0.1.:4319", "[::1]:4319", "127.1:4319", "LOCALHOST:4319",
+      "localhost.:4319" and "127.0.0.2:4319": each must be refused, each as its own case so a single normalisation is
+      individually caught; the two exact values are asserted accepted in the same file as control.
+    proves_clause: a request whose Host differs from "127.0.0.1:4319" or "localhost:4319" only in spelling, such as "127.0.0.1:04319", "127.0.0.1.:4319", "[::1]:4319", "127.1:4319", "LOCALHOST:4319" or "localhost.:4319", is refused
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - case-fold the Host value before comparing
+      - strip a trailing dot before comparing
+      - parse the port numerically so a leading zero is accepted
+      - normalise [::1] and 127.1 to the loopback address
+      - the gate always allows
+  - name: test_running_server_refuses_forged_and_lookalike_hosts
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: >-
+      Starts `npm run dev -- -p <free port>` as a subprocess and, using node:http with explicit Host and X-Forwarded-Host
+      headers, asserts a foreign Host plus a forged X-Forwarded-Host loopback is refused, a loopback Host plus a foreign
+      X-Forwarded-Host is answered, and "LOCALHOST:<port>" is refused, all through the real server.
+    proves_clause: the request is refused as UXP-1001 describes, because only the Host header decides
+    code_file: leafcutter-web/middleware.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/uxp-591-1/uxp-591-1-iii.test.ts
+file_findings:
+  - file: leafcutter-web/middleware.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads request headers and builds the forwarded headers in one place, so the raw-Host decision this criterion constrains belongs here
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/middleware.ts

@@ -35,6 +35,10 @@ declares_side_effect: false
 declared_files:
   - path: leafcutter-web/middleware.ts
     state: existing
+  - path: leafcutter-web/__tests__/route-gating.test.ts
+    state: existing
+  - path: leafcutter-web/__tests__/helpers/flow-routes.ts
+    state: existing
 it_requirements:
   - "The Host check is enforced in leafcutter-web/middleware.ts, the one request seam that runs before every route (ADR-085 §4.1), ahead of the existing mock-cookie logic. The middleware's path matcher must cover every request path: no path (/_next/*, /api/*, static files, favicon) may bypass the check."
   - "The accepted host:port is derived from server-side state fixed when Atlas starts (the port it was started on), never from the request itself: not from the Host header, the parsed request URL, X-Forwarded-Host, Forwarded or any other client-supplied header."
@@ -107,3 +111,112 @@ notes: |
   Host, never "localhost", so accepting it keeps the defence, and existing http://localhost:4319
   links keep working. Exact match still refuses look-alikes such as "LOCALHOST:4319" and
   "localhost.:4319" (UXP-1001-1).
+test_spec:
+  - name: test_foreign_host_is_refused_with_4xx_before_any_route
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Imports the real middleware() and feeds it real NextRequest objects (as leafcutter-web/__tests__/route-gating.test.ts
+      does) with Host "evil.example:4319", "127.0.0.1:4320", "localhost:4320" and "127.0.0.1" (no port), with the started
+      port fixed at 4319. Asserts a 4xx status and that the response is not a NextResponse.next() pass-through (no
+      x-middleware-next header), i.e. refused before any route runs. Add a `@vitest-environment node` docblock if jsdom
+      drops the Host header from Headers.
+    proves_clause: Atlas answers that request with an HTTP 4xx client-error status before any page, API route or data loader runs
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - drop the exact 127.0.0.1:<port> match condition
+      - drop the exact localhost:<port> match condition
+      - drop the started-port condition
+      - the gate always allows
+  - name: test_refusal_body_is_fixed_plain_text_and_never_echoes_host
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      Refuses two requests with different foreign Host values and asserts both bodies are byte-identical, plain text, short,
+      do not contain either Host value, and contain no repository path or page markup; asserts both use the same single
+      status. Concern kept on record: comparing two bodies, not reading the source, is what shows nothing is reflected.
+    proves_clause: the refusal body carries no repository content and does not echo the Host value
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - echo the Host value in the refusal body
+      - render a page as the refusal body
+  - name: test_refusal_applies_to_every_path_kind
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      With Host "evil.example:4319" calls middleware() for /atlas, /flows, /, /api/drift-guard, /_next/static/chunks/main.js,
+      /_next/image and /favicon.ico and asserts each is refused. Also compiles the exported config.matcher pattern as the
+      path-to-regexp Next.js uses and asserts it matches every one of those paths, because a path the matcher skips never
+      reaches middleware() at all.
+    proves_clause: the refusal applies to every path, including pages such as /atlas and /flows, the routes under /api/ and Next.js's own /_next/ files
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - keep the _next/static, _next/image and favicon exclusions in the matcher
+      - drop the every-path condition
+      - the gate always allows
+  - name: test_both_exact_hosts_pass_unchanged_with_mock_cookie
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: >-
+      For Host "127.0.0.1:4319" and again for "localhost:4319", sends /roadmap?mock=1 in NODE_ENV=development and asserts the
+      response is a pass-through (status 200, x-middleware-next set), carries the mock=1 Set-Cookie, and forwards
+      x-mock-active as route-gating.test.ts expects. Compares against the same request through the pre-change behaviour
+      those existing assertions pin.
+    proves_clause: a request whose Host header is exactly "127.0.0.1:4319" or exactly "localhost:4319" gets the same status, headers and body as before the change, including the mock cookie the middleware already sets
+    code_file: leafcutter-web/middleware.ts
+  - name: test_accepted_port_is_the_started_port_not_hard_coded
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: discrimination
+    description: >-
+      With the started port fixed at 4400 asserts "127.0.0.1:4400" and "localhost:4400" pass and "127.0.0.1:4319" and
+      "localhost:4319" are refused; then repeats with 4319. Also asserts that with the port unset or unparsable every Host,
+      including "127.0.0.1:4319", is refused (fail closed), and that a forged X-Forwarded-Host or a request URL naming
+      the Host does not change the accepted port. Open point: the AC does not name the server-side state that carries the
+      port, so the test sets it through the mechanism middleware.ts reads once it is written.
+    proves_clause: the accepted port is the port Atlas was started on, so Atlas started on port 4400 accepts "127.0.0.1:4400" and "localhost:4400" and refuses "127.0.0.1:4319" and "localhost:4319"
+    code_file: leafcutter-web/middleware.ts
+    must_catch:
+      - hard-code port 4319
+      - take the accepted port from the request URL or Host header
+      - allow every host when the port is unknown
+  - name: test_running_atlas_enforces_host_check_end_to_end
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: >-
+      Starts the real server with `npm run dev -- -p <free port>` as a subprocess, then sends raw requests with node:http and
+      an explicit Host header to 127.0.0.1:<port>: "evil.example:<port>" gets a 4xx with the fixed body, "127.0.0.1:<port>"
+      and "localhost:<port>" get a non-4xx page answer, and a /_next/ path with the foreign Host is refused. This
+      proves the check runs inside the real Next.js server with the port it was started on, not only under a hand-built
+      NextRequest.
+    proves_clause: Atlas answers that request with an HTTP 4xx client-error status before any page, API route or data loader runs
+    code_file: leafcutter-web/middleware.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/uxp-591-1/uxp-591-1-iii.test.ts
+file_findings:
+  - file: leafcutter-web/middleware.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the one request seam that runs before every route and holds the mock-cookie logic the Host check must precede, so it is the right surface
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/middleware.ts
