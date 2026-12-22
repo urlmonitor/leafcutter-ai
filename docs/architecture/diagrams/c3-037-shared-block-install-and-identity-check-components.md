@@ -5,9 +5,9 @@ type: architecture
 flight_level: L3-Component
 diagram_type: component
 status: draft
-parent: docs/architecture/components/build-orchestration.md
+root: true
 created: 2026-10-23
-last_updated: 2026-10-23
+last_updated: 2026-12-23
 source_ticket: null
 components:
   - build_orchestration
@@ -98,9 +98,10 @@ Parent: [Build Orchestration — Epic & Ticket Dispatch Sequencing](../component
 See also: [Shared blocks reference](../../reference/shared-blocks.md) (the marker grammar),
 [Install failures](../../reference/shared-block-install-failures.md) (each
 install failure's text) and [ADR-030](../adrs/ADR-030-dual-engine-workflow-support.md) (why
-workflow bodies cannot share code at run time). The commit step's own component diagram
-(BO-4500a-5-ix) is not drawn yet. When it is, it links here for this mechanism rather than
-redrawing it.
+workflow bodies cannot share code at run time). The commit step's own component diagram,
+[Shared Commit Step — Callers and the Commit Agent's Role](c3-043-shared-commit-step-callers-and-commit-agent-components.md)
+(BO-4500a-5-ix), shows the COMMIT-ANSWER block beside the routes, with no consumer, and links
+here for this mechanism rather than redrawing it.
 
 ## Legend and notes
 
