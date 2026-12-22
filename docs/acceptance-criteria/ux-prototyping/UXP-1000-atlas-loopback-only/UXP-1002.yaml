@@ -1,0 +1,85 @@
+id: UXP-1002
+components:
+  - atlas_frontend
+title: "Every Atlas instruction names http://127.0.0.1:4319 and explains why other host names are refused"
+component: ux-prototyping
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a person reads the Atlas instructions in leafcutter-web/README.md,
+    docs/architecture/components/atlas-frontend.md, the atlas_frontend entry in
+    docs/components.json or the Atlas entry in docs/glossary.md,
+  When they follow them to open Atlas,
+  Then every instruction tells them to open http://127.0.0.1:4319,
+  And the README and the component page say that http://localhost:4319 also works,
+  And the README and the component page state that Atlas listens only on the loopback
+    address, so it cannot be reached from another machine,
+  And they state that a request addressed to any host name other than 127.0.0.1 or localhost
+    is refused, and name DNS rebinding as the reason,
+  And they cite ADR-085 §4.1 as the source of the rule.
+depends_on:
+  - UXP-490a
+  - UXP-1000
+  - UXP-1001
+assigned_agent: documentation-expert
+estimated_complexity: S
+declares_side_effect: false
+declared_files:
+  - path: leafcutter-web/README.md
+    state: existing
+  - path: docs/architecture/components/atlas-frontend.md
+    state: existing
+  - path: docs/components.json
+    state: existing
+  - path: docs/glossary.md
+    state: existing
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - "The atlas-frontend.md frontmatter description changes with its body, and the docs/INDEX.md row for that page must end up carrying the same new description."
+  - "The docs/glossary.md change corrects the existing Atlas entry only (the one hand edit the glossary rules allow); no new glossary entry is added by hand."
+  - "docs/components.json stays valid JSON and keeps the atlas_frontend entry's keys; only the description text changes."
+  - "Accepted ADRs (for example ADR-066, which quotes http://localhost:4319) are historical records and are not edited."
+test_required: false
+test_rationale: "This record only rewrites the Atlas URL and the loopback explanation in four documents and one registry description, so the Host check and the bind are proved by the tests of UXP-1000 and UXP-1001 and no executable behaviour of this change exists for a test to observe."
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: modifies
+    status: exists
+  - path: leafcutter-web/README.md
+    relationship: modifies
+    status: exists
+delivers_to: null
+expects_from:
+  - ac_id: UXP-1000
+    contract: "Atlas started by `npm run dev -- -p <port>` or `npm run start -- -p <port>` listens on 127.0.0.1:<port> only; the address to open is http://127.0.0.1:<port> (convention 4319), reachable only from the same machine."
+  - ac_id: UXP-1001
+    contract: "Atlas accepts only Host \"127.0.0.1:<port>\" or \"localhost:<port>\"; every other Host gets a fixed HTTP 4xx refusal with no repository content, as the DNS-rebinding defence of ADR-085 §4.1."
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Why: after UXP-1000 Atlas listens on 127.0.0.1 only, and after UXP-1001 it refuses every Host
+  except "127.0.0.1:<port>" and "localhost:<port>". The documents should name the address Atlas
+  actually binds (http://127.0.0.1:4319) as the one to open, say localhost also works, and explain
+  the loopback bind and the Host check so a refused request is not a surprise. The four documents
+  named in the criteria are every non-ADR place that tells a person to open Atlas (found by a
+  repository-wide search for "localhost:4319" on 2026-12-22). docs/INDEX.md mirrors the
+  atlas-frontend.md frontmatter description.
+
+  Amended 2026-12-22 (BrainCandy's decision, ADR-085 §4.1 amended the same day): localhost is
+  accepted, not refused. The earlier text required removing every http://localhost:4319 and
+  stating that localhost is refused; both requirements are dropped.

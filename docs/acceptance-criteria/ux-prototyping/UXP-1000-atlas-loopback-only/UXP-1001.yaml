@@ -1,0 +1,109 @@
+id: UXP-1001
+components:
+  - atlas_frontend
+title: "Atlas refuses every request whose Host header is not 127.0.0.1 or localhost with its own port"
+component: ux-prototyping
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given Atlas is running on 127.0.0.1 port 4319,
+  When a request arrives whose Host header is anything other than exactly "127.0.0.1:4319"
+    or exactly "localhost:4319",
+    for example "evil.example:4319" (a page using DNS rebinding), "127.0.0.1:4320",
+    "localhost:4320" or "127.0.0.1" with no port,
+  Then Atlas answers that request with an HTTP 4xx client-error status before any page,
+    API route or data loader runs,
+  And the refusal body carries no repository content and does not echo the Host value,
+  And the refusal applies to every path, including pages such as /atlas and /flows, the
+    routes under /api/ and Next.js's own /_next/ files,
+  And a request whose Host header is exactly "127.0.0.1:4319" or exactly "localhost:4319"
+    gets the same status, headers and body as before the change, including the mock cookie
+    the middleware already sets,
+  And the accepted port is the port Atlas was started on, so Atlas started on port 4400
+    accepts "127.0.0.1:4400" and "localhost:4400" and refuses "127.0.0.1:4319" and
+    "localhost:4319".
+depends_on:
+  - UXP-490a
+assigned_agent: frontend-coder
+estimated_complexity: M
+declares_side_effect: false
+declared_files:
+  - path: leafcutter-web/middleware.ts
+    state: existing
+it_requirements:
+  - "The Host check is enforced in leafcutter-web/middleware.ts, the one request seam that runs before every route (ADR-085 §4.1), ahead of the existing mock-cookie logic. The middleware's path matcher must cover every request path: no path (/_next/*, /api/*, static files, favicon) may bypass the check."
+  - "The accepted host:port is derived from server-side state fixed when Atlas starts (the port it was started on), never from the request itself: not from the Host header, the parsed request URL, X-Forwarded-Host, Forwarded or any other client-supplied header."
+  - "The comparison is exact string equality against a set of exactly two values, \"127.0.0.1:<port>\" and \"localhost:<port>\" (ADR-085 §4.1, amended 2026-12-22): no case folding, trailing-dot stripping, default-port inference, leading-zero tolerance or DNS resolution. No other loopback spelling ([::1], 127.0.0.2, 127.1) is added to the set."
+  - "Fail closed: when the accepted port cannot be determined, every request is refused; the check never degrades to allowing all hosts."
+  - "Every refusal uses one fixed 4xx status and one fixed short plain-text body that reflects nothing from the request and contains no repository data."
+  - "Each refusal is logged at warning level with the refused Host value, sanitised so a crafted header cannot inject log lines."
+  - "The check performs no I/O and no network or DNS lookup, so it adds no measurable latency to accepted requests."
+  - "Accepted requests keep the current middleware behaviour unchanged, including the mock-mode decisions of UXP-593, UXP-607 and UXP-608; existing leafcutter-web tests that exercise the middleware keep passing, adjusted only to send the accepted Host."
+  - "Must hold under both `next dev` and `next start` (Next.js 14.2.35)."
+  - "Scope is the Host header only: the Origin check that ADR-085 §3.5 adds on the future write endpoints is not part of this AC."
+  - "This AC must land before ADR-085 §4.2 adds Atlas's write surface (start, answer, cancel, continue)."
+test_intent:
+  - clause: >-
+      Atlas answers that request with an HTTP 4xx client-error status before any page, API route or data loader runs
+    needs_test: true
+    reason: Refusing a foreign Host before any route runs is the DNS-rebinding defence itself, and a check placed after a data read would leak the repository.
+  - clause: >-
+      the refusal body carries no repository content and does not echo the Host value
+    needs_test: true
+    reason: An error body that reflects the request or renders a page would give a rebinding page something to read, which a test inspecting the body catches.
+  - clause: >-
+      the refusal applies to every path, including pages such as /atlas and /flows, the routes under /api/ and Next.js's own /_next/ files
+    needs_test: true
+    reason: A middleware path matcher that excludes some paths is a realistic gap that only requests across several path kinds expose.
+  - clause: >-
+      a request whose Host header is exactly "127.0.0.1:4319" or exactly "localhost:4319" gets the same status, headers and body as before the change, including the mock cookie the middleware already sets
+    needs_test: true
+    reason: An over-strict check that accepts only one of the two spellings, or one that returns early on accepted requests, would break the existing behaviour, which a test of each accepted Host catches.
+  - clause: >-
+      the accepted port is the port Atlas was started on, so Atlas started on port 4400 accepts "127.0.0.1:4400" and "localhost:4400" and refuses "127.0.0.1:4319" and "localhost:4319"
+    needs_test: true
+    reason: Hard-coding 4319 or reading the port from the request are plausible wrong implementations that only a second port exposes.
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-022-mockups-are-the-real-app-in-mock-mode.md
+    relationship: describes
+    status: exists
+delivers_to:
+  - agent: documentation-expert
+    contract: "Atlas accepts a request only when its Host header is exactly \"127.0.0.1:<port>\" or exactly \"localhost:<port>\" (the port it was started on); every other Host gets one fixed HTTP 4xx status with a plain-text body and no repository content. The canonical URL to document is http://127.0.0.1:<port>; http://localhost:<port> also works. Reason for the Host check: DNS rebinding, ADR-085 §4.1."
+  - agent: frontend-coder
+    contract: "A Host check in leafcutter-web/middleware.ts that runs on every path before the mock-cookie logic and before any route, comparing the raw Host header by exact string equality with \"127.0.0.1:<started port>\" or \"localhost:<started port>\" and returning one fixed 4xx response on any other value; consumed by UXP-1001-1 (forwarding headers and spellings) and UXP-1001-2 (no mock cookie on a refused request)."
+expects_from: null
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-1001-1
+  - UXP-1001-2
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Source: ADR-085 §4.1 ("It MUST refuse a request whose Host header is not 127.0.0.1:<port> or
+  localhost:<port>") and §3.5 (rejecting a foreign Host blocks DNS rebinding). A loopback bind (UXP-1000) does
+  not stop DNS rebinding: a web page served from a domain that later resolves to 127.0.0.1 makes
+  the person's own browser send requests to Atlas, and only the Host header shows that the
+  request was addressed to a foreign name. Atlas already has a middleware.ts that sets the mock
+  cookie (ADR-085 "Atlas today"). Authored by the IT PO on the technical route of /plan-feature.
+
+  Amended 2026-12-22 (BrainCandy's decision, ADR-085 §4.1 amended the same day): "localhost:<port>"
+  is accepted alongside "127.0.0.1:<port>". A DNS-rebinding page always sends its own domain in
+  Host, never "localhost", so accepting it keeps the defence, and existing http://localhost:4319
+  links keep working. Exact match still refuses look-alikes such as "LOCALHOST:4319" and
+  "localhost.:4319" (UXP-1001-1).

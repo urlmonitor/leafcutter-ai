@@ -1,0 +1,76 @@
+id: UXP-1001-1
+components:
+  - atlas_frontend
+title: "Only the Host header itself decides: forwarding headers and look-alike spellings never get a request past the check"
+component: ux-prototyping
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given Atlas is running on 127.0.0.1 port 4319,
+  When a request arrives with Host "evil.example:4319" and a forwarding header that names the
+    loopback address, such as X-Forwarded-Host "127.0.0.1:4319" or Forwarded
+    "host=127.0.0.1:4319",
+  Then the request is refused as UXP-1001 describes, because only the Host header decides,
+  And a request with Host "127.0.0.1:4319" and X-Forwarded-Host "evil.example:4319" is not
+    refused,
+  And a request that carries no Host header at all is refused,
+  And a request whose Host differs from "127.0.0.1:4319" or "localhost:4319" only in
+    spelling, such as "127.0.0.1:04319", "127.0.0.1.:4319", "[::1]:4319", "127.1:4319",
+    "LOCALHOST:4319" or "localhost.:4319", is refused.
+depends_on:
+  - UXP-1001
+assigned_agent: frontend-coder
+estimated_complexity: S
+declares_side_effect: false
+declared_files:
+  - path: leafcutter-web/middleware.ts
+    state: existing
+it_requirements:
+  - "The decision reads the raw Host request header only; X-Forwarded-Host, X-Forwarded-For, X-Forwarded-Proto, Forwarded and X-Real-IP are never consulted, and neither is any URL the framework derives from them."
+  - "A request with no Host header, an empty Host header or more than one Host value is refused (fail closed)."
+  - "No normalisation is applied before comparing (no numeric-address parsing, no IPv6 mapping, no case folding, no trailing-dot or leading-zero handling)."
+test_intent:
+  - clause: >-
+      the request is refused as UXP-1001 describes, because only the Host header decides
+    needs_test: true
+    reason: Frameworks commonly rebuild the request URL from X-Forwarded-Host, so a check reading the derived URL would let a forged header through, which only a test sending one catches.
+  - clause: >-
+      a request with Host "127.0.0.1:4319" and X-Forwarded-Host "evil.example:4319" is not refused
+    needs_test: true
+    reason: The converse case shows the check reads the Host header and not the forwarding header, which a refusal-only test cannot tell apart.
+  - clause: >-
+      a request that carries no Host header at all is refused
+    needs_test: true
+    reason: A missing header compared as undefined or empty is an easy path to an accidental allow, which a test without the header catches.
+  - clause: >-
+      a request whose Host differs from "127.0.0.1:4319" or "localhost:4319" only in spelling, such as "127.0.0.1:04319", "127.0.0.1.:4319", "[::1]:4319", "127.1:4319", "LOCALHOST:4319" or "localhost.:4319", is refused
+    needs_test: true
+    reason: A check that parses, case-folds or normalises the address would accept these spellings, so each one is a distinct discrimination case.
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: UXP-1001
+  contract: "The Host check in leafcutter-web/middleware.ts that runs on every path before any route and compares the raw Host header by exact string equality with \"127.0.0.1:<started port>\" or \"localhost:<started port>\", returning one fixed 4xx response on any other value."
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Non-obvious failure mode: Next.js builds the request URL that middleware sees partly from
+  forwarding headers, so a check written against the parsed URL instead of the raw Host header
+  can be passed by a forged X-Forwarded-Host. Look-alike spellings ("127.1", "[::1]", a trailing
+  dot, a leading zero in the port, an upper-case "LOCALHOST") reach the same socket but are not
+  one of the two exact Hosts ADR-085 §4.1 names (127.0.0.1:<port> and localhost:<port>, amended
+  2026-12-22), so they are refused.
