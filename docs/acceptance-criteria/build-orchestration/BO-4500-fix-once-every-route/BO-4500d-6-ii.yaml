@@ -1,0 +1,313 @@
+id: BO-4500d-6-ii
+title: "The fast lane catches up after its commit and before its pull request, so a lane's pull request never opens behind main or already in conflict"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml"
+criteria: |
+  Given a real repository with a local bare origin, a lane branch fastlane/x cut from origin's main
+    at commit A, and origin's main moved on after the cut to commit B, which adds docs/new.md and
+    touches no file the lane changed,
+  When fast-lane-ship has committed and moves towards its pull-request phase,
+  Then the step runs exactly once, after the commit phase has succeeded and before the branch is
+    sent to origin,
+  And the branch sent to origin has B as an ancestor and holds docs/new.md,
+  And the pull request is opened from that branch.
+
+  Given origin's main moved on after the cut to commit B, which changes line 10 of src/widget.py,
+    and the lane's commit also changes line 10 of src/widget.py (the shape of PR #1535),
+  When fast-lane-ship reaches its catch-up point,
+  Then the lane stops before its pull-request phase with a halt naming src/widget.py as
+    conflicted and naming the worktree,
+  And origin has no branch fastlane/x and no pull request was opened,
+  And the lane's commit is still on the local branch, with the merge left in progress for a
+    person.
+
+  Given the step's reply at the catch-up point is, in turn: refused with reason_code
+    step_fetch_failed; deletions_found naming docs/known-issues/register.md with 264 deleted
+    lines; hook_failed; and a reply the reader does not recognise,
+  When fast-lane-ship reads it,
+  Then the lane stops before its pull-request phase and its halt carries the reader's reason
+    (with the file and the count 264 for deletions_found),
+  And nothing is sent to origin and no pull request is opened.
+
+  Given a lane run from start to end,
+  When the calls of the step are counted,
+  Then the step is never called before the commit phase has succeeded, so the lane's uncommitted
+    work is never offered to it.
+depends_on: [BO-4500d-6]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml
+    relationship: parent
+    status: exists
+    relevance: "Route-common criteria and the ADR-086 §7.2 limits this leaf works within."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: modifies
+    status: exists
+    relevance: "Phase 5 commit (:1767-1845) stages everything and commits; Phase 6 (:1847-1907) pushes and opens the PR with no fetch, merge or audit. The call goes between them."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Occurrence c, fast-lane/ge-120g-1: the whole ACD-2200 and ACD-2300 trees plus 264 lines of known issues would have been deleted."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260930-fast-lane-ship-is-649-lines-over-and-cannot-grow.md
+    relationship: constrains
+    status: exists
+    relevance: "The file is over its size limit and the ratchet refuses growth (notes)."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "Dirty-tree refusal (policy_dirty_tree) is why the call sits after the commit; conflict leaves the merge in progress."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: exists
+    relevance: "§7.1 freeze, §7.2 blocker-fix exception (no E2 block gains a second consumer), §7.3 the fast lane must not inline COMMIT-ANSWER."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20260923-ratchet-has-no-escape-for-unsplittable-files.md
+    relationship: describes
+    status: exists
+    relevance: "check-file-size has no exempt, allowlist, waiver or override mechanism; an over-limit workflow body can only grow through a user-approved SKIP=check-file-size recorded in the commit message (second occurrence, :99-106). Comment restyling is not payment (user position, :89-97)."
+  - path: docs/reference/source-file-length-measurement.md
+    relationship: describes
+    status: exists
+    relevance: "What a measured line is, so the commit message can state the previous and new measured length the exception covers."
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
+    relevance: "The shared commit step drops SKIP from the environment (:167), so the exception cannot be applied by a step that commits through it."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    PLACEMENT (decision c). The catch-up call of BO-4500d-6 goes after the commit phase's failure
+    return (fast-lane-ship.js :1826-1845) and before phase("Pull Request") (:1847-1849), never
+    earlier. The step refuses a dirty tree and never stashes, and the commit phase stages
+    everything, so only after it is the tree clean.
+  - >-
+    ONE CALL, ONE READING, ONE HALT. No retry, no second call of the step, no conflict-resolver
+    dispatch. A halt is one return shaped like the lane's other post-commit returns (status,
+    message, failing_phase naming the catch-up, worktree_path, branch, ac_ids,
+    knowledge_routing), plus the reader's reason, reason_code and payload verbatim:
+    conflicted_files for a conflict, and every path with its deleted-line count for
+    deletions_found. The halt sends nothing to origin and opens no pull request. Claims follow the
+    pull-request failure branch (:1909-1932): nothing is released and the lane's commit stays on
+    the local branch.
+  - >-
+    The lane's red/green gates and reviewer are not re-run on the merged tree (notes). The PR
+    phase's prompt and the delivery outcome (:1873-1951) are otherwise unchanged.
+  - >-
+    SIZE EXCEPTION (decision d), the mechanism this repo has. fast-lane-ship.js is over its limit:
+    1311 measured lines against the .js limit of 1000
+    (templates/scripts/commit_guardian/commit_guardian.json file_size.line_limits, :25-33).
+    check-file-size (.pre-commit-config.yaml :510-517; crossing refusal plus the GE-127b-1 growth
+    ratchet in templates/scripts/commit_guardian/_file_size_ratchet.py) refuses any growth. No
+    file-based exception exists for this hook. The file_size section (:23-48) holds only limits
+    and extensions; check_file_size.py and _file_size_ratchet.py have no exempt, allowlist,
+    set-aside or override entry, unlike check-doc-length's set_aside_locations (:50). The recorded
+    exception is therefore a one-off SKIP=check-file-size on the commit that adds this leaf's
+    lines, with the justification in that commit's message. The message names the file, its
+    previous and new measured length, the number of measured lines added, and the user's BA-gate
+    decision of 2026-12-22. This is the form KI-BO-20260930 asks for ("every skip on this file
+    should say what grew and by how much", :20 and :77-78); its precedents are BO-2400a-1-v (KI
+    :22) and KI-CG-20260923's second occurrence (:99-106). The skip covers only this leaf's lines:
+    growth from any other change in the same commit is not covered. Lines are not paid for by
+    trimming or restyling comments.
+  - >-
+    WHO CAN APPLY THE EXCEPTION. The shared commit step drops SKIP
+    (docs/reference/shared-commit-step.md :167), and the fast lane's own commit agent is told to
+    fix a failing hook and retry once (fast-lane-ship.js :1791). A fast-lane run that builds this
+    leaf will therefore have its commit refused by check-file-size and halt at its commit phase.
+    The commit that carries these lines is made outside the lane by a person-authorised commit
+    using the skip.
+  - >-
+    ADR-086 §7.2 and §7.3. The call reuses only blocks fast-lane-ship already inlines
+    (WORKSPACE-ANSWER at :775-776; its existing wrong-version steps are not a new adoption). It
+    does not inline COMMIT-ANSWER and creates no _shared block. The pull-request agent's own
+    pre-push conflict path stays out of scope (BO-4500c).
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1-ii
+    contract: "Answer reader decision; only continue lets the lane open its pull request."
+  - ac_id: BO-4500d-6
+    contract: "The two-command catch-up call (the step's stdout written to a reply file under the workspace's git directory, then sync_with_main_answer.py --reply-file) and its one decision object {decision, reason, reason_code, payload}; the lane opens its pull request only on decision continue."
+test_intent:
+  - clause: "the step runs exactly once, after the commit phase has succeeded and before the branch is sent to origin"
+    needs_test: true
+    reason: A call before the commit is refused on a dirty tree, and a call after the push lets a stale branch reach origin.
+  - clause: "the branch sent to origin has B as an ancestor and holds docs/new.md"
+    needs_test: true
+    reason: This is the observable proof that the lane's pull request no longer opens behind main.
+  - clause: "the pull request is opened from that branch"
+    needs_test: true
+    reason: The pull request must come from the caught-up branch and not from a stale copy of it.
+  - clause: "the lane stops before its pull-request phase with a halt naming src/widget.py as conflicted and naming the worktree"
+    needs_test: true
+    reason: A lane that went on would open a pull request already in conflict, the shape of PR #1535.
+  - clause: "origin has no branch fastlane/x and no pull request was opened"
+    needs_test: true
+    reason: An absent remote branch is the proof that nothing was sent on the conflict halt.
+  - clause: "the lane's commit is still on the local branch, with the merge left in progress for a person"
+    needs_test: true
+    reason: Losing the lane's commit or aborting the merge would throw away work a person must finish.
+  - clause: "the lane stops before its pull-request phase and its halt carries the reader's reason (with the file and the count 264 for deletions_found)"
+    needs_test: true
+    reason: Each of these replies must stop the lane, and the deletions halt must carry the evidence of the 264-line loss.
+  - clause: "nothing is sent to origin and no pull request is opened"
+    needs_test: true
+    reason: A push on any of these replies would publish a branch that loses shared work or fails its checks.
+  - clause: "the step is never called before the commit phase has succeeded, so the lane's uncommitted work is never offered to it"
+    needs_test: true
+    reason: Offering uncommitted work makes the step refuse every lane, and a failed commit must never reach the catch-up.
+test_spec:
+  - name: test_lane_runs_the_step_exactly_once_between_its_commit_and_its_pull_request_phase
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run fast-lane-ship.js through run_workflow_under_e2 (unit_tests/_workflow_engine_harness.py:917) on a World (unit_tests/scripts/sync_with_main/_sync_step_support.py:156) with branch fastlane/x cut at A, the lane's own change already committed in the workspace (the test plays the prose commit agent, label fastlane-commit, fast-lane-ship.js:1797) and origin main at B adding docs/new.md. Upstream labels (check-producibility and fastlane-context-bundle have harness defaults, _workflow_engine_harness.py:74-81; the rest by running until HarnessResult.unscripted_labels, :582, is empty) are scripted; the catch-up dispatches are executed for real by the replay executor against a make_layout install. Assert exactly one dispatched command runs sync_with_main.py and its call index is greater than the fastlane-commit call and smaller than the fastlane-pr call (fast-lane-ship.js:1904), and the world's sync step ran once (one parent pid in the recording Wrapper, _sync_step_wrapper.py:17)."
+    proves_clause: "the step runs exactly once, after the commit phase has succeeded and before the branch is sent to origin"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_branch_sent_to_origin_holds_b_and_the_new_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The push is part of the prose pull-request agent (fast-lane-ship.js:1880-1882), so when the fastlane-pr dispatch appears the test plays that agent: git push -u origin fastlane/x from World.ws for real and scripts {status: ok, pr_url}. Then in the bare origin git merge-base --is-ancestor B refs/heads/fastlane/x succeeds and git show fastlane/x:docs/new.md returns B's content. Concern kept on record: the push is simulated, so this proves the branch the lane leaves for the pull-request phase, not the agent."
+    proves_clause: "the branch sent to origin has B as an ancestor and holds docs/new.md"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_pull_request_is_opened_from_the_caught_up_branch
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The fastlane-pr dispatch prompt names Branch fastlane/x and the Worktree path of the World, it comes after the reader's dispatch, and at that moment World.head() is a merge commit whose second parent is B (World.parents, :262). The terminal payload is the delivery outcome with the scripted pr_url."
+    proves_clause: "the pull request is opened from that branch"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_on_the_same_line_halts_the_lane_naming_the_file_and_the_worktree
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "World with files src/widget.py of 20 numbered lines; B (World.seed, :211) changes line 10, the lane commit (World.commit, :219) changes line 10 differently (the PR #1535 shape, built like sc_conflict :371). The lane returns a halt whose failing_phase names the catch-up, whose worktree_path equals World.ws and whose payload lists src/widget.py in conflicted_files (fast-lane-ship.js:1833-1844 is the neighbouring post-commit return shape)."
+    proves_clause: "the lane stops before its pull-request phase with a halt naming src/widget.py as conflicted and naming the worktree"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_halt_sends_nothing_to_origin_and_opens_no_pull_request
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same conflict world. World.origin_refs() (:272) lists no refs/heads/fastlane/x and equals its value before the route; no AgentCall carries label fastlane-pr."
+    proves_clause: "origin has no branch fastlane/x and no pull request was opened"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_halt_keeps_the_lane_commit_and_leaves_the_merge_in_progress
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same conflict world. After the halt World.commits() (:294) still holds the lane's commit sha, World.merge_head() (:265) equals B, World.unmerged() (:291) equals ['src/widget.py'], World.snapshot() (:278) equals the one taken right after the step, and no release-on-commit-fail dispatch (fast-lane-ship.js:1829 labels) ran."
+    proves_clause: "the lane's commit is still on the local branch, with the merge left in progress for a person"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_each_refusal_or_unrecognised_reply_stops_the_lane_with_the_readers_reason
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Four replies: refused step_fetch_failed (real: Wrapper fail rule on fetch, _sync_step_wrapper.py:17); deletions_found naming docs/known-issues/register.md with 264 deleted lines (real sc_lossy-shaped World, :398, with 264 dropped lines; confirm by World.run() that the step answers deletions_found for the chosen path and otherwise use the configured shared path); hook_failed (sc_hook_failed :409); and an unrecognised reply (stand-in step script printing the text 'merge done' in a make_layout install). Each halts before the fastlane-pr dispatch, the halt message contains the reader's reason (from the real reader on the same file) and for deletions_found the path and the number 264, taken from the real answer."
+    proves_clause: "the lane stops before its pull-request phase and its halt carries the reader's reason (with the file and the count 264 for deletions_found)"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_stopped_catch_up_sends_nothing_and_opens_no_pull_request
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "For the four replies, World.origin_refs() is unchanged and no AgentCall has label fastlane-pr."
+    proves_clause: "nothing is sent to origin and no pull request is opened"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_the_step_is_never_called_before_the_commit_phase_has_succeeded
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Two runs. (1) The fastlane-commit reply is scripted {status: error}: no dispatched command runs sync_with_main.py, the route returns the existing commit-failure halt (failing_phase commit, fast-lane-ship.js:1833-1844) and the lane's uncommitted file is byte for byte unchanged. (2) A normal run: every dispatch that ran the step comes after fastlane-commit in call order and the workspace was clean at that moment (World.snapshot status empty, :278), proving the step is never offered uncommitted work. A full lane run counts one call of the step."
+    proves_clause: "the step is never called before the commit phase has succeeded, so the lane's uncommitted work is never offered to it"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - drop the commit phase succeeded condition
+      - call the step before the commit phase
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - templates/workflows-js/_shared/workspace-answer.js
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_workspace.py
+  - unit_tests/scripts/sync_with_main/_sync_step_support.py
+  - unit_tests/scripts/sync_with_main/_sync_step_wrapper.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the Phase 5 commit (lines 1767-1845) and the Phase 6 pull-request phase (lines 1847-1907) between which the catch-up call goes.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY HERE (decision c). Before the commit, the lane's work is uncommitted and the step refuses a
+  dirty tree (policy_dirty_tree) and never stashes, so a catch-up before the commit would stop
+  every lane. After the commit (which stages everything) the tree is clean. Recommendation: catch
+  up after the commit and before the pull-request phase only. Alternative: also before the commit
+  -- not reachable without stashing or a second commit, so not recommended.
+
+  WHAT THE LANE'S GATES DID NOT SEE. The red/green gates and the reviewer ran before the merge, on
+  the pre-merge tree; the merged tree is checked by the merge commit's checks and by CI on the
+  pull request, not by the lane's own gates. Re-running the gates after the merge is not part of
+  this record.
+
+  CLAIMS ON A HALT. The lane marked its ACs done inside its own commit; on a halt at the catch-up
+  point nothing is pushed, so main's store is unchanged. Whether the halt also releases the
+  claims follows the lane's existing post-commit failure handling (the pull-request failure
+  branch releases nothing, there being nothing pushed to roll back); this record adds no claim
+  handling.
+
+  SIZE (KI-BO-20260930). fast-lane-ship.js is over its line limit and the ratchet refuses any
+  growth; the call, the reader decision and the halt add lines. DECIDED at the BA gate
+  (2026-12-22, user): keep the change in the JS fast lane and take a recorded file-size exception
+  for fast-lane-ship.js -- a skip that names the file, what grew and by how many lines, as the KI
+  asks. No equal shrink is required and the leaf does not move to the graph node. The exception
+  covers only the lines this leaf adds.
+
+  The pull-request agent's own pre-push conflict path (pull-request.md :322-346) is out of scope
+  (BO-4500c).
+
+  Proof is behavioural only: the lane run under the workflow-engine harness against real
+  repositories with a local bare origin; reading fast-lane-ship.js proves nothing.

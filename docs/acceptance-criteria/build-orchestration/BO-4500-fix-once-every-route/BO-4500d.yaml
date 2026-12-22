@@ -1,0 +1,283 @@
+id: BO-4500d
+title: "Your work catches up with everyone else's, and nothing they already shipped is quietly lost"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L1
+child_limit_override: 6
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, config, prompt]
+risk_surface: safety
+criteria: |
+  One catch-up step for every route: always current, never drops main's work.
+
+  Every route brings its work up to date with the shared line through the same single
+  step: it always looks at the latest shared work first, keeps a full record of the
+  catch-up, stops and names every file the moment anything the team already shipped
+  would be removed, and always gives one clear answer, never a silent "all fine" from a
+  check that looked at nothing.
+depends_on: [BO-4500]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: parent
+    status: exists
+    relevance: >-
+      Fills the reserved slot "catching up with the shared line safely (C6's
+      sync_with_main.py)" at BO-4500.yaml:94-102. The standing rule at :84-92 (hardened copy
+      first; replaced KIs' regression tests run against the shared step) applies here and
+      must become explicit L2 criteria, not a note.
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Section "Post-origin/main-merge diff audit". The ONLY place this step exists today, as
+      prose. HARDENED SOURCE as amended in 2d9d43cf3. Incidents: 2026-07-23 (auto-merge
+      dropped finalize's deploy-parity guards, tests green), 2026-09-07 (git restore
+      mid-merge reverted main's side, 42 lines), 2026-09-07 (stale origin/main ref made the
+      audit agree with a broken tree), KI-CG-20260901 (a check run from the wrong place
+      examined nothing and was read as a finding).
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Cluster C6 (:152-172): "Merge / freshness exists only as CLAUDE.md prose"; finalize
+      Step 2 checks ancestry before fetching; consolidation target sync_with_main.py (fetch,
+      merge, additive-only audit, halt on deletions). Cite; do not re-derive.
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Four near-deletions of merged work in one session, all caught only by the manual
+      audit. Finding carried into criterion 1: `git fetch origin main` updates FETCH_HEAD,
+      not refs/remotes/origin/main, so an audit right after it can read an hours-old ref.
+      Its fix direction says "rebase"; this L1 overrides that with merge (see notes).
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261012-merge-precommit-checks-conflicts-only-and-file-size-times-out.md
+    relationship: related
+    status: exists
+    relevance: "Neighbour: checks on a merge commit see only conflicted files. Cite; the step runs the normal checks and does not re-scope the hooks."
+  - path: docs/known-issues/build-pipeline/open-high-ki-bp-004.md
+    relationship: related
+    status: exists
+    relevance: "Neighbour: deployed hooks go stale after merging main. Cite; see notes PO CHALLENGE 6."
+  - path: templates/agents/conflict-resolver.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Separate node that consumes the conflict answer. Input contract (:48-58) expects
+      conflicted_files, base_branch, head_branch, and Step 1 (:63-72) works from git's live
+      conflict list -- so it needs the merge left in progress to have anything to resolve.
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: >-
+      :322-346 aborts the merge (:329-330), then spawns conflict-resolver, which then finds
+      nothing to resolve; and passes branch/base where the resolver expects
+      base_branch/head_branch. Weaker copy -- not a hardened source.
+  - path: templates/scripts/commit_changes.py
+    relationship: related
+    status: exists
+    relevance: "Answer contract to mirror (BO-4500a): config-held vocabulary and answer_version, status + reason_code families, refusals composed before stdout, --workspace."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      On the unpushed branch feature/langgraph-base-runtime-adrs (not on this branch yet).
+      §3.1: a deterministic step is a Python node running the step script as a subprocess
+      with an argument list, no shell, one JSON answer on stdout; edges branch on typed
+      fields. §3.2: never routed through an agent or shell-runner.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: planned
+    relevance: >-
+      Same unpushed branch. §4.1: one Python script callable from a graph node and from a
+      CLI, buildable independently. §4.2: the AC run MUST name the hardened copy after
+      comparing finalize, fast-lane-ship and the CLAUDE.md recipe. §4.3: authored in this
+      reserved BO-4500 slot, not a second time. §7: freeze on E2-only mechanisms.
+  - path: docs/architecture/adrs/ADR-064-persona-discovery-before-feature-planning.md
+    relationship: constrains
+    status: exists
+    relevance: "Consumer evidence. No persona interviews were run this session; consumers are taken from real call sites (notes CONSUMERS)."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+- action: amended
+  agent: business-analyst
+  date: '2026-12-22'
+  reason: >-
+    Added child BO-4500d-6 (with L3s -i finalize, -ii fast lane, -iii quick-fix): the three JS
+    routes that push a branch call the shared step and act only on the answer reader's continue.
+    work_status set back from done to todo, since a done parent with an unfinished child is a
+    falsely-done composite.
+superseded_by: null
+covered_by: [BO-4500d-1, BO-4500d-2, BO-4500d-3, BO-4500d-4, BO-4500d-5, BO-4500d-6]
+implemented_by: []
+documentation_triggers:
+  - component-diagram
+  - sequence-diagram
+  - state-diagram
+  - reference-doc
+  - how-to
+notes: |
+  CHILD LIMIT. child_limit_override 6 raises the L1 child cap from 5 to 6 for one extra child,
+  BO-4500d-6 (2026-12-22). Splitting BO-4500d into sibling L1s instead would re-id the five done
+  children and their 26 done descendants; the override keeps their ids and proofs stable.
+  ORIGIN. BrainCandy, 2026-12-21, via /plan-feature (strategic route): author ONE new L1,
+  BO-4500d, in the slot BO-4500.yaml:94-102 reserves for "catching up with the shared line
+  safely". Ids BO-4500c, TQ-700 and ACS-1800 belong to parallel sessions and are not used.
+  GOAL (verbatim in substance): one shared step, sync_with_main.py, brings a branch up to date
+  with origin/main and refuses rather than silently losing main's code. Good = an approved
+  BO-4500d tree a coder can build WITHOUT re-reading the CLAUDE.md prose.
+
+  PLACEMENT. L1 under BO-4500, not a new L0: the slot is reserved, and ADR-086 §4.3 forbids
+  authoring it a second time under the LangGraph-migration L0. BO-4500 now has a, b, d (c is a
+  parallel session's).
+
+  SHAPE -- HOW THE STEP IS CALLED (constraint, not a PO design choice). Under ADR-084 §3 and
+  ADR-086 §4.1 it is FIRST a deterministic node in the graph routes (subprocess, argument list,
+  no shell, one JSON answer on stdout, the graph branches on typed fields), and also a CLI a
+  person runs. FRAMEWORK NEUTRAL: no criterion may require the E2 engine, shell-runner or an
+  agent to run the git (ADR-086 §7 freeze). The step never pushes; pushing stays with the
+  caller (and with BO-4500's PR sibling).
+
+  WHAT THE CRITERIA MUST COVER -- carried from the request for the BA; each becomes explicit,
+  testable L2/L3 criteria:
+    1. FRESH BEFORE JUDGING. It always fetches before judging anything, including "already up
+       to date", with a fetch that updates the very ref the audit reads (KI-BO-20260909:
+       `git fetch origin main` can leave refs/remotes/origin/main stale). The answer names the
+       origin/main commit it judged against. A failed fetch refuses; it never judges against
+       the old ref.
+    2. MERGE COMMIT ONLY. Never squash, never rebase a shared branch. The merge commit runs the
+       normal checks; they are never skipped.
+    3. ADDITIVE-ONLY AUDIT. Two-dot diff of the result against the freshly fetched origin/main
+       (never three-dot). A deletion of main's content halts and names each file and its
+       deleted-line count. Binary files (numstat "-") are never read as zero.
+    4. CONFLICTS. A conflict ends in an answer naming every conflicted file. Resolving is NOT
+       this step: it is the separate conflict-resolver node (templates/agents/conflict-resolver.md).
+    5. PROTECTED LINE. Refuses on main or on the repo's default branch, read from the remote,
+       never hard-coded (CLAUDE.md "In-Place Workflow Specs -- Protected-Branch AC Required").
+    6. DIRTY TREE. A dirty working tree is refused, never stashed. The step never runs
+       `git restore` while a merge is in progress.
+    7. ONE ANSWER. Mirrors templates/scripts/commit_changes.py's contract: vocabulary and
+       answer_version in a config file like config/commit_step.json; status + reason_code
+       families; refusals composed before anything reaches stdout; a --workspace argument. An
+       audit that inspected nothing (missing ref, zero files compared, unreadable diff, run
+       outside the workspace root) is NEVER reported as clean. An unrecognised or malformed
+       answer never reaches success in any consumer (finalize's FIN-100h rule).
+    8. STANDING RULE (BO-4500 :84-92) as explicit criteria: start from the hardened copy; the
+       regression test of every known issue this step replaces runs against the step itself --
+       behavioural, in real git repositories, never greps of JS.
+
+  GATE-PO DECISIONS (BrainCandy, 2026-12-21): L1 approved. D1 = PROPOSED (a deletion halts
+  unless the branch's own commits made it; the branch's own deletions are listed, not halting).
+  D2 = PROPOSED (the merge is left in progress on conflict; a second call finishes it and audits).
+  pull-request.md fix = left to the PR sibling slot, NOT an L2 here; BO-4500d delivers the step
+  and the conflict hand-off contract only.
+
+  GATE-BA DECISIONS (BrainCandy, 2026-12-21): the BA tree (BO-4500d-1..5 and their L3s) is
+  approved, including two merge commits in one second call when main moved (BO-4500d-4-iii)
+  and no automatic retry after hook_failed (BO-4500d-2-iii). Always a merge commit, even when
+  a fast-forward is possible (BO-4500d-2). No commit checks installed -> refuse (BO-4500d-2-iv).
+  deletions_found leaves the fresh merge in progress; the step never aborts (BO-4500d-3).
+
+  DECISIONS FOR THE GATE (as put to the user; PO recommendation stated).
+    D1. WHICH DELETIONS HALT. Read literally, "any deletion halts" also halts on every line the
+        branch itself legitimately edited. PROPOSED (matches the recipe's "every deletion must
+        be one you can explain"): a deletion halts unless the branch's own commits made it; the
+        branch's own deletions are listed in the answer but do not halt. PO agrees -- the
+        literal reading would halt every real branch and train callers to ignore the halt.
+    D2. CONFLICT STATE. PROPOSED: leave the merge in progress so the resolver node has the
+        conflict state; a second call finishes the merge commit and runs the same audit.
+        ALTERNATIVE: abort and leave the tree clean. PO recommends PROPOSED: conflict-resolver
+        works from git's live conflict list (:63-72), so abort-then-resolve hands it nothing --
+        the exact defect in pull-request.md :328-333. Consequence the BA must specify: the
+        second call recognises a merge in progress as its own continuation, still refuses
+        unresolved conflict markers, and never treats "merge in progress" as a dirty tree to
+        refuse on the first call's behalf.
+
+  HARDENED SOURCE (proposed, per ADR-086 §4.2 -- the BA records the comparison): the CLAUDE.md
+  recipe as amended in 2d9d43cf3, plus KI-BO-20260909's fetch finding, plus finalize's FIN-100h
+  rule that an unrecognised answer never reaches success. NOT finalize Step 2's ordering
+  (ancestry checked BEFORE fetching), its --no-commit merge run by a general-purpose agent, or
+  its fail-open default (a malformed reply defaults to already_up_to_date); NOT pull-request.md's
+  abort-then-resolve. Line facts about finalize-feature.js :780-870 are as stated in the request;
+  the PO does not read code -- the BA/IT PO verify them before an L2 relies on them.
+  Existing JS-body tests: unit_tests/workflows/test_fin_100h_refusal_not_success.py and
+  test_finalize_pre_merge_safety_gate.py. Per ADR-086 §5.2, a test that only greps the JS body
+  does not move; its behaviour is re-proved against the step.
+
+  CONSUMERS (ADR-064). No persona interviews were run in this session; consumers are taken from
+  real call sites. Each is in scope because the answer contract must serve it, not because this
+  L1 rewires it:
+    - finalize graph (ADR-086 tier 2): replaces finalize Step 2; needs "already up to date" to be
+      a fresh, named judgement, never a fail-open default. NOTE FOR THE FINALIZE ROUTE L1
+      (independent review S1, 2026-12-21; a note, not a criterion of this L1): today Step 2 makes a
+      throw-away test merge (--no-commit --no-ff) that it never commits, and Step 3.5 sub-step A
+      aborts it. The step always records a merge commit, so adopting it turns finalize Step 2 into
+      a recorded merge commit on the feature branch, and Step 3.5's abort changes meaning (there is
+      no uncommitted test merge left to abort). The finalize route L1 must decide that behaviour
+      change explicitly.
+    - fast-lane-ship graph / AC-driven build graph stage A close step, before push: KI-BO-20260909
+      names the close step as a path that pushes stale work.
+    - quick-fix graph, before push (Phase 7.1): same KI, same reason.
+    - pull-request agent, pre-push conflict path: today aborts then summons the resolver with
+      the wrong keys; must receive the conflict answer instead.
+    - conflict-resolver node: consumes the conflict answer (conflicted files, base_branch,
+      head_branch) and needs the conflict state to exist.
+    - a person at the CLI: the same answer, human-readable enough to act on.
+  ADOPTION SPLIT (PO recommendation, follows BO-4500a's "new path first, rewire only when it
+  works"). This L1 delivers the step, its answer contract and the conflict hand-off contract,
+  proven on their own. Graph adoptions belong to the ADR-086 route L1s, which should depend_on
+  BO-4500d. The pull-request.md fix (stop aborting; pass base_branch/head_branch) is an agent
+  template fix that ADR-086 §7.1 still allows; the BA may place it here as one L2 that depends on
+  the step being done, or leave it to the PR sibling -- decide at the gate.
+
+  PO CHALLENGES -- for the BA to resolve at L2, user to confirm at the gate:
+    1. MERGE, NOT REBASE, OVERRIDES TWO SOURCES. KI-BO-20260909's fix direction says "rebase onto
+       origin/main" and C6 says "rebase/merge". The request says merge commit only, never rebase
+       a shared branch. Recommendation: the step never rebases at all (a "private branch" test
+       is a judgement the step cannot make reliably); record the override on the KI when it is
+       closed.
+    2. AUDIT ALSO WHEN ALREADY UP TO DATE. The 2026-09-07 loss was in an already-committed merge.
+       Recommendation: "already up to date" still runs the audit against the fresh ref, so a
+       bad earlier merge is caught, not blessed.
+    3. WHO MAKES THE MERGE COMMIT. commit_changes.py takes an explicit path set and refuses on
+       main; a merge commit is a different shape. The BA decides whether the merge commit goes
+       through commit_changes.py or the step makes it directly with hooks on; either way
+       "checks never skipped" holds, and the answer distinguishes a refused check from a step
+       failure (BO-4500a's policy_/step_ families).
+    4. ERRORS, NOT ONLY THE HAPPY PATH: no remote / fetch fails; default branch cannot be read;
+       detached HEAD; origin/main unrelated history; a merge already in progress that the step
+       did not start; conflict markers left in a file the resolver claims resolved; a run from
+       outside the workspace root. Each is a named refusal, never "clean".
+    5. OUT OF SCOPE, recorded so it is not absorbed: KI-BO-20260909's other half (create-only
+       rooting at LOCAL main) is the workspace maker's (BO-4300); serialising concurrent
+       commits is BO-1600a's.
+    6. STALE DEPLOYED CHECKS AFTER THE MERGE (KI-BP-004). A merge that brings in changed hook
+       or check sources leaves the deployed copies stale. Recommendation: the answer reports
+       that the merge changed such sources so the caller knows to rebuild; the step does not
+       rebuild. BA to confirm or drop.
+
+  NEIGHBOURS TO CITE, NOT DUPLICATE: BO-4500a (commit step and its answer contract), BO-4500b
+  (shared-code mechanism -- frozen for new E2 consumers by ADR-086 §7), BO-4300 (workspaces,
+  one door), BO-200 (delivery completeness), BO-1600a (concurrent-commit safety),
+  KI-CG-20261012 (merge-commit checks see only conflicted files), KI-BP-004 (deployed hooks
+  stale after merging main).
+
+  DOCUMENTATION TRIGGERS. component-diagram: a new shared step called by graph nodes and a CLI.
+  sequence-diagram: graph node -> step -> conflict-resolver node -> second call -> audit is a
+  multi-actor flow. state-diagram: fresh / up to date / merged / conflicted-in-progress /
+  halted-on-deletion / refused, with explicit transitions (D2). reference-doc: the one-answer
+  contract every consumer reads. how-to: a person running the catch-up from the CLI.
