@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: draft
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -18,7 +18,10 @@ criteria: |
   And wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records
     unchanged,
   And when the person cancels wf_799e0215-411 through the terminal answer command, the run's
-    state becomes "cancelled" and the cancel is recorded with the channel "terminal".
+    state becomes "cancelled" and the cancel is recorded with the channel "terminal",
+  And the terminal answer command records that cancel only after the person confirms it; when the
+    person declines the confirmation, wf_799e0215-411 stays waiting at the business-analyst gate
+    with its drafted records unchanged.
 depends_on:
 - DK-900f-1
 doc_links:
@@ -68,6 +71,11 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'cancel confirmation in the terminal answer command, for graph runs as for decision runs (user decision at the DK-1000 BA gate, "Ja, auch Graph-Läufe")'
+    date: '2026-12-22'
+    by: business-analyst
+    ac_id: DK-1000c-3
+    changed: 'criteria: one clause added (the terminal cancel is recorded only after the person confirms; a declined confirmation leaves the run waiting, drafts unchanged). The earlier three clauses are unchanged word for word.'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -76,6 +84,10 @@ risk_surface: auth
 notes: |
   Scope decision from the L1 notes: cancel belongs here. ADR-085 3.1 counts a cancel as a person
   gate; 5.2: a session must not cancel a run.
+  AMENDED 2026-12-22 by DK-1000c-3 (user decision "Ja, auch Graph-Läufe"): the terminal answer
+  command asks for confirmation before any cancel, for graph runs too. Readiness kept: the
+  existing it_requirements, test_intent and test_spec still hold for the unchanged clauses; the
+  added confirmation clause has no test_intent or test_spec yet (gap for the IT PO / test-designer).
 test_spec:
 - name: test_agent_session_cancel_is_refused_as_channel_unverified
   target_dir: tests/kernel/integration/

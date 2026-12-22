@@ -1,0 +1,63 @@
+id: DK-1000e-2-i
+title: A decision stored at a custom run location before the update is taken over into the project's run
+  location and can still be answered
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given before the update the install's kernel settings named the custom decision run location
+    D:/kernel-runs outside the project,
+  And decision run run-9a8b7c6d5e4f3a2b stored there paused on question q-approve-9a8b at
+    revision 2, with an earlier recorded answer "approve" to q-scope-9a8b,
+  And decision run run-1b2c3d4e5f6a7b8c stored there ended with state "completed" before the
+    update,
+  When the update is installed and the person runs `leafcutter answer` in the main checkout,
+  Then q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and
+    its question text exactly as recorded before the update,
+  And the person's answer "approve" is accepted, recorded with the channel "terminal", and
+    run-9a8b7c6d5e4f3a2b continues as the same run from revision 2,
+  And the earlier answer to q-scope-9a8b stays as it was recorded,
+  And the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the
+    project's durable run location,
+  And no run under D:/kernel-runs is lost: each run id stored there before the update is in the
+    run list afterwards, with its records unchanged.
+depends_on:
+- DK-1000e-2
+- DK-1000c-1-iii
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-1000-answers-stay-yours/DK-1000c-1.yaml
+  relationship: related
+  status: exists
+  relevance: Decision runs are always stored under the project's durable run location.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: The retired custom run location setting (paths.run_root, LEAFCUTTER_KERNEL_RUN_ROOT).
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  ac_id: DK-1000c-1-iii
+  contract: Decision runs are stored under the project's durable run location; the custom setting is retired.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the BA gate (2026-12-22, "Immer Projekt-Ablage"): runs already stored at a
+  custom location are taken over at the switch-over. Same guarantee as DK-1000e-2 (a waiting
+  decision survives the update), for the custom-location case. Runs stored at the default
+  location inside a checkout are DK-1000e-2 itself.
+  OPEN FOR THE IT PO: whether take-over moves the run records or reads the old location once and
+  copies them, and what happens to the emptied custom location; the criteria fix only that no run
+  is lost and every waiting one stays answerable.

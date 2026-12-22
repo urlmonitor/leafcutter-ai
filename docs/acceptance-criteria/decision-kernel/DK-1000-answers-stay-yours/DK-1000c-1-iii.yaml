@@ -1,0 +1,57 @@
+id: DK-1000c-1-iii
+title: The setting for a custom decision run location is retired; a new decision run is stored under the
+  project's durable run location even where the setting is still present
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an install of the project whose kernel settings still name a custom decision run location
+    D:/kernel-runs outside the project, through the environment setting and through the settings
+    file,
+  When /leafcutter in Claude Code starts decision run run-5e1f0a2b9c3d4e6f from the worktree
+    ac/kernel-answer-channel and the run pauses for the person on q-approve-5e1f,
+  Then run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the
+    run list reads (DK-900e-2),
+  And no record of run-5e1f0a2b9c3d4e6f is written under D:/kernel-runs,
+  And the terminal answer command started in the main checkout lists q-approve-5e1f with the run
+    id run-5e1f0a2b9c3d4e6f and the run kind "decision",
+  And the guide for running the decision kernel no longer describes a setting for choosing where
+    decision runs are stored.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: describes
+  status: exists
+  relevance: Describes paths.run_root and LEAFCUTTER_KERNEL_RUN_ROOT today; both are retired here.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2.yaml
+  relationship: extends
+  status: exists
+  relevance: The one run list and its durable run location.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the BA gate (2026-12-22, "Immer Projekt-Ablage"): decision runs are always
+  stored under the project's durable run location; the setting LEAFCUTTER_KERNEL_RUN_ROOT /
+  paths.run_root is retired. Runs already stored at a custom location before the update are taken
+  over at the switch-over (DK-1000e-2-i), not here.
+  OPEN FOR THE IT PO: whether a still-present setting is silently ignored or also produces a
+  one-line notice that it no longer applies; the criteria only fix where the run is stored.
+  The guide clause is a documentation change to run-the-decision-kernel.md that rides with this
+  behaviour; split it off if the IT PO assigns it to documentation-expert.

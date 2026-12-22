@@ -25,6 +25,8 @@ criteria: |
     and the run kind "decision", next to gr-plan-0203,
   And the status of run-7c7d6474612b438b names its pending question q-approve-7c7d and the terminal answer
     command as the place to answer it,
+  And run-7c7d6474612b438b is stored under the project's durable run location, the same one the
+    run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it,
   And the person needs no second list and no second command to see every question waiting on
     them.
 depends_on:
@@ -49,17 +51,22 @@ doc_links:
 - path: docs/how-to/run-the-decision-kernel.md
   relationship: context
   status: exists
-  relevance: Where a decision run is stored today (paths.run_root, default inside the checkout).
+  relevance: Where a decision run is stored today (paths.run_root, default inside the checkout); retired
+    here.
 assigned_agent: python-coder
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+  - reason: ba-gate-decisions-2026-12-22
+    date: '2026-12-22'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - DK-1000c-1-i
   - DK-1000c-1-ii
+  - DK-1000c-1-iii
 implemented_by: []
 change_target: code
 risk_surface: auth
@@ -73,10 +80,15 @@ notes: |
   (run-the-decision-kernel.md, paths.run_root default .leafcutter/kernel), so a second reader
   would still lose runs of a removed worktree (DK-1000c-1-ii); (4) every caller (agent session,
   terminal, Atlas) would otherwise need the two-location rule. The PO recommended the same.
-  How the run location is unified (moving the decision run store under the durable log root,
-  ADR-084 5.2, or another way) is the IT PO's call; both stores already share the layout
+  USER DECISION at the BA gate (2026-12-22, "Immer Projekt-Ablage"): every decision run is stored
+  under the project's durable run location, the one the run list reads (DK-900e-2), whichever
+  checkout started it. The setting for a custom decision run location (LEAFCUTTER_KERNEL_RUN_ROOT,
+  paths.run_root) is retired (DK-1000c-1-iii); runs already stored at a custom location are taken
+  over at the switch-over (DK-1000e-2-i). How the store is moved under the durable location
+  (ADR-084 5.2) is the IT PO's call; both stores already share the layout
   runs/<run_id>/{run.json, interactions, submissions}.
   REUSED, NOT RESTATED: unreadable records are listed by name (DK-900e-2-ii) and apply to
   decision runs once they are in the list; first recorded answer wins (DK-900f-1-iii); terminal
   only, never from inside an agent session (DK-900f-1-ii).
-  Runs already waiting in the old location when the update lands: DK-1000e (gap 1), not here.
+  Runs already waiting in the old location when the update lands: DK-1000e-2 and DK-1000e-2-i, not
+  here.

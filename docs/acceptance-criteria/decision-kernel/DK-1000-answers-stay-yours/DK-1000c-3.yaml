@@ -58,5 +58,7 @@ notes: |
   Context). Here the cancel moves to the answer command and records its channel.
   REUSED: an agent session's cancel being refused is DK-900f-1-iv's rule; for decision runs it is
   switched on with the joint switch-over DK-1000e, not here.
-  ASSUMPTION: the confirmation step, because a cancel throws away the decision's work and keeps no
-  record (answer guide Step 5; ACD-2100c-5 "work is thrown away only when the person chooses").
+  USER DECISION at the BA gate (2026-12-22, "Ja, auch Graph-Läufe"): the terminal answer command
+  asks for confirmation before any cancel, because a cancel throws away the decision's work
+  (answer guide Step 5; ACD-2100c-5 "work is thrown away only when the person chooses"). The same
+  confirmation for graph runs is carried by DK-900f-1-iv, amended for this.

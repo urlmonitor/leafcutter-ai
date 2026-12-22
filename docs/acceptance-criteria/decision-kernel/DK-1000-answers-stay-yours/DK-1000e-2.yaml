@@ -43,9 +43,11 @@ origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+- DK-1000e-2-i
 implemented_by: []
 change_target: code
 risk_surface: auth
 notes: |
-  Gap 1 of the L1. Runs are durable (resumable kernel decision runs); an update must not strand them. Rewriting or re-checking answers recorded before the update is out of scope: they keep their recorded provenance.
+  Gap 1 of the L1. Runs stored at a custom run location before the update: DK-1000e-2-i
+  (user decision 2026-12-22, "Immer Projekt-Ablage"). Runs are durable (resumable kernel decision runs); an update must not strand them. Rewriting or re-checking answers recorded before the update is out of scope: they keep their recorded provenance.

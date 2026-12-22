@@ -18,7 +18,9 @@ criteria: |
     graph runs alike, with its stable reason, its message naming where to answer, and its mark that
     resubmitting cannot fix it,
   And it has a switch-over note for an existing install: decisions already waiting stay
-    answerable with `leafcutter answer`; an older skill copy is refused with where to answer;
+    answerable with `leafcutter answer`; an older skill copy is refused with where to answer; an
+    answer written by hand to a resume file and resumed with the kernel's resume command is refused
+    the same way, because `leafcutter answer` is now the only way to answer;
     reinstall the kernel skill for Claude Code and for Codex; what the installed settings and rules
     deny in each host,
   And it states the limit: this makes answering for the person a visible breach of explicit deny
@@ -44,7 +46,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+  - reason: ba-gate-decisions-2026-12-22
+    date: '2026-12-22'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -52,3 +57,5 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: reference-doc (DK-1000e). L1 notes: extend DK-900e-4's reference, not fork it.
+  USER DECISION at the BA gate (2026-12-22, "Entfernen"): the by-hand resume path is removed from
+  the answer guide (DK-1000d-5); the switch-over note tells existing installs it no longer works.

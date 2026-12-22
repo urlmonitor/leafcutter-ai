@@ -45,5 +45,6 @@ notes: |
   Makes the "join the run list" choice of DK-1000c-1 observable: with the default run location
   inside the starting checkout, removing the worktree today loses the waiting decision. ADR-084
   5.3: a run outlives its workspace.
-  OPEN: an install that sets its own decision run location (LEAFCUTTER_KERNEL_RUN_ROOT or
-  paths.run_root outside the project) is not decided here; see the BA hand-off.
+  Decided at the BA gate (2026-12-22, "Immer Projekt-Ablage"): there is no install-chosen decision
+  run location any more; the retired setting is DK-1000c-1-iii, runs stored at a custom location
+  before the update are DK-1000e-2-i.
