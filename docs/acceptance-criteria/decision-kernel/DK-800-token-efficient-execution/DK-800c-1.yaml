@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given the implement step nr-0301-4 of live run gr-build-0301 completes, and the
@@ -115,6 +115,9 @@ amended_by:
     date: '2026-12-21'
     by: it-po
     run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by:
   - DK-800c-1-i
@@ -130,11 +133,12 @@ notes: |
   The mock's NodeTokenUsage has no agent field; agent identity comes from the
   step's specialist invocation.
 
-  OPEN, escalated by the IT PO 2026-12-21 (finding 8): the shipped per-invocation telemetry
-  record (scripts/agent-health/agent_telemetry.py, docs/reference/build-telemetry.md) names its
-  fields tokens_in and tokens_out, while clause 3 of this AC, BO-2400d-1 and the kernel Usage
-  contract say input_tokens and output_tokens; clause 4 cannot hold for both. The planner does
-  not settle this; the clause-4 test waits for the user's decision.
+  DECIDED by the user 2026-12-22 (finding 8): the vocabulary is input_tokens / output_tokens
+  (clause 3, BO-2400d-1, kernel Usage contract). The usage record uses these names. The shipped
+  per-invocation telemetry record (scripts/agent-health/agent_telemetry.py,
+  docs/reference/build-telemetry.md), which today says tokens_in / tokens_out, is renamed in a
+  separate BO-2400d follow-up, with readers accepting both names during the change; this AC does
+  not edit that record.
 test_spec:
   - name: test_exactly_one_usage_record_per_live_step_even_when_recorded_twice
     target_dir: tests/kernel/observability/
@@ -171,7 +175,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "Reads the key names of the existing record from scripts/agent-health/agent_telemetry.py (tokens_in, tokens_out, cache_read_tokens, agent) and asserts each shared field of the usage record has the same name and meaning and that agent 'python-coder' is present; also asserts kernel/observability/run_usage.py does not import agent_health or agent_telemetry. The existing record uses tokens_in/tokens_out, not input_tokens/output_tokens as the clause says: the planner must settle the names before this test is written."
+    description: "Reads the key names of the existing record from scripts/agent-health/agent_telemetry.py (tokens_in, tokens_out, cache_read_tokens, agent) and asserts each shared field of the usage record has the same name and meaning and that agent 'python-coder' is present; also asserts kernel/observability/run_usage.py does not import agent_health or agent_telemetry. User decision 2026-12-22: the shared names are input_tokens/output_tokens; until the BO-2400d follow-up renames the shipped record, the test accepts the shipped tokens_in/tokens_out as the documented aliases of those names and asserts the usage record itself uses input_tokens/output_tokens."
     proves_clause: "input_tokens, output_tokens and cache_read_tokens carry the same names and meanings as in the existing per-agent-invocation telemetry record, and the record names the agent that ran the step (\"python-coder\") as that record does"
     code_file: kernel/observability/run_usage.py
     to_be_created: true
