@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BA-stage requirement rule-check report",
+  "description": "Source-reviewed transcription of the one JSON document printed on stdout by scripts/ac_store/requirement_rule_check.py (assembled in scripts/ac_store/_rc_report.py build_report). The exit status is 0 only when verdict is passed. Not an automatic parity claim against that code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verdict",
+    "location",
+    "records_checked",
+    "findings",
+    "family_counts"
+  ],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "location": {
+      "type": "string",
+      "minLength": 1
+    },
+    "records_checked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "record_id",
+          "rule_family",
+          "disposition",
+          "message",
+          "line",
+          "detail"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_family": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "needs a decision",
+              "failed",
+              "not evaluated"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {}
+        }
+      }
+    },
+    "family_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evaluated",
+          "not_evaluated"
+        ],
+        "properties": {
+          "evaluated": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "not_evaluated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "records_to_commit": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "before_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "given",
+        "repairs_applied"
+      ],
+      "properties": {
+        "given": {
+          "type": "boolean"
+        },
+        "repairs_applied": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

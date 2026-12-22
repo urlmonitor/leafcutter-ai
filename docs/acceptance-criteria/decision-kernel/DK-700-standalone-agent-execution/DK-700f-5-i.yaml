@@ -1,0 +1,136 @@
+id: DK-700f-5-i
+title: "Render into a disposable full-store snapshot that protects the parent, occupied ids and scope and never touches the original store"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the specialist's proposed criteria and a pinned base,
+  When the loop renders them into a throwaway complete copy of the acceptance-
+  criteria store taken at the pinned base,
+  Then the occupied ids and the allowed parents, prefixes and components of the
+  scope are protected from reuse, and the deterministic parent back-link and
+  coverage repairs are applied so the staged change holds the drafts plus the one
+  parent repair,
+  And the original index, store and publish path are never touched,
+  And the required bundled installed assets are resolved into the snapshot without
+  overwriting any consumer file.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The stage-snapshot step — a throwaway full copy at the pinned base, occupied ids and scope protected, deterministic repairs applied."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "AcStoreSnapshot records: disposable true, complete true, touches_original_store false; occupied_ids and scope protected."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ac_snapshot.py
+  state: to_be_created
+it_requirements:
+- 'The snapshot must live in an isolated temporary location and be removed on every exit path: accept, reject, stop and exception.'
+- The original AC store, its index, the git index and the publish location must stay byte-identical during and after the run, verifiable by before and after hashing.
+- The snapshot must be a complete copy of the store at the pinned base revision so cross-record checks see every occupied id.
+- Bundled installed assets must be resolved into the snapshot from the installed package only where the consumer path is absent, never overwriting an existing consumer file; an unresolvable asset is a checker error.
+- Only the authorized deterministic repairs (parent back-link and covered_by) may be applied, and each applied repair must be recorded in the repair manifest.
+- Must behave identically on Windows and POSIX hosts, including path separators and line endings.
+test_intent:
+- clause: the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair
+  needs_test: true
+  reason: Protecting occupied ids and scope and applying exactly the deterministic repairs yields the three-path staged diff, which is computed and a test can compare.
+- clause: the original index, store and publish path are never touched
+  needs_test: true
+  reason: Leaving the original index, store and publish path untouched is a side-effect property a test can prove by before and after hashing.
+- clause: the required bundled installed assets are resolved into the snapshot without overwriting any consumer file
+  needs_test: true
+  reason: Resolving bundled assets without overwriting consumer files is behaviour a careless copy would break in a clean consumer.
+test_spec:
+  - name: test_snapshot_protects_ids_scope_and_applies_only_parent_repair
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Staged change holds the drafts plus the one parent repair; occupied ids and out-of-scope parents are protected."
+    proves_clause: "the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair"
+    code_file: kernel/standalone_agent/ac_snapshot.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_original_store_index_and_publish_path_are_byte_identical
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Before and after hashing of the store, index and publish path is unchanged, on every exit path."
+    proves_clause: "the original index, store and publish path are never touched"
+    code_file: kernel/standalone_agent/ac_snapshot.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the isolated snapshot condition"
+      - "the gate always allows"
+  - name: test_bundled_assets_resolved_without_overwriting_consumer_files
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Bundled assets are added only where absent; an existing consumer file is kept byte-identical."
+    proves_clause: "the required bundled installed assets are resolved into the snapshot without overwriting any consumer file"
+    code_file: kernel/standalone_agent/ac_snapshot.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_snapshot_is_built_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs the snapshot step through the real loop entry and asserts the staged diff."
+    proves_clause: "the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair"
+    code_file: kernel/standalone_agent/ac_snapshot.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_snapshot_is_removed_after_run_and_leaves_no_artifact
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Runs the snapshot into a real temp location and confirms removal and untouched originals."
+    proves_clause: "the original index, store and publish path are never touched"
+    code_file: kernel/standalone_agent/ac_snapshot.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/stage-snapshot; AcStoreSnapshot invariants.
