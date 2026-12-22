@@ -140,6 +140,108 @@ test_intent:
   - clause: "nothing is sent to origin and the person is not asked whether to open a pull request"
     needs_test: true
     reason: Asking about a pull request after a stopped catch-up would invite delivery of a branch that was never caught up.
+test_spec:
+  - name: test_quick_fix_runs_the_step_exactly_once_between_its_changelog_commit_and_its_push
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run quick-fix.js through run_workflow_under_e2 (unit_tests/_workflow_engine_harness.py:917; the harness stub args already carry target_file and root_cause, :379) on a World (unit_tests/scripts/sync_with_main/_sync_step_support.py:156) with branch fix/x cut at A, the fix and the changelog entry already committed in the workspace (the test plays the commit agents, labels commit/changelog at quick-fix.js:889 and the fix commit), origin main at B adding scripts/new_check.py and the workspace origin/main still A. Remaining upstream labels are scripted by running until HarnessResult.unscripted_labels (:582) is empty. The catch-up dispatches are executed for real by the replay executor against a make_layout install (_sync_step_support.py:339, config.output_root placeholder patched to the absolute install path in a source-patched copy). Exactly one dispatched command runs sync_with_main.py; its call index is greater than the commit/changelog call and smaller than the push-and-pr call (quick-fix.js:942); the recording Wrapper (_sync_step_wrapper.py:17) shows one step process."
+    proves_clause: "the step runs exactly once, after the changelog commit and before the push"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_branch_sent_to_origin_holds_b_and_scripts_new_check
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The push is step 1 of the prose push-and-pr agent (quick-fix.js:911), so when that dispatch appears the test plays the agent: git push -u origin HEAD from World.ws for real. Then in the bare origin git merge-base --is-ancestor B refs/heads/fix/x succeeds and scripts/new_check.py is in its tree (git show). Concern kept on record: the push is simulated, so this proves the head quick-fix leaves for its push step."
+    proves_clause: "the branch sent to origin has B as an ancestor and holds scripts/new_check.py"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_pull_request_confirmation_after_the_push_behaves_as_before
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the catch-up continuing, script push-and-pr twice. (a) {status: ok, pr_opened: false, pr_url: '', compare_url, pr_command} yields the terminal payload with the outstanding-action shape built at quick-fix.js:955-960 (pr_command and compare_url carried through); (b) {status: ok, pr_opened: true, pr_url} yields the success payload with that url. The dispatched push-and-pr prompt still asks the user before opening a pull request and passes the body by --body-file (read from the AgentCall.prompt of the run, not from the .js source). Expected shapes come from running the same route on the same world with the step's dispatches scripted as continue, so the comparison is behaviour against behaviour."
+    proves_clause: "the pull-request confirmation that follows the push behaves as before"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_dirty_tracked_file_stops_before_the_push_with_policy_dirty_tree_naming_the_fix_commit
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "World built with files={..., 'notes/todo.md': 'todo\\n'} (World files argument, _sync_step_support.py:159) and notes/todo.md modified in the workspace after the commits (World.write, :226). The real step answers refused policy_dirty_tree (confirm with World.run()). quick-fix returns the blocked envelope (quick-fix.js:141-145 per the record) whose reason_code is policy_dirty_tree, whose reason is the reader's, and whose commit_sha equals the fix commit's sha."
+    proves_clause: "it stops before the push with a blocked result carrying the step's policy_dirty_tree reason and naming the fix commit"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_refused_catch_up_sends_nothing_to_origin
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "For the dirty-tree and missing-checks worlds World.origin_refs() (:272) is identical before and after the route, because the push-and-pr dispatch never appears (no AgentCall with that label)."
+    proves_clause: "nothing is sent to origin"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_dirty_file_is_left_byte_for_byte_and_never_stashed_restored_or_committed
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same dirty world. The bytes of notes/todo.md after the route equal the bytes before; World.snapshot() (:278) after the route equals the one after the step (stash list empty, status unchanged, head unchanged); the recording Wrapper (_sync_step_wrapper.py:17) log has no stash, restore, checkout, reset or commit call after the step process."
+    proves_clause: "notes/todo.md is byte for byte as it was: not stashed, restored or committed"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_workspace_without_commit_checks_stops_before_the_push_naming_the_remedy
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "World(tmp, hook=None) (_sync_step_support.py:156, no pre-commit hook installed). The real step answers refused policy_checks_not_installed; quick-fix returns blocked with that reason_code and the reader's reason, which names asking the workspace maker for the workspace again (assert on the reason text the real reader returns for the same file, not on a retyped phrase); push-and-pr is not dispatched."
+    proves_clause: "it stops before the push with a blocked result carrying the step's policy_checks_not_installed reason, which tells the person to ask the workspace maker for the workspace again"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_every_listed_reply_blocks_quick_fix_before_the_push_with_the_readers_reason
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Five replies: conflict conflict_unmerged_paths naming scripts/run_hook.py (World with that file changed on both sides, built like sc_conflict :371), deletions_found (sc_lossy :398), hook_failed (sc_hook_failed :409), empty standard output and {status: already_up_to_date} (the last two from a stand-in step script in a make_layout install, the real reader reading the file). Each returns a blocked result before push-and-pr; the result carries the reader's reason (taken from the real reader run on the same file), conflicted_files includes scripts/run_hook.py for the conflict, and no conflict-resolver agent is dispatched."
+    proves_clause: "it stops before the push with a blocked result carrying the reader's reason (and scripts/run_hook.py for the conflict)"
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_stopped_catch_up_asks_no_pull_request_question_and_pushes_nothing
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "For the five replies and the two refusal worlds no AgentCall has label push-and-pr (so the person is never asked whether to open a pull request, the question being step 4 of that agent's prompt, quick-fix.js:921) and World.origin_refs() is unchanged."
+    proves_clause: "nothing is sent to origin and the person is not asked whether to open a pull request"
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - drop the decision is continue condition
+      - dispatch the push agent after a stopped catch-up
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - templates/workflows-js/quick-fix.js
+  - templates/workflows-js/_shared/workspace-answer.js
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_workspace.py
+  - unit_tests/scripts/sync_with_main/_sync_step_support.py
+  - unit_tests/scripts/sync_with_main/_sync_step_wrapper.py
+file_findings:
+  - file: templates/workflows-js/quick-fix.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the Phase 6 changelog commit (lines 878-896) and the Phase 7 Close push (lines 898-943) between which the catch-up call goes.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/quick-fix.js
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

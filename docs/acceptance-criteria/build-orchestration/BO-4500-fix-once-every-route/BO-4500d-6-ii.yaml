@@ -170,6 +170,108 @@ test_intent:
   - clause: "the step is never called before the commit phase has succeeded, so the lane's uncommitted work is never offered to it"
     needs_test: true
     reason: Offering uncommitted work makes the step refuse every lane, and a failed commit must never reach the catch-up.
+test_spec:
+  - name: test_lane_runs_the_step_exactly_once_between_its_commit_and_its_pull_request_phase
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run fast-lane-ship.js through run_workflow_under_e2 (unit_tests/_workflow_engine_harness.py:917) on a World (unit_tests/scripts/sync_with_main/_sync_step_support.py:156) with branch fastlane/x cut at A, the lane's own change already committed in the workspace (the test plays the prose commit agent, label fastlane-commit, fast-lane-ship.js:1797) and origin main at B adding docs/new.md. Upstream labels (check-producibility and fastlane-context-bundle have harness defaults, _workflow_engine_harness.py:74-81; the rest by running until HarnessResult.unscripted_labels, :582, is empty) are scripted; the catch-up dispatches are executed for real by the replay executor against a make_layout install. Assert exactly one dispatched command runs sync_with_main.py and its call index is greater than the fastlane-commit call and smaller than the fastlane-pr call (fast-lane-ship.js:1904), and the world's sync step ran once (one parent pid in the recording Wrapper, _sync_step_wrapper.py:17)."
+    proves_clause: "the step runs exactly once, after the commit phase has succeeded and before the branch is sent to origin"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_branch_sent_to_origin_holds_b_and_the_new_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The push is part of the prose pull-request agent (fast-lane-ship.js:1880-1882), so when the fastlane-pr dispatch appears the test plays that agent: git push -u origin fastlane/x from World.ws for real and scripts {status: ok, pr_url}. Then in the bare origin git merge-base --is-ancestor B refs/heads/fastlane/x succeeds and git show fastlane/x:docs/new.md returns B's content. Concern kept on record: the push is simulated, so this proves the branch the lane leaves for the pull-request phase, not the agent."
+    proves_clause: "the branch sent to origin has B as an ancestor and holds docs/new.md"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_pull_request_is_opened_from_the_caught_up_branch
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The fastlane-pr dispatch prompt names Branch fastlane/x and the Worktree path of the World, it comes after the reader's dispatch, and at that moment World.head() is a merge commit whose second parent is B (World.parents, :262). The terminal payload is the delivery outcome with the scripted pr_url."
+    proves_clause: "the pull request is opened from that branch"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_on_the_same_line_halts_the_lane_naming_the_file_and_the_worktree
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "World with files src/widget.py of 20 numbered lines; B (World.seed, :211) changes line 10, the lane commit (World.commit, :219) changes line 10 differently (the PR #1535 shape, built like sc_conflict :371). The lane returns a halt whose failing_phase names the catch-up, whose worktree_path equals World.ws and whose payload lists src/widget.py in conflicted_files (fast-lane-ship.js:1833-1844 is the neighbouring post-commit return shape)."
+    proves_clause: "the lane stops before its pull-request phase with a halt naming src/widget.py as conflicted and naming the worktree"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_halt_sends_nothing_to_origin_and_opens_no_pull_request
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same conflict world. World.origin_refs() (:272) lists no refs/heads/fastlane/x and equals its value before the route; no AgentCall carries label fastlane-pr."
+    proves_clause: "origin has no branch fastlane/x and no pull request was opened"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_conflict_halt_keeps_the_lane_commit_and_leaves_the_merge_in_progress
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same conflict world. After the halt World.commits() (:294) still holds the lane's commit sha, World.merge_head() (:265) equals B, World.unmerged() (:291) equals ['src/widget.py'], World.snapshot() (:278) equals the one taken right after the step, and no release-on-commit-fail dispatch (fast-lane-ship.js:1829 labels) ran."
+    proves_clause: "the lane's commit is still on the local branch, with the merge left in progress for a person"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_each_refusal_or_unrecognised_reply_stops_the_lane_with_the_readers_reason
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Four replies: refused step_fetch_failed (real: Wrapper fail rule on fetch, _sync_step_wrapper.py:17); deletions_found naming docs/known-issues/register.md with 264 deleted lines (real sc_lossy-shaped World, :398, with 264 dropped lines; confirm by World.run() that the step answers deletions_found for the chosen path and otherwise use the configured shared path); hook_failed (sc_hook_failed :409); and an unrecognised reply (stand-in step script printing the text 'merge done' in a make_layout install). Each halts before the fastlane-pr dispatch, the halt message contains the reader's reason (from the real reader on the same file) and for deletions_found the path and the number 264, taken from the real answer."
+    proves_clause: "the lane stops before its pull-request phase and its halt carries the reader's reason (with the file and the count 264 for deletions_found)"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_stopped_catch_up_sends_nothing_and_opens_no_pull_request
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "For the four replies, World.origin_refs() is unchanged and no AgentCall has label fastlane-pr."
+    proves_clause: "nothing is sent to origin and no pull request is opened"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_the_step_is_never_called_before_the_commit_phase_has_succeeded
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Two runs. (1) The fastlane-commit reply is scripted {status: error}: no dispatched command runs sync_with_main.py, the route returns the existing commit-failure halt (failing_phase commit, fast-lane-ship.js:1833-1844) and the lane's uncommitted file is byte for byte unchanged. (2) A normal run: every dispatch that ran the step comes after fastlane-commit in call order and the workspace was clean at that moment (World.snapshot status empty, :278), proving the step is never offered uncommitted work. A full lane run counts one call of the step."
+    proves_clause: "the step is never called before the commit phase has succeeded, so the lane's uncommitted work is never offered to it"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - drop the commit phase succeeded condition
+      - call the step before the commit phase
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - templates/workflows-js/_shared/workspace-answer.js
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_workspace.py
+  - unit_tests/scripts/sync_with_main/_sync_step_support.py
+  - unit_tests/scripts/sync_with_main/_sync_step_wrapper.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the Phase 5 commit (lines 1767-1845) and the Phase 6 pull-request phase (lines 1847-1907) between which the catch-up call goes.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

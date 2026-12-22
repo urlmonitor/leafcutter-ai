@@ -264,6 +264,164 @@ test_intent:
   - clause: "in fast-lane-ship and quick-fix the catch-up consists of the one call of the step, the one reading of the reader's decision and one halt"
     needs_test: false
     reason: It describes the shape of the code at review, and the single call is proved at runtime by each leaf's exactly-once clause.
+test_spec:
+  - name: test_each_route_runs_the_step_once_and_hands_its_output_to_the_reader_unchanged
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over finalize-feature.js, fast-lane-ship.js and quick-fix.js (the same test file as the other route-common entries). Build World (unit_tests/scripts/sync_with_main/_sync_step_support.py:156) with origin main moved to B (adds shared/new_rule.py) and the workspace origin/main ref left at A (never fetched), then drive the route through run_workflow_under_e2 (unit_tests/_workflow_engine_harness.py:917) with a replay executor (new test-side helper) that, for each shell-runner dispatch the route makes at its catch-up point, runs the dispatched command line for real with sh -c and feeds the real {command, exit_status, stdout, stderr} back through shell_step_reply (unit_tests/_workflow_engine_workspace.py:130). The route is re-run until HarnessResult.unscripted_labels (harness :582) holds no catch-up label. Assert exactly one dispatched command runs sync_with_main.py (against the install laid out by make_layout, _sync_step_support.py:339, passed to the route as an absolute output root in a source-patched copy of the route, because the template carries an unrendered config.output_root placeholder), that the reply file holds exactly the bytes the step printed (the test re-runs the step in a twin World and compares), and that the second dispatched command is sync_with_main_answer.py --reply-file on that same file. Fixture: no env mutation, everything under tmp_path."
+    proves_clause: "the route runs the shared catch-up step exactly once in that workspace and gives the step's standard output, unchanged, to the published answer reader"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_reader_reads_the_reply_file_exactly_as_it_reads_stdin
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For the six real answers of six_runs (_sync_step_support.py:444) write each answer text to a file under tmp_path and run the reader CLI as a subprocess with --reply-file PATH and no stdin; the decision object must equal the one run_reader (:312) returns for the same text on stdin. Also: an absent file, an empty file, an unreadable file (mode 000, skipped when running as root), a second argument and an unknown option each print one JSON decision on stdout, exit 0, decision stop, reason starting 'unrecognised answer'; no argument and empty stdin still answers stop 'empty reply'. Existing test_bo4500d_1_ii_answer_reader.py stays unedited."
+    proves_clause: "the route runs the shared catch-up step exactly once in that workspace and gives the step's standard output, unchanged, to the published answer reader"
+    code_file: templates/scripts/sync_with_main_answer.py
+  - name: test_reader_reply_file_option_is_reachable_through_its_cli_in_a_consumer_layout
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Lay out a consumer install with make_layout (_sync_step_support.py:339, copies the step files, never runs build.py), run the real step into a reply file with sh -c 'python3 <step> --workspace <ws> > <file> 2>> <log>' on a sc_merged World (:391), then run python3 <install>/scripts/sync_with_main_answer.py --reply-file <file> as a subprocess from an unrelated cwd. Assert exit 0 and stdout is exactly one JSON object with decision continue and a payload carrying merge_sha equal to the workspace HEAD."
+    proves_clause: "the route runs the shared catch-up step exactly once in that workspace and gives the step's standard output, unchanged, to the published answer reader"
+    code_file: templates/scripts/sync_with_main_answer.py
+  - name: test_reply_file_and_log_land_inside_the_git_directory_and_never_dirty_the_tree
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Run each route's catch-up through the replay executor on a real World, then read the artifacts back from disk: the reply file named in the first dispatched command exists under the workspace's git directory (Path(ws/.git) or the common git dir), holds the step's one JSON answer, the step's stderr was appended to the log named in the same command, and git status --porcelain of the workspace lists neither. A second route run in the same workspace must not read the first run's reply (unique path per call or file removed once read): script the step dispatch of the second run as declined and assert the reader is never dispatched."
+    proves_clause: "the route runs the shared catch-up step exactly once in that workspace and gives the step's standard output, unchanged, to the published answer reader"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_branch_carries_one_merge_commit_whose_second_parent_is_b_and_whose_tree_holds_new_rule
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the three routes on the A/B world. After the route's catch-up point (replay executor), World.parents('HEAD') (_sync_step_support.py:262) has two entries, the second equals B (World.tip(), :258), World.show('HEAD', 'shared/new_rule.py') (:275) returns B's content, and exactly one commit was added to World.commits() (:294) beyond the branch's own."
+    proves_clause: "afterwards the branch carries one merge commit whose second parent is B and whose tree holds shared/new_rule.py"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_route_goes_on_only_after_the_reader_answers_continue
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrised over the three routes. With the real step and reader on the A/B world, the route's next step (finalize's Step 3 dispatches, the fast lane's fastlane-pr dispatch, quick-fix's push-and-pr dispatch; each read from HarnessResult.agent_calls, harness :549, by label and phase_name :541) is dispatched, and it is dispatched after the reader's dispatch in call order. Then script the reader dispatch alone as a continue-looking object but with a usable result missing (declined, prose, no exit status) and as decision stop: the next step must not be dispatched. Concern kept on record: the reply the route reads must come from the reader dispatch of this call, not from a scripted label of an earlier pass, so each fixpoint pass clears replies of catch-up labels."
+    proves_clause: "the route goes on to its next step (finalize's post-merge tests, the fast lane's pull request, quick-fix's push) only after the reader has answered continue"
+    code_file: templates/workflows-js/fast-lane-ship.js
+    must_catch:
+      - revert the fix
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - the gate always allows
+  - name: test_every_git_call_at_the_catch_up_point_comes_from_the_steps_own_process
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Extend the Wrapper (unit_tests/scripts/sync_with_main/_sync_step_wrapper.py:17, which logs only argv) in a test-side subclass or helper so each logged call also records os.getppid() and that process's command line (/proc/<ppid>/cmdline). Run the replay executor with that wrapper first on PATH for the three routes. Every recorded fetch, merge, merge-base, merge --abort and commit call has a parent whose command line is python3 .../sync_with_main.py (the step), and the set of parent pids has size one per catch-up run. The recorder must keep recording when a rule is absent (Wrapper rules empty)."
+    proves_clause: "every fetch, merge, merge-base check, merge abort and merge commit recorded during it was issued by the step's own process"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_the_route_issues_no_git_command_of_its_own_at_the_catch_up_point
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the three routes. In HarnessResult.agent_calls take the window from the first catch-up dispatch to the reader's dispatch: it holds exactly two calls, both agentType shell-runner (workspace-answer.js:5), and the two command lines are python3 <absolute install>/scripts/sync_with_main.py ... > <reply> 2>> <log> and python3 <absolute install>/scripts/sync_with_main_answer.py --reply-file <reply>. Under the git-recording Wrapper, no call has a parent that is the shell-runner shell of any other dispatched command (the executor runs only those two). No prompt in the window contains git."
+    proves_clause: "the route itself issues none of them"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_each_listed_reply_stops_the_route_before_its_next_step
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrised over the three routes and over the nine replies: refused policy_dirty_tree (World with a modified tracked file), deletions_found (sc_lossy, _sync_step_support.py:398), conflict conflict_unmerged_paths (sc_conflict :371), conflict conflict_markers_remain (sc_markers :457), hook_failed (sc_hook_failed :409), empty standard output, text that is not JSON, {status: already_up_to_date} (the latter three via a stand-in step script in a make_layout install that prints the canned text, the real reader still reading the file), and a dispatch of the step whose scripted reply is a prose decline (the reader must then not be dispatched). For each, the route's next step is never dispatched and the harness result is a halt (status halted for finalize, status blocked or error for the other two)."
+    proves_clause: "the route stops before its next step"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_halt_carries_the_readers_reason_conflicted_files_and_deleted_line_counts
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the three routes. For the conflict world the halt payload (HarnessResult.result, harness :579) holds the reader's reason string and every file the real step reported in conflicted_files (src/a.py and docs/x.md from sc_conflict); for deletions_found (sc_lossy) it holds each deleted path with its deleted-line count taken from the real step answer's deleted_shared_content, not retyped; for refused replies it holds the reason and reason_code verbatim."
+    proves_clause: "its halt carries the reader's reason, plus every conflicted file for a conflict and every path with its deleted-line count for deletions_found"
+    code_file: templates/workflows-js/fast-lane-ship.js
+  - name: test_origin_refs_are_unchanged_and_no_pull_request_is_opened_after_a_halt
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the three routes and the halting replies of the nine. World.origin_refs() (_sync_step_support.py:272) before the route's catch-up point equals the value after the halt; the harness result has no dispatch labelled for the pull request or its merge (finalize's merge step, fastlane-pr, push-and-pr), checked by label and phase_name. The push is a prose agent in all three routes, so the test never performs one itself on a halt."
+    proves_clause: "origin's refs are the same after the halt as before the route started its catch-up point, no pull request is opened and none is merged"
+    code_file: templates/workflows-js/quick-fix.js
+  - name: test_no_hand_off_decision_lets_a_route_go_on
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrised over the three routes. A conflict answer (reader decision hand_off_resolver) and a hook_failed answer (hand_off_check), both real step answers, never dispatch the route's next step and never dispatch a conflict-resolver agent (no AgentCall with agent_type conflict-resolver, harness :529). Check the reader's real decision first (World.run then S.decision, :317) so the test fails if the reader stops mapping them to a hand-off."
+    proves_clause: "no reply that the reader maps to anything other than continue -- a hand-off to the conflict resolver or a hand-off of a check failure included -- lets the route go on"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - treat hand_off_resolver as continue
+      - treat hand_off_check as continue
+      - drop the decision is continue condition
+      - the gate always allows
+  - name: test_a_merge_in_progress_is_left_exactly_as_the_step_left_it
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the three routes and over conflict (sc_conflict), deletions_found (sc_lossy) and hook_failed (sc_hook_failed). The replay executor takes World.snapshot() (_sync_step_support.py:278) immediately after the step's dispatched command returns and again after the route finished; the two snapshots are equal in head, merge_head, index, status, files digest, stash and origin. Where the step reported merge_in_progress true, World.merge_head() is not None after the route."
+    proves_clause: "any merge the step left in progress is still in progress, with the index and working tree exactly as the step left them"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_the_route_does_not_abort_restore_reset_checkout_stash_or_dispatch_the_resolver
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same worlds and routes as the merge-in-progress entry. Under the recording Wrapper no call after the step process ends has subcommand merge --abort, restore, reset, checkout, stash or clean (Wrapper.subs(), _sync_step_wrapper.py:93); World.unmerged() (:291) still lists the conflicted files; no AgentCall has agent_type conflict-resolver; the only dispatch after the halt is finalize's cleanup-baseline-worktree (finalize-feature.js:536)."
+    proves_clause: "the route has not aborted the merge, restored, reset, checked out or stashed any path, and has not dispatched the conflict resolver"
+    code_file: templates/workflows-js/quick-fix.js
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - templates/scripts/sync_with_main_answer.py
+  - templates/workflows-js/finalize-feature.js
+  - templates/workflows-js/fast-lane-ship.js
+  - templates/workflows-js/quick-fix.js
+  - templates/workflows-js/_shared/workspace-answer.js
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/_workflow_engine_workspace.py
+  - unit_tests/scripts/sync_with_main/_sync_step_support.py
+  - unit_tests/scripts/sync_with_main/_sync_step_wrapper.py
+  - unit_tests/scripts/sync_with_main/test_bo4500d_1_ii_answer_reader.py
+  - unit_tests/workflows/test_fin_100h_refusal_not_success.py
+  - unit_tests/workflows/test_finalize_pre_merge_safety_gate.py
+file_findings:
+  - file: templates/scripts/sync_with_main_answer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the published answer reader whose main() (lines 153-161) reads stdin only and is the surface this record extends with --reply-file.
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/sync_with_main_answer.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
