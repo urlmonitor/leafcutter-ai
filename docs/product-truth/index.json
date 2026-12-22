@@ -48,7 +48,14 @@
     "AcStoreSnapshot",
     "RuleCheckVerdict",
     "LintViolation",
-    "SpecialistGraphCase"
+    "SpecialistGraphCase",
+    "WorkflowRun",
+    "RunGraphLevel",
+    "HumanItem",
+    "WorkflowBlueprint",
+    "ModelPrice",
+    "RunControlEvent",
+    "PriorityChange"
   ],
   "artifacts": [
     {
@@ -1657,6 +1664,44 @@
       ]
     },
     {
+      "id": "leafcutter/work-hub",
+      "type": "mock_data",
+      "title": "Atlas work dashboard for LangGraph workflows",
+      "summary": "The canonical dataset for the staged Atlas work dashboard, adopted from the CD2 UI study mockup data (snapshot 2026-12-22T08:45Z). Stage 1 (read-only): 13 WorkflowRun records (running and recently finished kernel, plan-feature, fast-lane, build and finalize runs) with status, x/y top-level progress, a 'waiting for' line, branch and workspace, read-only priority = highest priority of the run's ACs (null without ACs) and queue rank; 10 RunGraphLevel records for the detail-modal drill-down into sub-graphs (TQ-700 Build ACs > AC > Code > attempts, BO-4500d and BO-4500c-2 per-AC loops) with status rolled up from children. Stage 2: 14 HumanItem records (decide, approve/edit/cancel, review, feedback to one earlier step) with context from earlier steps and their graph path. Stage 3: token usage and cost per step, sub-graph and run (invented tokens, real ModelPrice), RunControlEvent pause/resume/delete examples, deferred PriorityChange (edits AC files, needs a PR) and the WorkflowBlueprint catalogue including sub-graph blueprints.",
+      "component": "ux-prototyping",
+      "path": "mock-data/leafcutter/work-hub.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "WorkflowRun",
+        "RunGraphLevel",
+        "HumanItem",
+        "WorkflowBlueprint",
+        "ModelPrice",
+        "RunControlEvent",
+        "PriorityChange"
+      ],
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "run-overview",
+        "run-detail-modal",
+        "sub-graphs",
+        "roll-up",
+        "worktree",
+        "read-only-priority",
+        "human-items",
+        "token-usage",
+        "cost",
+        "pause-resume-delete",
+        "priority-queue",
+        "blueprints",
+        "staged-delivery"
+      ]
+    },
+    {
       "id": "leafcutter/ba-lint-correction",
       "type": "flow",
       "title": "Draft, lint and correct criteria in a bounded subgraph",
@@ -1778,7 +1823,8 @@
       ],
       "mock_data": [
         "fern-and-fig/catalog",
-        "leafcutter/atlas-flows"
+        "leafcutter/atlas-flows",
+        "leafcutter/work-hub"
       ],
       "mockups": [
         "fern-and-fig/cart",
@@ -2018,6 +2064,12 @@
         ]
       }
     },
+    "HumanItem": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
     "LintSubgraphRun": {
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/ba-lint-subgraph"
@@ -2047,6 +2099,12 @@
           "leafcutter/define-a-feature"
         ]
       }
+    },
+    "ModelPrice": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
     },
     "Order": {
       "canonical_mock_data": {
@@ -2088,6 +2146,12 @@
         ]
       }
     },
+    "PriorityChange": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
     "Request": {
       "canonical_mock_data": {},
       "flows": {
@@ -2119,6 +2183,18 @@
     "RuleCheckVerdict": {
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
+    "RunControlEvent": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
+    "RunGraphLevel": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
       },
       "flows": {}
     },
@@ -2186,6 +2262,18 @@
           "leafcutter/how-acs-are-built"
         ]
       }
+    },
+    "WorkflowBlueprint": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
+    "WorkflowRun": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
     }
   },
   "by_flow": {
