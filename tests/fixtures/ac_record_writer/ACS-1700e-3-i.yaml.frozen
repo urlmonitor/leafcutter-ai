@@ -1,0 +1,48 @@
+id: ACS-1700e-3-i
+title: "Classifying a quarantined record removes it from the list and nothing else"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e-3.yaml"
+criteria: |
+  Given a record on the unclassified list, and a later commit that declares its
+    level,
+  When the connectedness check next runs,
+  Then that record no longer appears on the unclassified list,
+  And from that run onward it is judged under both connectedness rules at its
+    declared level, and any violation it then has is reported,
+  And the unclassified list is otherwise unchanged, with no other record added or
+    removed,
+  And the list's reported size has decreased by exactly one.
+depends_on: [ACS-1700e-3]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "The list is derived from the current store on every run, never carried forward — a stored list would drift from the store the moment anyone edits a record outside the gate."
+  - "Classifying a record may reveal a Rule A or Rule B violation it was shielded from; that newly reported violation is correct behaviour, not a regression."
+  - "Coverage must execute two consecutive runs over the before and after store states and compare both lists."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700e-3
+  contract: "The ratchet whose shrinking direction this demonstrates"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  This is the AC that proves the quarantine is a closing window: it demonstrates the
+  list shrinking, and ACS-1700e-3 prevents it from growing.
+change_target: code
+risk_surface: internal

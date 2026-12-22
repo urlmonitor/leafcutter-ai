@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -23,10 +23,11 @@ criteria: |
   And the notes value loaded afterwards equals the notes value loaded before.
 
   Given a frozen byte copy of the real record BO-202 with a U+2028 LINE SEPARATOR
-    character inserted in the middle of one line of its criteria block,
+    character inserted in the middle of its double-quoted title value, a record that
+    still loads,
   When the writer sets work_status to in_progress,
   Then the answer reports the change landed,
-  And the bytes of the criteria line holding U+2028 are unchanged.
+  And the bytes of the title line holding U+2028 are unchanged.
 depends_on: [ACS-1800a-2]
 doc_links:
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
@@ -64,7 +65,7 @@ test_intent:
   - clause: the answer reports the change landed
     needs_test: true
     reason: The U+2028 record is the second KI-BO-023 counterexample, and only a run on it shows it is not refused.
-  - clause: the bytes of the criteria line holding U+2028 are unchanged
+  - clause: the bytes of the title line holding U+2028 are unchanged
     needs_test: true
     reason: A position mapping that splits on U+2028 shifts every later line and corrupts the record, which a byte comparison of that line exposes.
 test_spec:
@@ -103,12 +104,12 @@ test_spec:
     code_file: scripts/ac_store/_ac_record_text.py
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
-  - name: test_record_with_u2028_in_criteria_is_changed_not_refused
+  - name: test_record_with_u2028_in_title_is_changed_not_refused
     target_dir: unit_tests/ac_store/
     framework: pytest
     type: behavioral
     angle: criterion
-    description: Insert U+2028 into the middle of one criteria line of the frozen BO-202 bytes (written as UTF-8 bytes e2 80 a8, LF and CRLF); the answer is landed.
+    description: Insert U+2028 into the middle of the double-quoted title of the frozen BO-202 bytes (written as UTF-8 bytes e2 80 a8, LF and CRLF; assert the starting copy still loads with yaml.safe_load); the answer is landed. Not inside the criteria block scalar - PyYAML ends a block scalar at U+2028, so that record does not load and cannot exist in the store.
     proves_clause: the answer reports the change landed
     code_file: scripts/ac_store/_ac_record_text.py
     to_be_created: true
@@ -119,7 +120,7 @@ test_spec:
     type: behavioral
     angle: discrimination
     description: Split the file bytes only at LF and CRLF and compare the line holding U+2028; unchanged, and every later line also unchanged.
-    proves_clause: the bytes of the criteria line holding U+2028 are unchanged
+    proves_clause: the bytes of the title line holding U+2028 are unchanged
     code_file: scripts/ac_store/_ac_record_text.py
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
@@ -138,6 +139,15 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: main-loop (user decision)
+  date: '2026-12-22'
+  reason: >-
+    The U+2028 counterexample moved from the criteria block scalar to the double-quoted
+    title. PyYAML treats U+2028 as a line break and ends a block scalar there, so the
+    original fixture did not load and could not exist in the store; inside a quoted
+    scalar it loads and still shifts the parser's line count. Found by the ACS-1800a
+    fast lane (run wf_396ed766-1d3); user chose this fix.
 superseded_by: null
 covered_by: []
 implemented_by: []
