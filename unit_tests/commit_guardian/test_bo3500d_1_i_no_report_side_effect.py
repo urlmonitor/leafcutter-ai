@@ -19,6 +19,7 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parent.parent.parent
 _SUPPORT_PATH = _REPO / "unit_tests" / "build_orchestration" / "_bo3500d_support.py"
 _spec = importlib.util.spec_from_file_location("_bo3500d_support", _SUPPORT_PATH)
+assert _spec is not None and _spec.loader is not None
 S = importlib.util.module_from_spec(_spec)
 sys.modules["_bo3500d_support"] = S
 _spec.loader.exec_module(S)

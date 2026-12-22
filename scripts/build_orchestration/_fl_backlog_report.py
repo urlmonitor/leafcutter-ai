@@ -74,12 +74,11 @@ def group_unbuildable(unproducible: list[dict]) -> list[dict]:
     for entry in unproducible:
         key = (str(entry["reason_code"]), _subject_of(entry))
         members.setdefault(key, []).append(str(entry["ac_id"]))
-    groups = [
+    ordered = sorted(members.items(), key=lambda kv: (-len(kv[1]), kv[0][0], kv[0][1]))
+    return [
         {"reason_code": code, "subject": subject, "count": len(ids), "ac_ids": sorted(ids)}
-        for (code, subject), ids in members.items()
+        for (code, subject), ids in ordered
     ]
-    groups.sort(key=lambda g: (-g["count"], g["reason_code"], g["subject"]))
-    return groups
 
 
 def build_buildability_report(

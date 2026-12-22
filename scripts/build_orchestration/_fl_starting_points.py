@@ -117,11 +117,12 @@ def compute_starting_points(
             startable += 1
         elif starts:
             blocked_starts.append(starts)
-    blockers = []
+    counts: list[tuple[str, int]] = []
     for leaf in sorted(bad_leaves):
         reach = _reach_back({leaf}, dependents)
         count = sum(1 for starts in blocked_starts if starts & reach)
         if count:
-            blockers.append({"ac_id": leaf, "starting_points_blocked": count})
-    blockers.sort(key=lambda b: (-b["starting_points_blocked"], b["ac_id"]))
+            counts.append((leaf, count))
+    counts.sort(key=lambda lc: (-lc[1], lc[0]))
+    blockers = [{"ac_id": leaf, "starting_points_blocked": count} for leaf, count in counts]
     return {"startable": startable, "blockers": blockers}

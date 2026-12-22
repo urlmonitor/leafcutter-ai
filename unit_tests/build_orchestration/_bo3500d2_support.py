@@ -18,6 +18,7 @@ if "_bo3500d_support" in sys.modules:
     S = sys.modules["_bo3500d_support"]
 else:
     _spec = importlib.util.spec_from_file_location("_bo3500d_support", _BASE_PATH)
+    assert _spec is not None and _spec.loader is not None
     S = importlib.util.module_from_spec(_spec)
     sys.modules["_bo3500d_support"] = S
     _spec.loader.exec_module(S)
