@@ -18,8 +18,9 @@ children:
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
+  - docs/architecture/diagrams/c3-041-shared-review-step-one-call-sequence.md
   - docs/architecture/components/build-orchestration-catch-up-step.md
-  - docs/architecture/diagrams/c3-041-build-set-craft-routing-sequence.md
+  - docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md
 ---
 
 # Build Orchestration
@@ -256,7 +257,17 @@ registry, `capability_gap` when it exists but this run's roster lacks it. The ca
 `fast_lane.py` command-line step. The graph route that will call the same step (ADR-086 stage A,
 then C) is not yet built.
 
-- [Routing a Build Set to Its Declared Crafts — Sequence Diagram](../diagrams/c3-041-build-set-craft-routing-sequence.md) — the caller resolving the connected set, the verdict reading the roster and the agent registry, the two refusals before any dispatch, the dispatch plan handing each member to its craft through the caller's dispatcher, and the per-member account.
+- [Routing a Build Set to Its Declared Crafts — Sequence Diagram](../diagrams/c3-042-build-set-craft-routing-sequence.md) — the caller resolving the connected set, the verdict reading the roster and the agent registry, the two refusals before any dispatch, the dispatch plan handing each member to its craft through the caller's dispatcher, and the per-member account.
+
+## Sending Work for Review — One Shared Step
+
+Finished work is sent for review through one step, `templates/scripts/open_pr.py`. The routes
+move onto it under BO-4500c-5 and stop doing this by hand. It settles the account the install configuration names, sends the branch, reuses the open
+review for it or opens exactly one from the caller's title and body file, confirms that review
+can be seen, and ends every call in one JSON answer. Its vocabulary lives in
+`config/open_pr_step.json`. It never merges.
+
+- [Shared Review Step — One Call Sequence](../diagrams/c3-041-shared-review-step-one-call-sequence.md) — one call from the caller to its one answer, in the order of BO-4500c-4's notes, with every refused exit labelled `policy_` and every failed exit labelled `step_`.
 
 ## Catching Up With the Shared Line — One Step for Every Route (planned)
 

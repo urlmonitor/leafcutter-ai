@@ -17,6 +17,10 @@ DECISION HISTORY:
   - 2026-12-21 [python-coder/BO-4500c-1, BO-4500c-2-ii]: Created.
   - 2026-12-22 [BO-4500c-2-ii]: An unreadable enclosing install configuration now fails
     with step_config_unreadable instead of being skipped (review finding).
+  - 2026-12-22 [python-coder/BO-4500c-4, BO-4500c-1-ii]: The bootstrap answer carries every
+    answer key (null); the contract's shape is checked key by key like its schema; two contract
+    keys added (emu_denial_marker, confirmation_interval_seconds); github_delivery.repository
+    must be owner/name.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ import copy
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 logger = logging.getLogger("open_pr")
@@ -32,8 +37,13 @@ logger = logging.getLogger("open_pr")
 CONTRACT_NAME = "open_pr_step.json"
 CONTRACT_ENV = "LEAFCUTTER_OPEN_PR_STEP_CONFIG"
 _REQUIRED = ("answer_version", "answer_keys", "status_families", "reason_codes",
-             "cleared_environment_variables", "emu_block_marker", "confirmation_attempts",
+             "cleared_environment_variables", "emu_block_marker", "emu_denial_marker",
+             "confirmation_attempts", "confirmation_interval_seconds",
              "step_time_limit_seconds", "install_config")
+# The one vocabulary the code carries: the keys of the answer printed when the contract cannot be read.
+_BOOTSTRAP_KEYS = ("status", "reason_code", "reason", "pr_number", "pr_url", "path_used", "head",
+                   "base", "account", "detail", "answer_version")
+_REPOSITORY = re.compile(r"^[^/\s]+/[^/\s]+$")
 
 
 class StepError(Exception):
@@ -56,6 +66,41 @@ def _candidates() -> list[Path]:
     return [here.parent / "config" / CONTRACT_NAME, here.parent.parent / "config" / CONTRACT_NAME]
 
 
+def _is_number(value: object, low: float, *, inclusive: bool = True) -> bool:
+    """A JSON number (never a boolean) above *low* (or equal to it when *inclusive*)."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and (value >= low if inclusive else value > low))
+
+
+def _names(value: object) -> bool:
+    """A list of non-empty strings."""
+    return isinstance(value, list) and all(isinstance(v, str) and v for v in value)
+
+
+def _places(value: object) -> bool:
+    """The install_config block: derived file, config directories, file name."""
+    return (isinstance(value, dict) and isinstance(value.get("derived"), str) and bool(value["derived"])
+            and _names(value.get("directories")) and isinstance(value.get("file"), str) and bool(value["file"]))
+
+
+# (key, test, wording): the contract's shape, the same rules as config/open_pr_step.schema.json.
+_SHAPES = (
+    ("answer_version", lambda v: _is_number(v, 1) and isinstance(v, int), "an integer of at least 1"),
+    ("answer_keys", lambda v: isinstance(v, dict) and bool(v), "a non-empty object"),
+    ("status_families", lambda v: isinstance(v, dict) and all(_names(x) for x in v.values()),
+     "an object of lists of strings"),
+    ("reason_codes", lambda v: isinstance(v, dict) and all(_names(x) for x in v.values()),
+     "an object of lists of strings"),
+    ("cleared_environment_variables", _names, "a list of non-empty strings"),
+    ("install_config", _places, "an object naming derived, directories and file"),
+    ("emu_block_marker", lambda v: isinstance(v, str) and bool(v), "a non-empty string"),
+    ("emu_denial_marker", lambda v: isinstance(v, str) and bool(v), "a non-empty string"),
+    ("confirmation_attempts", lambda v: _is_number(v, 1) and isinstance(v, int), "an integer of at least 1"),
+    ("confirmation_interval_seconds", lambda v: _is_number(v, 0), "a number of at least 0"),
+    ("step_time_limit_seconds", lambda v: _is_number(v, 0, inclusive=False), "a number above 0"),
+)
+
+
 def _problem(data: object) -> str | None:
     """Why *data* is not a usable contract (structure only), or None when it is."""
     if not isinstance(data, dict):
@@ -63,16 +108,7 @@ def _problem(data: object) -> str | None:
     missing = [key for key in _REQUIRED if key not in data]
     if missing:
         return "lacks " + ", ".join(missing)
-    version = data["answer_version"]
-    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
-        return "answer_version must be an integer of at least 1"
-    if not isinstance(data["answer_keys"], dict) or not data["answer_keys"]:
-        return "answer_keys must be a non-empty object"
-    if not isinstance(data["status_families"], dict) or not isinstance(data["reason_codes"], dict):
-        return "status_families and reason_codes must be objects"
-    if not isinstance(data["cleared_environment_variables"], list):
-        return "cleared_environment_variables must be a list"
-    return None
+    return next((f"{key} must be {want}" for key, test, want in _SHAPES if not test(data[key])), None)
 
 
 def _unreadable(reason: str) -> None:
@@ -130,9 +166,10 @@ def compose(contract: dict, status: str, fields: dict) -> dict:
 
 
 def bootstrap_answer(error: StepError) -> dict:
-    """The one answer the code carries: the contract itself could not be read, so no keys are known."""
-    return {"status": error.status, "reason_code": error.code, "reason": error.reason,
-            "detail": error.detail, "answer_version": None}
+    """The one answer the code carries: the contract itself could not be read, so answer_version is null."""
+    answer = dict.fromkeys(_BOOTSTRAP_KEYS)
+    answer.update(status=error.status, reason_code=error.code, reason=error.reason, detail=error.detail)
+    return answer
 
 
 def _read_json_object(path: Path) -> dict:
@@ -194,9 +231,21 @@ def read_delivery(workspace: Path, contract: dict) -> dict:
                         f"install configuration {path}: key github_delivery holds {block!r}, expected an object")
     for key in ("account", "repository"):
         value = block.get(key)
-        if value is not None and (not isinstance(value, str) or not value.strip()):
+        expected = _expected_form(key, value)
+        if expected:
             raise StepError("refused", "policy_account_config_invalid",
                             f"install configuration {path}: key github_delivery.{key} holds {value!r}, "
-                            "expected a non-empty string")
+                            f"expected {expected}")
         result[key] = value
     return result
+
+
+def _expected_form(key: str, value: object) -> str | None:
+    """What *value* of github_delivery.<key> should have been, or None when it is acceptable."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        return "a non-empty string"
+    if key == "repository" and not _REPOSITORY.match(value):
+        return "owner/name"
+    return None

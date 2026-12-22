@@ -35,7 +35,8 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
 from _workflow_engine_harness import (  # noqa: E402
-    finalize_baseline_responses, run_workflow_under_e2, shell_step_reply, workspace_ensure_reply,
+    catch_up_continue_responses, finalize_baseline_responses, run_workflow_under_e2, shell_step_reply,
+    workspace_ensure_reply,
 )
 
 _ROOT = _UNIT_TESTS_DIR.parent
@@ -74,7 +75,7 @@ _PRE_CHANGE_LABELS = [
     "resolve-maker-path",  # BO-4300a-1-ia: the one maker-path probe before the first maker request (consumer_drift)
     "workspace-ensure", "gh-config", "step-0-baseline-workspace", "step-0-baseline-deploy",
     "step-0-baseline", _CLEANUP, "step-1-pr-probe",
-    "step-2-merge-main", "step-3-test-run", "step-3.5-closure-probe",
+    "catch-up-step", "catch-up-reader", "step-3-test-run", "step-3.5-closure-probe",
     "pre-step-4-sync-check", "step-4-pr-state", _MERGE_GATE, _MERGE,
     "step-5-sync-main", "step-6-scope-detect", "step-7-worktree-probe",
     # BO-4300g-3-ii: step 7 reads the PR state with one shell command and clears through one maker command.
@@ -112,7 +113,7 @@ def _responses(checks_reply: Any) -> dict[str, Any]:
         **finalize_baseline_responses(),
         "step-0-baseline-deploy": shell_step_reply("", exit_status=0),
         "step-1-pr-probe": {"found": True, "number": 7, "url": "https://example.invalid/pull/7"},
-        "step-2-merge-main": {"status": "merged", "merge_strategy": "merged_main"},
+        **catch_up_continue_responses(merge_sha="def5678"),
         "step-3-test-run": {"passed": True, "output": "ok", "failing_tests": []},
         "step-3.5-closure-probe": {"already_committed": True},
         "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "def5678", "origin_sha": "def5678"},

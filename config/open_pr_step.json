@@ -65,6 +65,8 @@
     "file": "skills_config.json"
   },
   "emu_block_marker": "createPullRequest",
-  "confirmation_attempts": 2,
+  "emu_denial_marker": "Enterprise Managed User",
+  "confirmation_attempts": 3,
+  "confirmation_interval_seconds": 2,
   "step_time_limit_seconds": 300
 }

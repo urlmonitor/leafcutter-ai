@@ -77,7 +77,7 @@ amended_by:
 superseded_by: null
 covered_by: []
 implemented_by:
-  - "docs/architecture/diagrams/c3-041-build-set-craft-routing-sequence.md"
+  - "docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md"
   - "docs/architecture/components/build-orchestration.md"
 notes: |
   Satisfies BO-3500a's sequence-diagram trigger, and by specialist coverage also BO-3500b's.

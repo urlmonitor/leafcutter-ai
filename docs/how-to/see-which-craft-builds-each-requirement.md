@@ -11,7 +11,7 @@ components:
 related_docs:
   - docs/how-to/fast-lane-build.md
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
-  - docs/architecture/diagrams/c3-041-build-set-craft-routing-sequence.md
+  - docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md
   - docs/architecture/components/build-orchestration.md
 ---
 
@@ -141,7 +141,7 @@ or not. Use `check_producibility` to tell the two refusals apart.
 
 - [How to run the fast-lane build loop](fast-lane-build.md) — the lean
   test-writer → coder loop these crafts feed.
-- [C3 sequence — routing a build set to its declared crafts](../architecture/diagrams/c3-041-build-set-craft-routing-sequence.md) —
+- [C3 sequence — routing a build set to its declared crafts](../architecture/diagrams/c3-042-build-set-craft-routing-sequence.md) —
   the plan, the roster and the refusals as a sequence.
 - [Build orchestration component](../architecture/components/build-orchestration.md) —
   architecture reference for the `build_orchestration` component.
