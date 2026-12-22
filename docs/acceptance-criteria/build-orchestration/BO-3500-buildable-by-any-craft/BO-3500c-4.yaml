@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a requirement declaring an artifact of a kind for which no proof is defined,
@@ -66,6 +66,7 @@ declared_files:
   - path: scripts/ac_store/ac_proof.py
     state: to_be_created
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
   config_schema_fragment:
     no_proof_refusal:
       type: object
@@ -98,7 +99,6 @@ it_requirements:
   - "DERIVE IN EXACTLY ONE PLACE. An implementation that derives the kind in the proof selector and reads a field in the refusal path has satisfied neither BO-3500c-1's last scenario, BO-3500c-2's fourth, nor this one. BO-3500c-2 delivers a single derive_proof_kind call site; this record must call it, not re-derive."
   - "PRESERVE BO-2400f-12's PROPERTIES rather than redoing them: the refusal performs no writes (BO-2400f-12-i), and the verdict is computed against the run's own capabilities (BO-2400f-12-ii). What is added is the case it cannot see — a member whose proof obligation is well formed and simply has no instrument behind it."
   - "NO PRESENCE-ONLY ASSERTIONS. The extensibility test must ADD a proof to the table and re-run; a test asserting the absence of a deny-list literal proves nothing."
-hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "Up-front refusal outcome: {reason_code: 'no_proof_defined'|'proof_unavailable_here', ac_id, kind: <derived>, remedy: 'define-proof'|'provision'}. Emitted by the extended compute_producibility_verdict before any dispatch and printed in the fast_lane.py CLI's JSON; consumed by the BO-3500a-1 dispatch step (which dispatches nothing), by BO-3500d-1 and BO-3500d-2, which group the standing backlog view by these same codes, and later by the ADR-086 graph's ending."
@@ -110,50 +110,124 @@ test_spec:
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
-    angle: criterion
-    description: "A member whose derived kind has no proof entry causes the run to stop with zero dispatches, naming the kind."
+    angle: discrimination
+    description: "GATE. A member whose derived kind has no proof entry causes the run to stop with zero dispatches, naming the kind; a member whose kind has a proof entry whose means are available is let through."
+    proves_clause: "Then the run stops before any craft is dispatched and names the kind that has no defined proof,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
+    must_catch:
+      - drop the proof table entry condition
+      - drop the proof availability condition
+      - replace the proof table lookup with a refused-kinds list
+      - the gate always allows
+  - name: test_no_proof_member_is_not_finished_on_artifact_production
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A no-proof member is refused with a not-producible verdict and is never reported proved or finished; the absence of a proof is not reported as the absence of an obligation."
+    proves_clause: "And it does not treat the absence of a defined proof as the absence of a proof obligation."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_defining_a_proof_makes_the_same_record_build
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "THE EXTENSIBILITY HINGE. Add an entry for that kind to the proof table and re-run the identical store; assert the same record now builds, with no edit to the record and no edit to any list."
+    proves_clause: "Then the same requirement builds, with no edit to the requirement itself and no edit to any list of refused kinds."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_no_proof_defined_and_proof_unavailable_here_have_distinct_reason_codes
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "Produce both refusals from the same harness and assert a consumer branching on reason_code and remedy routes them differently."
+    proves_clause: "Then the run refuses before any craft is dispatched, stating that the proof cannot be established here,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_proof_unavailable_here_refuses_before_work_not_at_the_end
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "With the screen proof's runner absent, assert the refusal occurs before any craft is dispatched and no artifact was produced first."
+    proves_clause: "And it does not dispatch the craft, produce the artifact, and then discover at the end that it cannot prove it."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_declared_kind_is_ignored_and_reported_as_defective
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
+    angle: discrimination
+    description: "GATE. A record declaring a kind with no defined proof, whose derived kind has one, builds — and the declaration is reported as a defect. The refusal cannot be obtained by typing."
+    proves_clause: "And where the stated kind differs from the determined one, the run reports the requirement as carrying a defective declaration rather than adopting what it states,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
+    must_catch:
+      - read the declared kind instead of the derived kind
+      - drop the defective declaration report
+      - the gate always allows
+  - name: test_declaration_cannot_exempt_a_member_from_the_refusal
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
     angle: failure
-    description: "A record declaring a kind with no defined proof, whose derived kind has one, builds — and the declaration is reported as a defect. The refusal cannot be obtained by typing."
+    description: "A record whose derived kind has no proof but which declares a kind that has one is still refused for its derived kind; the declaration does not decide which proof applies."
+    proves_clause: "Then that statement does not decide which proof is applied: the kind is determined from where the deliverable sits and which of this project's registers claims it,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_refusal_path_and_proof_selector_derive_the_same_kind
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "For a record whose declared kind contradicts its derived one, assert the refusal path and the proof selector report the identical derived kind — behavioural equivalence, proving one call site, not a source scan."
+    proves_clause: "And a kind with no defined proof is therefore not something a requirement can put itself into — so this criterion's refusal cannot be turned into an exemption by declaring one."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_up_front_refusal_performs_no_writes
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: real_artifact
     description: "Hash every member of the resolved set before and after the refusing run and assert all unchanged, preserving BO-2400f-12-i."
+    proves_clause: "Then the run stops before any craft is dispatched and names the kind that has no defined proof,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
+  - name: test_up_front_refusal_is_reachable_from_the_fast_lane_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/build_orchestration/fast_lane.py check_producibility subcommand"
+    description: "Run python fast_lane.py check_producibility --ac-ids ... --ac-root ... as a subprocess over a fixture store whose member's derived kind has no proof entry; assert a non-zero exit and JSON whose entry carries reason_code no_proof_defined, the ac_id, the derived kind and remedy define-proof."
+    proves_clause: "Then the run stops before any craft is dispatched and names the kind that has no defined proof,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_producibility.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines compute_producibility_verdict, the per-member verdict the criteria extend with the up-front no-proof refusal.
+    decision: null
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "User decision D4 — derive the proof class, never let a record declare it. A fourth scenario is added: the first three constrain what happens once a member's kind is known, and are worth nothing if the member gets to state its own kind. Declaring a kind with no defined proof would have converted this criterion's refusal into an exemption obtainable by typing. The kind is now determined from where the deliverable sits and which register claims it, and a contrary declaration is reported as a defect rather than honoured."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

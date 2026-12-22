@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given members whose declared artifacts were produced but produced hollow — a page
@@ -50,6 +50,7 @@ declared_files:
   - path: scripts/ac_store/ac_proof.py
     state: to_be_created
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
   config_schema_fragment:
     ac_proof_group_verdict:
       type: object
@@ -86,7 +87,6 @@ it_requirements:
   - "FOR THE READING KINDS THE PATH IS DIFFERENT AND MUST STAY DIFFERENT. A reading proof has no second condition, so a hollow page cannot present as a degenerate comparison; it is caught by BO-3500c-2-i's content and subject clauses. Keep the two paths distinct — collapsing them either adds a fake second condition to the page proof or lets a hollow page through."
   - "THIRD SCENARIO TIES THIS TO BO-3500b-2 SO THE TWO CANNOT BE SATISFIED SEPARATELY: for the purposes of the group's ending, a hollow member is a member that was not produced, and the sound members are not delivered without it."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test constructs a real hollow artifact and executes the proof."
-hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500c-1
@@ -98,60 +98,143 @@ test_spec:
     type: integration
     angle: failure
     description: "A page with a heading and no body fails and the member is not finished."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_elementless_diagram_fails_its_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A schema-valid diagram source containing no elements fails and the member is not finished."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_screen_rendering_nothing_fails_its_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A component that mounts and renders an empty tree fails; rendering is not the observable, the described result is."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unloaded_prompt_fails_its_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A prompt no surface loads fails and the member is not finished."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unread_setting_fails_its_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A setting no component reads fails and the member is not finished."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_no_kind_passes_on_artifact_presence_alone
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
-    angle: boundary
-    description: "Iterate every kind in the proof table, present it with an artifact that merely exists and changed, and assert none is finished — including the kind whose defined proof is the least demanding."
+    angle: discrimination
+    description: "GATE. Iterate every kind in the proof table, present it with an artifact that merely exists and changed, and assert none is finished — including the kind whose defined proof is the least demanding."
+    proves_clause: "And this holds for every kind of artifact, including the kind whose defined proof is the least demanding — so for no kind is the presence of an artifact sufficient on its own,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - pass a kind on artifact presence alone
+      - pass the least demanding kind on existence and change in the diff
+      - the gate always allows
   - name: test_hollow_comparing_kinds_are_caught_by_the_receipt_validator
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "For a hollow prompt and a hollow setting, assert the failure originates in BO-3500c-1's write-time rejection of a degenerate comparison — consumption of the existing rule, not a duplicate of it."
+    proves_clause: "And for those kinds whose proof compares two conditions, the hollow artifact shows itself as a comparison in which the two conditions produced the same result, and a comparison recording no difference is never a passed proof."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_hollow_report_says_produced_but_empty_not_missing
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "The report's outcome value for a hollow artifact differs from the value used for an unproduced one, names the member, and a consumer branching on it separates the two."
-  - name: test_one_hollow_member_fails_the_whole_group
+    proves_clause: "And it does not report the artifact as missing — because it is not missing, and a reader told it is missing will go looking for a run that did not happen."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_hollow_member_is_reported_as_produced_but_not_delivering
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "A group with one hollow member and the rest sound does not succeed, and no member of it is marked finished."
+    description: "The report entry for a hollow member carries outcome produced_hollow and names the member's ac_id."
+    proves_clause: "Then the report states that the artifact was produced but does not deliver what the requirement asked for, and names the member,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_one_hollow_member_fails_the_whole_group
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. A group with one hollow member and the rest sound does not succeed, and no member of it is marked finished; an all-sound group passes."
+    proves_clause: "Then the run does not succeed, and no member of the group is marked finished."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the no produced_hollow member condition
+      - report a hollow member as not_produced
+      - ignore hollow members when computing the group verdict
+      - the gate always allows
+  - name: test_group_verdict_is_reachable_from_its_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI"
+    description: "Run the ac_proof CLI as a subprocess for a list of AC ids over a store where one member's page is heading-only and the rest are sound; assert it prints the group verdict JSON with passed false and the hollow member's outcome produced_hollow, and that the store is unchanged afterwards."
+    proves_clause: "Then each proof fails and none of those members is finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "User decision D5, applied here rather than restated. Nothing in this record was contradicted; one clause is added because the receipt shape gives the hollow-artifact guard a mechanism it previously lacked. A setting nothing reads, and an instruction nothing honours, both present as a comparison whose two conditions produced the same result — which is now a rejectable receipt (BO-3500c-1) rather than something a reader has to notice. The clause is scoped to the comparing kinds; a hollow written page is still caught by the content and subject clauses of BO-3500c-2-i, since a reading proof has no second condition to be degenerate."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

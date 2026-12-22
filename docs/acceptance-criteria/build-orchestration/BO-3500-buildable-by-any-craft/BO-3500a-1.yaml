@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a run has resolved a build set whose members declare different producing
@@ -96,6 +96,7 @@ it_requirements:
           type: string
           description: "Producer for a member with no assigned_agent; must be one of producers[].id"
   n_location_rule: "1"
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
   required_skills:
     - python-coder
   post_write_commands:
@@ -112,7 +113,6 @@ it_requirements:
     - "DEPLOY MANIFEST: the roster file is a data dependency of deployed code, and any new module is a code dependency. Both must be in the build deploy list for their directory, or deployed code raises FileNotFoundError or ModuleNotFoundError, or silently falls back to a narrower default. Verify from a consumer layout that does not contain the package source tree (CLAUDE.md, 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
     - "Must follow the project error handling policy: file and subprocess I/O wrapped with specific exception types, failures logged at WARNING or above or re-raised, no bare except, no try/except on pure functions."
     - "NO PRESENCE-ONLY ASSERTIONS. check_presence_only_assertions.py is a live ratchet over staged hunks. Every test must execute the step or the CLI and read its output. A test that greps fast_lane.py, the roster file or fast-lane-ship.js for a craft name, a mapping table or a phase ordering passes unchanged when the mapping is built and never consulted."
-hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "Per-member dispatch plan returned by an importable function in scripts/build_orchestration and printed as JSON by a fast_lane.py CLI subcommand: {roster: [<agents[].id>, ...], default_producer: <agents[].id>, members: [{ac_id: str, craft: <agents[].id>, source: 'declared'|'default'}]} in the resolved set's dependency order. After execution through the caller's dispatcher, the per-member account is [{ac_id: str, craft: str, source: 'declared'|'default', artifacts: [<repo-relative path>, ...], artifact_present: bool}], one entry per resolved member. Consumed by BO-3500a-1-i, BO-3500a-1-ii, BO-3500a-2 and BO-3500a-3, by BO-3500b-1 through the ADR-086 stage-A graph, and by the future AC-driven build graph node (ADR-086 §2.2 stage C). Not consumed by templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
@@ -125,34 +125,101 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: "Execute a run over a fixture store whose three members declare python-coder, documentation-expert and architecture-diagram-author; assert the recorded dispatches map member to declared craft one-to-one."
+    description: "Execute the dispatch step over a fixture store (written with yaml.safe_dump) whose three members declare python-coder, documentation-expert and architecture-diagram-author, with a run-scoped roster containing all three and a stub dispatcher; assert the recorded dispatches map member to declared craft one-to-one and no member reaches another craft."
+    proves_clause: "each member is handed to the craft that member declares,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_dispatch_and_artifact_asserted_as_a_pair
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: real_artifact
-    description: "For each member, assert BOTH that a dispatch was recorded for its declared craft AND that the declared artifact exists on disk afterwards; a recorded dispatch with no file, and a file with no dispatch, each fail."
+    description: "The stub dispatcher writes each declared artifact to a real tmp working tree; assert BOTH that a dispatch was recorded for the declared craft AND that the artifact exists on disk afterwards (artifact_present read back from the account); a recorded dispatch that wrote no file, and a file no recorded dispatch produced, each fail."
+    proves_clause: "the artifact each member declares is produced by that member's own hand-off, so a hand-off that was recorded but produced nothing does not satisfy this criterion."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_run_account_names_one_handoff_per_member
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "The step's returned per-member account (and the CLI's JSON of it) contains exactly one entry per member, each naming that member's declared craft — no member missing, none recorded twice. Relaying the account into a route's outcome record is stage-A wiring and is not asserted here."
+    description: "The step's returned per-member account contains exactly one entry per member of the resolved set, each naming that member's declared craft and source; none missing, none recorded twice. Relaying the account into a route outcome record is stage-A wiring and is not asserted."
+    proves_clause: "the run's own account of what it did shows one hand-off per member naming the craft that member declared, so which craft produced which piece of work is readable from the run without inspecting the artifacts and guessing."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_all_code_set_run_is_unchanged_from_baseline
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: boundary
-    description: "Run an all-code set and diff the full outcome sequence and ending against a captured pre-change baseline; any added step, ending or output fails."
+    description: "Run an all-code set through the plan and compare the full ordered sequence and ending with a baseline captured from the current behaviour before the change (python-coder dispatches in dependency order, nothing else); any added step, ending or output fails."
+    proves_clause: "the run behaves exactly as it did before crafts were read from the members — reading the declared craft adds no step, no ending and no output to a set that was already buildable."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_roster_is_data_not_a_literal_frozenset
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
-    description: "Supply a run-scoped roster containing a craft name absent from today's _ROSTER_BUILD_AGENTS and assert a member declaring it is dispatched — a literal frozenset cannot pass this."
+    description: "Supply a run-scoped roster containing a craft name absent from today's _ROSTER_BUILD_AGENTS and assert a member declaring it is dispatched; a literal frozenset cannot pass this. Also loads the declared roster file and asserts its first content is exactly python-coder and test-writer."
+    proves_clause: "each member is handed to the craft that member declares,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
+  - name: test_fast_lane_cli_prints_dispatch_plan_json
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run python scripts/build_orchestration/fast_lane.py with the new dispatch-plan subcommand as a subprocess over a fixture store; assert exit 0 and JSON carrying roster, default_producer and one members entry per resolved member naming its declared craft with source declared or default."
+    proves_clause: "the run's own account of what it did shows one hand-off per member naming the craft that member declared, so which craft produced which piece of work is readable from the run without inspecting the artifacts and guessing."
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/_fl_cli.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_producibility.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the literal _ROSTER_BUILD_AGENTS frozenset and the producibility verdict that the criteria move onto a data roster
+    decision: null
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It re-exports the verdict and holds main(), the CLI dispatcher where the new subcommand is routed
+    decision: null
+  - file: scripts/build_orchestration/_fl_cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the argparse subcommands, so the dispatch-plan subcommand is declared here
+    decision: null
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a sibling _fl_ step module in the same area that is a pure Python function exposed through a fast_lane.py CLI subcommand, the shape the new dispatch step must follow
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/_fl_cli.py
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500a-1-i, BO-3500a-1-ii]
 implemented_by: []

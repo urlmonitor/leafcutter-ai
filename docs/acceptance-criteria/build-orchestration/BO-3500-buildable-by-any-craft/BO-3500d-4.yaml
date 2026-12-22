@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a buildability report showing that a large share of the backlog cannot be
@@ -45,6 +45,7 @@ declared_files:
   - path: scripts/build_orchestration/_fl_backlog_report.py
     state: to_be_created
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
   config_schema_fragment:
     buildability_report_side_effects:
       const: none
@@ -63,7 +64,6 @@ it_requirements:
   - "The report opens no pull request, writes no changelog and emits nothing any other part of the automation reads as an instruction. Telemetry is not an exception if anything downstream branches on it."
   - "THE PRODUCT OWNER ASKED FOR THIS IN TERMS ('resist making this a live gate; a coverage figure that starts blocking things is a different requirement and needs its own conversation with the user'). It is a criterion rather than a note so the resistance is mechanical rather than a matter of whoever implements it having read the note."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test executes a path and compares observed behaviour or on-disk bytes."
-hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500d-1
@@ -75,33 +75,81 @@ test_spec:
     type: integration
     angle: real_artifact
     description: "Hash the whole AC store and working tree before and after one report; assert unchanged — no record annotated, nothing written."
+    proves_clause: "Then it changes no requirement in the backlog, opens no pull request, and writes nothing that any other part of the automation reads as an instruction,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_producing_the_report_twice_leaves_the_same_state
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "Two successive reports leave the project in the state one report left it in."
+    proves_clause: "And producing it twice in succession leaves the project in the same state as producing it once."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_build_run_decisions_identical_with_and_without_the_report
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "THE BEHAVIOURAL NO-CONSUMER TEST. Execute a build run with the report produced and with it absent; assert the run's decisions, phases and ending are identical."
+    proves_clause: "Then that run behaves exactly as it would have if the report had never been produced — the figure blocks nothing, delays nothing and changes no decision the run makes."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_no_gate_compares_the_coverage_figure_to_a_threshold
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "Produce a report showing a very poor figure and then run the build, commit and routine-check paths; assert none fails, blocks or delays as a result."
+    proves_clause: "And no threshold on the figure exists that would cause anything to fail."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_opens_no_pull_request
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "After producing the report, assert no PR or commit was created and no changelog entry emitted."
+    proves_clause: "Then it changes no requirement in the backlog, opens no pull request, and writes nothing that any other part of the automation reads as an instruction,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_report_subcommand_run_as_a_subprocess_writes_nothing
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the fast_lane.py buildability report subcommand as a real subprocess over a fixture store, exit 0, and assert the store files are byte-identical afterwards."
+    proves_clause: "And producing it twice in succession leaves the project in the same state as producing it once."
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module exposed through fast_lane.py CLI subcommands, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

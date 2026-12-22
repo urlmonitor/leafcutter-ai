@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 change_target: docs
 risk_surface: internal
@@ -55,9 +55,21 @@ test_rationale: >-
   describes the roster query and the two refusal reason codes, whose behaviour is proved by
   the BO-3500a-2 and BO-3500a-3 tests. The page's structure and frontmatter are checked at
   commit by the documentation hooks.
+file_findings:
+  - file: docs/how-to/fast-lane-build.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the operator how-to for the fast-lane build that the criteria extend, and it does not yet describe declared crafts or the two refusals
+    decision: null
+file_findings_opened_files:
+  - docs/how-to/fast-lane-build.md
 origin_agent: it-po
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

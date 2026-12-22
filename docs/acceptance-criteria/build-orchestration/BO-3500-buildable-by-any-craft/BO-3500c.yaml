@@ -8,8 +8,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   The thing you asked for exists and is shown — never quietly skipped.
@@ -24,11 +24,18 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013's second fix direction, and its warning: 'Note the failure is half-correct, which is why it should not be fixed by loosening the gate. Refusing to mark a doc AC done when no doc was written is right.'"
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "ADR-086 §2.2 stage D (non-code deliverables). The per-kind proofs are the `ac_proof` shared step that §3/§4 list as missing; built as an importable module with a CLI, callable from a future graph node."
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500c-1, BO-3500c-2, BO-3500c-3, BO-3500c-4, BO-3500c-5]
 implemented_by: []

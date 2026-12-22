@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a build set containing a member that declares no producing craft at all,
@@ -45,6 +45,7 @@ it_requirements:
       enum: [declared, default]
       description: "Carried on every dispatch plan entry and reproduced on the step's per-member account"
   n_location_rule: "1"
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
   required_skills:
     - python-coder
   post_write_commands:
@@ -57,7 +58,6 @@ it_requirements:
     - "The run's account here is the dispatch step's returned value (BO-3500a-1). Relaying it into a route's outcome record is ADR-086 stage-A wiring and is out of scope; templates/workflows-js/fast-lane-ship.js is not edited (ADR-086 §7.1)."
     - "Absence is not a refusal: the run proceeds. Do not route an undeclared member into the BO-3500a-2 defective-declaration path — an absent declaration and an unresolvable one have different owners and different remedies."
     - "NO PRESENCE-ONLY ASSERTIONS. The distinguishability test must read the source value out of the step's own output and assert that two members routed to the SAME craft still differ in it."
-hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500a-1
@@ -68,28 +68,71 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: "A member with assigned_agent absent is dispatched to the configured default craft and the run reaches its normal ending; absence alone never stops the run."
+    description: "A member with assigned_agent absent (key omitted) is dispatched to the configured default craft through a stub dispatcher and the step reaches its normal ending; absence alone never stops the run or yields a refusal."
+    proves_clause: "the member is routed by the project's standing default for an undeclared producer, and the run proceeds — an absent declaration is not by itself a reason to stop,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_run_account_records_routed_by_default
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "The outcome entry for the undeclared member carries source == 'default'."
+    description: "The per-member account entry for the undeclared member carries source == 'default'."
+    proves_clause: "the run's account of what it did records that this member was routed by default rather than by declaration,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_declared_and_undeclared_members_routing_to_the_same_craft_remain_distinguishable
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
-    description: "Two members, one declaring python-coder and one declaring nothing, both dispatch to python-coder; assert their `source` values differ and that a consumer branching on the field separates them."
+    description: "Two members, one declaring python-coder and one declaring nothing, both dispatch to python-coder; assert their source values differ and that a consumer branching on the field separates them."
+    proves_clause: "a member routed by default is distinguishable, in that account, from a member that declared the same craft explicitly."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_default_craft_read_from_one_configured_place
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
-    description: "Change the configured default in the run's roster input and assert every undeclared member's routing changes with it — a second hard-coded default at any call site fails."
+    description: "Change default_producer in the run's roster input and assert every undeclared member's routing changes with it; a second hard-coded default at any call site fails."
+    proves_clause: "the member is routed by the project's standing default for an undeclared producer, and the run proceeds — an absent declaration is not by itself a reason to stop,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_cli_marks_undeclared_member_as_default_in_json
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run fast_lane.py with the dispatch-plan subcommand as a subprocess over a store holding one undeclared and one python-coder-declaring member; assert exit 0 and JSON members entries with source default and declared respectively."
+    proves_clause: "the run's account of what it did records that this member was routed by default rather than by declaration,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a sibling _fl_ step module in the same area, a pure Python function exposed through a fast_lane.py CLI subcommand, the shape the new dispatch module must follow
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

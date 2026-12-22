@@ -8,8 +8,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   A number you can watch, not a surprise one refusal at a time.
@@ -18,12 +18,19 @@ criteria: |
   reason, so the coverage of the promise is something you track and improve
   deliberately rather than discover by aiming at things and being turned away.
 depends_on: [BO-3500]
-doc_links: []
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "The backlog report is a framework-neutral Python step with a CLI (ADR-086 §4.1, §7.1); it reads the store and depends on no route, so it is buildable before the graph exists."
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500d-1, BO-3500d-2, BO-3500d-3, BO-3500d-4, BO-3500d-5]
 implemented_by: []

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a member whose artifact is a screen,
@@ -57,6 +57,7 @@ declared_files:
   - path: scripts/ac_store/_ap_screen.py
     state: to_be_created
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
   config_schema_fragment:
     screen_proof_result:
       type: object
@@ -90,7 +91,6 @@ it_requirements:
   - "THE INSTRUMENT MUST RECORD THAT A RENDER ACTUALLY OCCURRED, NOT INFER IT from the test file existing or from a PASSED outcome on an empty test. The third scenario — source produced, never loaded — is the one an existence check cannot see."
   - "TEST FRAMEWORK NOTE: the AC schema's test_spec framework enum is unittest|pytest, and `vitest` is not a permitted value (records that used it are the store's current schema violations). Model these as pytest tests that drive run_vitest_and_parse as a subprocess — which is also what the lane actually does."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test renders, drives, and reads an observable, or asserts a refusal."
-hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500c-2
@@ -102,48 +102,140 @@ test_spec:
     type: integration
     angle: real_artifact
     description: "The proof invokes run_vitest_and_parse for the member's .test.tsx file under the jsdom environment and reads a PASSED outcome for it; assert the render and the interaction both occurred."
+    proves_clause: "And the interaction the requirement describes is performed against the running screen,"
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_screen_proof_records_that_a_render_occurred
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A member whose test loads and renders the screen yields a result recording the render as an observed fact, not inferred from file existence or an empty PASSED."
+    proves_clause: "Then the screen is loaded and rendered as part of establishing the proof,"
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_screen_proof_needs_no_server
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: boundary
     description: "Establish the proof with live_surface_testing disabled and no listening socket; assert it completes and no HTTP address was contacted."
+    proves_clause: "And establishing it requires no service to be started and no network address to be reachable — the screen is rendered within the run itself,"
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_result_is_observed_after_the_interaction
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A component whose described result appears only after the interaction passes, and the receipt's condition_b differs from condition_a."
+    proves_clause: "And the result the requirement describes is observed on the running screen after that interaction."
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_screen_source_never_rendered_fails_the_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A screen whose source was produced but which no test loads fails; assert the instrument records the absence of a render rather than inferring one from file existence."
+    proves_clause: "Then the proof fails — a screen that exists as source and was never rendered is not evidence that anything was delivered."
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_interaction_with_no_observable_result_fails_naming_both
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A component that renders and accepts the interaction but changes nothing fails, with the interaction and the unobserved result both named."
+    proves_clause: "Then the proof fails, naming the interaction and the result that was not observed."
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_live_service_requirement_is_refused_up_front
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A member whose described result needs a live service is refused before any craft is dispatched, and is never finished on the strength of its source existing."
+    proves_clause: "And the run does not fall back to a weaker check and does not finish the member on the strength of the screen's source existing."
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_missing_vitest_binary_is_a_refusal_not_a_pass
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "With the vitest binary absent, JsRunnerUnavailable becomes a proof_unavailable_here refusal; assert the member is not finished and the run does not report success."
+    proves_clause: "Then it is refused before any craft is dispatched, on the ground that this proof cannot be established here,"
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_screen_receipt_is_comparing_class_with_distinct_conditions
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "After a passing screen proof, the receipt carries condition_a, condition_b and a non-empty difference; a render-only proof produces identical conditions and is rejected at write time."
+    proves_clause: "And the result the requirement describes is observed on the running screen after that interaction."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_screen_proof_passes_only_when_every_condition_holds
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. The proof passes only when a render occurred, the described interaction was performed and the described result was observed after it, and a live service is not required. Each cheap artifact (source only, render only, interaction with no result, runner missing) must fail or be refused."
+    proves_clause: "Then the screen is loaded and rendered as part of establishing the proof,"
+    code_file: scripts/ac_store/_ap_screen.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the render occurred condition
+      - drop the interaction performed condition
+      - drop the result observed after interaction condition
+      - treat JsRunnerUnavailable as a pass
+      - the gate always allows
+  - name: test_screen_proof_is_reachable_from_its_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI"
+    description: "Run the ac_proof CLI as a subprocess for one ui member against a screen whose component test renders and drives it; assert it prints JSON with kind ui, passed true and a receipt carrying condition_a, condition_b and a non-empty difference. Where vitest is unavailable, assert the printed result is a proof_unavailable_here refusal rather than passed."
+    proves_clause: "Then the screen is loaded and rendered as part of establishing the proof,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "Finding F1 — this record's cost note was wrong and its criterion was weaker than the project can already afford. Verified: the front-end workspace already carries a component test runner, a browser-like document environment as its configured default, a render-and-drive library and its matchers; real render-and-interact component tests exist; and the store's done-proof machinery already scans front-end sources for coverage tags and can run that suite. Component-level render-and-drive is affordable today, so the criterion now states that no service need be started. What is NOT affordable is a proof needing a live service on a network address — the project's default configuration disables live-surface testing deliberately, because a portable package must not require consumers to start servers — so that case is added as an up-front refusal rather than a downgrade. Also records the inversion: the prompt, not the screen, is the expensive kind."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

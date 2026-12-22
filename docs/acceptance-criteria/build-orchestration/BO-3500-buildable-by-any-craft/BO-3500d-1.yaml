@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given the project's whole backlog of not-yet-done requirements,
@@ -44,6 +44,7 @@ declared_files:
   - path: scripts/build_orchestration/_fl_cli.py
     state: existing
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
   config_schema_fragment:
     buildability_report:
       type: object
@@ -81,7 +82,6 @@ it_requirements:
   - "'NOT YET DONE' IS DEFINED ONCE, IN ONE PREDICATE, SHARED WITH THE REASON GROUPING OF BO-3500d-2 and with the starting-point computation of BO-3500d-3. Three copies of the predicate is three figures that quietly disagree."
   - "READ-ONLY, ENFORCED HERE AND ASSERTED BY BO-3500d-4: the report writes nothing, anywhere."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test invokes the subcommand over a fixture store and reads the returned structure."
-hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "Buildability report structure: {produced_at: ISO-8601, backlog_counted: int, buildable: {count, share}, unbuildable: {count, share}, duration_seconds: float, groups: [...]}. Consumed by BO-3500d-2 (which fills groups), by BO-3500d-3 (which adds the starting-point figures) and by the operator directly. Nothing in the automation may consume it as an instruction (BO-3500d-4)."
@@ -99,40 +99,89 @@ test_spec:
     type: integration
     angle: criterion
     description: "Over a fixture store with a known split, the report's counts match the hand-computed split exactly."
+    proves_clause: "Then the report states how many of those requirements the automation can build and how many it cannot,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_states_each_figure_as_count_and_share
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "Both figures carry a count and a share, and the shares are taken over backlog_counted."
+    proves_clause: "And it states each figure as a count and as a share of the backlog it counted, so the same report run on a different day is comparable with this one,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_carries_produced_at_and_backlog_size
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "produced_at and backlog_counted are present as fields on the returned structure, so a saved copy is recognisable as stale."
+    proves_clause: "And it states the date it was produced and the size of the backlog it counted, so a saved copy is recognisable as stale rather than mistaken for current,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_takes_no_argument_but_the_request
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: reachability
     surface_invoked: "scripts/build_orchestration/fast_lane.py buildability-report subcommand"
-    description: "Invoke the subcommand with no arguments and assert it produces the whole-backlog report; assert no component/craft/id argument is read or defaulted."
+    description: "Invoke the subcommand with no arguments as a real subprocess and assert it produces the whole-backlog report and exits 0; assert no component/craft/id argument is read or defaulted."
+    proves_clause: "And producing it requires no argument but the request — the operator names no requirement, no component and no craft."
+    code_file: scripts/build_orchestration/fast_lane.py
   - name: test_report_reflects_a_changed_backlog_on_re_run
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "Mutate the fixture store between two invocations and assert the second report's figures reflect the new state, read at that moment rather than cached."
+    proves_clause: "Then the figures reflect the backlog as it now stands, read at that moment."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_not_yet_done_predicate_shared_across_the_report
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
     description: "Change the predicate in its single definition and assert the total, the reason groups and the starting-point figure all move together — three copies fail this."
+    proves_clause: "Then the report states how many of those requirements the automation can build and how many it cannot,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the fast_lane.py CLI parser where the buildability report subcommand must be added.
+    decision: null
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module whose functions are exposed as fast_lane.py CLI subcommands wired in _fl_cli.py, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_cli.py
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500d-1-i]
 implemented_by: []

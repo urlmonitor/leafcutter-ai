@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a member whose artifact is a written page,
@@ -53,6 +53,7 @@ declared_files:
   - path: scripts/ac_store/_ap_page.py
     state: to_be_created
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
   config_schema_fragment:
     written_page_proof_result:
       type: object
@@ -91,7 +92,6 @@ it_requirements:
   - "THE GENERATED-INDEX ROUTE MUST BE ACTIVELY REJECTED, not merely not preferred: if the only inbound link comes from a generated file, the proof FAILS with that reason stated. Determine 'generated' from the producing scripts' declared outputs, not from a hard-coded filename list — a filename list is the same by-name exemption D4 forbids elsewhere."
   - "REUSE BO-2200's EXISTING DOCUMENTATION CHECKS WHERE THEY ALREADY DO THIS. This is not a second documentation gate; it is the proof instrument for one kind in a lean run that until now could not produce that kind at all. Reuse is a merit here."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test constructs a real page in a real diff and executes the proof."
-hold_reason: reference file pending
 delivers_to: null
 expects_from:
   - ac_id: BO-3500c-2
@@ -105,54 +105,140 @@ test_spec:
     type: integration
     angle: failure
     description: "A page that exists on disk but is not in the run's diff fails; a filesystem stat would pass it."
+    proves_clause: "Then the page the requirement named exists and is part of the change this run produced,"
+    code_file: scripts/ac_store/_ap_page.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unchanged_preexisting_page_fails_the_proof
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "The page the requirement names existed before and was not modified by this run; assert the member is not finished."
+    proves_clause: "Then the proof fails and the member is not finished — an unchanged page is not evidence that this run wrote anything."
+    code_file: scripts/ac_store/_ap_page.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_heading_only_page_fails_the_content_clause
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A page containing only its heading and the declared template scaffolding for its doc type fails."
+    proves_clause: "And the page carries content beyond its heading and any template scaffolding,"
+    code_file: scripts/ac_store/_ap_page.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_page_not_addressing_the_named_subject_fails
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A substantial page written about something other than the subject the requirement named fails, with the subject stated in the reason."
+    proves_clause: "And the subject the requirement named is addressed in that content,"
+    code_file: scripts/ac_store/_ap_page.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_generated_index_only_route_fails_reachability
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "FINDING F3'S TEST. The page's only inbound link is from docs/INDEX.md; assert the proof fails and the reason states that the evidence and the thing proved share a producer."
+    proves_clause: "And the reason given is that the evidence and the thing it is evidence for share a producer — so a reachability check that a rebuild can satisfy, or empty, is not evidence at all."
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_generated_index_route_does_not_satisfy_reachability
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A page whose only route in is an index the same run generates fails reachability; the proof result is passed false."
+    proves_clause: "Then that route does not satisfy reachability and the proof fails,"
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_hand_authored_backlink_satisfies_reachability
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "A link from a hand-maintained page, an AC doc_links entry, or a project instruction file each satisfy reachability."
+    proves_clause: "And the page is reachable from a surface a person wrote and maintains — a link from an existing page, a reference carried by a requirement, or a project instruction file — so a page nobody can find is not counted as delivered."
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_generated_surfaces_identified_from_declared_outputs
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
     description: "Add a new generator output to the declared-outputs source and assert links from that file stop counting for reachability, with no edit to any filename list."
+    proves_clause: "Then that route does not satisfy reachability and the proof fails,"
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_written_page_receipt_carries_no_second_condition
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "After a passing page proof, the stored receipt has instrument/invocation/outcome/at and none of condition_a, condition_b or difference."
+    proves_clause: "Then the page the requirement named exists and is part of the change this run produced,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_page_proof_passes_only_when_every_condition_holds
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. A page that is in the run's diff, has body content beyond scaffolding, addresses the subject and is linked from a hand-authored surface passes; removing any one of the four makes the proof fail. Each wrong version of the proof lets exactly one of the cheap artifacts through."
+    proves_clause: "Then the page the requirement named exists and is part of the change this run produced,"
+    code_file: scripts/ac_store/_ap_page.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the in_run_diff condition
+      - drop the content beyond scaffolding condition
+      - drop the subject addressed in body condition
+      - drop the hand-authored reachability condition
+      - the gate always allows
+  - name: test_page_proof_is_reachable_from_its_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI"
+    description: "Run the ac_proof CLI as a subprocess for one docs member over a real git fixture (base ref, working tree) with a heading-only page and then a sound linked page; assert the first prints JSON with passed false and the second passed true, kind docs, and a receipt with no condition_a/condition_b/difference."
+    proves_clause: "Then the page the requirement named exists and is part of the change this run produced,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "Finding F3 — the reachability clause was circular. It required the page to appear in the project's documentation index, which is GENERATED during the same build the run executes, so the proof and the thing proved shared a producer; and the known-issues register records that index being overwritten with an empty stub by a mis-rooted build, so the check can also fail for an unrelated reason. Reachability is now required from a hand-authored surface, and a second scenario rejects a generated-index-only route explicitly."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
