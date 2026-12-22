@@ -188,6 +188,7 @@ class World:
         self.origin_url = origin_url
         self.set_state()
         real_git = shutil.which("git")
+        assert real_git, "the harness needs a real git on PATH"
         self._tool("gh", _FAKE_GH.format(python=sys.executable))
         self._tool("git", _RECORDING_WRAPPER.format(python=sys.executable, tool="git",
                                                     body=_GIT_BODY.format(real_git=real_git)))
