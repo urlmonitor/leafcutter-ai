@@ -50,11 +50,13 @@ import json
 import logging
 import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+import _ac_record_authority as authority
 import _ac_record_guard as guard
 from _ac_record_text import (
     Refusal,
@@ -72,9 +74,19 @@ logger = logging.getLogger(__name__)
 
 _STORE_PARTS = ("docs", "acceptance-criteria")
 _SCHEMA_REL = ("config", "ac_store_schema.json")
+_OPTION = {
+    "id": "--id", "field": "--field", "value": "--value-json", "item": "--item-json",
+    "evidence": "--evidence-json", "wait_limit": "--wait-limit",
+}
+# The one declaration of the request inputs the writer accepts; the command parser's options
+# below and the module signatures (``evidence``, ``wait_limit_seconds``) follow it (ACS-1800d-4).
+REQUEST_INPUTS = tuple(_OPTION)
+# Every environment variable the writer's own modules read (the lock directory); none of them
+# can unlock a protected field or move the store.
+ENV_VARS_READ = guard.ENV_VARS_READ
 _COMMANDS = {
-    "set-field": ("--id", "--field", "--value-json", "--evidence-json", "--wait-limit"),
-    "add-item": ("--id", "--field", "--item-json", "--evidence-json", "--wait-limit"),
+    "set-field": tuple(o for n, o in _OPTION.items() if n != "item"),
+    "add-item": tuple(o for n, o in _OPTION.items() if n != "value"),
 }
 _SUCCESS = ("landed", "already_set")
 _EXIT = {"refused_busy": 3, "failed_write": 4, "not_landed_read_back_mismatch": 5}
@@ -238,11 +250,27 @@ def _read_back(path: Path, field: str, before: Any, expected_record: dict[str, A
     return disk.get(field)
 
 
-def _change_locked(mode: str, ac_id: str, field: str, payload: Any, path: Path, store: Path) -> dict[str, Any]:
+@dataclass(frozen=True)
+class _Request:
+    """One accepted change request: what to change, the evidence offered and the protected list."""
+
+    mode: str
+    ac_id: str
+    field: str
+    payload: Any
+    evidence: Any
+    protected: list[dict[str, Any]]
+
+
+def _change_locked(req: _Request, path: Path, store: Path) -> dict[str, Any]:
+    mode, ac_id, field = req.mode, req.ac_id, req.field
     original = guard.read_record_bytes(path)
     guard.at_stage(guard.STAGE_AFTER_READ, path)
     old_text = original.decode("utf-8")
-    new_text, before, expected = _build(mode, old_text, field, payload)
+    new_text, before, expected = _build(mode, old_text, field, req.payload)
+    # The authority check runs on the value the record will hold, for a replaced and for an
+    # inserted key alike, before anything is written (ACS-1800d).
+    authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
     if new_text is None:
         return _answer(ac_id, "already_set", field=field, value_before=before, value_after=before)
     candidate = _candidate_text(new_text.encode("utf-8"))
@@ -254,15 +282,15 @@ def _change_locked(mode: str, ac_id: str, field: str, payload: Any, path: Path, 
                    value_before=before, value_after=after)
 
 
-def _edit(mode: str, ac_id: str, field: str, payload: Any, wait: float) -> dict[str, Any]:
-    _check_request(field, payload)
+def _edit(req: _Request, wait: float) -> dict[str, Any]:
+    _check_request(req.field, req.payload)
     store = _find_store(Path.cwd())
     if store is None:
         raise Refusal("refused_no_store", "no docs/acceptance-criteria store at or above the working directory")
-    path = _locate(store, ac_id)
+    path = _locate(store, req.ac_id)
     with guard.record_lock(path, wait):
         guard.remove_stale_copies(path)
-        return _change_locked(mode, ac_id, field, payload, path, store)
+        return _change_locked(req, path, store)
 
 
 def _wait_acceptable(value: Any) -> bool:
@@ -272,7 +300,7 @@ def _wait_acceptable(value: Any) -> bool:
 
 
 def _guarded(mode: str, ac_id: str, field: str, payload: Any, unaccepted: dict[str, Any],
-             wait: float) -> dict[str, Any]:
+             wait: float, evidence: Any = None) -> dict[str, Any]:
     if not _wait_acceptable(wait):
         return _answer(ac_id, "refused_input_not_accepted",
                        f"the wait limit {wait!r} is not accepted; it must be a number of seconds from 0")
@@ -281,7 +309,8 @@ def _guarded(mode: str, ac_id: str, field: str, payload: Any, unaccepted: dict[s
         return _answer(ac_id, "refused_input_not_accepted",
                        f"the input {names} is not accepted (requested field {field})")
     try:
-        return _edit(mode, ac_id, field, payload, wait)
+        req = _Request(mode, ac_id, field, payload, evidence, authority.load_protected_fields())
+        return _edit(req, wait)
     except Refusal as refusal:
         return _answer(ac_id, refusal.outcome, refusal.reason, **refusal.extra)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
@@ -299,13 +328,13 @@ def set_field(ac_id: str, field: str, value: Any, *, evidence: Any = None,
     lines of the changed field. The result is re-parsed and verified before the swap.
     Every answer, refusals included, carries the record ``id``.
     """
-    return _guarded("set", ac_id, field, value, unaccepted, wait_limit_seconds)
+    return _guarded("set", ac_id, field, value, unaccepted, wait_limit_seconds, evidence)
 
 
 def add_item(ac_id: str, field: str, item: Any, *, evidence: Any = None,
              wait_limit_seconds: float = 10.0, **unaccepted: Any) -> dict[str, Any]:
     """Add *item* to list *field* of the record with id *ac_id* (idempotent); return the answer mapping."""
-    return _guarded("add", ac_id, field, item, unaccepted, wait_limit_seconds)
+    return _guarded("add", ac_id, field, item, unaccepted, wait_limit_seconds, evidence)
 
 
 def _parse_args(argv: list[str]) -> tuple[str, dict[str, str], list[str]]:
@@ -343,8 +372,15 @@ def _command_answer(argv: list[str]) -> dict[str, Any]:
     if wait is None:
         return _answer(ac_id, "refused_input_not_accepted",
                        f"the input --wait-limit must be a number of seconds from 0 to {_MAX_WAIT:g}")
+    evidence = None
+    if "--evidence-json" in options:
+        try:
+            evidence = json.loads(options["--evidence-json"])
+        except ValueError:
+            return _answer(ac_id, "refused_input_not_accepted",
+                           f"the input --evidence-json is not valid JSON (requested field {field})")
     entry = set_field if command == "set-field" else add_item
-    return entry(options["--id"], field, payload, wait_limit_seconds=wait)
+    return entry(options["--id"], field, payload, evidence=evidence, wait_limit_seconds=wait)
 
 
 def _wait_limit(text: str | None) -> float | None:

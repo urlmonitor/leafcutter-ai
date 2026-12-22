@@ -24,6 +24,14 @@ from _ac_record_support import (  # noqa: E402
     set_field,
     split_lines,
 )
+from _ac_record_1800d_support import (  # noqa: E402
+    answer_of,
+    evidence_args,
+    install_key,
+    make_grant,
+    seam_run,
+    set_args,
+)
 
 NAMES = ["lf", "crlf"]
 MOVED = b"work_status: todo when the run fails"
@@ -138,7 +146,14 @@ def test_line_holding_u2028_is_byte_identical_after_the_change(tmp_path, name):
     path2, raw2, idx2 = _u2028_record(mixed_dir, "mixed")
     before2 = split_lines(raw2)
     assert ending_of(before2[idx2]) != ending_of(before2[0]), "fixture: title line ends unlike the first line"
-    _, answer2 = set_field(mixed_dir, "BO-202", "title", "A title without the separator")
+    # ACS-1800d: a title change is a protected change, so it carries a signed requirement-defining
+    # grant (the field stays title: it is the field that holds the U+2028 line).
+    key, specs = install_key(mixed_dir)
+    grant = make_grant(key, load(raw2), kind="requirement_defining", record_id="BO-202", field="title",
+                       role="product-owner", channel="graph_stage")
+    proc2 = seam_run(mixed_dir, specs, *set_args("BO-202", "title", "A title without the separator",
+                                                  *evidence_args(grant)))
+    answer2 = answer_of(proc2)
     assert answer2["outcome"] == "landed", answer2
     after2 = split_lines(path2.read_bytes())
     assert len(after2) == len(before2)

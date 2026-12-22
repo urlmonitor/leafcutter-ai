@@ -481,7 +481,7 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
     # own doc_links relevance note: "extend that derivation rather than
     # adding a second, parallel one".
     for core_config_name in (
-        "ac_store_schema.json",
+        "ac_store_schema.json", "ac_record_protected_fields.json",  # ACS-1800d-1
         "agent_registry.json",
         "doc_types.json",
         "diagram_types.json",

@@ -54,6 +54,8 @@ STAGE_HOOK: Callable[[str, Path], None] | None = None
 CANDIDATE_HOOK: Callable[[bytes], bytes] | None = None
 
 _POLL_SECONDS = 0.02
+# Every environment variable this module reads, directly or through Path.home() (ACS-1800d-4).
+ENV_VARS_READ = ("HOME", "LOCALAPPDATA", "XDG_CACHE_HOME")
 
 
 def at_stage(stage: str, record_path: Path) -> None:
