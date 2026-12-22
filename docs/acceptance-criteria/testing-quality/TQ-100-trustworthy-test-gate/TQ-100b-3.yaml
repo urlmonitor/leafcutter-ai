@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -37,6 +37,8 @@ it_requirements:
   - "Must include the unlinked-enforced state (the TQ-100b-1-ii / TQ-100c fail-safe) so the diagram is complete, not just the two-state informational<->enforced happy path."
   - "Transition triggers must name the actual mechanism: covering AC work_status reaching `done` (informational -> enforced), and a `# covers:` tag resolving to no AC in the store (-> unlinked-enforced)."
   - "Place the diagram where a fresh consumer install can reach it if it is a deliverable doc (ADR-001) — under docs/, not a build-output-only path."
+test_required: false
+test_rationale: "Documentation-only deliverable (a Mermaid state diagram) with no executable surface a test could drive. The behaviour it depicts is tested where it lives (TQ-100b-1, TQ-100b-2, TQ-100c-2); frontmatter, parent links, naming and diagram complexity are enforced by the commit hooks."
 delivers_to: null
 expects_from:
   ac_id: TQ-100b-1
@@ -50,7 +52,8 @@ amended_by:
     note: "Added it_requirements (Mermaid stateDiagram passing check-mermaid-* hooks; include unlinked-enforced state; name real transition triggers; deliverable doc placement). Confirmed architecture-diagram-author / S — satisfies parent L1 documentation_triggers: [state-diagram]."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - docs/architecture/diagrams/c3-039-tagged-test-enforcement-lifecycle-states.md
 notes: |
   Satisfies the parent L1 documentation_triggers: [state-diagram]. The
   unlinked-enforced state (TQ-100b-1-ii / TQ-100c) is included so the diagram is
