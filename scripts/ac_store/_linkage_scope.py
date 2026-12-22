@@ -22,7 +22,6 @@ import yaml
 
 LEAF_LEVELS = frozenset({"L2", "L3"})
 CODE_TARGETS = frozenset({"code", "schema"})
-_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 def load_ac_scope(ac_store_root: str | Path) -> dict[str, dict]:
@@ -34,7 +33,7 @@ def load_ac_scope(ac_store_root: str | Path) -> dict[str, dict]:
     for path in sorted(Path(ac_store_root).rglob("*.yaml")):
         try:
             with open(path, encoding="utf-8") as fh:
-                data = yaml.load(fh, Loader=_LOADER)  # noqa: S506 - SafeLoader variant
+                data = yaml.safe_load(fh)
         except (OSError, yaml.YAMLError) as exc:
             print(f"WARNING: linkage scope: cannot read {path}: {exc}", file=sys.stderr)
             continue
