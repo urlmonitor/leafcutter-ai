@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Component diagram: which reviews carry the question set, and which declare they do not"
 component: build-orchestration
@@ -21,14 +21,15 @@ criteria: |
     works-or-not verdict to the question set
   And the reviews that declare no works verdict are shown without that relation, each
     labelled with its stated reason
-  And the four routes into the pre-merge self-review (ticket build, fast lane, pull-request
-    pre-open, on demand) are shown reaching the same review component
+  And the three routes into the pre-merge self-review (ticket build, fast lane, on demand) are
+    shown reaching the same review component
   And the commit-time check of BO-1400e-2 is shown reading every review definition's declaration
 depends_on:
   - BO-1400e
   - BO-1400e-1
   - BO-1400e-2
-  - BO-1400e-3
+  - BO-1400e-3a
+  - BO-1400e-3b
 doc_links:
   - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
     relationship: parent
@@ -47,8 +48,9 @@ declared_files:
 it_requirements:
 - Follows the conventions in docs/architecture/diagrams/README.md; the population shown is read from the review
   definitions' declarations at authoring time, not recited from this record.
-- Shows the four routes as separate dispatch sites, including the two workflow routes split out as BO-1400e-3b,
-  all reaching the same review component.
+- 'Shows the three routes, all reaching the same review component: the ticket build (two dispatch sites,
+  build-ticket.js and build-feature.js), the fast lane (fast-lane-ship.js) and on demand (/pr-review). There is no
+  pull-request pre-open route.'
 delivers_to: null
 expects_from:
   ac_id: BO-1400e-1
@@ -58,7 +60,16 @@ test_rationale: The deliverable is a component diagram at docs/architecture/diag
   of which reviews load the question set; it is documentation with no executable path.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      User decision at the plan-feature final gate: three routes, not four. The routes clause now names
+      ticket build, fast lane and on demand (no pull-request pre-open); depends_on re-pointed from the
+      superseded BO-1400e-3 to its successors BO-1400e-3a and BO-1400e-3b.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

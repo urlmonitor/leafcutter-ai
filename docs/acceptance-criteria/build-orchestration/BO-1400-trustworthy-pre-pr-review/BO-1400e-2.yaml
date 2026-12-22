@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A review that declares it gives a works-or-not verdict and does not load the question set is refused at commit"
 component: build-orchestration
@@ -30,6 +30,7 @@ criteria: |
 depends_on:
   - BO-1400e
   - BO-1400e-1
+  - BO-1400e-6
 doc_links:
   - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
     relationship: parent
@@ -76,6 +77,7 @@ it_requirements:
   - python-coder
   post_write_commands:
   - python scripts/build.py
+  reference_file_path: templates/scripts/commit_guardian/_ac_side_effect_validators.py
   constraints:
   - 'Population membership comes from a declared data property of each agent template (for example produces: review_verdict,
     or the registry role review), never a hard-coded list of names, so a new review definition is checked by existing.'
@@ -90,7 +92,7 @@ it_requirements:
   - Refusal messages name the review definition id and the specific missing element.
   - Must complete in under 1 second for a package of up to 200 agent templates.
   - Must not ship before every existing review definition carries the works-verdict declaration; that backfill edits
-    templates/agents/*.md (llm-expert surface) and is outside this record.
+    templates/agents/*.md (llm-expert surface) and is BO-1400e-6, not this record.
 delivers_to:
   agent: python-coder
   contract: 'The commit-time check templates/scripts/commit_guardian/check_review_question_set.py, registered in
@@ -119,10 +121,20 @@ test_intent:
   needs_test: true
   reason: Reading the population from declarations is what makes a later review subject to the rule without a list
     edit.
-hold_reason: reference file pending
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      Final gate 2026-12-22 (IT PO concerns): population note corrected to the six review definitions
+      in config/agent_registry.json (architect-review added; ac-validator, ac-fulfillment-gate and
+      documentation-verifier removed as role quality); three routes into pr-reviewer, not four. Backfill
+      of the declarations split out as BO-1400e-6 and added to depends_on. reference_file_path filled with
+      templates/scripts/commit_guardian/_ac_side_effect_validators.py (qualified pre-pass candidate) and the marker cleared. Criteria unchanged.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by:
   - BO-1400e-2-i
@@ -131,22 +143,27 @@ implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
-  POPULATION AS READ ON MAIN 2026-12-21 (the L1 asked for it to be read, not recited, and
-  for any review left out to be named with its reason):
-    IN  - pre-merge self-review (pr-reviewer), reached four ways: build-ticket review phase,
-          fast lane review step, pull-request pre-open step, on-demand /pr-review.
-    IN  - independent spot-check panel (BO-1300) -- specified, not built; it must declare
-          and load the set when it lands.
-    OUT - code-smell review (find-structural-smells, find-design-smells; CR-100): judges
-          structure, gives no works verdict.
-    OUT - on-demand deep code review (code-review-architect): writes a scored quality report
-          and gates nothing. Its "dead code" axis flags orphaned code as a removal candidate,
-          which is near this question but makes no verified claim. Flag for the user: if it
-          should carry the set, it declares a works verdict and the rule picks it up.
-    OUT - scope-integrity review (change-scope-reviewer): judges which files changed.
-    OUT - AC coverage gates (ac-validator, ac-fulfillment-gate) and documentation-verifier:
-          judge evidence mapping and doc presence, not whether a part runs.
-    --  - the adversarial review rounds KI-TQ-007 recorded have no packaged surface today.
+  POPULATION, CORRECTED AT THE FINAL GATE 2026-12-22 TO MATCH config/agent_registry.json.
+  The registry holds six review definitions (role: review, produces: review_verdict); those
+  six are the population this check reads today:
+    IN  - pr-reviewer (pre-merge self-review), reached by three routes: the ticket build
+          (build-ticket.js, build-feature.js), the fast lane, and on-demand /pr-review.
+    OUT - architect-review: judges the structural impact of a planned ticket before it is
+          built; it gives no verdict on whether a built change works.
+    OUT - change-scope-reviewer: judges which files changed against the ticket's scope.
+    OUT - code-review-architect: writes a scored quality report and gates nothing. Its "dead
+          code" axis is near this question but makes no verified claim. Flag for the user: if
+          it should carry the set, it declares a works verdict and the rule picks it up.
+    OUT - find-structural-smells, find-design-smells (code-smell review, CR-100): judge
+          structure, give no works verdict.
+  NOT IN THE POPULATION (not review definitions in the registry): ac-validator,
+  ac-fulfillment-gate, documentation-verifier and user-surface-smoker are registered as
+  role: quality, produces: test_artifact. The earlier note listed the first three as reviews
+  and missed architect-review.
+  NOT YET PRESENT: the independent spot-check panel (BO-1300) is specified, not built, and
+  not in the registry; it must declare and load the set when it lands. The adversarial review
+  rounds KI-TQ-007 recorded have no packaged surface today.
+  The declarations for these six are backfilled by BO-1400e-6.
 test_spec:
   - name: test_bo_1400e_2_c1
     target_dir: unit_tests/commit_guardian/
@@ -209,6 +226,12 @@ test_design_opened_files:
   - templates/scripts/commit_guardian/commit_guardian.json
   - unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
 file_findings:
+  - file: templates/scripts/commit_guardian/_ac_side_effect_validators.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Chosen as reference file from the qualified pre-pass candidates because it is the commit-guardian module that derives a value from what a record declares and refuses a disagreement by record id, the pattern the new check follows."
+    decision: null
   - file: templates/scripts/commit_guardian/commit_guardian.json
     verdict: consistent
     line_range: null
@@ -217,3 +240,4 @@ file_findings:
     decision: null
 file_findings_opened_files:
   - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/_ac_side_effect_validators.py

@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "The review may cite a check's existing refusal record only when it was made for this change's version through the same way in"
 component: build-orchestration
@@ -70,7 +70,10 @@ test_intent:
   reason: Stating observed versus cited lets a reader weigh the evidence, and omitting it hides a citation.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

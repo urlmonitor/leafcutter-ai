@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Automation that never refuses anything is set off through its real way in and its intended outcome is observed"
 component: build-orchestration
@@ -78,12 +78,24 @@ test_intent:
   reason: The blocking finding on a missing file is the outcome that catches automation that does nothing in place.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+notes: |
+  EXPECTED OUTCOME TODAY, RECORDED AT THE FINAL GATE 2026-12-22 (IT PO concern). The
+  dispatched pr-reviewer has no Workflow tool (templates/agents/pr-reviewer.md tools: Bash,
+  Read, Edit, Agent, Skill), so it cannot start a workflow the product's way. Under this
+  record's own it_requirement the step is then reported INCONCLUSIVE naming that limitation.
+  With the user's decision on BO-1400d-4 this means the change is HELD until a person
+  releases it with a stated reason, and build routes surface the hold instead of sending it
+  back to the coder (BO-1400d-6). Giving the reviewer a way to start workflows is not in
+  scope here; it would need its own record.
 test_spec:
   - name: test_bo_1400c_3_c1
     target_dir: unit_tests/agents/

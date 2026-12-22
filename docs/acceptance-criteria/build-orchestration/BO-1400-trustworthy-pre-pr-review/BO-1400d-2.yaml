@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Work with no way in of its own is accepted only with a visible reason that names what reaches it"
 component: build-orchestration
@@ -71,7 +71,10 @@ test_intent:
   reason: Refusing 'it is a helper' without a caller is the rule that stops unwired code passing as a helper.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
   - BO-1400d-2-i

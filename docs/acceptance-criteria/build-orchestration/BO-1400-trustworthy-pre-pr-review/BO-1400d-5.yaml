@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Reference: what each review outcome means for a changed runnable part, and what may be accepted as a reason"
 component: build-orchestration
@@ -54,7 +54,10 @@ test_rationale: The deliverable is the verdict section of docs/reference/review-
   BLOCKER and INCONCLUSIVE in prose with worked examples; nothing executes it, so no test can observe it running.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

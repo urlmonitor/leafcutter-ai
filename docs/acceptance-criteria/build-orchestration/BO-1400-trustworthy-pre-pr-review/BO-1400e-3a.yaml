@@ -3,10 +3,10 @@ components:
 - build_orchestration
 - review_system
 - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
-title: The pull-request pre-open and on-demand routes into the pre-merge self-review ask the same questions; neither
-  narrows them away
+title: The on-demand route into the pre-merge self-review (/pr-review) asks the same questions; it does not narrow
+  them away
 component: build-orchestration
 level: L2
 status: active
@@ -16,11 +16,10 @@ roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-3.yaml
 criteria: |
   Given one change that adds the commit check "check-widget-names"
-  When that change is reviewed as the pre-open step of opening a pull request, and by a
-    person asking for a review on demand
-  Then each of those review outputs carries a switch-on record, a real-way-in record and
-    a seen-by record for "check-widget-names"
-  And when a route passes the review its own instructions, those instructions do not remove
+  When a person asks for a review of that change on demand (/pr-review)
+  Then the review output carries a switch-on record, a real-way-in record and a seen-by
+    record for "check-widget-names"
+  And when the route passes the review its own instructions, those instructions do not remove
     or replace any question from the question set
 depends_on:
 - BO-1400e
@@ -44,58 +43,74 @@ declared_files:
 - path: templates/workflows/pr-review.md
   state: existing
 it_requirements:
-- Route text for the on-demand route (templates/workflows/pr-review.md) and the pull-request pre-open route passes
-  the reviewer change-specific context only; it may add context but must not list, remove, reword or replace questions
-  of the question set (BO-1400e-1).
-- The pre-open route's dispatch site was not found in templates/agents/pull-request.md or templates/workflows/pull-request.md
-  during enrichment; the test-designer's file findings name it.
+- Route text for the on-demand route (templates/workflows/pr-review.md, the body of /pr-review; there is no
+  templates/commands/pr-review.md) passes the reviewer change-specific context only; it may add context but must
+  not list, remove, reword or replace questions of the question set (BO-1400e-1).
+- 'There is no separate pull-request pre-open route (user decision 2026-12-22): neither templates/agents/pull-request.md
+  nor templates/workflows/pull-request.md dispatches pr-reviewer on main. The pre-merge self-review has three routes:
+  the ticket build and the fast lane (BO-1400e-3b) and on demand (this record).'
 delivers_to: null
 expects_from:
   ac_id: BO-1400e-1
   contract: The question set as the skill review-question-set that every route's review loads; route text adds context
     only.
 test_intent:
-- clause: each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for
-    "check-widget-names"
+- clause: the review output carries a switch-on record, a real-way-in record and a seen-by record for "check-widget-names"
   needs_test: true
-  reason: Each of the two routes producing all three records is the outcome that proves no route skips the questions.
-- clause: when a route passes the review its own instructions, those instructions do not remove or replace any question
-    from the question set
+  reason: The on-demand route producing all three records is the outcome that proves this route does not skip the
+    questions.
+- clause: when the route passes the review its own instructions, those instructions do not remove or replace any
+    question from the question set
   needs_test: true
   reason: Route instructions that drop a question are the narrowing this record forbids, and nothing else would
     notice.
 origin_agent: it-po
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      User decision at the plan-feature final gate: the pre-merge self-review has three routes, not four;
+      there is no pull-request pre-open dispatch site. Criteria, title, test_intent and test_spec narrowed to
+      the one prompt route left here, on-demand /pr-review (templates/workflows/pr-review.md). The ticket-build
+      and fast-lane routes stay in BO-1400e-3b.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary
+notes: |
+  STALE CLAIM LEFT AS IS (recorded 2026-12-22, not new scope): the frontmatter description and
+  adopter_notes of templates/agents/pr-reviewer.md still say pull-request invokes the reviewer
+  as a pre-open step. No such dispatch exists on main. If the builder of this record edits
+  pr-reviewer.md anyway, it should drop that claim rather than build the route.
 test_spec:
   - name: test_bo_1400e_3a_c1
     target_dir: unit_tests/agents/
     framework: pytest
     type: unit
     angle: criterion
-    description: "The on-demand route text (pr-review.md) and the pull-request pre-open route each leave the reviewer to emit switch-on, real-way-in and seen-by records for check-widget-names, with no question removed from the loaded set. Static check of the skill text: it proves the written rule, not that a model obeys it."
-    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    description: "The on-demand route text (pr-review.md) leaves the reviewer to emit switch-on, real-way-in and seen-by records for check-widget-names, with no question removed from the loaded set. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
     code_file: templates/workflows/pr-review.md
   - name: test_bo_1400e_3a_c2
     target_dir: unit_tests/agents/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Neither route's instructions list, remove, reword or replace a question of the set; they pass change-specific context only. Static check of the skill text: it proves the written rule, not that a model obeys it."
-    proves_clause: "when a route passes the review its own instructions, those instructions do not remove or replace any question from the question set"
+    description: "The on-demand route's instructions do not list, remove, reword or replace a question of the set; they pass change-specific context only. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the route passes the review its own instructions, those instructions do not remove or replace any question from the question set"
     code_file: templates/workflows/pr-review.md
   - name: test_bo_1400e_3a_reachable_from_real_entry
     target_dir: unit_tests/agents/
     framework: pytest
     type: unit
     angle: reachability
-    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the routes' dispatch text without any question-set question inlined."
-    proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the on-demand route's text without any question-set question inlined."
+    proves_clause: "the review output carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
     code_file: scripts/build.py
 test_design_authorship:
   step: test-designer

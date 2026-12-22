@@ -3,7 +3,7 @@ components:
   - build_orchestration
   - review_system
   - testing_quality
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "For each changed part that is meant to run, the review names the committed place that switches it on and shows the search that found it"
 component: build-orchestration
@@ -101,7 +101,10 @@ test_intent:
     pass unnoticed otherwise.
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
   - BO-1400b-1-i
