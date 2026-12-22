@@ -55,6 +55,46 @@ test_intent:
 - clause: neither case consumes the correction budget and neither is retried
   needs_test: true
   reason: Not consuming the correction budget and never retrying are counts a misrouted stop would change.
+test_spec:
+  - name: test_scope_breach_and_empty_diff_stop_after_one_call
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scope breach records stopped-scope-breach and empty diff records stopped-empty-diff, each after one call, no publish."
+    proves_clause: "it stops with evidence after exactly one specialist call without publishing, recording a stopped-scope-breach disposition for the scope case and a stopped-empty-diff disposition for the empty case"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the scope breach condition"
+      - "drop the empty diff condition"
+      - "the gate always allows"
+  - name: test_stop_cases_do_not_consume_correction_budget_or_retry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Neither stop consumes the correction budget and neither is retried."
+    proves_clause: "neither case consumes the correction budget and neither is retried"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_scope_stop_is_reachable_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives the loop entry with the scope and empty-diff fixtures."
+    proves_clause: "it stops with evidence after exactly one specialist call without publishing, recording a stopped-scope-breach disposition for the scope case and a stopped-empty-diff disposition for the empty case"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

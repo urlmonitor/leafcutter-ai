@@ -62,6 +62,69 @@ test_intent:
 - clause: a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction
   needs_test: true
   reason: Refusing to count a records_checked-zero check as a pass is the guard against fabricated success that a regression would silently remove.
+test_spec:
+  - name: test_spent_budget_rejects_and_unsound_check_stops_without_publish
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Fail-twice gives rejected-with-evidence; first-round checker failure gives stopped-checker-failure; neither publishes."
+    proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the spent budget condition"
+      - "drop the checker soundness condition"
+      - "the gate always allows"
+  - name: test_evidence_covers_exactly_the_rounds_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Two rounds of evidence for a spent budget, one for a first-round checker failure, no placeholder."
+    proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_records_checked_zero_is_never_a_pass_or_a_correction_trigger
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A skipped, empty or fail-open check is a checker error, not a pass, and triggers no correction."
+    proves_clause: "a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the records_checked condition"
+      - "the gate always allows"
+  - name: test_stop_dispositions_are_reachable_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives the loop entry with fail-twice and failed-checker fixtures."
+    proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_round_evidence_is_written_and_read_back
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Writes round evidence to the real location and reads it back."
+    proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

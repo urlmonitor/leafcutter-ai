@@ -65,6 +65,53 @@ test_intent:
 - clause: this seam is proven with the claude provider and recorded transport, never with the scripted provider
   needs_test: true
   reason: Proving the seam with the scripted provider would bypass the installed instructions, so the provider used is a checkable property a test must pin.
+test_spec:
+  - name: test_installed_prompt_marker_reaches_host_and_response_marker_reaches_proposal
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Claude adapter with recorded transport: the installed prompt marker is in the host request and the recorded response marker is in the validated proposal, final AC title and test evidence."
+    proves_clause: "the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_one_adapter_call_one_publish_zero_external_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Counts exactly one adapter call and one publish, zero external calls, no credentials read."
+    proves_clause: "exactly one adapter call and one publish occur with zero external calls, no credentials used and no live model-quality claim"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_seam_uses_claude_provider_never_scripted
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The case provider is claude with the recorded transport; the scripted provider is rejected as proof for this seam."
+    proves_clause: "this seam is proven with the claude provider and recorded transport, never with the scripted provider"
+    code_file: kernel/standalone_agent/providers.py
+  - name: test_recorded_claude_seam_is_reachable_through_run_provider
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives run_provider with provider claude and the recorded transport through the production dispatch and asserts the new seam behaviour."
+    proves_clause: "the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence"
+    code_file: kernel/standalone_agent/providers.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - kernel/standalone_agent/providers.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the claude and scripted provider dispatch whose seam this record proves."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

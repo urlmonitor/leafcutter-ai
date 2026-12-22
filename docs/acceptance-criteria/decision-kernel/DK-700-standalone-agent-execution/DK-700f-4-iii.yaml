@@ -61,6 +61,59 @@ test_intent:
 - clause: the provider-call count is zero and the publish count is zero for the rejected configuration
   needs_test: true
   reason: Zero provider calls and zero publishes on rejection are counts a test can observe and a late check would change.
+test_spec:
+  - name: test_unresolved_duplicate_or_missing_mandatory_hook_rejected_naming_id_and_cause
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each defect is rejected before any provider call with a reason naming hook id and cause, all rejected hooks reported in one pass."
+    proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_hook_admitted_only_when_caller_and_invocation_rights_both_permit
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A hook is admitted only when both rights hold; either one alone is refused."
+    proves_clause: "a known hook is admitted only when both the effective caller's rights and the invocation's rights permit it — the right held by only one of them is refused"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the caller rights condition"
+      - "drop the invocation rights condition"
+      - "drop the registry resolution condition"
+      - "drop the duplicate hook condition"
+      - "drop the required mandatory hook condition"
+      - "the gate always allows"
+  - name: test_rejected_configuration_has_zero_provider_calls_and_zero_publishes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Provider-call and publish counts are zero for every rejected configuration."
+    proves_clause: "the provider-call count is zero and the publish count is zero for the rejected configuration"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_rejected_configuration_is_refused_at_factory_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Calls the real factory with a bad configuration and asserts the rejection surfaces."
+    proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

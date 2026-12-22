@@ -51,6 +51,52 @@ test_intent:
 - clause: each baseline round reports zero tokens and zero cost
   needs_test: true
   reason: Zero tokens and zero cost per round are computed fields that a wrong usage mapping would misreport.
+test_spec:
+  - name: test_baseline_has_no_live_host_jev_or_semantic_dependency
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Baseline cases complete with live host, Jev and semantic evaluation modules blocked from import."
+    proves_clause: "it completes with no dependency on a live Claude or Codex host, no Jev evaluator and no semantic evaluation"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_uses_no_credentials_and_zero_external_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With credentials and network unset the baseline run makes zero external calls."
+    proves_clause: "the run uses no credentials and makes zero external calls"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_round_reports_zero_tokens_and_zero_cost
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each baseline round reports explicit zero input and output tokens and zero cost."
+    proves_clause: "each baseline round reports zero tokens and zero cost"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_runs_through_graph_factory_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs a baseline case through the real factory entry with the scripted provider."
+    proves_clause: "it completes with no dependency on a live Claude or Codex host, no Jev evaluator and no semantic evaluation"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

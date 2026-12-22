@@ -59,6 +59,62 @@ test_intent:
 - clause: the replay does not consume the correction budget
   needs_test: true
   reason: Not consuming the correction budget on replay is a count that a replay misclassified as a correction would change.
+test_spec:
+  - name: test_replay_reuses_identity_and_fingerprint_without_reapplying_write
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Interrupts the artifact write, replays, and gets the same invocation id, fingerprint and staged result without repeating the write."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_is_recorded_with_replay_kind_distinct_from_correction
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Evidence carries kind replay with the same id; a correction carries a new id and kind correction."
+    proves_clause: "the replay is recorded with replay kind, distinct from a correction (which is a new invocation identity carrying diagnostics)"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_does_not_consume_correction_budget
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A replay leaves the two-call budget and the correction count unchanged."
+    proves_clause: "the replay does not consume the correction budget"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_is_reachable_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives the loop entry through an interrupted run and its replay."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replayed_staged_output_is_written_and_read_back
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Replays twice and reads the staged output back, byte-identical."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

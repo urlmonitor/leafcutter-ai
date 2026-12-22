@@ -87,6 +87,77 @@ test_intent:
 - clause: the loop makes at most two specialist calls per run (one draft and at most one correction)
   needs_test: true
   reason: The two-call cap is a count a runaway loop would exceed.
+test_spec:
+  - name: test_fixable_violation_yields_precise_diagnostics
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each diagnostic names record id, checker or hook, field or rule and the satisfying change, for the stale test-intent fixture."
+    proves_clause: "a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_violation_drives_exactly_one_correction_and_whole_batch_recheck
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "One new-identity corrective call with diagnostic plus approved facts, re-staged on a clean snapshot and whole batch re-checked."
+    proves_clause: "that violation drives exactly one corrective re-invocation — a new invocation carrying the diagnostic plus the original approved facts — whose output is re-staged on a clean snapshot and re-checked as the whole batch, never only the previously failing records"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_publish_only_on_pass_with_records_checked_over_exact_scope
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Publishes batch and repair manifest once only on a pass with records_checked above zero over the proposal scope."
+    proves_clause: "a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the records_checked condition"
+      - "drop the proposal scope condition"
+      - "drop the passing verdict condition"
+      - "the gate always allows"
+  - name: test_loop_makes_at_most_two_specialist_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Draft plus at most one correction; never a third call regardless of configuration."
+    proves_clause: "the loop makes at most two specialist calls per run (one draft and at most one correction)"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_lint_loop_runs_real_checkers_through_its_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs the loop entry with the real requirement_rule_check and six precommit hooks on a staged change."
+    proves_clause: "a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_loop_publishes_batch_and_manifest_to_real_location
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Publishes to the real output location and reads the batch and repair manifest back."
+    proves_clause: "a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from:
   ac_id: DK-700f-4

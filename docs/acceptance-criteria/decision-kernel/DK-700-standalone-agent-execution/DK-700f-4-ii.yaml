@@ -59,6 +59,56 @@ test_intent:
 - clause: the injected fake role is never admitted as a CLI-invocable role
   needs_test: true
   reason: Admitting an injected test role as a CLI role would widen the installed command surface, which a test can check directly.
+test_spec:
+  - name: test_hooks_fire_in_declared_phase_order_around_single_provider_call
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Preparation, pre-node, provider call, post-validator, validate, publish appear in that order in the trace."
+    proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the phase ordering condition"
+      - "drop the single provider call condition"
+      - "the gate always allows"
+  - name: test_hook_order_is_identical_for_real_and_injected_fake_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same declared order for the catalog role and the injected fake-specialist role."
+    proves_clause: "the same declared order holds whether the role is the real catalog role or the injected fake role, so hook ordering is role-independent"
+    code_file: kernel/standalone_agent/graph.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_injected_fake_role_is_never_admitted_as_cli_role
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The injected fake role does not appear in the catalog or the CLI admitted role set."
+    proves_clause: "the injected fake role is never admitted as a CLI-invocable role"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_hook_graph_runs_through_factory_with_trusted_registry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs the factory with a trusted registry and the three hooks, asserting the real trace."
+    proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
+    code_file: kernel/standalone_agent/graph_hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
