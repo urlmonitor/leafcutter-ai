@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -40,6 +40,45 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/agent-health/generate_health_report.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    lane_comparison_report:
+      type: object
+      description: "One sub-dict per lane found in the sink."
+      additionalProperties:
+        type: object
+        required: [count, total_duration_ms, avg_duration_ms, total_input_tokens, total_output_tokens, total_cache_read_tokens, avg_total_tokens]
+  n_location_rule: "all"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Scope is build_lane_comparison_report and its docstring; every token sum it returns, including avg_total_tokens, must use the same per-count name resolution."
+    - "Whether the new name is present decides, not whether its value is truthy: input_tokens 0 must not fall back to tokens_in."
+    - "The other five report fields, the skipping of entries without a lane, and the empty result for an absent sink must stay as they are."
+    - "weekly_health.py must keep working without a change: it reads avg_total_tokens and none of the renamed fields."
+    - "generate_health_report.py must stay importable on its own by file path from the deployed tree (unit_tests/test_bp_900g_4.py), so it must not need a sibling module at import time."
+    - "The report only reads: entries already in the sink must not be rewritten."
+hold_reason: reference file pending
+test_intent:
+  - clause: >-
+      the fast lane shows count 3, total_input_tokens 3,300, total_output_tokens 2,550,
+      total_cache_read_tokens 150 and avg_total_tokens 2,000
+    needs_test: true
+    reason: A reader that knows only one name, or adds both, returns wrong sums without any error.
+  - clause: the report has no field named total_tokens_in or total_tokens_out
+    needs_test: true
+    reason: The user decided against a duplicate output, and a leftover old field would go unnoticed.
+  - clause: >-
+      the heavy lane shows total_input_tokens 0, total_output_tokens 200 and
+      avg_total_tokens 200, because the new name wins for each count separately, even at 0,
+      and the old name is read only where the new one is missing
+    needs_test: true
+    reason: A fallback that treats 0 as missing, or picks one name set per entry, passes the first scenario and fails only here.
 delivers_to:
   - agent: python-coder
     ac_id: BO-2400d-7
@@ -52,10 +91,15 @@ expects_from:
   contract: "The per-lane comparison report whose token sums this record changes."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
+change_target: code
+risk_surface: contract_boundary
 notes: |
   DECIDED by the user 2026-12-22: the report's old total fields are replaced without a
   duplicate output, and there is no end date for reading the old names; removing that

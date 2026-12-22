@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,6 +35,30 @@ doc_links:
     relationship: specifies
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/build-telemetry.md
+    state: existing
+  - path: docs/how-to/compare-build-lanes.md
+    state: existing
+  - path: docs/architecture/components/agent-telemetry.md
+    state: existing
+it_requirements:
+  - "Field names, report fields and formulas must match what the shipped agent_telemetry.py and generate_health_report.py write and return after BO-2400d-6 and BO-2400d-7."
+  - "The explanation of older entries must be one section in docs/reference/build-telemetry.md; it also states that counts a caller gives under the old names are written under the new ones, and that there is no end date for reading the old names."
+  - "The how-to and the component page must contain neither tokens_in nor tokens_out; they may link to that section. total_tokens_in and total_tokens_out must appear on none of the three pages."
+  - "Statements that the emitter writes caller-supplied fields unchanged must be corrected for the two token names, in the reference and on the component page."
+  - "Example values must stay arithmetically consistent, each page must stay within the check-doc-length limit, and last_updated must be set where the page has it."
+test_intent:
+  - clause: every field table, example and formula on those pages uses the new names
+    needs_test: true
+    reason: The documented names can be compared with the entry the emitter writes and the fields the report returns, so drift is detectable.
+  - clause: >-
+      tokens_in and tokens_out appear only where the reference explains older entries:
+      they are still counted, the new name wins when an entry holds both, and no entry is
+      counted twice
+    needs_test: true
+    reason: A leftover old name outside that section, or a missing section, can be found by reading the three pages.
 delivers_to: null
 expects_from:
   - ac_id: BO-2400d-6
@@ -43,10 +67,15 @@ expects_from:
     contract: "Written telemetry entry whose token fields are input_tokens, output_tokens and cache_read_tokens."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
+change_target: docs
+risk_surface: internal
 notes: |
   Separate from BO-2400d-6 and BO-2400d-7 because another agent writes it. One record
   covers both documentation triggers of BO-2400d (reference-doc, how-to), since the pages
