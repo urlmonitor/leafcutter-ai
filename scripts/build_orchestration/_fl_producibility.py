@@ -21,10 +21,14 @@ ARCHITECTURE: Exposed via the check_producibility CLI subcommand (wired in
 
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
 
 from _fl_common import _load_ac
 from _fl_lifecycle import _build_ac_id_to_path_index
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Producibility guard (BO-2400f-12 / -i / -ii)
@@ -54,7 +58,23 @@ from _fl_lifecycle import _build_ac_id_to_path_index
 _ROSTER_BUILD_AGENTS: frozenset[str] = frozenset({"python-coder", "test-writer"})
 
 
-def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
+DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "agent_registry.json"
+
+
+def _registered_agent_ids(registry_path: Path | None) -> frozenset[str]:
+    """Read the agents[].id set from the agent registry (BO-3500a-2)."""
+    path = Path(registry_path) if registry_path else DEFAULT_REGISTRY_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("Cannot read agent registry %s: %s", path, exc)
+        raise
+    return frozenset(a["id"] for a in data.get("agents", []) if isinstance(a, dict) and "id" in a)
+
+
+def compute_producibility_verdict(
+    ac_ids: list[str], *, ac_root: Path, registry_path: Path | None = None
+) -> dict:
     """Decide, for each id in *ac_ids*, whether this run's roster can produce it.
 
     Positive-declaration-only (BO-2400f-12-ii): an AC is unproducible only when
@@ -82,6 +102,11 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
     Args:
         ac_ids: The resolved connected build set to check, in any order.
         ac_root: Root directory of the AC YAML store.
+        registry_path: Agent registry JSON; defaults to config/agent_registry.json.
+            An ``assigned_agent`` absent from its ``agents[].id`` is a defective
+            declaration (``unresolvable_craft`` / ``fix-record``, BO-3500a-2);
+            a registered but off-roster one is ``capability_gap`` /
+            ``add-capability``.
 
     Returns:
         Dict with keys:
@@ -91,11 +116,14 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
 
         ``unproducible`` (list[dict])
             One entry per unproducible member, each
-            ``{"ac_id", "declared_producer", "declared_proof", "reason"}``,
+            ``{"ac_id", "declared_producer", "declared_proof", "reason",
+            "reason_code", "remedy"}``,
             in *ac_ids* order. Empty when ``producible`` is True.
     """
     id_to_path = _build_ac_id_to_path_index(ac_root)
     unproducible: list[dict] = []
+    # Read lazily: a set with no off-roster agent never touches the registry.
+    registered: frozenset[str] = frozenset()
 
     for ac_id in ac_ids:
         yaml_path = id_to_path.get(ac_id)
@@ -117,13 +145,21 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
         # assigned_agent) — declared_producer/declared_proof are never
         # dropped just because the OTHER declaration happened to be checked
         # first.
+        if agent_outside_roster and not registered:
+            registered = _registered_agent_ids(registry_path)
+        unresolvable = agent_outside_roster and assigned_agent not in registered
         reasons: list[str] = []
+        if unresolvable:
+            reasons.append(
+                f"requirement declares craft {assigned_agent!r} but no craft of that "
+                "name exists here (fix the record, not wait for a capability)"
+            )
         if test_required_false:
             reasons.append(
                 "no phase in this run's roster produces a passing covering "
                 "test for a test_required: false criterion"
             )
-        if agent_outside_roster:
+        if agent_outside_roster and not unresolvable:
             reasons.append(
                 f"no phase in this run's roster produces work assigned to "
                 f"{assigned_agent!r} (roster: {sorted(_ROSTER_BUILD_AGENTS)})"
@@ -135,6 +171,8 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
                 "declared_producer": assigned_agent if agent_outside_roster else None,
                 "declared_proof": "test_required: false" if test_required_false else None,
                 "reason": "; ".join(reasons),
+                "reason_code": "unresolvable_craft" if unresolvable else "capability_gap",
+                "remedy": "fix-record" if unresolvable else "add-capability",
             }
         )
 
