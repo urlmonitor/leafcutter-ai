@@ -49,11 +49,14 @@ _HOOK_SCRIPT = (
 # ---------------------------------------------------------------------------
 # Load the module under test via importlib (standalone file, no package import)
 # ---------------------------------------------------------------------------
+# The hook imports its sibling `_ac_governance_baseline` by bare name; without
+# its folder on sys.path the import fails and every @_requires_import test skips.
+sys.path.insert(0, str(_HOOK_SCRIPT.parent))
+
 try:
-    _MODULE_NAME = "check_ac_governance_test_shim"
-    _spec = importlib.util.spec_from_file_location(_MODULE_NAME, _HOOK_SCRIPT)
+    _spec = importlib.util.spec_from_file_location("check_ac_governance_test_shim", _HOOK_SCRIPT)
     _mod = importlib.util.module_from_spec(_spec)  # type: ignore[arg-type]
-    sys.modules[_MODULE_NAME] = _mod
+    sys.modules["check_ac_governance_test_shim"] = _mod
     _spec.loader.exec_module(_mod)  # type: ignore[union-attr]
 
     # Pull out public symbols we need for direct unit testing
@@ -62,9 +65,6 @@ try:
     _OPEN_FIELDS = _mod._OPEN_FIELDS  # type: ignore[attr-defined]
     _load_registry = _mod._load_registry  # type: ignore[attr-defined]
     _is_authorized = _mod._is_authorized  # type: ignore[attr-defined]
-    _load_staged_content = _mod._load_staged_content  # type: ignore[attr-defined]
-    _load_head_content = _mod._load_head_content  # type: ignore[attr-defined]
-    _check_file = _mod._check_file  # type: ignore[attr-defined]
     _IMPORT_OK = True
 except (
     FileNotFoundError,

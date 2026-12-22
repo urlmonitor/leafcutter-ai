@@ -319,10 +319,10 @@
       ],
       "impl_summary": {
         "done": 6,
-        "in_progress": 4,
-        "not_started": 4,
+        "in_progress": 5,
+        "not_started": 3,
         "total": 14,
-        "asof": "2026-10-23"
+        "asof": "2026-12-22"
       },
       "tags": [
         "ac-driven-dev",
@@ -2271,10 +2271,10 @@
       "impl_status": "in_progress",
       "impl_summary": {
         "done": 6,
-        "in_progress": 4,
-        "not_started": 4,
+        "in_progress": 5,
+        "not_started": 3,
         "total": 14,
-        "asof": "2026-10-23"
+        "asof": "2026-12-22"
       },
       "expands": [],
       "parents": []
