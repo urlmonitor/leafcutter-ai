@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -64,6 +64,96 @@ expects_from:
   - ac_id: TQ-500g-1-xxv
     contract: >-
       The latest progress line.
+declared_files:
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    state: existing
+  - path: scripts/build_orchestration/_wvw_list.py
+    state: existing
+  - path: scripts/build_orchestration/wrong_version_writer.py
+    state: existing
+  - path: scripts/build_orchestration/gate_verdict_records.py
+    state: existing
+  - path: scripts/build_orchestration/_wvg_kept.py
+    state: to_be_created
+it_requirements:
+  - >-
+    PLACE OF THE KEPT ANSWER (decided): <git-dir>/leafcutter/work/<work-key>/runs/<run-id>/, beside the manifest
+    and the plan. Only Python writes and reads it, so the agent limit on the git directory does not matter, it
+    stays out of the change status, and it goes with the workspace. The folder holds the answer as printed, the
+    progress lines and the start record. Files are written atomically with the existing helper; an answer is
+    complete or absent.
+  - >-
+    gate_verdict_records.py was looked at for reuse: it keeps one verdict per ticket for the /build-epic commit
+    check and has no notion of a run in progress. Its atomic write is reused, its records stay as they are.
+  - >-
+    Run names. The list step's answer gains one additive key, run_id, new on every call. finish takes --run
+    <run_id>; without it, it makes a new one and names it on the error stream. finish with a run_id that already
+    has an answer prints that answer and runs nothing, so a repeated start is harmless.
+  - >-
+    One run per work: finish holds an operating-system file lock (msvcrt.locking on Windows, fcntl.flock
+    elsewhere) on a file of the work for its whole life. The system releases it when the process ends in any way,
+    so liveness needs no process id and cannot be fooled by a reused one. A second finish finds the lock taken,
+    starts nothing, and answers {state: 'running', run_id of the one that is going, ...} with a non-zero exit.
+  - >-
+    New step 'ask --work-key --run --test-root [--wait SECONDS]'. With an answer it prints the kept bytes and
+    exits with the run's own status. Otherwise it prints one object {state, run_id, progress, limit_seconds,
+    limit_passed}, state being 'running', 'ended_without_answer' or 'no_such_run', and exits non-zero. It has no
+    gate_passed key, so no reader can take it for a pass. --wait blocks at most that long and returns earlier when
+    the run ends, and at the latest 60 seconds after the run's own limit. limit_passed is Python's reading of the
+    clock; the caller needs none.
+  - >-
+    STARTING WITHOUT HOLDING A SHELL CALL OPEN (decided): finish --wait SECONDS starts the run as a process of its
+    own, waits at most that long and then prints either the answer or the 'running' object. Without --wait, finish
+    runs in the foreground as today; every other route, a person and a LangGraph node can use that.
+  - >-
+    Such a process cannot outlive its limit unnoticed: it enforces its own deadline and watchdog (TQ-500g-1-xxiv),
+    it holds the lock, its start record names process id, start time and limit, its test processes end with it,
+    and ask reports a run that is past its limit. Its input and output are cut from the shell and go to the run
+    folder.
+  - >-
+    Windows start flags: detached, new process group, break away from the caller's job; when breaking away is
+    refused, start without it. Linux and macOS: a new session. Tried on this machine on 2026-12-22: a process
+    started this way from the agent shell was still working after that shell call had ended. Shown too:
+    started by a command-step-runner agent, on Windows with break-away, it ran its full 4 minutes after that
+    agent had ended. That agent was dispatched from a session, not by a workflow, and Linux and macOS were not
+    tried. Repeat it first in one real lane dispatch, before the rest of this record is built. If it does not live on, the state is ended_without_answer,
+    which never passes; then stop and report, because the lane's waiting (TQ-500g-1-xxxi) rests on it.
+  - >-
+    Asking changes nothing: no lock is kept, no file is written, no recovery is run.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "S1 answers \"running\" with the latest progress line and the overall limit"
+    needs_test: true
+    reason: "The caller can only decide to wait when a live run is told apart from a dead one."
+  - clause: "S2 returns the final answer exactly as the run printed it, passed or not passed"
+    needs_test: true
+    reason: "A changed or shortened answer could turn a refusal into a pass."
+  - clause: "S3 answers \"ended without an answer\", which is never a pass"
+    needs_test: true
+    reason: "A killed process must never be read as running for ever or as passed."
+  - clause: "S4 answers that no such run exists, which is never a pass"
+    needs_test: true
+    reason: "A wrong name must not look like a run without findings."
+  - clause: "asking runs no test and changes nothing"
+    needs_test: true
+    reason: "A question that ran tests could disturb the run it asks about."
+  - clause: "an answer from an earlier run of the same work is never returned for this one"
+    needs_test: true
+    reason: "Last round's pass returned for this round would commit unchecked code."
+  - clause: "when the finish step is started for TQ-9101 while a run for TQ-9101 is still going, no second run begins, and the answer names the one that is going"
+    needs_test: true
+    reason: "Two runs at once would share one test database and give verdicts nobody can trust."
+  - clause: "when the earlier run is in state S3, a new start is allowed"
+    needs_test: true
+    reason: "A killed run that blocked every later start would lock the work for good."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

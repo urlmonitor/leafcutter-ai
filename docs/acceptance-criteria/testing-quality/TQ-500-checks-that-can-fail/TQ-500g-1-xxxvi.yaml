@@ -1,0 +1,120 @@
+id: TQ-500g-1-xxxvi
+components:
+  - testing_quality
+  - build_orchestration
+  - agent_registry
+title: "An agent may hold Write without the verification flag only when it declares one named file as its only output; every other case is refused"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given these agent templates, none of which declares that it verifies its
+    work —
+      E1: may read and write, and declares its input "reply_file", a file path,
+          as the only thing it writes,
+      E2: as E1, and may also run commands,
+      E3: as E1, and may also edit files,
+      E4: as E1, but the file it declares is not one of its own inputs,
+      E5: as E1, and signs off a phase,
+      E6: may read and write, and declares no such file,
+      E7: may only read, and declares such a file,
+    and E8, as E1, which also declares that it verifies its work,
+  When the package's agent templates are checked during the build,
+  Then E1 is accepted,
+    And E2, E3, E4, E5, E7 and E8 are each refused with a message that names
+      the template and the condition it breaks,
+    And E6 is refused exactly as today,
+    And E1 is accepted because of what it declares, and stays accepted under
+      another agent's name,
+    And the check of the package's own templates names every agent that uses the
+      exception, so an agent added to that list is a deliberate change,
+    And every template that does not use the exception is judged as before.
+depends_on:
+  - TQ-500g-1
+doc_links:
+  - path: scripts/registry_verification_flags.py
+    relationship: modifies
+    status: exists
+    relevance: "Holds the three present rules on write tools and the verification flag."
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: modifies
+    status: exists
+    relevance: "Describes the template keys; gains the new one."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: llm-expert
+    ac_id: TQ-500g-1-xxiii
+    contract: >-
+      The template key writes_only_input: <input name>. With it, a template whose tools are Write, or Read and
+      Write, passes the build without requires_verification: true.
+expects_from: null
+declared_files:
+  - path: scripts/registry_verification_flags.py
+    state: existing
+  - path: docs/reference/agent-template-frontmatter.md
+    state: existing
+it_requirements:
+  - >-
+    THE RULE, needed before TQ-500g-1-xxiii can build: a stated exception in scripts/registry_verification_flags.py. A template may hold Write without requires_verification:
+    true only when ALL of this is true: its frontmatter has writes_only_input: <name>; that name is an entry of
+    its own inputs list with type file_path; its tools are Write, or Read and Write, and nothing else (no Edit, no
+    Bash, no Agent, no Skill, no MCP tool); signoff is false; requires_verification is not true. The key on any
+    template that misses one condition is an error that names the condition. No agent name appears in the rule.
+    The three present rules stay as they are for every other template.
+  - >-
+    Reason for that form: the verification block asks for a git diff, which needs Bash, and the file it would
+    check is ignored by git and would not appear in the diff. The exception therefore gives up no check that could
+    have worked. validate_verification_flags(template_dir) and validate_agent_registry(package_root) keep their
+    signatures. The commit hook check_agent_verification_consistency.py judges only the opposite case (true
+    without an edit tool) and needs no change. The key is a build directive: confirm that template_compiler.py
+    strips it from the compiled agent like other unknown keys. Document it in
+    docs/reference/agent-template-frontmatter.md.
+  - >-
+    Test of the exception: the real validator on small template folders, one valid and one per broken condition,
+    plus one assertion that the package's real templates hold exactly the templates expected to use the key, so a
+    second user of the exception is a deliberate change.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+test_intent:
+  - clause: "E1 is accepted"
+    needs_test: true
+    reason: "Without the exception the build refuses test-breaker's template."
+  - clause: "E2, E3, E4, E5, E7 and E8 are each refused with a message that names the template and the condition it breaks"
+    needs_test: true
+    reason: "Each condition left out would widen the exception without anyone noticing."
+  - clause: "E6 is refused exactly as today"
+    needs_test: true
+    reason: "The present rule must not be weakened for other agents."
+  - clause: "E1 is accepted because of what it declares, and stays accepted under another agent's name"
+    needs_test: true
+    reason: "A rule tied to one name would hide the conditions."
+  - clause: "the check of the package's own templates names every agent that uses the exception, so an agent added to that list is a deliberate change"
+    needs_test: true
+    reason: "A second user of the exception must be seen in review."
+  - clause: "every template that does not use the exception is judged as before"
+    needs_test: true
+    reason: "All other agents rely on the present three rules."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22: test-breaker writes its reply file with Write but no
+  Bash (TQ-500g-1-xxiii), and the exception this needs gets a criterion of its
+  own. It was a technical note inside TQ-500g-1-xxii before.
+
+  The permission itself still reaches further than the one file; a build check
+  cannot see what an agent does at run time. TQ-500g-1-xxiii covers its conduct.
+
+  Wrong versions: the condition on inputs, on commands or on sign-off dropped;
+  the agent's name used in place of the conditions.

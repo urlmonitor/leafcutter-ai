@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -57,6 +57,76 @@ delivers_to:
     contract: >-
       The latest progress line of a run.
 expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    state: existing
+  - path: scripts/build_orchestration/wrong_version_runner.py
+    state: existing
+  - path: scripts/build_orchestration/consumer_sweep.py
+    state: existing
+  - path: scripts/build_orchestration/_cs_runs.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_vitest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvg_progress.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvg_progress_plugin.py
+    state: to_be_created
+it_requirements:
+  - >-
+    One module (_wvg_progress.py) writes the lines and holds their format; gate, sweep and runner call it. Each
+    line goes to the error stream, flushed at once, and is appended to a file whose path is passed in the
+    environment, so TQ-500g-1-xxvi can return the latest line and TQ-500g-1-xxiv can name the step and the file.
+  - >-
+    Inside a pytest run a small plugin (_wvg_progress_plugin.py) reports the start of each file and the end of
+    each test through a file, never through pytest's own output, which the shared parser reads. It is loaded
+    beside the kind, database and trace plugins in the same single run; no extra test run is made. It changes no
+    outcome: a failure of the plugin costs progress lines, never a verdict.
+  - >-
+    The heartbeat comes from the process that waits for the test run, not from the test process, so a test that
+    blocks its own process still gets lines. It is due at most every 60 seconds.
+  - >-
+    Fixed fields, in this order: step, wrong version with number and total or '-', test file or '-', seconds in
+    this step, limit that applies, seconds since a test last finished. A name is shown as in must_catch; old text,
+    new text and diffs never appear. The limit shown is the one in force; before TQ-500g-1-xxiv that is today's.
+  - >-
+    vitest gives no per-test event through the present launcher: name the file when only one is run, otherwise the
+    list of files, and say 'not known' for the seconds since a test last finished. Never invent a value.
+  - >-
+    Standard output stays exactly one JSON object from every one of the CLIs, also when one is called alone.
+  - >-
+    wrong_version_runner.py holds 342 counted lines of 400: move code out rather than fill it, because
+    TQ-500g-1-xxvii and -xxiv also need room there.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "a line appears when each step starts and when it ends: the sweep, the preparation, the run on the code as written, each wrong version by name and number (\"2 of 3\"), and the recording of the proven replacements"
+    needs_test: true
+    reason: "Missing step lines leave a 25-minute silence that cannot be judged."
+  - clause: "a line appears when a test file starts, naming that file"
+    needs_test: true
+    reason: "The file is the fact an operator needs to find a slow test."
+  - clause: "while test_b.py runs, a new line appears at least every 60 seconds with the step, the file, the seconds so far, the limit that applies, and the seconds since a test last finished"
+    needs_test: true
+    reason: "The seconds since the last finished test are what tell slow from hung."
+  - clause: "each line can be read as soon as it is due, not only when the gate ends"
+    needs_test: true
+    reason: "Buffered lines that arrive at the end would look correct in a finished log and be useless during the run."
+  - clause: "the standard output still holds exactly one JSON object and nothing else"
+    needs_test: true
+    reason: "A progress line on standard output would make the answer unreadable for every route."
+  - clause: "no line contains the text of an alteration"
+    needs_test: true
+    reason: "Alteration text in a progress line would bring weakened code back into the lane's messages."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

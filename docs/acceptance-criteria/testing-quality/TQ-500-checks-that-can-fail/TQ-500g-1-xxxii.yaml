@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -41,6 +41,7 @@ criteria: |
 depends_on:
   - TQ-500g-1
   - TQ-500g-1-v
+  - TQ-500g-1-xxiv
 doc_links:
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
     relationship: describes
@@ -69,7 +70,77 @@ delivers_to:
     ac_id: TQ-500g-1-xxxiii
     contract: >-
       The cause of the halt: declined, timed out, relay failure or refused by the gate.
-expects_from: null
+expects_from:
+  - ac_id: TQ-500g-1-xxiv
+    contract: >-
+      Two keys of the gate's answer. outcome: 'passed', 'timed_out' or 'refused'. timed_out: null, or
+      {step: str, wrong_version: str or null, number: int or null, of: int or null, test_file: str or null, rows: list}.
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    No new _shared block, no adoption of WRONG-VERSION-STEPS or any other existing block, no dispatch through
+    shell-runner. Rules live in Python; the lane only dispatches, reads the answer and halts. Merge origin/main
+    first: PR #1560 is merged and added 28 lines after the commit phase.
+  - >-
+    Size: fast-lane-ship.js holds 1311 counted lines at efff94a95 and 1336 on origin/main 11be383f6, against a
+    limit of 1000, and may not grow. Comments and blank lines do not count, so deleting comments pays for nothing.
+    Pay in the same commit with: the bodies of wvStep and wvHalt, rewritten rather than extended, and the unquoted
+    wrong-version command strings that TQ-500g-1-xxx left as duplicates. If that is not enough, fold the
+    pull-request decline block into the helper of TQ-500g-1-xxx.
+  - >-
+    The halt carries wrong_version_cause, exactly one of the strings 'declined', 'timed out', 'relay failure',
+    'refused by the gate'. failing_phase, gate, wrong_version_step and wrong_version_detail stay as they are.
+  - >-
+    Order of decision: a readable answer of the step decides first (outcome 'timed_out' is timed out; any other
+    readable answer that does not pass is refused by the gate; for recover and list, ok false or an error is
+    refused by the gate). Then a stated decline. Everything else is a relay failure.
+  - >-
+    A decline is stated, never guessed: declined is true, or the reply says that the runner refuses or that a
+    permission check denied the command. A missing exit status alone is a relay failure. classifyStepReply reads
+    it as a decline, so its result may only be used together with this distinction.
+  - >-
+    The report of a decline names who declined (the runner or the permission check, as the reply says it) and the
+    reason word for word. It proposes no other wording, no other agent and no split, and no prompt tells a runner
+    to ignore a safety warning.
+  - >-
+    After a decline only the release of the claims is dispatched. The recover, list and finish steps are each sent
+    at most once; a relay failure is not repeated either.
+  - >-
+    The gate's own time-out is read from the keys of TQ-500g-1-xxiv, never from the wording of a message.
+  - >-
+    TQ-500g-1-xx, build-feature.js and build-ticket.js stay as they are (user decision 2026-12-22: fast lane
+    only).
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "C1 and C2 are reported as \"declined\", with who declined and the reason word for word"
+    needs_test: true
+    reason: "A decline reported as something else hid the cause in at least eight runs."
+  - clause: "after a decline the lane sends that command to no agent again, neither unchanged, nor reworded, nor split into parts, and starts no other step that would do the same work"
+    needs_test: true
+    reason: "Sending a declined command again would work around a safety check."
+  - clause: "C3 is reported as \"timed out\", naming the sweep and test_slow.py"
+    needs_test: true
+    reason: "The operator needs the slow step and file to act on a time-out."
+  - clause: "C4 is reported as \"relay failure\", with the exit status and error output if there were any"
+    needs_test: true
+    reason: "The exit status and error output are the only trace of a lost reply."
+  - clause: "only C5 is reported as \"refused by the gate\", with the test and the surviving wrong version"
+    needs_test: true
+    reason: "Only a real refusal tells the operator to look at the tests."
+  - clause: "each halt carries its cause as one of exactly these four values, apart from the message text"
+    needs_test: true
+    reason: "A fixed value lets a person or a program tell the cases apart without reading prose."
+  - clause: "a reply that fits none of the four is reported as a relay failure, never as refused by the gate and never as passed"
+    needs_test: true
+    reason: "An unknown reply must fail closed and not blame the tests."
+  - clause: "no pull request is opened in any of them"
+    needs_test: true
+    reason: "No cause may lead to a pull request without a passed gate."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

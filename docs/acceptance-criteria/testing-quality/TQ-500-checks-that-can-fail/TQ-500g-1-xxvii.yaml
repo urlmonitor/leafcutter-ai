@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -75,6 +75,143 @@ delivers_to:
     contract: >-
       Runs in which the workspace is never altered. The file route may not ship before this holds.
 expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/wrong_version_runner.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_gate.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_trace.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_vitest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_verdict.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_db.py
+    state: existing
+  - path: scripts/build_orchestration/_wvp_checks.py
+    state: existing
+  - path: scripts/build_orchestration/_wvp_plan.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_copy.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_copy_files.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_origin.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_origin_plugin.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE COPY PER STEP that alters code, not one per wrong version. The runner makes one copy per run; the list
+    step makes one only when a pinned or declared Python replacement needs the load check. In the copy the present
+    RunGate applies and puts back, with the copy as its root, so the verdict rules, the row words and the journal
+    code stay. The baseline (the code as written) also runs in the copy.
+  - >-
+    HOW THE COPY IS MADE (decided). Files: every tracked and every untracked, not ignored file (git ls-files -co
+    --exclude-standard), copied byte for byte from the workspace; a deleted tracked file stays absent. Git: a
+    repository of its own that borrows the workspace's objects read-only (git clone --shared --no-checkout), with
+    the workspace's refs, HEAD and index copied, no remote that points at the workspace, and a push address that
+    reaches nothing. git status, diff, log, commit and stash in a test then work and write only into the copy.
+    Never git worktree add: it shares refs and stash with the workspace. Measured on this repository on
+    2026-12-22: 17,294 files, 154 MB, 15 s to copy, 0.3 s to clone, 138 KB of git data.
+  - >-
+    IGNORED FILES (decided), copied as real files: (a) every ignored file and folder except those in (b) and (c),
+    so generated folders such as .leafcutter/ and .claude/ and local settings are there, and files with secrets
+    such as .env too (USER DECISION 2026-12-22: the copy is private to the user and removed after the run); (b) left out: virtual
+    environments, caches (__pycache__, .pytest_cache, .mypy_cache, .ruff_cache), .leafcutter/wrong-version/ and
+    .leafcutter/paused_runs/; (c) node_modules, copied only for the project folders of vitest tests in scope.
+    Measured: the generated folders here are about 25 MB; one real site's node_modules is 11,930 files and 178 MB.
+  - >-
+    Python environment: not copied. The interpreter is resolved once from the workspace and used for the runs in
+    the copy, with the copy's own import roots first on the import path, exactly as _cs_runs._run_both does for
+    the sweep's base side. Environment variables that name a path inside the workspace (PYTHONPATH, GIT_DIR,
+    GIT_WORK_TREE) are re-pointed to the copy or removed for the test process.
+  - >-
+    NO LINK INTO THE WORKSPACE: no symbolic link, junction or hard link in the copy leads to it. A link in the
+    workspace whose target lies inside the workspace is made again with its target inside the copy (pnpm layouts
+    consist of such links); a link that cannot be made is replaced by the copied content. The object store is the
+    one thing read from the workspace, and git never writes through it.
+  - >-
+    Size limit: 2 GB for the ignored content that is copied. Above it no copy is made and the reason names the
+    folder and its size. The limit is one constant that an environment variable can raise.
+    USER DECISION 2026-12-22.
+  - >-
+    FAILS CLOSED: when something a test needs is missing in the copy, the baseline fails there and the work is
+    unfinished, never caught. The detail then names the ignored folders that were left out. A failure to make the
+    copy is never answered by altering the workspace.
+  - >-
+    WHERE: a new item of the scratch home (scripts/scratch.py new_item, owner = the process), or tempfile.mkdtemp
+    when that module is not deployed; refused when the place lies inside the workspace. The path is written to the
+    run's folder under <git-dir>/leafcutter/wrong-version-runs/ BEFORE the copy is made, and the copy carries a
+    marker file with the run id. The next run and the recover step remove a recorded copy only when its marker
+    matches and no live run owns it. Reuse _cs_runs._rmtree for read-only files. The copy is private to the user.
+  - >-
+    T2, WHICH CODE DID A TEST READ. A run counts only for the altered copy. While tests run, an audit hook
+    (sys.addaudithook) in the test process and, through an inherited import path, in the Python processes it
+    starts records every open or import of an altered file at its WORKSPACE path; such a test is 'invalid' with a
+    reason that says it ran the workspace's code. A test that would be reported as survived and started a process
+    the hook cannot see, or runs under vitest, is run once more with the altered file made unloadable in the copy:
+    if it still passes, it is 'invalid' because it was not shown to read the copy. The extra run is made for such
+    survivors only.
+  - >-
+    Test ids in the rows stay repository-relative and equal to today's, so pins, verdict records and reports do
+    not change. run_runner keeps its public signature (scripts/evals/produced_tests_runs.py calls it).
+  - >-
+    The recover step keeps putting back journals that name the workspace as their root (left by an older version).
+    New journals name the copy as their root; a killed run's copy is removed, not put back.
+  - >-
+    The database put-back and its check (TQ-500g-2-i) run as today. SQL is taken from the altered copy; the
+    connection setting is the workspace's.
+  - >-
+    Same change: the wording of TQ-500g-1-i, -iii and -xiii that describes altering in place, and the tests that
+    assert it. Their criteria are the business analyst's, so the builder asks for the new wording instead of
+    writing it. Suggested order of commits: the copy with its own tests; the runner and the fix undone; the load
+    check; the T2 check.
+  - >-
+    PR #1528 (open) builds a test-run step that can be pointed at an altered copy (TQ-700d-4). Do not build on it
+    now; keep the run call in one place (_wvr_pytest.run_selected) so that a later switch is one change.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "a copy of the code as written, uncommitted and new files included, is made outside the workspace"
+    needs_test: true
+    reason: "A copy without the uncommitted work would test the code as it was before the fix."
+  - clause: "every alteration is applied only in that copy: each named wrong version, \"the fix undone\", and the check that an altered file still loads"
+    needs_test: true
+    reason: "One alteration left in place would keep the risk the user decided to remove."
+  - clause: "at every moment of the runs, also while a test is running under a wrong version, each file of the workspace is byte for byte the code as written"
+    needs_test: true
+    reason: "Only a check during a run can show that the workspace is never altered, since a put-back hides it afterwards."
+  - clause: "T1's result is the same as it was when the code was altered in place: caught"
+    needs_test: true
+    reason: "The new way of running must not change the verdict on a sound test."
+  - clause: "T2 is reported as invalid because it ran the workspace's code and not the altered copy; it is reported neither as caught nor as survived, and the work stays unfinished"
+    needs_test: true
+    reason: "A test that reads the workspace's correct code would be reported as a false survivor."
+  - clause: "when the runs are killed under a wrong version, the workspace needs no putting back, and the next run removes the copy that was left behind"
+    needs_test: true
+    reason: "A killed run is the case that could commit a wrong version, and it must leave nothing behind for good."
+  - clause: "when the copy cannot be made, no wrong version is run, the work does not pass, and the reason is given; the workspace is never altered instead"
+    needs_test: true
+    reason: "Falling back to the workspace would bring the old risk back at the worst moment."
+  - clause: "when the runs end in any other way the copy is removed, and a copy that cannot be removed is named in the result"
+    needs_test: true
+    reason: "Copies left behind silently would fill the disk and keep weakened code around."
+  - clause: "a wrong version put into the test database is still put back and checked after each run, as TQ-500g-2-i requires"
+    needs_test: true
+    reason: "The database lies outside the copy and still needs its own put-back."
+  - clause: "code left altered by a run made before this change is still put back by the recovery step"
+    needs_test: true
+    reason: "A workspace left altered by the older version must still be repaired after the update."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

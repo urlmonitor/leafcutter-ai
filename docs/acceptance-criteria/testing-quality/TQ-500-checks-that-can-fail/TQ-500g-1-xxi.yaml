@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -63,6 +63,71 @@ assigned_agent: python-coder
 estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/_wvw_reply.py
+    state: existing
+  - path: scripts/build_orchestration/_wvw_write.py
+    state: existing
+  - path: scripts/build_orchestration/wrong_version_writer.py
+    state: existing
+it_requirements:
+  - >-
+    One reader for every route: the change is in parse_reply (_wvw_reply.py), so standard input and the later
+    reply file are read by the same rule. No route strips or edits the reply.
+  - >-
+    The answer is the one whole JSON object in the text. Scan from the first '{' that starts a complete, decodable
+    JSON value; an object nested inside another is never a candidate, and a '{' inside a JSON string is never a
+    start. When the first '{' of the reply does not open a complete object, the reply is unreadable: never move on
+    to a later, inner object (form E).
+  - >-
+    Text before the object is the notice. Non-blank text after it that holds another whole object is 'two answers
+    were found'; other trailing text is unreadable, as today. Nothing inside the notice is interpreted, also not
+    when it contains the word failed or declined.
+  - >-
+    The writer's JSON gains one additive key, preparer_notice (string or null), in every shape it prints: success,
+    refusal, the preparer's own failure, and the internal-error shape in wrong_version_writer.py. The gate prints
+    the writer's JSON verbatim under 'writer', so wrong_version_gate.py needs no change. The notice is the text
+    word for word, without the blank lines around it.
+  - >-
+    The notice never changes gate_passed, written, or any row. Existing refusal wordings stay byte for byte,
+    except that two objects now give the two-answers reason.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "in A it prepares and runs the same alteration as in B and reaches the same verdict"
+    needs_test: true
+    reason: "A reader that still wants the whole text as JSON would refuse the prefixed reply and lose finished work."
+  - clause: "in A the gate's result carries the warning line word for word as a notice about the preparer's reply, and in B that notice is null"
+    needs_test: true
+    reason: "Dropping the notice would hide that a safety check flagged the preparer's work."
+  - clause: "the notice neither passes nor fails the work"
+    needs_test: true
+    reason: "A notice that passed or failed the work would change a verdict that only the runs may decide."
+  - clause: "C is refused with \"the preparer's reply could not be read\", and the warning line is in the result"
+    needs_test: true
+    reason: "A reply with no object must be refused with the known wording and still show why."
+  - clause: "D is refused with a reason that says two answers were found; neither one is used"
+    needs_test: true
+    reason: "Taking the first or the last of two answers would run an alteration nobody can account for."
+  - clause: "E is refused as unreadable; the complete replacement inside the cut-off answer is never taken for the answer"
+    needs_test: true
+    reason: "Scanning for any decodable object would accept a fragment of a cut-off reply."
+  - clause: "F is read as one answer, because text inside O is not a second object"
+    needs_test: true
+    reason: "A naive brace search would count text inside a string as a second object."
+  - clause: "G is reported as the preparer's own failure with its reason, not as an unreadable reply"
+    needs_test: true
+    reason: "Reading a stated failure as unreadable would hide the preparer's own reason."
+  - clause: "in C, D, E and G no wrong version is run and the gate does not pass"
+    needs_test: true
+    reason: "Running wrong versions after a refused reply would produce a verdict on the wrong input."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

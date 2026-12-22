@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -63,6 +63,70 @@ expects_from:
   - ac_id: TQ-500g-1-xxxii
     contract: >-
       The cause of the halt, one of four values.
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    No new _shared block, no adoption of WRONG-VERSION-STEPS or any other existing block, no dispatch through
+    shell-runner. Rules live in Python; the lane only dispatches, reads the answer and halts. Merge origin/main
+    first: PR #1560 is merged and added 28 lines after the commit phase.
+  - >-
+    Size: fast-lane-ship.js holds 1311 counted lines at efff94a95 and 1336 on origin/main 11be383f6, against a
+    limit of 1000, and may not grow. Comments and blank lines do not count, so deleting comments pays for nothing.
+    Pay in the same commit with: the two near-identical release-and-return blocks for a test-writer and a coder
+    reply that is not ok (about 17 counted lines each), folded into one helper with unchanged halt objects.
+  - >-
+    The command is the lane's own finish command for this round without --wait and --run: absolute paths, forward
+    slashes, double quotes, the kept reply file, the statement. Run by a person it works in the foreground and
+    makes a new run. It is valid as it stands in a POSIX shell and in PowerShell, so it has no here-document, no
+    redirect and no variable.
+  - >-
+    The command is built from the same strings the lane sends, so the two cannot drift apart. For recover and list
+    it is that step's own command.
+  - >-
+    It is offered for the causes declined, timed out and relay failure. For refused by the gate the message holds
+    the gate's report and no command. The cause comes from wrong_version_cause and not from the text.
+  - >-
+    The message states: code and tests finished and green, the gate has not refused them, the workspace, the
+    branch, that nothing was committed, that the claims were released, and that commit and pull request are still
+    to be made after a pass. After a decline it adds who declined, the reason word for word, that running the
+    command is the operator's decision, and that the lane does not run it.
+  - >-
+    When a run may still be going (the waiting ended by a decline or by lost replies), the message also gives the
+    ask command of TQ-500g-1-xxvi. It is named as a question and not as a second way to re-run the step.
+  - >-
+    The halt changes, stages, stashes and removes no file the run wrote. The release of claims writes only the AC
+    records it claimed, as today.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "every file the run wrote is still in the workspace, unchanged and uncommitted, on the run's branch"
+    needs_test: true
+    reason: "Finished code that is changed or removed at the halt is the loss this work exists to prevent."
+  - clause: "the message says that the code and tests are finished and green, that the gate has not refused them, and names the workspace and the branch"
+    needs_test: true
+    reason: "An operator who is not told that the work is green builds it again."
+  - clause: "it gives exactly one command, whole and ready to paste, that re-runs the finish step only"
+    needs_test: true
+    reason: "Several commands, or half a command, would have to be put together by hand."
+  - clause: "that command, run from any folder, returns the gate's verdict without building anything again and without asking test-breaker again, because it uses the reply file that was kept"
+    needs_test: true
+    reason: "The command is only of use when it gives a real verdict from any folder and with the kept reply."
+  - clause: "the command carries the statement that it runs deliberately weakened copies of the code, to test the tests"
+    needs_test: true
+    reason: "The statement must also be there when a person runs the command."
+  - clause: "after a decline the message also says who declined and why, and that whether to run the command is the operator's decision; the lane does not run it"
+    needs_test: true
+    reason: "After a decline a person decides, and needs the reason to do so."
+  - clause: "when the gate did refuse the work, the message gives the gate's report and no such command"
+    needs_test: true
+    reason: "Offering a re-run after a refusal would invite trying until it passes."
+  - clause: "a halt at the recover or list step gives that step's own command in the same way"
+    needs_test: true
+    reason: "The two earlier steps can fail in the same ways and need the same help."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

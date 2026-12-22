@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -49,6 +49,21 @@ assigned_agent: architecture-diagram-author
 estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: docs/architecture/diagrams/c3-035-wrong-version-runner-components.md
+    state: existing
+  - path: docs/architecture/diagrams/c3-036-wrong-version-run-sequence.md
+    state: existing
+it_requirements:
+  - >-
+    Both existing diagrams are changed; no new diagram file. Names match the built modules and the reference page.
+  - >-
+    The waiting is drawn as short repeated questions to a run that is a process of its own, not as one long call.
+  - >-
+    No arrow leads from the runs to a workspace file. The two put-backs that remain (code left by an older run,
+    the test database) are marked as such.
+  - >-
+    The mermaid blocks render, and the diagrams keep to the C4 level and frontmatter rules of their folder.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -58,7 +73,9 @@ implemented_by: []
 change_target: docs
 risk_surface: internal
 test_required: false
-test_rationale: "Diagrams only; the behaviour they show is proven by the tests of the ACs this one depends on."
+test_rationale: >-
+  The deliverable is two mermaid drawings of the wrong-version runs. Whether the drawn arrows and endings match
+  the built gate is a judgement a reviewer makes by comparing drawing and code; no program run can observe it.
 notes: |
   DOCUMENTATION TRIGGERS of TQ-500g: component-diagram and sequence-diagram. One
   AC because the same agent updates both existing diagrams for the same change.

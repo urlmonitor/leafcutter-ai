@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -56,9 +56,46 @@ doc_links:
     status: exists
     relevance: "The length limit the page must meet."
 assigned_agent: documentation-expert
-estimated_complexity: S
+estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: docs/reference/wrong-version-runs.md
+    state: existing
+  - path: docs/how-to/fast-lane-build.md
+    state: existing
+  - path: docs/reference/consumer-test-sweep.md
+    state: existing
+  - path: docs/reference/wrong-version-pins.md
+    state: existing
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
+    state: existing
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    state: existing
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    state: existing
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261021-unquoted-shell-args.md
+    state: existing
+  - path: docs/reference/wrong-version-run-internals.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The page is close to its length limit. The operator content of the criteria stays on wrong-version-runs.md
+    itself; the sections Database tests, To-run-later extras and Reading of runs move unchanged to
+    docs/reference/wrong-version-run-internals.md, linked from both sides.
+  - >-
+    Names, defaults and paths are taken from the built code: the flags of finish and ask, the keys of the answer,
+    the four cause strings, the places of reply, answer and prepared versions. Every command shown was run once
+    against a fixture repository.
+  - >-
+    The limits of the check are stated: which ignored content is not in the copy, the size limit, and when a test
+    is reported as invalid because it read the workspace.
+  - >-
+    Known issues: update the status of the four entries by the rule in docs/known-issues/README.md. KI-BO-20261021
+    stays open for the red-baseline commands of /build-feature and the single-ticket route. PR #1566 changes two
+    of these files; merge it first.
+  - >-
+    docs/INDEX.md is regenerated, not edited.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -68,7 +105,10 @@ implemented_by: []
 change_target: docs
 risk_surface: internal
 test_required: false
-test_rationale: "Documentation only; the behaviour it describes is proven by the tests of the ACs it depends on."
+test_rationale: >-
+  This record changes reference and how-to pages for a person who reads them after a halt. Whether the page
+  explains the four causes and the re-run well can only be judged by reading it; a test could merely search for
+  words. The commands it shows are proven by the tests of TQ-500g-1-xxii, -xxvi and -xxxiii.
 notes: |
   DOCUMENTATION TRIGGER of TQ-500g: reference-doc. Placed under TQ-500g-1 and
   not under TQ-500g-5, because -5 is done and a new open child would make a done

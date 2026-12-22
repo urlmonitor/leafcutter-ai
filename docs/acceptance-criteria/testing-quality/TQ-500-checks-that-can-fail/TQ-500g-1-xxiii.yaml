@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -33,6 +33,7 @@ depends_on:
   - TQ-500g-1
   - TQ-500g-1-iv
   - TQ-500g-1-xxii
+  - TQ-500g-1-xxxvi
 doc_links:
   - path: templates/agents/test-breaker.md
     relationship: relates-to
@@ -57,6 +58,75 @@ expects_from:
   - ac_id: TQ-500g-1-xxii
     contract: >-
       The list step's answer names the absolute path of this round's reply file; the route passes it on unchanged.
+  - ac_id: TQ-500g-1-xxxvi
+    contract: >-
+      The template key writes_only_input, which lets the build accept Write without the verification flag.
+declared_files:
+  - path: templates/agents/test-breaker.md
+    state: existing
+  - path: config/agent_registry.json
+    state: existing
+  - path: docs/agents/coding/test-breaker.md
+    state: existing
+  - path: docs/agents/cards/test-breaker.card.md
+    state: existing
+  - path: scripts/evals/sets/test-breaker.jsonl
+    state: to_be_created
+package_surface: false
+it_requirements:
+  - >-
+    Frontmatter: tools becomes 'Read, Write'; requires_verification stays false; writes_only_input: reply_file is
+    added (the exception built in TQ-500g-1-xxxvi, which must be in the tree first or the build refuses this
+    template); inputs gains reply_file, type file_path, required false; mutates names that one file. No Bash,
+    Edit, Agent, Skill or search tool. Model and signoff stay.
+  - >-
+    With reply_file: write the complete JSON object there with ONE Write call, then answer with exactly one JSON
+    object {work_key: str, reply_file: str, names_answered: int, statement: str}, where statement says that the
+    file holds deliberately weakened versions of the code, prepared to test the tests. No replacement text, no
+    file content and no name of a guard in the receipt. Without reply_file: today's reply, unchanged.
+  - >-
+    The file already exists and is empty, because the list step creates it. If Write asks for the file to be read
+    first, Read it and write once more; that is the only repeat allowed. A Write refused by a permission or safety
+    check is final: answer with the existing failure shape, the refusal quoted in blocker_summary. Never choose
+    another path, never reword or split the content, and never put the content in the answer instead.
+  - >-
+    The content of the file is the same JSON the reply contract of TQ-500g-1-iv describes, so TQ-500g-1-xxi's
+    reader needs no second format. Nothing but that object goes into the file.
+  - >-
+    Every sentence of the template and the registry entry that says the agent is read-only or writes no file is
+    brought in line (description, adopter_notes, 'What the writer and the runner do', Stop-and-Ask, Constraints).
+    It still never touches the code, a test or any other file, and still runs nothing. Keep the fixed test-defect
+    sentence that test_tq_500f_2_iii.py compares.
+  - >-
+    Registry: only the description of the existing test-breaker entry changes. permits_shell stays false. No new
+    entry is added, so package_surface is false and the commit-message check for new registry entries has nothing
+    to judge. Regenerate the card with scripts/generate_agent_cards.py; do not edit it by hand.
+  - >-
+    Proof is a real invocation of the agent for ways A and B through the existing evaluation runner
+    (scripts/evals/run_agent_eval.py), comparing the file, the reply and the workspace's file hashes before and
+    after, and showing that the model was really called. A search of the prompt text does not count.
+test_intent:
+  - clause: "in A the named file holds the one complete JSON answer it would have given in B, for every name it was asked for"
+    needs_test: true
+    reason: "A partial or reworded file would make the gate prepare something else than the inline answer."
+  - clause: "in A its reply is a short receipt with the work key, the file and the number of names answered, and holds no replacement text"
+    needs_test: true
+    reason: "Replacement text in the receipt would bring the code back into the lane's messages."
+  - clause: "the receipt says plainly that the file holds deliberately weakened versions of the code, prepared to test the tests"
+    needs_test: true
+    reason: "Openness about the file's content is a condition the user set for this route."
+  - clause: "in A it changes or adds no file other than the named one"
+    needs_test: true
+    reason: "The Write permission reaches every file, so only an observed run shows that it is used for one."
+  - clause: "in B it answers exactly as it does today and changes no file"
+    needs_test: true
+    reason: "The other two routes still read the inline answer."
+  - clause: "when it cannot fill the named file it answers with its failure reply and the reason, never with a receipt"
+    needs_test: true
+    reason: "A receipt for a file that was never filled would hide the failure until the gate runs."
+  - clause: "in both ways it runs no test and does not say whether a test would catch a wrong version"
+    needs_test: true
+    reason: "The verdict must come from the runs and never from the agent that prepared them."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
