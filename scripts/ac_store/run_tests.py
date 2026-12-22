@@ -41,7 +41,13 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import _rt_request as rq  # noqa: E402
-from _rt_outcomes import EXIT_STATUS, build_results, compute_run_outcome, replay_events  # noqa: E402
+from _rt_outcomes import (  # noqa: E402
+    EXIT_STATUS,
+    build_results,
+    compute_run_outcome,
+    replay_events,
+    replay_exc_types,
+)
 import _rt_environment as env  # noqa: E402
 
 logger = logging.getLogger("run_tests")
@@ -118,7 +124,8 @@ def _read_stream(path: Path) -> dict | None:
             logger.warning("ignoring an unreadable stream line: %s", exc)
     if not events:
         return None
-    return build_results(*replay_events(events), include_unreported=True)
+    return build_results(*replay_events(events), include_unreported=True,
+                         exc_types=replay_exc_types(events))
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:

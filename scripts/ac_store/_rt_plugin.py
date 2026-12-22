@@ -30,6 +30,8 @@ _COVERS_RE = re.compile(r"(?:#|//)\s*covers:\s*([^\n]+)")
 _REPORTS: dict[str, list[tuple[str, str, str | None]]] = {}
 _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
+_EXC_TYPES: dict[str, str] = {}
+_EXC_PROPERTY = "rt_exc_type"
 
 
 def pytest_configure(config):
@@ -96,9 +98,25 @@ def pytest_collection_modifyitems(items):
         _emit({"k": "meta", "nodeid": item.nodeid, **_META[item.nodeid]})
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):  # noqa: ARG001 - pytest hook signature
+    """Attach the exception class the run observed to the report (TQ-700e-4).
+
+    A report property travels with the report across an xdist worker boundary, so the kind is
+    read from what was raised, never from the test's name, docstring or message text.
+    """
+    outcome = yield
+    report = outcome.get_result()
+    if call.when == "call" and call.excinfo is not None:
+        report.user_properties.append((_EXC_PROPERTY, call.excinfo.type.__name__))
+
+
 def _record(report) -> None:
     """Store one report (test phase or collection) under its node id."""
     when = getattr(report, "when", None) or "collect"
+    exc_type = dict(getattr(report, "user_properties", None) or []).get(_EXC_PROPERTY)
+    if exc_type is not None:
+        _EXC_TYPES.setdefault(report.nodeid, exc_type)
     wasxfail = getattr(report, "wasxfail", None)
     _REPORTS.setdefault(report.nodeid, []).append(
         (when, report.outcome, None if wasxfail is None else str(wasxfail)))
@@ -112,7 +130,7 @@ def _record(report) -> None:
         _MESSAGES[report.nodeid] = text.removeprefix("Skipped: ")
     _emit({"k": "report", "nodeid": report.nodeid, "when": when, "outcome": report.outcome,
            "wasxfail": None if wasxfail is None else str(wasxfail),
-           "message": _MESSAGES.get(report.nodeid)})
+           "message": _MESSAGES.get(report.nodeid), "exc_type": _EXC_TYPES.get(report.nodeid)})
 
 
 def pytest_runtest_logreport(report):
@@ -131,7 +149,7 @@ def pytest_sessionfinish(session, exitstatus):
     path = os.environ.get("RT_RESULTS_FILE")
     if not path or hasattr(session.config, "workerinput"):
         return
-    results = build_results(_META, _REPORTS, _MESSAGES)
+    results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES)
     try:
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(results, handle)

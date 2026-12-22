@@ -70,13 +70,36 @@ def fold_test_outcome(reports: list[tuple[str, str, str | None]]) -> str:
     return "not-run"
 
 
+# The ONE definition of an absence failure (TQ-500f-3-i, shared with verify_red_baseline through
+# done_proof_kind_support): an import, name or attribute lookup error raised before any code
+# under test ran. Any other exception type is an assertion failure.
+ABSENCE_EXCEPTION_TYPES = frozenset(
+    {"ImportError", "ModuleNotFoundError", "AttributeError", "NameError"}
+)
+
+
+def classify_failure_kind(exception_type: str | None) -> str:
+    """Classify an observed exception class name as ``absence`` or ``assertion`` (TQ-700e-4)."""
+    return "absence" if exception_type in ABSENCE_EXCEPTION_TYPES else "assertion"
+
+
+def _kind_of(outcome: str, never_ran: bool, exc_type: str | None) -> str | None:
+    """Per-test kind read from the run: None when passed, not-run when the body never ran."""
+    if outcome in ("passed", "xpassed"):
+        return None
+    if never_ran or outcome in ("skipped", "not-run"):
+        return "not-run"
+    return classify_failure_kind(exc_type)
+
+
 _NO_META = {"file": None, "function": None, "case_id": None, "covers": []}
 _META_KEYS = ("file", "function", "case_id", "covers")
 _WORKER_CRASH_RE = re.compile(r"worker '[^']+' crashed")
 
 
-def _entry(nodeid: str, meta: dict, reports: list, message: str | None) -> dict:
-    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i)."""
+def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
+           exc_type: str | None = None) -> dict:
+    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i, TQ-700e-4)."""
     known = meta.get(nodeid) or {**_NO_META, "file": nodeid.split("::")[0]}
     outcome = fold_test_outcome(reports)
     # A failed collection report (when == "collect") means no test of the file was reached.
@@ -85,7 +108,7 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None) -> dict:
     setup_failed = any(when == "setup" and result == "failed" for when, result, _ in reports)
     never_ran = outcome == "not-run" or collect_failed or setup_failed
     entry = {"nodeid": nodeid, **known, "outcome": outcome,
-             "kind": "not-run" if never_ran else "assertion",
+             "kind": _kind_of(outcome, never_ran, exc_type),
              "message": message}
     if collect_failed and outcome == "error":
         entry["reason"] = "collection_error"
@@ -97,7 +120,7 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None) -> dict:
 
 
 def build_results(meta: dict, reports: dict, messages: dict, *,
-                  include_unreported: bool = False) -> dict:
+                  include_unreported: bool = False, exc_types: dict | None = None) -> dict:
     """Build the structured results from per-test meta, reports and messages.
 
     Args:
@@ -106,6 +129,7 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
         messages: node id -> failure or skip message.
         include_unreported: True for a cut-short run, so a collected test that never reported
             is listed as not-run instead of being left out (TQ-700e-2).
+        exc_types: node id -> class name of the exception the run observed (TQ-700e-4).
 
     Returns:
         ``{"tests": [...], "collected": int, "nodeids": [...]}``.
@@ -113,8 +137,15 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
     order = list(reports)
     if include_unreported:
         order = [*meta, *(n for n in reports if n not in meta)]
-    tests = [_entry(n, meta, reports.get(n, []), messages.get(n)) for n in order]
+    seen = exc_types or {}
+    tests = [_entry(n, meta, reports.get(n, []), messages.get(n), seen.get(n)) for n in order]
     return {"tests": tests, "collected": max(len(meta), len(reports)), "nodeids": list(meta)}
+
+
+def replay_exc_types(events: list[dict]) -> dict:
+    """Fold the streamed events into node id -> observed exception class name (TQ-700e-4)."""
+    return {e["nodeid"]: e["exc_type"] for e in events
+            if e.get("k") == "report" and e.get("nodeid") and e.get("exc_type")}
 
 
 def replay_events(events: list[dict]) -> tuple[dict, dict, dict]:

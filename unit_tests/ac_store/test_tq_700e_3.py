@@ -63,7 +63,8 @@ def test_healthy_test_beside_the_errors_is_passed(shared_reference_layout, tmp_p
     answer, _ = T.answer_of(shared_reference_layout, T.error_request(tmp_path))
     entry = T.one_entry(answer, "tests/test_b.py::test_ok")
     assert entry["outcome"] == "passed", entry
-    assert entry["kind"] == "assertion", entry
+    # a passed test carries no kind (TQ-700e-4), and in particular is not marked not-run
+    assert entry.get("kind") is None, entry
     assert entry["message"] is None, entry
 
 
