@@ -1,0 +1,185 @@
+id: DK-1000d-4
+title: The terminal offers the answers of the kind each question declares, and a question of a kind it
+  does not know is shown but not answered in the wrong shape
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on q-approve-7c7d, which declares the standard answer kind,
+  And the decision-records split waits at its split gate (mock record
+    dcp-decision-records-seven-parts), which declares the split answer kind (DK-400d-1),
+  And a third run waits on question q-future-01, which declares an answer kind this version of the
+    terminal answer command does not know,
+  When the person opens each of the three questions in the terminal answer command,
+  Then for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3,
+  And for the split gate it offers approve, reword a part, leave parts out and reject, each with a
+    note, as DK-400d-1-ii requires,
+  And for q-future-01 it shows the question in full, tells the person that this question cannot be
+    answered with this version and names the answer kind it declares, and sends nothing,
+  And q-future-01 stays waiting and is still listed.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-400d-1-ii
+doc_links:
+- path: docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md
+  relationship: describes
+  status: exists
+  relevance: The split gate declares leafcutter.split_answer.v1 as its answer kind.
+- path: docs/acceptance-criteria/decision-kernel/DK-400-split-compound-requests/DK-400d-1-ii.yaml
+  relationship: related
+  status: exists
+  relevance: The split gate shown and answered where the person answers (amended by DK-1000d).
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: Flow node split-approve (screen decision-split-approve).
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter the same
+    in Codex.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: The standard answer kind.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+it_requirements:
+- The answer composer is chosen from the question's declared response schema id through one table (leafcutter.human_answer.v1
+  to DK-1000d-2 and DK-1000d-3, leafcutter.split_answer.v1 to DK-400d-1-ii); a schema id missing from the table
+  is shown in full with a notice naming that id, and nothing is sent.
+- 'An unknown answer kind ends the terminal answer command for that question without an error exit and without touching
+  the run: the interaction stays pending and stays in the list.'
+- Adding an answer kind means adding one table entry and its composer; no answer kind is special-cased by question
+  id or gate name.
+- The terminal answer command only shows the recorded question and lets the person give each answer the question
+  declares; which answers are valid stays with the kernel's one answer check (DK-900f-5, kernel/interaction/core.py).
+  The terminal never re-implements that check and never changes a refusal into an acceptance.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000d-4-i
+  agent: python-coder
+  contract: The answer loop that submits a composed answer, shows the kernel's refusal reason and returns to the
+    same question with the entries kept.
+expects_from:
+- ac_id: DK-1000d-1
+  contract: The declared answer kind (response schema id) read from the packet, and the full rendering usable for
+    a question of an unknown kind.
+- ac_id: DK-400d-1-ii
+  contract: The split-gate rendering and the composer for leafcutter.split_answer.v1 (approve, reword a part, leave
+    parts out, reject, note).
+test_intent:
+- clause: for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3
+  needs_test: true
+  reason: The standard kind must route to the standard composer, and a wrong lookup offers the wrong answers.
+- clause: for the split gate it offers approve, reword a part, leave parts out and reject, each with a note, as
+    DK-400d-1-ii requires
+  needs_test: true
+  reason: The split kind must route to the split composer, or the split gate is answered in the standard shape and
+    refused.
+- clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered
+    with this version and names the answer kind it declares, and sends nothing
+  needs_test: true
+  reason: An unknown kind must be shown and named but never answered, or an older terminal sends an answer in the
+    wrong shape.
+- clause: q-future-01 stays waiting and is still listed
+  needs_test: true
+  reason: A question the terminal cannot answer must stay pending and listed, which the run records show.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000d-4-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Today each skill is told to take response_schema_id from the pending question's declared answer
+  kind (DK-400d-1-ii it_requirements) instead of assuming the standard one. The terminal must do
+  the same, and an older terminal meeting a newer question kind must not send an answer in the
+  wrong shape. The split gate's display and answers are specified once, in the amended
+  DK-400d-1-ii; this AC only routes to them.
+test_spec:
+- name: test_standard_answer_kind_offers_the_answers_of_d1_to_d3
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'q-approve-7c7d declares leafcutter.human_answer.v1: composer table entry offers the answers of DK-1000d-1 to DK-1000d-3.'
+  proves_clause: for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_split_gate_offers_approve_reword_leave_out_and_reject_with_a_note
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Packet from mock dcp-decision-records-seven-parts declaring leafcutter.split_answer.v1 offers the four answers each with a note. The split_answer.v1 schema does not exist in kernel/schemas yet (DK-400d-1).
+  proves_clause: for the split gate it offers approve, reword a part, leave parts out and reject, each with a note, as DK-400d-1-ii requires
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_unknown_answer_kind_is_shown_in_full_named_and_nothing_is_sent
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'q-future-01 declares an unknown schema id: question shown in full, notice names the id, no submission, exit without error and run untouched.'
+  proves_clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered with this version and names the answer kind it declares, and sends nothing
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+  must_catch:
+  - drop the known answer kind condition
+  - the gate always allows
+- name: test_unknown_kind_question_stays_waiting_and_listed
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After the terminal ends for q-future-01 it is still pending and in the listing.
+  proves_clause: q-future-01 stays waiting and is still listed
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_three_question_kinds_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess over the three questions; output per kind.
+  proves_clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered with this version and names the answer kind it declares, and sends nothing
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

@@ -1,0 +1,187 @@
+id: DK-1000b-2
+title: 'A check of every installed instruction text: each one that starts a run also waits and points
+  to where to answer, and none names a way to answer or cancel for the person'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the instruction texts a Leafcutter install deploys for Claude Code and Codex (skills,
+    agent definitions, commands and workflow scripts, and the installed kernel skills),
+  When the instruction-text check runs in the test suite,
+  Then it lists every installed text that starts a graph run through the one run command or
+    starts a kernel decision,
+  And it fails for each such text that does not also run the wait and tell the person where to
+    answer, naming the text and the missing part,
+  And it fails for any installed text that tells a session to submit an answer to a person's
+    question, to mark an answer as given by a person, to run the terminal answer command or to
+    cancel a run, naming the text and the line,
+  And a line that names an answer path only to forbid it, such as "never run `leafcutter answer`",
+    is not reported.
+depends_on:
+- DK-1000b
+- DK-1000a-2
+- DK-1000a-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+- path: templates/skills/plan-feature/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Installed /plan-feature instructions; today relay plan-feature gates through the session.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: scripts/ci/check_instruction_text_answer_paths.py
+  state: to_be_created
+- path: config/instruction_text_answer_paths.json
+  state: to_be_created
+it_requirements:
+- The set of texts checked comes from the same deploy declarations build.py uses for Claude Code and Codex (templates/skills, templates/agents, templates/commands, templates/workflows-js) plus the two kernel skill texts kernel/adapters/claude_code/SKILL.md and kernel/adapters/codex/SKILL.md; no hand-kept file list, so a text added to the deploy set is checked automatically.
+- A text 'starts a run' when it invokes the run command's start for a route or starts a kernel decision; route names are resolved against kernel/graphs/routes.py (DK-900e-1), never by fuzzy match.
+- 'The relay markers are pinned in one data file, config/instruction_text_answer_paths.json, read by the check and by nothing else: a submission with a human actor kind, relayed_by, an invocation of the terminal answer command, a cancel invocation (kernel or run command), and, inside a text that starts a run, a question tool (AskUserQuestion, request_user_input) used on the run''s person question. Required parts for a starting text: a wait invocation and a where-to-answer pointer.'
+- 'The forbid rule is data too: a marker on a line whose sentence negates it (never, do not, must not) is not reported; the negation words live in the same data file.'
+- A finding names the text path relative to the repository, the line number and the marker or missing part ('wait', 'where to answer'); the check runs in the normal test suite under 10 seconds.
+- 'Ships with DK-1000e-1 (user decision: b-2 is delivered together with DK-1000e), because it fails until DK-1000a-2 and DK-1000a-3 land.'
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: it lists every installed text that starts a graph run through the one run command or starts a kernel decision
+  needs_test: true
+  reason: A starting text the check does not list escapes every other rule of the check.
+- clause: it fails for each such text that does not also run the wait and tell the person where to answer, naming the text and the missing part
+  needs_test: true
+  reason: A starting text without the wait or the pointer is the relay habit the check exists to catch.
+- clause: it fails for any installed text that tells a session to submit an answer to a person's question, to mark an answer as given by a person, to run the terminal answer command or to cancel a run, naming the text and the line
+  needs_test: true
+  reason: Each pinned marker must be reported with its line, or a relaying text passes the suite.
+- clause: a line that names an answer path only to forbid it, such as "never run `leafcutter answer`", is not reported
+  needs_test: true
+  reason: Reporting a forbidding line would make the non-relaying skill texts fail the suite.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000b-2-i
+  contract: 'The check''s finding list: text path, line number, marker or missing part.'
+- agent: python-coder
+  ac_id: DK-1000b-2-ii
+  contract: The check's route resolution against kernel/graphs/routes.py and the ADR-086 route list in config/instruction_text_answer_paths.json.
+- agent: python-coder
+  ac_id: DK-1000e-1
+  contract: The instruction-text check that fails for any installed kernel skill text telling a session to submit a person's answer; used as the skill-side leg of the joint invariant and shipped in the same change (b-2 is delivered with DK-1000e).
+expects_from:
+- ac_id: DK-1000a-2
+  contract: Non-relaying installed kernel skill texts the check passes.
+- ac_id: DK-1000a-3
+  contract: The non-relaying $leafcutter text the check passes.
+- ac_id: DK-1000b-1
+  contract: The /plan-feature texts that start the planning graph run, wait and point.
+- ac_id: DK-900e-1
+  contract: The route registry kernel/graphs/routes.py naming every route registered as a graph.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-1000b-2-i
+- DK-1000b-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  L1 notes ask for "a check that no installed instruction text names an answer path for a
+  person's question". This check also covers the kernel skills, so it fails until DK-1000a-2 and
+  DK-1000a-3 land; it ships with them (DK-1000e's joint change). Which phrases count as "submit a
+  person's answer" is the IT PO's to pin (today's relay markers: a human actor kind in a
+  submission, relayed_by, AskUserQuestion / request_user_input on a person's question).
+
+  IT PO (2026-12-22): pinned the relay markers the BA left open (see it_requirements). The check is a repository check run in the test suite, so python-coder owns the check module and its data file; the test that runs it is test-writer's.
+test_spec:
+- name: test_check_lists_every_installed_text_that_starts_a_graph_run_or_a_kernel_decision
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Synthetic deploy tree with templates/skills, agents, commands, workflows-js and the two kernel SKILL.md texts; the listing equals exactly the texts that invoke the run command start for a registered route or start a kernel decision (no fuzzy match, no hand-kept list).
+  proves_clause: it lists every installed text that starts a graph run through the one run command or starts a kernel decision
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_check_fails_for_each_run_starting_text_without_wait_or_pointer_naming_text_and_part
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Three starting texts: missing wait, missing pointer, missing both; each failure names the text path and the missing part.'
+  proves_clause: it fails for each such text that does not also run the wait and tell the person where to answer, naming the text and the missing part
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+  must_catch:
+  - drop the wait part condition
+  - drop the where-to-answer part condition
+  - the gate always allows
+- name: test_check_fails_for_each_relay_marker_naming_text_and_line
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised over the markers of config/instruction_text_answer_paths.json: submission with human actor kind, relayed_by, terminal answer command, kernel cancel, run cancel, question tool inside a starting text; each is reported with text path and line.'
+  proves_clause: it fails for any installed text that tells a session to submit an answer to a person's question, to mark an answer as given by a person, to run the terminal answer command or to cancel a run, naming the text and the line
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_line_that_only_forbids_an_answer_path_is_not_reported
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: '"never run `leafcutter answer`", "do not cancel", "must not relay" are not reported; the same line without the negation word is reported; negation words come from the data file.'
+  proves_clause: a line that names an answer path only to forbid it, such as "never run `leafcutter answer`", is not reported
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+  must_catch:
+  - drop the negation word condition
+  - the gate always allows
+- name: test_check_runs_as_a_subprocess_over_the_synthetic_deploy_tree
+  target_dir: unit_tests/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Subprocess run of the script (python scripts/ci/check_instruction_text_answer_paths.py) over the synthetic deploy tree finishing under 10 seconds; asserts exit code and findings. Real-tree pass is the joint invariant of DK-1000e-1.
+  proves_clause: it fails for each such text that does not also run the wait and tell the person where to answer, naming the text and the missing part
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- unit_tests/test_check_skill_refs.py
+file_findings: []
+file_findings_opened_files: []

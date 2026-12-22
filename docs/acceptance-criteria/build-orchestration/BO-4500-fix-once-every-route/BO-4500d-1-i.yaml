@@ -1,0 +1,268 @@
+id: BO-4500d-1-i
+title: "A catch-up that could not look is refused, never reported clean -- wrong directory, missing shared line, unreadable comparison or a zero count that does not match the trees"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given --workspace names /tmp/ws-parent, a directory that holds the workspace feature-x/ but is
+    not itself inside any git working tree,
+  When the catch-up step is called,
+  Then the answer is refused with a reason naming /tmp/ws-parent as not a working tree,
+  And judged_against and audit are null, and status is neither up_to_date nor merged.
+
+  Given --workspace is not given and the current directory is /tmp/ws-parent,
+  When the step is called,
+  Then the answer is the same refusal naming /tmp/ws-parent.
+
+  Given a workspace whose origin is reachable but has no branch named by origin's default
+    branch (an empty bare repository),
+  When the step is called,
+  Then the answer is refused with reason_code step_shared_line_missing or
+    step_default_branch_unreadable, whichever the installed git version leads to, and a reason
+    naming the shared line as missing or unreadable,
+  And status is neither up_to_date nor merged.
+
+  Given a workspace behind origin's main, where comparing the merged result with the fetched
+    main fails to produce a readable result,
+  When the step is called,
+  Then the answer is refused with a reason stating the comparison could not be read,
+  And no merge commit exists on the branch after the call.
+
+  Given a clean merge whose result tree differs from the fetched main's tree in 3 files,
+  When the step answers merged,
+  Then audit.files_differing is 3 and audit.compared_against equals judged_against.
+
+  Given a comparison that reports zero differing files while the result tree and the fetched
+    main's tree have different ids,
+  When the step judges it,
+  Then the answer is refused with a reason stating the comparison inspected nothing,
+  And a zero count is reported as clean only when the two tree ids are equal.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' -- 'A check that examined nothing must not look like a check that found nothing', and the mirror image: KI-CG-20260901 (a probe run from outside the worktree root read as a finding)."
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-20260901-precommit-probe-reports-false-where-it-means-could-not-look.md
+    relationship: describes
+    status: exists
+    relevance: "The 'could not look' vs 'looked and found' confusion this record forbids for the catch-up step."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Codes: outside a working tree -> refused + policy_outside_workspace, decided before any other
+    git command, with the reason naming the absolute path that was given (or the current
+    directory). A default branch that origin names but does not hold -> refused +
+    step_shared_line_missing; a default branch that cannot be read from origin at all -> refused +
+    step_default_branch_unreadable (an empty bare origin gives the first on git that advertises an
+    unborn HEAD and the second otherwise; both are stop for the reader). A comparison command that fails, or whose output cannot be parsed ->
+    refused + step_audit_unreadable. Zero differing files while the result tree id and the shared
+    tree id differ -> refused + step_audit_inspected_nothing.
+  - >-
+    A zero count is clean only when the two tree ids are equal. This cross-check runs on every
+    audited outcome, including the up_to_date path (BO-4500d-3-iii) and a continuation
+    (BO-4500d-4), not only after a fresh merge. audit.result_tree and audit.shared_tree carry the
+    two ids, so the check can be seen in every answer.
+  - >-
+    A failed or empty comparison is never followed by a merge commit: the audit result is known
+    before the commit is attempted (BO-4500d-2 ordering). Neither audit code may ever appear with
+    status up_to_date or merged.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "One-answer contract; refused + policy_outside_workspace, step_shared_line_missing, step_audit_unreadable, step_audit_inspected_nothing; audit.{files_differing, compared_against, result_tree, shared_tree}."
+test_intent:
+  - clause: "the answer is refused with a reason naming /tmp/ws-parent as not a working tree"
+    needs_test: true
+    reason: Run from a workspace parent, a probe has read "examined nothing" as a finding before (KI-CG-20260901), so the refusal must be observed.
+  - clause: "judged_against and audit are null, and status is neither up_to_date nor merged"
+    needs_test: true
+    reason: Any success status here would be a clean report from a check that could not look.
+  - clause: "the answer is the same refusal naming /tmp/ws-parent"
+    needs_test: true
+    reason: Falling back to the current directory is a separate code path that could resolve to the parent's own repository.
+  - clause: "the answer is refused with reason_code step_shared_line_missing or step_default_branch_unreadable, whichever the installed git version leads to, and a reason naming the shared line as missing or unreadable"
+    needs_test: true
+    reason: Treating a missing or unreadable shared line as "nothing to merge" would answer up_to_date, which the BA names as the wrong version, and the code must be a step_ refusal on any git version.
+  - clause: "status is neither up_to_date nor merged"
+    needs_test: true
+    reason: This is the exact false clean result the record exists to forbid, and a merge against nothing would be the same lie.
+  - clause: "the answer is refused with a reason stating the comparison could not be read"
+    needs_test: true
+    reason: A comparison failure read as "no differences" is the named wrong version and passes every happy-path test.
+  - clause: "no merge commit exists on the branch after the call"
+    needs_test: true
+    reason: Recording the merge before the audit result is known would keep an unaudited merge on the branch.
+  - clause: "audit.files_differing is 3 and audit.compared_against equals judged_against"
+    needs_test: true
+    reason: The count must come from the real comparison, so a stub that always returns a fixed number fails here.
+  - clause: "the answer is refused with a reason stating the comparison inspected nothing"
+    needs_test: true
+    reason: A comparison that silently compares nothing returns zero, which looks exactly like additive-only.
+  - clause: "a zero count is reported as clean only when the two tree ids are equal"
+    needs_test: true
+    reason: Tying zero to equal tree ids is the one check that tells "found nothing" from "looked at nothing".
+test_spec:
+  - name: test_workspace_parent_directory_is_refused_as_not_a_working_tree
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Runs sync_with_main.py --workspace <parent dir holding feature-x/> as a subprocess; asserts refused with policy_outside_workspace and a reason naming the absolute parent path as not a working tree."
+    proves_clause: "the answer is refused with a reason naming /tmp/ws-parent as not a working tree"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - resolve the workspace from the current directory
+  - name: test_outside_workspace_answer_has_null_judged_against_and_audit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts judged_against and audit are null and status is neither up_to_date nor merged."
+    proves_clause: "judged_against and audit are null, and status is neither up_to_date nor merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_no_workspace_option_in_parent_cwd_gives_the_same_refusal
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the step with no --workspace and cwd set to the parent directory that itself sits inside no repository; asserts the same refusal naming that directory, not a resolution to some enclosing repository."
+    proves_clause: "the answer is the same refusal naming /tmp/ws-parent"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - resolve the workspace from the current directory when it is the parent of the workspace
+  - name: test_empty_bare_origin_is_refused_for_missing_shared_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Workspace whose origin is an empty bare repository, run as a subprocess; the protocol is not pinned, so the test accepts reason_code step_shared_line_missing (git that advertises an unborn HEAD) or step_default_branch_unreadable (older git or protocol v0) and requires a reason naming the shared line as missing or unreadable; asserts the answer is refused either way."
+    proves_clause: "the answer is refused with reason_code step_shared_line_missing or step_default_branch_unreadable, whichever the installed git version leads to, and a reason naming the shared line as missing or unreadable"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - treat a missing shared-line ref as nothing to merge
+      - accept a reason_code outside the two step_ codes
+  - name: test_missing_shared_line_is_never_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same empty-origin run; asserts status is neither up_to_date nor merged, on whichever step_ code the installed git leads to."
+    proves_clause: "status is neither up_to_date nor merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_unreadable_comparison_is_refused_with_no_merge_commit_left
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper first on PATH fails only the tree comparison call on a branch behind main; asserts refused with step_audit_unreadable and a reason saying the comparison could not be read."
+    proves_clause: "the answer is refused with a reason stating the comparison could not be read"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - read a comparison failure as no differences
+      - the gate always allows
+  - name: test_unreadable_comparison_leaves_no_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same failing-comparison run; asserts the branch tip is unchanged and has no new merge commit, proving the audit result is known before the commit."
+    proves_clause: "no merge commit exists on the branch after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_clean_merge_reports_three_differing_files_against_judged_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Builds a clean merge whose result tree differs from the fetched main tree in exactly three files (the branch's own additions); asserts audit.files_differing is 3 and audit.compared_against equals judged_against, so a stub returning a fixed count fails."
+    proves_clause: "audit.files_differing is 3 and audit.compared_against equals judged_against"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_zero_count_with_different_trees_is_refused_as_inspected_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper makes the comparison report no differing files while the result and shared tree ids differ; asserts refused with step_audit_inspected_nothing and a reason saying the comparison inspected nothing."
+    proves_clause: "the answer is refused with a reason stating the comparison inspected nothing"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - report a zero count as clean without comparing tree ids
+      - drop the tree id equality condition
+  - name: test_zero_count_is_clean_only_when_tree_ids_are_equal
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "On a genuinely identical result (equal tree ids, zero files) asserts up_to_date or merged with audit.result_tree equal to audit.shared_tree; on the wrapper case asserts the equality check fires, on the up_to_date path and on a continuation too."
+    proves_clause: "a zero count is reported as clean only when the two tree ids are equal"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the tree id equality condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-git-version-independent-fixture
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  KI-CG-20260901-STYLE REGRESSION (BO-4500d-5 table). Coverage point 7: "An audit that inspected
+  nothing (missing ref, zero files compared, unreadable diff, run outside the workspace root) is
+  NEVER reported as clean." Each of the four is one scenario here; the last two scenarios make
+  "zero files compared" testable by tying the count to the tree ids, so a stubbed comparison that
+  always returns nothing cannot pass.
+
+  NAMED WRONG VERSIONS the tests must catch (for the IT PO's test_spec): a comparison failure read
+  as "no differences"; resolving the workspace from the current directory when it is the parent of
+  the workspace; treating a missing shared-line ref as "nothing to merge" (up_to_date).
+
+  The unreadable-comparison scenario needs a way to make the comparison fail in a real repository
+  (for example a git wrapper first on PATH that fails only the comparison call). That is a test
+  fixture choice for the IT PO, not part of the behaviour.
+
+  Proposed codes: policy_outside_workspace, step_shared_line_missing, step_audit_unreadable.
+
+  INDEPENDENT REVIEW S8 (2026-12-21): THE EMPTY-ORIGIN SCENARIO DOES NOT DEPEND ON THE GIT VERSION.
+  With git 2.31 or later over protocol v2, an empty bare origin advertises its unborn HEAD, so the
+  default branch is readable and the branch is missing (step_shared_line_missing). With older git or
+  protocol v0 the default branch cannot be read at all (step_default_branch_unreadable, the same code
+  BO-4500d-2-i's last scenario uses). The scenario therefore accepts either step_ code and asserts
+  what matters for coverage point 7: refused, never up_to_date and never merged. A test-designer who
+  wants the single code may pin the protocol in the fixture instead; the criterion holds either way.

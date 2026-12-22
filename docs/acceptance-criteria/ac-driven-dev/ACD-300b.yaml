@@ -44,7 +44,7 @@ amended_by:
   by: it-po
   directed_by: user
 superseded_by: null
-covered_by: [ACD-300b-1, ACD-300b-2, ACD-300b-3]
+covered_by: [ACD-300b-1, ACD-300b-2, ACD-300b-3, ACD-300b-4]
 implemented_by:
 - scripts/workflows/plan-feature.js
 change_target: pipeline

@@ -1,0 +1,178 @@
+id: DK-900d-3
+title: "Asking for changes at a gate runs the authoring step again fresh, from the recorded state plus your feedback"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a planning run waiting at the business-analyst gate with 25 drafted L2/L3
+    records, whose business-analyst step used 52,000 tokens,
+  When the person chooses "edit" with the feedback "Move the planning-run behaviour
+    into its own L1 DK-900d",
+  Then the business-analyst step runs again as a new step of the same run, with its
+    own usage record,
+  And its starting context is built only from the run's recorded state: the stage's
+    inputs, the 25 drafted records and the feedback text, and contains no part of the
+    first business-analyst step's conversation,
+  And its starting context stays within the step's allowance as DK-900b-2 defines,
+    and a context over the allowance stops the step before any model call as
+    DK-900b-2-i defines,
+  And after the step the run is "waiting" at the same business-analyst gate with the
+    revised draft,
+  And the first step's 52,000-token usage record is kept, and the run total counts
+    both steps.
+depends_on:
+  - DK-900d
+  - DK-900d-1
+  - DK-900b-2
+doc_links:
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: 'Gate behaviour: edit re-invokes the same agent with the person''s feedback.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2.yaml
+    relationship: related
+    status: exists
+    relevance: Fresh start from recorded state within an allowance; reused, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: Over-allowance stop before the model call.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2.1 and 2.2: each agent node is a fresh CLI process with its context passed explicitly.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/model_step.py
+    state: to_be_created
+it_requirements:
+  - '''edit'' re-invokes the authoring node as a new step run with its own step id in the same run and thread; the first step''s run and usage records are kept unchanged.'
+  - The fresh step's starting context comes from checkpointed state keys (the stage inputs, the drafted records and the feedback) through the model-step module of DK-900b-2; no earlier conversation and no session continuation is carried in.
+  - The existing limit on edit retries per gate is read from configuration and unchanged.
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: the business-analyst step runs again as a new step of the same run, with its own usage record
+    needs_test: true
+    reason: A new step with its own usage record is what keeps the second attempt's cost visible and separate.
+  - clause: 'its starting context is built only from the run''s recorded state: the stage''s inputs, the 25 drafted records and the feedback text, and contains no part of the first business-analyst step''s conversation'
+    needs_test: true
+    reason: Carrying the first attempt's conversation in is the cost pattern this AC removes and shows in the recorded state keys.
+  - clause: its starting context stays within the step's allowance as DK-900b-2 defines, and a context over the allowance stops the step before any model call as DK-900b-2-i defines
+    needs_test: true
+    reason: The allowance check must apply to the edit step as to any model step, stopping it before the model call when exceeded.
+  - clause: after the step the run is "waiting" at the same business-analyst gate with the revised draft
+    needs_test: true
+    reason: Returning to the same gate with the revised draft is the loop the person relies on.
+  - clause: the first step's 52,000-token usage record is kept, and the run total counts both steps
+    needs_test: true
+    reason: Dropping the first step's usage record would understate the run total.
+delivers_to: null
+expects_from:
+  ac_id: DK-900d-1
+  contract: "Authoring steps that start from recorded run state."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES OPEN QUESTION 2. Edit at a gate is a fresh model step from recorded state
+  plus the feedback, not a continued conversation. Why: a continued conversation
+  re-sends the whole first attempt (the cost pattern this goal removes) and makes the
+  second attempt's cost depend on the first's length; the draft on disk already holds
+  everything the first attempt produced. The existing limit on edit retries per gate
+  is unchanged. A question or handback raised inside the step is DK-900a's, not this.
+  The feedback text in the scenario is the real BA-gate answer of run wf_799e0215-411.
+test_spec:
+  - name: test_edit_runs_the_ba_again_as_a_new_step_with_its_own_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After edit, a second BA step-run with its own step id and usage record exists in the same run and thread."
+    proves_clause: "the business-analyst step runs again as a new step of the same run, with its own usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_context_is_built_only_from_recorded_state_and_feedback
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "state_keys_read are the stage inputs, the 25 drafts and the feedback; no key or text from the first BA step's conversation."
+    proves_clause: "its starting context is built only from the run's recorded state: the stage's inputs, the 25 drafted records and the feedback text, and contains no part of the first business-analyst step's conversation"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_context_stays_within_the_allowance_and_over_allowance_stops_before_the_model_call
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Within-allowance case runs; with a shrunken allowance the step stops with provider call count 0 (DK-900b-2-i)."
+    proves_clause: "its starting context stays within the step's allowance as DK-900b-2 defines, and a context over the allowance stops the step before any model call as DK-900b-2-i defines"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_waits_at_the_same_ba_gate_with_the_revised_draft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run status is waiting at the same gate node id with the revised draft paths."
+    proves_clause: "after the step the run is \"waiting\" at the same business-analyst gate with the revised draft"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_first_ba_usage_record_is_kept_and_the_run_total_counts_both_steps
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The 52,000-token record is byte-identical and the run total is the sum of both steps."
+    proves_clause: "the first step's 52,000-token usage record is kept, and the run total counts both steps"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: answer 'edit' with the feedback through the submission check on a real graph run waiting at the BA gate."
+    proves_clause: "the business-analyst step runs again as a new step of the same run, with its own usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+file_findings: []
+file_findings_opened_files: []

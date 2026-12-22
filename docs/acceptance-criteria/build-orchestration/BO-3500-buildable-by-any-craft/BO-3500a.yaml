@@ -8,8 +8,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Your frontend, documentation and prompt work builds the way your code does.
@@ -23,13 +23,20 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The operator-facing description of what pointing at a requirement does. It will need to stop implying that the answer depends on which kind of work you happened to aim at."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "ADR-086 §2.2 stage C: the build graph picks each AC's producer from its assigned_agent. The roster and per-member dispatch plan are built now as framework-neutral Python steps (§4.1); wiring them into a route waits for stage A, since fast-lane-ship.js is frozen (§7.1)."
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
-covered_by: [BO-3500a-1, BO-3500a-2, BO-3500a-3]
+covered_by: [BO-3500a-1, BO-3500a-2, BO-3500a-3, BO-3500a-4, BO-3500a-5]
 implemented_by: []
 documentation_triggers: [how-to, sequence-diagram]
 change_target: pipeline

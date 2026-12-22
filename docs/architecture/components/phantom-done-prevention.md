@@ -5,7 +5,7 @@ type: architecture
 status: active
 flight_level: L2-Container
 created: 2026-07-21
-last_updated: 2026-10-25
+last_updated: 2026-12-22
 source_ticket: tickets/00_inbox/TICKET-20260721-BP-1100f-6.md
 components:
   - build_pipeline
@@ -14,6 +14,7 @@ components:
 children:
   - docs/architecture/diagrams/c3-003-phantom-done-real-effect-intent-verification.md
   - docs/architecture/diagrams/c3-007-promise-versus-claim-sequence.md
+  - docs/architecture/diagrams/c3-039-tagged-test-enforcement-lifecycle-states.md
 related_docs:
   - docs/architecture/components/build-orchestration.md
   - docs/architecture/agent_delivery_workflows.md

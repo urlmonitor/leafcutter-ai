@@ -1,0 +1,102 @@
+id: BO-4300e-2-xv
+title: "A line of work deleted on the shared project no longer counts as sent, so clearing refuses its unpushed commits"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: critical
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a project "shop" with a ready workspace "feature/alpha" whose line of work
+    was pushed to the shared project once, so this machine still remembers where
+    that line stood on the shared project,
+  And the line of work was then deleted on the shared project,
+  And "feature/alpha" carries one further commit made after that push, which is on
+    neither the shared main line nor any line that still exists on the shared
+    project, and no uncommitted change,
+  When "feature/alpha" is cleared with no authorisation to lose work given,
+  Then the request is refused UNSENT_WORK, and the refusal names that commit by
+    identifier,
+  And "feature/alpha"'s files and commits are identical before and after,
+  And the bug symptom ("maker remove answers ok and discards unpushed commits when
+    the branch was deleted on GitHub but the local refs/remotes/origin/<branch> ref
+    still exists (stale). Reproduced: commit on a branch whose hub branch was
+    deleted after an earlier push; remove reported no unsent work and deleted the
+    workspace.") must not occur.
+depends_on: [BO-4300e-2, BO-4100c-1]
+doc_links:
+- path: templates/scripts/worktree_remove.py
+  relationship: modifies
+  status: exists
+  relevance: _fetch_origin refreshes this machine's view of the shared project before _unsent_commits excludes everything reachable from refs/remotes/origin/<branch>; without --prune a ref for a line deleted on the hub survives and hides unpushed commits.
+- path: docs/acceptance-criteria/build-orchestration/BO-4100-sound-workspace-by-construction/BO-4100c-1.yaml
+  relationship: constrains
+  status: exists
+  relevance: Owns the holds-work verdict. A commit counts as sent only when it is on the workspace's own line on the shared project or on the shared main line; a line that no longer exists on the shared project cannot vouch for anything.
+- path: docs/how-to/clear-a-workspace.md
+  relationship: describes
+  status: exists
+  relevance: The user-facing clearing guide; clearing must never discard work that only looked sent.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: templates/scripts/worktree_remove.py
+  state: existing
+it_requirements:
+- Both fetches in _fetch_origin ('git fetch --no-write-fetch-head origin' and its fallback 'git fetch origin') run with --prune, so a remote-tracking ref for a line deleted on the hub is removed before _unsent_commits reads refs/remotes/origin/<branch>.
+- The pruning is limited to remote-tracking refs under refs/remotes/origin/; no local branch, no worktree registration and no file in the main checkout changes. BO-4300e-2's "runs no prune" concerns git worktree prune and is unchanged.
+- The fallback path keeps restoring the previous FETCH_HEAD exactly as before, so a refused remove still leaves the folder as found.
+- Edit the template source under templates/scripts/, never a deployed build output (ADR-001).
+test_intent:
+- clause: the request is refused UNSENT_WORK, and the refusal names that commit by identifier
+  needs_test: true
+  reason: This is the observed defect; remove answered ok and deleted the workspace with the commit on it.
+- clause: "\"feature/alpha\"'s files and commits are identical before and after"
+  needs_test: false
+  reason: An UNSENT_WORK refusal changes nothing in the workspace; that is BO-4300e-2's own proven behaviour, and this AC changes only what the unsent verdict sees, not the refusal path.
+test_spec:
+  - name: test_ac_xv_deleted_hub_branch_does_not_hide_unpushed_commit
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: Real temporary git repositories with a real bare hub and isolated git config. The workspace's branch is pushed to the hub, so refs/remotes/origin/<branch> exists in the workspace; the branch is then deleted directly in the hub (git branch -D in the bare repo, without fetching in the workspace), so the workspace's remote-tracking ref is stale. The maker's own unsent_work verdict (which runs the real fetch first) still lists the branch tip as an unsent commit, which is what makes remove refuse UNSENT_WORK.
+    proves_clause: the request is refused UNSENT_WORK, and the refusal names that commit by identifier
+    code_file: templates/scripts/worktree_remove.py
+    convention_test_file: unit_tests/build_orchestration/test_bo_4300e_2.py
+    must_catch:
+      - revert the fix (drop --prune from the primary fetch)
+  - name: test_ac_xv_control_branch_still_on_hub_counts_only_unpushed
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: Negative control on the same fixture with the hub branch alive; the pushed commit counts as sent and nothing is unsent, so pruning does not make sent work look unsent.
+    proves_clause: the request is refused UNSENT_WORK, and the refusal names that commit by identifier
+    code_file: templates/scripts/worktree_remove.py
+    convention_test_file: unit_tests/build_orchestration/test_bo_4300e_2.py
+    must_catch:
+      - prune or ignore every remote-tracking ref, not only those of deleted lines
+test_rationale: The defect lives in which remote-tracking refs exist when the verdict is taken, so only a real hub whose branch is deleted behind the workspace's back reproduces it. The test calls the maker's unsent_work, which runs the real fetch against the real hub before it reads the refs; a git mock could not show the stale ref surviving a fetch.
+delivers_to: null
+expects_from:
+  ac_id: BO-4300e-2
+  contract: The remove verb's unsent-work verdict taken after a fetch of origin, refusing UNSENT_WORK with unsent.commits and unsent.files.
+package_surface: false
+test_required: true
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/build_orchestration/test_bo_4300e_2_xv.py]
+implemented_by: [templates/scripts/worktree_remove.py]
+notes: |
+  Authored by /quick-fix. Root cause: _fetch_origin runs 'git fetch --no-write-fetch-head origin' (fallback 'git fetch origin') without --prune, so a remote-tracking ref for a branch deleted on the hub survives; _unsent_commits then excludes everything reachable from that stale refs/remotes/origin/<branch>, counting unpushed commits as sent. Fix: add --prune to both fetch calls..
+  Placed as an L3 constraint on BO-4300e-2 because its L1 BO-4300e already holds five L2 children (the cap); this is an extra invariant on the already-specified "after a fetch" verdict, not a new behaviour.

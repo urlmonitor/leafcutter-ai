@@ -1,0 +1,161 @@
+id: ACS-1800a-2-i
+title: "A valid record whose multi-line value only looks like a second key is changed, not refused"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-2.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e in which one continuation line
+    of its multi-line double-quoted notes value is moved to column 0 and reads
+    "work_status: todo when the run fails", a record that still loads with exactly one
+    work_status key, once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change landed and does not refuse the record as having
+    a duplicated key,
+  And the real top-level key reads in_progress afterwards,
+  And the notes value loaded afterwards equals the notes value loaded before.
+
+  Given a frozen byte copy of the real record BO-202 with a U+2028 LINE SEPARATOR
+    character inserted in the middle of its double-quoted title value, a record that
+    still loads,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change landed,
+  And the bytes of the title line holding U+2028 are unchanged.
+depends_on: [ACS-1800a-2]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION ON THE OPEN POINT IN THE NOTES: the writer finds keys with the YAML
+    parser's composed document (ACS-1800a-2), not with a column-0 line count. The
+    duplicate-key refusal is decided on the composed mapping, so a continuation line of a
+    quoted scalar that happens to sit at column 0 is never counted as a key.
+  - >-
+    POSITIONS AGREE FOR EVERY LINE BREAK THE PARSER KNOWS. PyYAML treats U+0085, U+2028 and
+    U+2029 as line breaks when it counts lines, while the file's own lines end only at LF
+    or CRLF. The mapping from parser positions to file bytes must give the same result for
+    a record holding any of these characters inside a scalar, so such a record is edited at
+    the right lines and the line holding the character is copied byte for byte.
+test_intent:
+  - clause: the answer reports the change landed and does not refuse the record as having a duplicated key
+    needs_test: true
+    reason: The starting copy's column-0 count raises on this exact construction, so only a run on it shows the YAML-aware rule is in place.
+  - clause: the real top-level key reads in_progress afterwards
+    needs_test: true
+    reason: A writer that stops refusing but edits the column-0 continuation line instead would pass the first clause and fail this one.
+  - clause: the notes value loaded afterwards equals the notes value loaded before
+    needs_test: true
+    reason: Editing the continuation line would change the notes value, which only a load comparison detects.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The U+2028 record is the second KI-BO-023 counterexample, and only a run on it shows it is not refused.
+  - clause: the bytes of the title line holding U+2028 are unchanged
+    needs_test: true
+    reason: A position mapping that splits on U+2028 shifts every later line and corrupts the record, which a byte comparison of that line exposes.
+test_spec:
+  - name: test_cli_lands_on_a_record_whose_notes_continuation_line_sits_at_column_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Move one continuation line of the frozen ACS-200e double-quoted notes to column 0 reading "work_status=todo when the run fails" (LF and CRLF; PyYAML still loads one work_status key), run the set-field command as a subprocess and assert outcome landed, not refused_duplicate_key. Bug-fix guard for the KI-BO-023 counterexample.
+    proves_clause: the answer reports the change landed and does not refuse the record as having a duplicated key
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - count column-0 work_status lines instead of reading the parsed top-level keys
+  - name: test_real_key_changes_not_the_column_zero_continuation_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: After the change the loaded work_status is in_progress and the moved continuation line is byte-identical.
+    proves_clause: the real top-level key reads in_progress afterwards
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - edit the column-0 continuation line instead of the real key
+  - name: test_notes_value_loads_equal_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load notes from the file on disk before and after; equal (LF and CRLF).
+    proves_clause: the notes value loaded afterwards equals the notes value loaded before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_with_u2028_in_title_is_changed_not_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Insert U+2028 into the middle of the double-quoted title of the frozen BO-202 bytes (written as UTF-8 bytes e2 80 a8, LF and CRLF; assert the starting copy still loads with yaml.safe_load); the answer is landed. Not inside the criteria block scalar - PyYAML ends a block scalar at U+2028, so that record does not load and cannot exist in the store.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_line_holding_u2028_is_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Split the file bytes only at LF and CRLF and compare the line holding U+2028; unchanged, and every later line also unchanged.
+    proves_clause: the bytes of the title line holding U+2028 are unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - split file lines on the parser's line-break set (U+0085, U+2028, U+2029) instead of LF and CRLF
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+- action: amended
+  agent: main-loop (user decision)
+  date: '2026-12-22'
+  reason: >-
+    The U+2028 counterexample moved from the criteria block scalar to the double-quoted
+    title. PyYAML treats U+2028 as a line break and ends a block scalar there, so the
+    original fixture did not load and could not exist in the store; inside a quoted
+    scalar it loads and still shifts the parser's line count. Found by the ACS-1800a
+    fast lane (run wf_396ed766-1d3); user chose this fix.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Both constructions are the two counterexamples KI-BO-023 confirmed against the
+  starting copy's column-0 line count: PyYAML reads one key, the line count reads two
+  and raises. The criterion fixes the outcome (the real key changes, the record is not
+  refused); whether the writer finds the key with a YAML-aware scan or with YAML's
+  own line-break set is the IT PO's call.

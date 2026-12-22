@@ -78,6 +78,10 @@ from generate_ticket_from_ac import (  # noqa: E402
     _build_test_requirements_section,
     _derive_tests_from_criteria,
 )
+# A record whose test intent awaits its test design is refused by the builder
+# (TestDesignPendingError, ADR-071) and never takes the fallback, so the real-store
+# selections below leave it out.
+from _test_intent import design_pending  # noqa: E402
 
 # Angle values are asserted as LITERALS, deliberately not imported from the
 # module under test. Importing the module's own constants would make these
@@ -169,6 +173,7 @@ def _find_fallback_anchor(records: list[tuple[Path, dict]]) -> dict:
         if record.get("assigned_agent") in _CODER_AGENTS
         and not _has_test_spec(record)
         and record.get("test_required") is not False
+        and not design_pending(record)
         and _then_clause_count(record) >= 2
         and declares_implementation_py(record)
     ]
@@ -364,6 +369,7 @@ class TestRealStoreReachabilityFloor:
             if record.get("assigned_agent") in _CODER_AGENTS
             and not _has_test_spec(record)
             and record.get("test_required") is not False
+            and not design_pending(record)
         ]
         assert len(fallback) >= 50, (
             f"expected the store to still hold a large fallback population, "

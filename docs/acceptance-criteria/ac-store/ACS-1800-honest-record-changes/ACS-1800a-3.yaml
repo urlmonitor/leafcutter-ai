@@ -1,0 +1,180 @@
+id: ACS-1800a-3
+title: "A list value is replaced whole, whether its dashes sit at column 0 or are indented"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose implemented_by list
+    has two items with their dashes at column 0 (as yaml.safe_dump writes them) and is
+    followed by further top-level keys, once LF and once CRLF,
+  When the writer replaces implemented_by with the list ["scripts/a.py", "scripts/b.py"],
+  Then loading the file afterwards gives implemented_by equal to exactly those two
+    items, in that order,
+  And neither of the two old items appears anywhere in the file,
+  And the new items' dashes sit at column 0,
+  And every byte from the next top-level key to the end of the file is unchanged.
+
+  Given a frozen byte copy of the real record ACS-1700e-3-i, whose components list
+    is indented two spaces under its key, once LF and once CRLF,
+  When the writer replaces components with ["ac_store", "build_orchestration"],
+  Then loading the file afterwards gives components equal to exactly those two items,
+  And the new items are indented two spaces like the item they replace,
+  And every byte outside the components lines is unchanged.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/known-issues/ac-store/open-low-ki-acs-20260925-fix-ac-orphans-flush-left-lists.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A FIELD'S EXTENT ENDS WHERE THE PARSER SAYS THE NEXT TOP-LEVEL KEY STARTS, never at
+    the first column-0 dash or the first blank line (KI-ACS-20260925-fix-ac-orphans-flush-left-lists).
+  - >-
+    A REPLACED VALUE KEEPS THE LAYOUT OF THE VALUE IT REPLACES: a block list keeps its own
+    dash indentation (column 0 stays column 0, two spaces stays two spaces), a one-line
+    flow list stays a one-line flow list. Only a key with no previous layout (an inserted
+    key, or an empty value) takes the layout yaml.safe_dump would write. The layout is read
+    from the file, never assumed from a constant.
+  - >-
+    Item scalars are rendered so that each item loads back equal (strings that look like
+    numbers, booleans, dates or null are quoted); the candidate check of ACS-1800b-2 is the
+    proof, so a rendering mistake is a refusal, never a written file.
+test_intent:
+  - clause: loading the file afterwards gives implemented_by equal to exactly those two items, in that order
+    needs_test: true
+    reason: The new list value is computed from the request and the real record, and a wrong extent can leave extra or missing items.
+  - clause: neither of the two old items appears anywhere in the file
+    needs_test: true
+    reason: This is the clause that catches an extent stopping at the first column-0 dash, which leaves old items behind.
+  - clause: the new items' dashes sit at column 0
+    needs_test: true
+    reason: Writing indented dashes into a column-0 file changes the layout every other store tool expects, and only a byte look at the new lines shows it.
+  - clause: every byte from the next top-level key to the end of the file is unchanged
+    needs_test: true
+    reason: An extent that runs past the list into the next key would rewrite later fields, which a byte comparison catches.
+  - clause: loading the file afterwards gives components equal to exactly those two items
+    needs_test: true
+    reason: The indented-list record exercises the second layout, and the loaded value proves the replacement landed.
+  - clause: the new items are indented two spaces like the item they replace
+    needs_test: true
+    reason: A writer that always emits column-0 dashes would pass the first scenario and fail here.
+  - clause: every byte outside the components lines is unchanged
+    needs_test: true
+    reason: Only a byte comparison proves the replacement stayed inside the components lines.
+test_spec:
+  - name: test_cli_replaces_implemented_by_with_exactly_the_two_new_items_in_order
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field --field implemented_by --value-json '["scripts/a.py","scripts/b.py"]' as a subprocess over the frozen real ACS-200e (column-0 dashes, LF and CRLF) and load the file from disk; implemented_by equals the two items in that order.
+    proves_clause: loading the file afterwards gives implemented_by equal to exactly those two items, in that order
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_neither_old_implemented_by_item_remains_anywhere_in_the_file
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Assert the two old item strings occur nowhere in the result bytes. Guards KI-ACS-20260925-fix-ac-orphans-flush-left-lists where the end of the list was searched with an indented dash so column-0 items were left behind.
+    proves_clause: neither of the two old items appears anywhere in the file
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - end the list at the first column-0 dash instead of the next parsed top-level key
+      - require an indented dash to recognise a list item
+  - name: test_new_implemented_by_dashes_sit_at_column_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read the written file back as bytes; every new item line begins with "- " at column 0 (LF and CRLF).
+    proves_clause: the new items' dashes sit at column 0
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_bytes_from_the_next_top_level_key_to_end_of_file_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Locate the next top-level key after implemented_by in the original and the result by parsed position; the suffixes from there are byte-equal.
+    proves_clause: every byte from the next top-level key to the end of the file is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_indented_components_list_on_acs_1700e_3_i_is_replaced_whole
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Frozen real ACS-1700e-3-i (components indented two spaces; LF and CRLF); set components to ["ac_store","build_orchestration"] and load; equal to those two items.
+    proves_clause: loading the file afterwards gives components equal to exactly those two items
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_new_components_items_keep_the_two_space_indent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The new item lines begin with exactly two spaces then a dash. A writer that always emits column-0 dashes fails here.
+    proves_clause: the new items are indented two spaces like the item they replace
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - always emit column-0 dashes
+      - always emit indented dashes
+  - name: test_bytes_outside_the_components_lines_are_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Remove the components lines from original and result; the remaining bytes are equal.
+    proves_clause: every byte outside the components lines is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800a-3-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The field's extent ends at the next top-level key, never at the first column-0 dash
+  (KI-ACS-20260925-fix-ac-orphans-flush-left-lists: its end-of-list search needed an
+  indented dash, so a column-0 list was misread). The "no old item remains" clause is
+  what catches an extent that stops too early. The idempotent add-one-item mode is
+  ACS-1800a-3-i.

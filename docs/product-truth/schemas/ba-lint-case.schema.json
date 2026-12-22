@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Curated input case for the bounded BA draft-lint-correct subgraph",
+  "description": "Proposed single explicit input the subgraph starts from: the approved BA selection plus the pinned base, the identifiers and feature-folder scope that must be protected, so the run reproduces offline with no context preparation, retrieval or live host.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "parent",
+    "flow",
+    "nodes",
+    "mock_data",
+    "base",
+    "scope"
+  ],
+  "properties": {
+    "parent": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*-[0-9]+[a-z]+$"
+    },
+    "flow": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+    },
+    "nodes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mock_data": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Pinned base revision the disposable AC-store snapshot is built from."
+    },
+    "occupied_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "Identifiers already present at the base that the render must not overwrite."
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The exact feature-folder the checked set must stay within."
+    }
+  }
+}

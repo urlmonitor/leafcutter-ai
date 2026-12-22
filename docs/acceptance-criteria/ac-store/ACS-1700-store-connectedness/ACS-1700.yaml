@@ -1,0 +1,104 @@
+id: ACS-1700
+title: "Every agreed requirement is on the plan, and no gap in the store goes unowned"
+component: ac-store
+components:
+  - ac_store
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Agreed work gets scheduled, and every gap the store finds gets an owner.
+
+  A requirement store is only worth trusting if you can walk it end to end. Today
+  agreed features can sit with nobody having scheduled them, some records never
+  said what kind of requirement they are, so no check can judge them, and the
+  gaps the store's own checks find end up as lines in a report nobody acts on.
+  With this goal, an agreed feature has a place on the plan, every record can be
+  judged, and every gap found is handed to the person who owns requirements.
+  Gaps are reported first. A rule starts blocking work only once its existing
+  backlog has been cleared and that has been shown, so turning a rule on never
+  stops everyone's work on day one.
+depends_on: [ACS-1400]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      User ruling 2026-12-16: the store gets ONE specification for "every parent
+      lists every child / no orphans / bulk repair", and it is ACS-1400. The overlapping
+      parent-link rule (ACS-1700a) is retired as superseded by ACS-1400a/b/c. The
+      bulk-repair feature (ACS-1700d) is reframed to the plan-side backlog only;
+      its record-side repair goes to ACS-1400c. ACS-1400's posture replaces this
+      L0's: report first, block once that is earned. The earlier "block now,
+      fail closed, store-wide, on both surfaces" posture is withdrawn. Title and
+      value statement are rewritten so that this L0 no longer claims the
+      parent-link half. That half is ACS-1400's, and this L0 now depends on it.
+      covered_by is unchanged on purpose: ACS-1700a stays listed as a retired
+      child, so it is not orphaned (the store's convention, see ACS-1700b-7 and
+      ACS-1400d).
+superseded_by: null
+covered_by: [ACS-1700a, ACS-1700b, ACS-1700c, ACS-1700d, ACS-1700e]
+implemented_by: []
+notes: |
+  SPLIT WITH ACS-1400 (product-owner, 2026-12-16, on the user's ruling). Read
+  this first; it replaces the enforcement-posture paragraph that stood here.
+
+    - ACS-1400 ("complete child links") OWNS the parent-link rule: every part is
+      recorded by a parent that exists, at the moment work lands (ACS-1400a),
+      across the whole store (ACS-1400b), and through one adjudicated repair of
+      the existing gaps (ACS-1400c). ACS-1700a (the same rule, written block-now)
+      is retired as superseded by ACS-1400a/b/c. Its distinct behaviours are handed
+      to the BA for folding into ACS-1400. See README.md in this folder for the
+      per-record table.
+    - ACS-1700 KEEPS what ACS-1400 does not cover:
+        b  approval requires a place on the plan (single direction: the plan's own
+           declaration is the only claim source; upstream is RM-200),
+        c  a finding puts the requirement owner on it. This covers findings from
+           ACS-1400's checks AND from Rule B, and never deliberate exclusions,
+        d  clearing the EXISTING backlog of approved features with no place on the
+           plan (plan-side repair and Rule B's earned switch to blocking), reframed
+           2026-12-16, its record-side half moved to ACS-1400c,
+        e  records with no declared level are classified, so that no check, here or
+           in ACS-1400, skips them.
+
+  ENFORCEMENT POSTURE (replaces the 2026-08-13 user-confirmed posture, withdrawn by
+  the user on 2026-12-16): ACS-1400's posture governs. A rule reports first. It is
+  promoted to blocking only when its own outstanding backlog is cleared, and a
+  promotion requested over an uncleared backlog is refused (ACS-1400b-4 for the
+  parent-link rule; ACS-1700d-7 for Rule B). Do not reintroduce "block now",
+  "fail closed on a missing parent" or "whole-store block on every commit" at any
+  level of this tree. The standing fail-open-on-INTERNAL-ERROR convention is
+  unaffected. Where a check could not look, it says so (ACS-1400a-2, ACS-1400b-3)
+  rather than passing.
+
+  PLACEMENT (updated 2026-12-16). Governance L0s in ac-store, non-overlapping:
+    - ACS-200  = test COVERAGE of live requirements.
+    - ACS-400  = WHO may edit a requirement DEFINITION (criteria-field authorship).
+    - ACS-900  = code-side LIFECYCLE of a RETIRED requirement.
+    - ACS-1400 = STRUCTURAL connectedness: parent and child links, whole store,
+                 adjudicated repair.
+    - ACS-1700 = PLANNING connectedness (approved work is on the plan), record
+                 CLASSIFICATION, and OWNERSHIP of every finding (dispatch).
+  ACS-1700 was minted 2026-08-13 as the next free hundred. It was authored as
+  ACS-1100 on the roadmap-tracks branch and renumbered 2026-12-15; see README.md.
+
+  BACKLOG SCALE (context for sizing, NOT for the criteria text, measured 2026-08-13
+  on the roadmap-tracks branch, denominator 2,720 records): 82 of 191 approved
+  feature-level records had no roadmap home. That is ACS-1700d's population. The
+  same measurement's parent-link figures (188 with no parent, 898 with a parent that
+  omits them) now belong to ACS-1400. They DISAGREE by roughly 20x with ACS-1400's
+  own figure (47 orphans, measured 2026-09-08 on a different branch with
+  scan_ac_orphans.py). The definitions probably differ. Re-measure both on one
+  branch, stating denominators per ACS-1100, before quoting either.
+change_target: code
+risk_surface: contract_boundary

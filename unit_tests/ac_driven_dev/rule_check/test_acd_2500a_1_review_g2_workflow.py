@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO_ROOT / "unit_tests"))
 sys.path.insert(0, str(REPO_ROOT / "unit_tests" / "ac_store"))
 
 import _workflow_engine_harness as harness  # noqa: E402
+from _pause_shell_reply import shell_labels  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 PLAN_FEATURE_JS = REPO_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -108,7 +109,7 @@ def _labels_for(check_reply: dict, **overrides) -> dict:
         _CHECK_LABEL: check_reply,
     }
     labels.update(overrides)
-    return labels
+    return shell_labels(labels)  # ACD-1300e-3: the pause-record steps answer as shell-runner
 
 
 def _resume_args(answer: dict | None = None) -> dict:

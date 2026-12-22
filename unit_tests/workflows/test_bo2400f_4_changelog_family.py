@@ -143,7 +143,7 @@ for _p in (_UNIT_TESTS_DIR, _BUILD_ORCH_DIR, _RELEASE_DIR, _CHANGELOG_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from _workflow_engine_harness import resolve_connected_reply, run_workflow_under_e2, workspace_ensure_from_opened  # noqa: E402
+from _workflow_engine_harness import catch_up_continue_responses, resolve_connected_reply, run_workflow_under_e2, workspace_ensure_from_opened  # noqa: E402
 
 import workflows._fast_lane_claim_fixtures as _claim_fx  # noqa: E402
 
@@ -366,20 +366,8 @@ _BASE_RESPONSES: dict = {
     # carrying no verdict at all as a clean review. That is precisely the
     # fail-open BO-2400f-11 forbids ("no default-true, no || true"). The fixture
     # is the right place to say "review passed", not the guard.
-    # Added when BO-2400c-1-iii wired the prompt-caching layer into the lane.
-    # The context-bundle gate is mandatory and fails closed, so a fixture that
-    # does not stub it halts the run before the Test Writer phase and every
-    # assertion below about reaching commit/PR fails. Same reason the two
-    # entries beneath this one exist: the harness default reply has no
-    # `obtained` key, which is precisely the "absent" case the gate must reject.
-    "fastlane-context-bundle": {
-        "obtained": True,
-        "bundle": (
-            "ARCHITECTURE (stub)\n\nCONVENTIONS (stub)\n\nHIGH-LEVEL ACS (stub)"
-            "\n\n<!-- CACHE_BREAKPOINT -->\n\nBATCH ACS (stub)\n\nPRIOR TESTS (stub)"
-        ),
-        "message": "bundle assembled",
-    },
+    # The context-bundle gate (BO-2400c-1-iii) is stubbed by the harness for every fast-lane run
+    # (_workflow_engine_defaults._default_label_responses_for_script), with the same obtained bundle.
     "fastlane-review": {
         "verdict_obtained": True,
         "high_findings": [],
@@ -402,7 +390,9 @@ _BASE_RESPONSES: dict = {
         "status": "ok",
         "pr_url": "https://github.com/example/example/pull/1",
         "message": "PR opened",
-    }, **_claim_fx.wrong_version_passing()}
+    }, **_claim_fx.wrong_version_passing(),
+    # BO-4500d-6: the shared catch-up step runs after the lane's commit; scripted as a continue here.
+    **catch_up_continue_responses()}
 
 
 def _run(label_responses: dict):

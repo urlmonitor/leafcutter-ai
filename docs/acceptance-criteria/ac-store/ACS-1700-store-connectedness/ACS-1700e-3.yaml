@@ -1,0 +1,52 @@
+id: ACS-1700e-3
+title: "No commit may add or edit a record that declares no level"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700e.yaml"
+criteria: |
+  Given a commit that adds a new record declaring no level,
+  When the connectedness gate runs, Then the commit is blocked and the message
+    names the record and states that a level must be declared,
+  And given a commit that edits an existing record that declares no level, without
+    adding one,
+  When the gate runs, Then that commit is blocked with the same message,
+  And given a commit that edits such a record and adds a level,
+  When the gate runs, Then the commit is not blocked on this ground,
+  And given records that declare no level which the commit does not touch,
+  When the gate runs, Then the commit is not blocked on their account and they
+    remain on the unclassified list.
+depends_on: [ACS-1700e, ACS-1700e-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - "This is the RATCHET that makes quarantine safe: the unclassified set can only shrink. New records can never join it, and any record someone is already editing must be classified as part of that edit."
+  - "This is the one place where the connectedness gate deliberately uses the staged set rather than the whole store — the whole-store posture governs the two connectedness rules, and this clause is about what a commit may introduce."
+  - "Coverage must execute the gate over all four cases against real on-disk store states, including the untouched-record case that must NOT block."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700e-2
+  contract: "The unclassified list this rule prevents from growing"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: [ACS-1700e-3-i]
+implemented_by: []
+notes: |
+  The second half of the block-vs-quarantine decision recorded in ACS-1700e-2's
+  notes. Together they read: quarantine what is already there and work it via
+  dispatch; block anything that would add to it or leave it unfixed while touching
+  it.
+change_target: code
+risk_surface: contract_boundary

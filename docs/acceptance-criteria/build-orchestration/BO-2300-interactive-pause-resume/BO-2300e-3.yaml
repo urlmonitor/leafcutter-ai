@@ -1,0 +1,197 @@
+id: BO-2300e-3
+components:
+  - build_orchestration
+title: "Every pause record finalize writes names finalize as its workflow"
+component: build-orchestration
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a /finalize-feature run with run id
+    "finalize-ac/pause-record-workflow-field" reaches its merge gate with no
+    answer supplied for it,
+  When the run pauses at that gate,
+  Then the pause record that is written to the paused-runs store for that run
+    id carries a top-level field "workflow" with the exact string value
+    "finalize",
+  And that field sits alongside the record's existing run_id, gate_id,
+    question, context, status and created_at fields, none of which is removed
+    or renamed,
+  And no pause record written by finalize carries the value "plan-feature" or
+    lacks the "workflow" field.
+depends_on: [BO-2300e, BO-2300e-1, BO-2300e-2]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: true
+declared_files:
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Shape of every pause record a finalize pause writes to .leafcutter/paused_runs/<run_id>.json after this change."
+    type: object
+    required: [run_id, gate_id, question, context, status, created_at, workflow]
+    properties:
+      workflow:
+        type: string
+        const: finalize
+  n_location_rule: "1"
+  reference_file_path: templates/workflows-js/plan-feature.js
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python scripts/build.py --target-dir ."
+  constraints:
+    - "STAMPING LOCATION (same decision as BO-2300e-2): scripts/pause_store.py stamps the field from its required workflow argument. The argument with value finalize on the one existing write command in finalize-feature.js pauseAtGate (the persistCmd) is added by BO-2300e-2 (amended 2026-12-22), so building either AC never leaves a writer failing. This AC owns proving it: both finalize gates' records carry workflow finalize. If BO-2300e-2 is already done when this AC is built, the code change may be empty and the tests below are the work; if the persistCmd lacks the argument, add it here. No new shell-runner step, no adoption of _shared/pause-store.js (ADR-086 §7.4 keeps that block plan-feature-only), no new _shared block (§7.1)."
+    - "The one write command serves BOTH finalize gates, step-3.5-closure-gate and step-4-merge-gate; both must produce records carrying workflow finalize, not only the merge gate the criteria name."
+    - "The value is the route name finalize, never the file name finalize-feature, and never inferred from the run id (finalize run ids are finalize-<branch> at the closure gate but the bare branch or args.run_id at the merge gate)."
+    - "Depends on BO-2300e-2, which makes the store's workflow argument required and passes it from both writers; building this AC pulls BO-2300e-2 in as a prerequisite."
+    - "The merge gate's existing write confirmation and read-back (gate_id match) must keep passing with the stamped field present."
+test_intent:
+  - clause: >-
+      the pause record that is written to the paused-runs store for that run id carries a top-level field "workflow" with the exact string value "finalize"
+    needs_test: true
+    reason: The finalize writer must pass its own workflow name to the store, and a missing or copied plan-feature value is a defect only a test of the written record catches.
+  - clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    needs_test: true
+    reason: Changing the write command could alter the record JSON finalize sends, which would break its read-back and resume.
+  - clause: >-
+      no pause record written by finalize carries the value "plan-feature" or lacks the "workflow" field
+    needs_test: true
+    reason: Finalize has two gates on one write step, and a test across both proves neither writes a record without the finalize value.
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/workflow-constraints.md
+    relationship: describes
+    status: exists
+delivers_to:
+  agent: python-coder
+  contract: "Every pause record written by a finalize pause (gates step-3.5-closure-gate and step-4-merge-gate) carries top-level \"workflow\": \"finalize\" (string, non-null, exact) in .leafcutter/paused_runs/<run_id>.json. Consumed by the workflow listing in BO-2300e-4."
+expects_from:
+  - ac_id: BO-2300e-1
+    contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json (JSON object: run_id string, gate_id string, question object, context object, status string, created_at int epoch seconds), written by scripts/pause_store.py write."
+  - ac_id: BO-2300e-2
+    contract: "scripts/pause_store.py write accepts a required workflow argument with values plan-feature | finalize and stamps it as the record's top-level `workflow` key; a write without it is refused."
+test_spec:
+  - name: test_finalize_merge_gate_pause_record_carries_finalize
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Runs the built finalize-feature.js through run_workflow_under_e2 to a headless pause at step-4-merge-gate for run
+      id finalize-ac/pause-record-workflow-field, takes the pause-persist command (it is a shell command with the record
+      in single quotes, so run it through a shell), runs it for real against a tmp store with pause_store.py and
+      asserts the stored record has workflow equal to finalize. Catches a writer that omits the argument or passes
+      plan-feature or finalize-feature.
+    proves_clause: >-
+      the pause record that is written to the paused-runs store for that run id carries a top-level field "workflow" with the exact string value "finalize"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_pause_record_keeps_existing_keys
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Same harness-driven write; the stored record still has run_id, gate_id, question, context, status and
+      created_at as sent, and the merge-gate read-back (gate_id match) still confirms the pause instead of returning
+      pause_persist_failed.
+    proves_clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_both_gates_stamp_finalize
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Drives a pause at step-3.5-closure-gate (confirmWrite false, so the write result is never checked by the JS)
+      and at step-4-merge-gate; both stored records have workflow finalize and none has plan-feature or no field.
+      Catches a fix applied to one gate only, which would lose the closure record silently.
+    proves_clause: >-
+      no pause record written by finalize carries the value "plan-feature" or lacks the "workflow" field
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_pause_persist_dispatch_is_accepted_by_the_store
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs finalize-feature.js under the harness, finds the pause-persist dispatch in the recorded agent calls and
+      runs its command against the real scripts/pause_store.py; exit is 0 (the required workflow argument is passed)
+      and the store holds the record. A writer that does not pass the argument fails here with a non-zero exit.
+    proves_clause: >-
+      the pause record that is written to the paused-runs store for that run id carries a top-level field "workflow" with the exact string value "finalize"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_finalize_stored_record_file_read_back
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: >-
+      After the real store write from the finalize command, reads the .json file from disk (same shape as the real
+      .leafcutter/paused_runs/EPIC-InFlightVisibility.json plus workflow) and asserts workflow finalize.
+    proves_clause: >-
+      the pause record that is written to the paused-runs store for that run id carries a top-level field "workflow" with the exact string value "finalize"
+    code_file: templates/workflows-js/finalize-feature.js
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+  - unit_tests/_pause_shell_reply.py
+  - unit_tests/_workflow_engine_harness.py
+file_findings:
+  - file: templates/workflows-js/finalize-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its pauseAtGate builds the one persistCmd used by both finalize gates, which must pass the workflow argument.
+    decision: null
+  - file: templates/workflows-js/plan-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the sibling workflow whose pause write step gets the same workflow argument (BO-2300e-2), so it is the model for how a workflow passes it.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - templates/workflows-js/plan-feature.js
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Split from BO-2300e-2 because finalize writes its pause record through its
+  own pause step, not through plan-feature's shared pause-store block, and
+  ADR-086 §7.4 forbids giving that block a second consumer. The two writers are
+  separately testable. They cannot land separately: since 2026-12-22 the
+  one-argument finalize call-site change ships with BO-2300e-2 (which makes the
+  argument required), and this AC depends on BO-2300e-2.
+
+  The value is "finalize" (the route name used throughout ADR-086), not
+  "finalize-feature" (the file name). Finalize run ids already start with
+  "finalize-" (ADR-086 open question 4); the criteria do not rely on that
+  prefix, because the field must stand on its own.
+
+  Freeze note for the IT PO: same as BO-2300e-2 — the field may be stamped by
+  the JS pause step or by the framework-neutral Python pause store.

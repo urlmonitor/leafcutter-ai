@@ -1,0 +1,108 @@
+id: BO-1400b
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review names what actually switches the work on"
+component: build-orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Every review shows what really starts the work -- found, not remembered.
+
+  Before a review calls a protective check or a piece of automation verified, it
+  names what switches it on in the real product, shows where it found that rather
+  than recalling it, and confirms it is still switched on in a fresh install. So
+  something that nothing ever starts is caught by the first review that looks at
+  it, not the sixth.
+depends_on:
+  - BO-1400
+doc_links:
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: >-
+      THE SOURCE. This L1 carries KI-TQ-007's Detection questions 1 and 2 (what
+      registers this; does it survive into a consumer layout). Read the entry's two
+      corrections to its own remedy before decomposing -- see notes.
+  - path: unit_tests/commit_guardian/test_hook_registration_inventory.py
+    relationship: related
+    status: exists
+    relevance: >-
+      THE SHIPPED DETECTION HALF. Asks disk -> registry for every commit-guardian
+      check script, every commit. It covers one surface and no reviewer. This L1 is
+      the review-method half that the known issue keeps open.
+  - path: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400a-2.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      NEAREST SIBLING, NOT A DUPLICATE. BO-1400a-2 confirms the delivered FILE sits
+      in the deployable package source. It does not ask whether anything switches
+      that file on. A file can be in the package source and registered nowhere.
+  - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120h.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      MECHANICAL COUNTERPART. GE-120h reconciles the package's own "this protects
+      you" signals against the one list that actually causes a check to run, on
+      every commit, with no reviewer present. Neither record discharges the other.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-11-05
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400b-1
+  - BO-1400b-2
+  - BO-1400b-3
+  - BO-1400b-4
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  WHY UNDER BO-1400 AND NOT A NEW ROOT. Free roots CR-200, TQ-700 and GE-135 were
+  offered and deliberately not used. BO-1400's promise -- "Trust that a passing
+  review means the change really works on the real thing" -- is this request's
+  promise at goal altitude, and BO-1400 held one L1 against a floor of three. A
+  second goal making the same promise would be the duplicate. CR is scoped to the
+  Fowler code-smell review (structure, not whether things run); GE is commit-time
+  gates with no reviewer, and already holds the mechanical half (GE-120f, GE-120h);
+  TQ is where the known issue is filed, and is the fallback root (TQ-700) if the
+  user prefers a standalone goal -- the four L1s would move unchanged.
+
+  BOUNDARIES -- none of these discharges this L1, and this L1 discharges none of them.
+    - BO-1400a-2: FILE PLACEMENT in the deployable source. This L1: is it SWITCHED ON,
+      and does that survive a fresh install.
+    - GE-120h: the package's signals vs. the one list that runs checks, store-wide,
+      at commit time. This L1: the reviewer of one change asks about that change.
+    - test_hook_registration_inventory.py: commit-guardian scripts vs. the commit
+      registry only. The review question is wider -- edit-time guards wired through
+      the session settings, CI jobs, workflow steps and runners. GE-120f's notes
+      record that NO census covers the settings-wired guard surface today, so a
+      reviewer is currently the only thing that could ask there.
+
+  CORRECTED REMEDY -- CARRY IT, DO NOT REGRESS IT. KI-TQ-007 corrected its own fix
+  direction twice. (1) Registration is read from the COMMITTED registry, never from
+  generated, gitignored config that only reflects someone's last local build -- a
+  review that answers "what registers this" from the generated file reproduces the
+  defect. (2) Per-item is the wrong unit: an obligation attached to each component
+  has to be remembered by whoever writes component nineteen (see BO-1400e). Cite the
+  corrected form only.
+
+  "FOUND, NOT REMEMBERED" is load-bearing, not wording. The known issue requires the
+  answer "with a grep and not from memory: name the file and the line". The BA
+  decides how the review records that evidence; the PO requirement is that it is
+  shown, not asserted.
+
+  Authored at the PO stage of /plan-feature; L1 only. BA decomposes to L2/L3.

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 change_target: code
@@ -51,7 +51,15 @@ it_requirements:
     commit/changelog: the changelog entry). Each calls the shared step in supervised mode naming
     BP-601 (the run's AC id) and exactly that commit's files.
   - >-
-    Each result is read through the shared COMMIT-ANSWER block: continue only on committed; stop
+    BUILD TARGET (ADR-086 §7.3, amended 2026-12-22): this record MUST NOT be built by inlining the
+    shared JS COMMIT-ANSWER block into quick-fix.js; §7.1 freezes new adoptions of that block. Its
+    criteria move to the commit node of the tier-3 quick-fix graph (ADR-086 tier 3). Readiness was
+    lowered from approved to reviewed so the scanner does not pick it up; it is re-approved once the
+    tier-3 graph's commit node exists and this record's it_requirements and test_spec name it instead
+    of quick-fix.js. The answer-reading rules below still apply, read by that node.
+  - >-
+    Each result is read from the commit step's answer (commit_answer, the one-answer contract of
+    BO-4500a-4): continue only on committed; stop
     without retry on a policy_ code (policy_protected_branch is the main-branch case of the second
     scenario); up to max_transient_retries fresh calls on a step_ code (config, default 3); engage-once-and-re-offer on a handoff; stop on
     any other answer. Every stop reports status, reason_code and reason and records nothing further.
@@ -105,3 +113,8 @@ notes: |
   The two sites are counted from the request (quick-fix x2); which phases they belong to must be
   confirmed against the workflow by the IT PO. The second scenario is the in-place-workflow
   protected-branch rule from the repo CLAUDE.md, now satisfied by the step.
+
+  2026-12-22 (LangGraph consistency review): ADR-086 §7.3 says this record must not be built by
+  inlining COMMIT-ANSWER and that its criteria move to the tier-3 graph's commit node. Until that
+  node exists the record is held at readiness reviewed. Note the fast lane resolves its build set
+  readiness-agnostically, so do not point the fast lane at this id or its BO-4500a-5 parent.

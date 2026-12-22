@@ -1,0 +1,120 @@
+id: DK-1000a-3
+title: In Codex, $leafcutter waits for your answer in the foreground with a time limit, waits again, and
+  at the limit tells you to come back once you have answered
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the person typed `$leafcutter Which rollout option should we pick for the CSV export?` in Codex,
+  When the decision pauses on question q-approve-7c7d addressed to the person,
+  Then the session tells the person in one message that a question waits, quoting the question
+    text "Approve the proposed criteria crit.reversible and crit.cli_unchanged for this decision?", the run id, the question id and where to answer exactly as the kernel named it,
+  And it does not ask the question with request_user_input or as a plain-text choice list, and
+    submits no answer for the person,
+  And it runs the run command's wait from that pause (DK-1000a-1) in the foreground as one command limited to 5 minutes,
+  And when a wait ends at its 5-minute limit with no new stop, it starts the same wait again
+    without writing anything to the person, up to 6 waits in all (30 minutes),
+  And when a wait ends with host work due, a second question for the person, or the decision
+    ended, it continues exactly as DK-1000a-2 describes for that stop,
+  And when the 6th wait ends at its limit, it tells the person once that the question still waits,
+    that they answer it with `leafcutter answer`, and that they come back afterwards and say
+    "continue", and it ends its turn without resuming, cancelling or answering the decision.
+depends_on:
+- DK-1000a
+- DK-1000a-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+- path: kernel/adapters/codex/rules.py
+  relationship: related
+  status: exists
+  relevance: Renders the Codex prefix rules that pre-approve run, resume and status only.
+- path: docs/how-to/run-the-decision-kernel-from-codex.md
+  relationship: related
+  status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: kernel/adapters/codex/SKILL.md
+  state: existing
+it_requirements:
+- The $leafcutter text asks no person's question with request_user_input or as a plain-text choice list, writes no submission with a human actor kind or relayed_by, and names the terminal answer command only as the person's place to answer, never as a command for the session.
+- 'Wait mechanics (Codex has no per-command timeout and caps one poll at 300 seconds, see notes): each wait is started with exec_command, carrying the run command''s own limit of 290 seconds (DK-1000a-1 --timeout), and then polled with an empty write_stdin of yield_time_ms 300000 until the command exits. Up to 6 waits, about 29 minutes in all, within the 30-minute ceiling. The two numbers (290 seconds, 6 waits) appear once in the text.'
+- A wait that ends with no new stop is restarted with the same anchor revision and nothing is written to the person; after the 6th it gives the come-back message once and ends the turn.
+- Codex's prefix rules (kernel/adapters/codex/rules.py) must pre-approve the wait command, or every wait asks for approval; that rendering belongs to DK-1000e-4, this AC only names the command.
+- 'The split gate is a waiting_human pause like any other: the text points to where to answer and takes no split answer (DK-400d-1-ii). When the person asks for the run''s status, the text shows the split''s progress block from the status answer (each part with its outcome and its link, DK-400f-1) as given, without recomputing it.'
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+- 'Ships in the same change as DK-1000e (user decision 2026-12-21 ''Zusammen ausliefern'', DK-900f-5 notes): this change must never land without the kernel refusal of relayed answers and the terminal answer path for decision runs, nor they without it.'
+test_required: false
+test_rationale: DK-1000a-3 rewrites the $leafcutter prose in kernel/adapters/codex/SKILL.md for the foreground wait with its limit and re-wait; how a Codex session follows that prose is live model behaviour, while the wait's limit itself is tested under DK-1000a-1.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000b-2
+  contract: The non-relaying $leafcutter text at kernel/adapters/codex/SKILL.md that starts a decision, runs the limited wait and points to where to answer; the check passes it.
+- agent: python-coder
+  ac_id: DK-1000e-4
+  contract: The rewritten $leafcutter skill template that points to where to answer and submits no answer.
+- agent: python-coder
+  ac_id: DK-400d-1-ii
+  contract: The $leafcutter skill text with the same pointer, no answer and the split progress block on status.
+- agent: llm-expert
+  ac_id: DK-1000a-3-i
+  contract: The $leafcutter text that ends its turn after 6 waits with the come-back message, naming the run id it holds.
+expects_from:
+- ac_id: DK-1000a-1
+  contract: The run command's wait anchored on the last seen revision, ending cleanly at a caller-given time limit with 'no new stop'.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-1000a-3-i
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  USER DECISION (PO gate 2026-12-22, "Blockierend mit Limit"): Codex has no background
+  notifications, so $leafcutter waits blocking in the foreground with a time limit and re-waits; at
+  the limit it tells the person to come back after answering.
+
+  ASSUMPTION ON CODEX TIME LIMITS. The repository records no Codex command time limit
+  (kernel/adapters/codex/SKILL.md, rules.py, openai.yaml and run-the-decision-kernel-from-codex.md
+  say nothing about one). Assumed: Codex ends a foreground shell command after a per-command time
+  limit the session can set, with a short default. The 5-minute wait and 6-wait cap are example
+  values that must stay below whatever limit the Codex version in use enforces; the IT PO fixes the
+  real numbers (open question returned to the caller). Each re-wait costs one Codex model turn, so
+  the cap also caps the cost of a person who never answers.
+
+  The run command's wait needs its own limit argument so the command returns cleanly at the limit
+  instead of being cut off by Codex; that is part of this AC's contract with DK-1000a-1.
+
+  IT PO (2026-12-22), CODEX TIME LIMITS CHECKED. Source: the tool declarations the installed Codex CLI 0.177.1 (desktop app 26.1215) sends to its model, read from the local Codex session log ~/.codex/sessions/2026/12/21/rollout-2026-12-21T07-55-55-01a29799-99c9-7b53-b93b-35ed1ee559e1.jsonl (declarations of exec_command and write_stdin). Repository reference: https://github.com/openai/codex (codex-rs; not opened here, no web access in this run). Findings: (1) exec_command (unified exec) has no per-command timeout argument; it returns after yield_time_ms (default 10000 ms, effective range 10000-30000 ms on Windows) with a session id while the command keeps running; (2) write_stdin with empty input polls that session and waits 5000-300000 ms (cap 300000 ms = 5 minutes); each poll is one model turn. The coordinator's hint (shell tool with timeout_ms, default 10 s, codex-rs/core/src/exec.rs) describes the older shell tool; the installed version no longer offers timeout_ms. So one blocking 5-minute call is not possible; a 5-minute wait is: exec_command (yields after up to 30 s) plus one empty write_stdin poll of up to 300 s, provided the wait command ends by itself within that poll. Therefore each wait passes its own limit of 290 seconds to the run command (DK-1000a-1 --timeout) and the skill polls with yield_time_ms 300000 until the command exits; 6 rounds = about 29 minutes, within the 30-minute ceiling. Cost: two Codex tool calls per round, so at most 12 model turns while the person has not answered. Fallback for an older Codex that still has the shell tool with timeout_ms: pass timeout_ms 300000 with the same 290-second wait limit. If a later Codex changes these caps, only the two numbers in the skill text change.
+  RESIDUAL RISK (user decision 2026-12-22: record, do not solve): Codex offers no rule that forbids reading a file, so a Codex session can read the per-install answer key; ADR-085 section 3.7 applies. The skill names no key path; the transcript shows any breach.
+file_findings:
+- file: kernel/adapters/codex/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person (request_user_input or plain text) and to relay the human answer, the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/codex/SKILL.md

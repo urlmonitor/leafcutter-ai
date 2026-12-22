@@ -1,0 +1,76 @@
+id: DK-800d-5
+title: "Reference lists every provenance field and its values"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the template records provenance on every answer,
+  When a reader looks up the provenance,
+  Then the reference lists engine, engine_setting, host_reason, host_skipped, unsure_reasons, input
+    fingerprint,
+    Jev answer or error code and the usage of both engines, with each allowed value,
+  And it states where the provenance appears (the full record on the trace span, its flat scalar
+    part in the result diagnostics) and how an eval
+    pairs Jev and host answers by fingerprint.
+depends_on:
+  - DK-800d
+  - DK-800d-1
+  - DK-800d-2
+  - DK-800d-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/inspect-kernel-traces-with-langfuse-mcp.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+- path: docs/reference/kernel-jev-fallback-template.md
+  state: to_be_created
+it_requirements:
+- States only built behaviour and links ADR-087; no planned behaviour is described as present.
+- States the engine values jev and host_llm and the setting value host as distinct vocabularies.
+- Field names and allowed values match the provenance record exactly, including unsure_reasons and the
+  three host_skipped values.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: user decision 2026-12-21 applied by it-po (unsure_reasons provenance field / unknown node id refused at load)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+  - reason: user decision 2026-12-21 applied by it-po (engine values jev | host_llm; full provenance on the trace span, flat scalar part in result diagnostics)
+    date: '2026-12-21'
+    by: it-po
+    run_id: plan-feature-jev-first-host-fallback
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: 'Delivered is the provenance section of the template reference: every provenance field
+  including unsure_reasons, each allowed value, where the record appears (full record on the trace span, flat scalar part in the result diagnostics)
+  and how an eval pairs Jev and host answers by input fingerprint. That the page explains pairing clearly
+  is a reading judgement no test observes; a reviewer checks it against ADR-087 §6.'
+notes: |
+  Documentation AC for DK-800d documentation_triggers: reference-doc. Source: ADR-087 §6.
+
+  IT PO 2026-12-21: criteria amended for the user decision of 2026-12-21 (unsure_reasons listed
+  among the provenance fields).
+file_findings: []
+file_findings_opened_files: []

@@ -1,0 +1,170 @@
+id: BO-4500c-2-i
+title: "An environment token can never override the account: GH_TOKEN and GITHUB_TOKEN are cleared for every gh call the step makes"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-2.yaml"
+criteria: |
+  Given the process that calls the step has GH_TOKEN set to a token of the account octo-emu-corp,
+    and GITHUB_TOKEN set to another token of that account,
+  And the install configuration names octo-maintainer, which gh holds a stored login for,
+  When the step delivers feature/bo-9999-demo and opens a review,
+  Then the review is created under octo-maintainer, not octo-emu-corp,
+  And after the call the calling process still has both variables, with the values it had before.
+
+  Given a stand-in gh that records the environment of every call made to it,
+  When the step runs once on each of four paths -- a review opened through the command line, a
+    review opened through the REST fallback, an open review reused, and a refusal for an account
+    mismatch --
+  Then no recorded call on any path carries GH_TOKEN or GITHUB_TOKEN,
+  And that includes the account switch, the active-account check, the default-branch read, the
+    look-up, the creation, the REST creation and the confirming read-back.
+depends_on: [BO-4500c-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (2): GH_TOKEN cleared for EVERY gh call (an environment GH_TOKEN overrides the stored account, so a switch alone has no effect)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "Divergences: 'None handles an environment GH_TOKEN, which overrides stored accounts in gh; gh auth switch then has no effect on the push/PR call.'"
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The variables removed are exactly the cleared_environment_variables list of
+    config/open_pr_step.json (GH_TOKEN, GITHUB_TOKEN), so adding GH_ENTERPRISE_TOKEN later is a
+    data edit. They are removed from the environment of EVERY child the step starts, gh and git
+    alike: git can reach GitHub through gh's credential helper, which honours GH_TOKEN, so a push
+    could otherwise run under the token's account.
+  - >-
+    Removal is per child (a copied environment handed to each subprocess); the step never changes
+    its own process environment or the caller's.
+  - No token value is ever written to standard output, standard error, detail or reason.
+test_intent:
+  - clause: the review is created under octo-maintainer, not octo-emu-corp
+    needs_test: true
+    reason: An inherited token silently overrides the switched account, and only a stand-in gh that honours the token shows the wrong author.
+  - clause: after the call the calling process still has both variables, with the values it had before
+    needs_test: true
+    reason: Clearing by mutating the process environment would leak into the caller, which a before-and-after comparison catches.
+  - clause: no recorded call on any path carries GH_TOKEN or GITHUB_TOKEN
+    needs_test: true
+    reason: One child started with the inherited environment on any single path reintroduces the override.
+  - clause: that includes the account switch, the active-account check, the default-branch read, the look-up, the creation, the REST creation and the confirming read-back
+    needs_test: true
+    reason: Each of these calls is a separate subprocess site, and a recording stand-in must see every one of them clean.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "cleared_environment_variables (list of environment-variable names) read from config/open_pr_step.json through the step's one loader."
+test_spec:
+  - name: test_review_is_created_under_the_stored_account_not_the_token_account
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake gh that, like real gh, lets GH_TOKEN or GITHUB_TOKEN override the stored account records the author of the created review; with both variables set to octo-emu-corp tokens the review's author is octo-maintainer (KI-BO-20260925 regression run against the step).
+    proves_clause: "the review is created under octo-maintainer, not octo-emu-corp"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the GH_TOKEN clearing
+      - drop the GITHUB_TOKEN clearing
+  - name: test_caller_environment_is_unchanged_after_the_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Calls the step's run entry in-process with GH_TOKEN and GITHUB_TOKEN set and asserts os.environ holds both with their old values afterwards (per-child environment copies only).
+    proves_clause: "after the call the calling process still has both variables, with the values it had before"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_recorded_call_on_any_of_four_paths_carries_a_token
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The fake gh and fake git record the environment of every call; across the CLI-open, REST-open, reuse and account-mismatch paths no call has GH_TOKEN or GITHUB_TOKEN, and a contract copy that adds GH_ENTERPRISE_TOKEN to cleared_environment_variables clears that too without a code change.
+    proves_clause: "no recorded call on any path carries GH_TOKEN or GITHUB_TOKEN"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the GITHUB_TOKEN clearing
+      - clear the token only for the creation call
+      - read the cleared names from code instead of the contract file
+  - name: test_every_call_site_is_cleared_including_switch_check_default_branch_lookup_create_rest_and_readback
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: On the REST-open path the recorded environments of the auth switch, auth status, default-branch read, review look-up, CLI creation, REST creation, read-back look-up and the git push are each token-free; the test names every site so one uncleared child fails by name.
+    proves_clause: "that includes the account switch, the active-account check, the default-branch read, the look-up, the creation, the REST creation and the confirming read-back"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - leave the confirming read-back uncleared
+      - leave the git push uncleared
+      - leave the default-branch read uncleared
+  - name: test_open_pr_cli_with_tokens_in_its_environment_is_reachable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Starts the real CLI as a subprocess whose own environment carries both tokens and asserts the opened answer and the token-free call record.
+    proves_clause: "the review is created under octo-maintainer, not octo-emu-corp"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  GITHUB_TOKEN extends item (2) -- USER DECISION (BA GATE Q5, BrainCandy 2026-12-21): accepted,
+  GITHUB_TOKEN is cleared too. gh reads GITHUB_TOKEN as well as GH_TOKEN for github.com, so
+  clearing GH_TOKEN alone leaves the same override in place.
+  If the IT PO finds gh's precedence differs on the pinned gh version, the second scenario's list
+  is the one to adjust, not the rule. Enterprise-host tokens (GH_ENTERPRISE_TOKEN) are out of the
+  L1's scope; named here so nobody assumes they were considered and covered.
+
+  No copy clears either variable today (KI Divergences), so there is no hardened source; this is
+  new logic, recorded in BO-4500c-5's provenance clause as such.
+
+  Tokens are removed only from the environment of the child processes the step starts; the
+  caller's environment is not changed (first scenario, last clause).

@@ -1,0 +1,62 @@
+id: ACS-1400c-1-iii
+components:
+  - ac_store
+title: "The pass's report agrees with a fresh store-wide check: what remains is what was there minus what was repaired"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a store containing gaps that the store-wide check reports,
+  And an adjudication under which the pass repairs some of those gaps and leaves the
+    others as they are, each with a reason,
+  When the adjudicated pass runs with the repair applied,
+  And the store-wide check is then run afresh over the resulting store,
+  Then the set of gaps the pass reports as present before it ran is exactly the set
+    the store-wide check reported before the run,
+  And the set the fresh check reports is exactly that set minus the records the
+    pass reports as repaired,
+  And every record the pass reports as left as it is, or as awaiting adjudication,
+    is reported by the fresh check,
+  And no record the pass reports as repaired is reported by the fresh check,
+  And the count the fresh check reports equals the count before the run minus the
+    number of records the pass reports as repaired.
+depends_on:
+  - ACS-1400c-1
+  - ACS-1400b-1-i
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400b-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: "THE SINGLE DETECTOR. The 'fresh store-wide check' in this criterion is that detector's real verdict, not a recount inside the pass."
+  - path: docs/acceptance-criteria/ac-store/ACS-1400-complete-child-links/ACS-1400c-5.yaml
+    relationship: related
+    status: exists
+    relevance: "The guide that teaches a reader to reconcile the pass's report against a fresh check. This L3 is what makes that reconciliation hold."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-1-i
+  contract: "The store-wide detector's real verdict, before and after the pass"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "The reconciliation is the test that the report is real. A report built from what the pass intended, rather than from what it wrote, will not reconcile against a fresh run of the detector."
+  - "Coverage must execute the pass over an on-disk fixture, then run the real store-wide detector over the result, and assert both the set equality and the arithmetic against the pass's own report."
+change_target:
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM THE RECORD-SIDE HALF OF ACS-1700d-3 (business-analyst, 2026-12-17),
+  per the ACS-1700 / ACS-1400 split. ACS-1700d-3 keeps the same reconciliation for
+  plan-side claims. No population figure appears here; the arithmetic is relative
+  to whatever the detector reports.

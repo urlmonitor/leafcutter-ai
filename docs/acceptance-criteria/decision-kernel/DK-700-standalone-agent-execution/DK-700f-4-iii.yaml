@@ -1,0 +1,132 @@
+id: DK-700f-4-iii
+title: "Reject unknown, duplicate, missing-required or unauthorized hook ids before any provider call"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a graph configuration whose declared hooks include an id that does not
+  resolve in the trusted callable registry, or a duplicate hook id, or omit a
+  required mandatory hook, or name a known hook that either the effective caller's
+  rights or the invocation's rights do not permit attaching,
+  When the factory configures the graph,
+  Then it is rejected before any provider call with a reason naming the offending
+  hook id and the cause,
+  And a known hook is admitted only when both the effective caller's rights and the
+  invocation's rights permit it — the right held by only one of them is refused,
+  And the provider-call count is zero and the publish count is zero for the
+  rejected configuration.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      SpecialistGraphCase sgc-unknown-hook-rejected (unregistered id, rejected
+      before the call) and sgc-known-hook-denied-rights (caller lacks
+      register-trusted-hook); both: 0 provider calls, 0 publishes.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Role and policy are enforced at the invocation boundary and never widened."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph/factory.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph/hooks.py
+  state: to_be_created
+it_requirements:
+- All configuration checks (resolution, duplicates, required presence and rights) must complete before any provider call and before any write.
+- Hook admission must be the intersection of the effective caller rights and the invocation grant; neither side may widen the other (ADR-083 role and policy enforcement).
+- Rejection diagnostics must be machine-readable, naming each offending hook id with a cause, and must report every rejected hook in one pass.
+- Rejection diagnostics must not contain secret or credential values.
+test_intent:
+- clause: it is rejected before any provider call with a reason naming the offending hook id and the cause
+  needs_test: true
+  reason: Pre-call rejection with a reason naming the hook and cause is the computed validation result a missing check would let through.
+- clause: a known hook is admitted only when both the effective caller's rights and the invocation's rights permit it — the right held by only one of them is refused
+  needs_test: true
+  reason: The both-rights admission rule is a policy decision that a one-sided check would silently widen.
+- clause: the provider-call count is zero and the publish count is zero for the rejected configuration
+  needs_test: true
+  reason: Zero provider calls and zero publishes on rejection are counts a test can observe and a late check would change.
+test_spec:
+  - name: test_unresolved_duplicate_or_missing_mandatory_hook_rejected_naming_id_and_cause
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each defect is rejected before any provider call with a reason naming hook id and cause, all rejected hooks reported in one pass."
+    proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
+    code_file: kernel/standalone_agent/graph/hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_hook_admitted_only_when_caller_and_invocation_rights_both_permit
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A hook is admitted only when both rights hold; either one alone is refused."
+    proves_clause: "a known hook is admitted only when both the effective caller's rights and the invocation's rights permit it — the right held by only one of them is refused"
+    code_file: kernel/standalone_agent/graph/hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the caller rights condition"
+      - "drop the invocation rights condition"
+      - "drop the registry resolution condition"
+      - "drop the duplicate hook condition"
+      - "drop the required mandatory hook condition"
+      - "the gate always allows"
+  - name: test_rejected_configuration_has_zero_provider_calls_and_zero_publishes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Provider-call and publish counts are zero for every rejected configuration."
+    proves_clause: "the provider-call count is zero and the publish count is zero for the rejected configuration"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_rejected_configuration_is_refused_at_factory_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Calls the real factory with a bad configuration and asserts the rejection surfaces."
+    proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: sgc-unknown-hook-rejected, sgc-known-hook-denied-rights, and the
+  mandatory_graph_contract invariant (both checks run before any provider call).

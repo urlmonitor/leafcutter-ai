@@ -1,0 +1,169 @@
+id: DK-800b-2
+title: "An unreachable Jev sends the same question batch to the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval.rerank set to jev_then_host,
+  And the Jev provider cannot be reached because the connection is refused, the credentials are
+    rejected or the call times out,
+  When the template asks Jev,
+  Then the attempt is unsure with reason code jev_unavailable,
+  And the host answerer receives the batch Jev would have received,
+  And the invocation is not stopped as failed provider_unavailable while a host answer is still
+    possible.
+depends_on:
+  - DK-800b
+  - DK-800a-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+- path: kernel/capabilities/decision/jev_support.py
+  state: existing
+- path: kernel/capabilities/retrieval/rerank.py
+  state: existing
+- path: kernel/capabilities/retrieval/executor.py
+  state: existing
+it_requirements:
+- The template's Jev call goes through ask_jev, so budget reservation, usage accounting and cancellation
+  stay in one place; no second Jev client is added (ADR-087 §1).
+- Callers of ask_jev outside the template keep today's stop-on-error results unchanged (routing and intake
+  do not use ask_jev and are not touched).
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
+- Under jev_then_host a Jev provider error becomes an unsure attempt instead of a stopped invocation;
+  under jev the existing failed or blocked result stays.
+- The retrieval capability gains the durable continuation it lacks today (rerank has no wait or resume
+  support) without changing its result for runs that never wait.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800b-2-i
+  - DK-800b-2-ii
+  - DK-800b-2-iii
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the attempt is unsure with reason code jev_unavailable
+  needs_test: true
+  reason: Classing an unreachable provider as jev_unavailable is the error mapping this record changes.
+- clause: the host answerer receives the batch Jev would have received
+  needs_test: true
+  reason: The host receiving the batch is the fallback behaviour that replaces today's stop.
+- clause: the invocation is not stopped as failed provider_unavailable while a host answer is still possible
+  needs_test: true
+  reason: Today the invocation stops as failed, so not stopping while a host answer is possible is the
+    changed outcome.
+notes: |
+  Source: ADR-087 §3 jev_unavailable (JevUnavailable -> provider_unavailable in ask_jev today,
+  which stops the invocation as failed). Under engine jev the existing failed outcome stays
+  (ADR-087 §5; DK-800c-2).
+
+  IT PO 2026-12-21 (caveat): the retrieval capability (rerank) has no continuation or waiting
+  support today, unlike decision and research. Serving retrieval.rerank through the durable host
+  wait adds that support to kernel/capabilities/retrieval/executor.py.
+test_spec:
+- name: test_connection_refused_credentials_rejected_and_timeout_are_jev_unavailable
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: RerankCase with ScriptedJev.fail_next(JevUnavailable(...)) for refused, rejected-credentials and timeout reasons; each yields [jev_unavailable].
+  proves_clause: the attempt is unsure with reason code jev_unavailable
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_host_receives_the_batch_jev_would_have_received
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Host proposal's question ids and state equal ScriptedJev.batches[0] (the failed call is recorded before it raises).
+  proves_clause: the host answerer receives the batch Jev would have received
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_rerank_is_not_failed_provider_unavailable_while_a_host_answer_is_possible
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'RepositoryRetrievalExecutor().ainvoke with Jev unavailable: jev_then_host returns WAITING (not FAILED provider_unavailable); engine jev keeps the old failed result; the host also failing keeps it failed.'
+  proves_clause: the invocation is not stopped as failed provider_unavailable while a host answer is still possible
+  code_file: kernel/capabilities/retrieval/executor.py
+  must_catch:
+  - drop the engine_setting condition
+  - drop the host_enabled condition
+  - the gate always allows
+- name: test_rerank_waiting_result_resumes_from_continuation_state_without_calling_jev
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: Takes the WAITING result's continuation_state, builds a new invocation as a restarted process would (support.resume, fresh executor), delivers the host child outcome and asserts a completed ranking with ScriptedJev.call_count unchanged (retrieval gains the needs.py _wait style continuation).
+  proves_clause: the invocation is not stopped as failed provider_unavailable while a host answer is still possible
+  code_file: kernel/capabilities/retrieval/executor.py
+- name: test_rerank_hand_off_is_reachable_through_the_retrieve_repository_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: RepositoryRetrievalExecutor().ainvoke through a throwaway repository (RerankCase) reaches the template when Jev fails.
+  proves_clause: the attempt is unsure with reason code jev_unavailable
+  code_file: kernel/capabilities/retrieval/executor.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/retrieval/executor.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/helpers.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+file_findings:
+- file: kernel/capabilities/decision/jev_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines ask_jev with its budget reservation, cancellation and error-to-stop mapping that the template reuses for the Jev call.
+  decision: null
+- file: kernel/capabilities/retrieval/rerank.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the retrieval.rerank relevance batches through ask_jev and the term-hit fallback ranking.
+  decision: null
+- file: kernel/capabilities/retrieval/executor.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It calls rerank and turns StopCapability into the retrieval result, and it has no wait or resume support today, which the criteria add.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/retrieval/executor.py

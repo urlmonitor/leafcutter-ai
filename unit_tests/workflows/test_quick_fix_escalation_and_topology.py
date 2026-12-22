@@ -329,6 +329,10 @@ class TestBP600WorkflowFullRunTopology:
             "knowledge-routing-observe",
             "changelog-author",
             "commit/changelog",
+            # BO-4500d-6: the shared catch-up with origin/main (the step, then its answer reader) runs
+            # after the last commit and before the push.
+            "catch-up-step",
+            "catch-up-reader",
             "push-and-pr",
         ]
         assert result.result is not None

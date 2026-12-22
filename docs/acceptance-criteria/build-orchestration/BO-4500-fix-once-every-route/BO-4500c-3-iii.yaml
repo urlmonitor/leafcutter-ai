@@ -1,0 +1,148 @@
+id: BO-4500c-3-iii
+title: "A rejected send is never forced or merged around: the call ends failed with the remote branch as it was"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given the remote branch feature/bo-9999-demo holds a commit the workspace does not have,
+  When the step sends the workspace's branch and the remote rejects it as not a fast-forward,
+  Then it answers failed with reason_code step_push_rejected and git's rejection message in detail,
+  And the remote branch still points at the commit it pointed at before the call,
+  And the step made no forced send, no merge, no rebase and no conflict resolution in the workspace,
+  And no review is looked up or opened.
+
+  Given sending the branch fails for any other reason, for example the remote refuses the
+    credentials or cannot be reached,
+  When the step reads the failure,
+  Then it answers failed with reason_code step_push_failed and git's message in detail,
+  And no review is looked up or opened.
+depends_on: [BO-4500c-3]
+doc_links:
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: "Conflict Detection and Resolver Delegation (:322-346): on a rejected push the agent fetches, test-merges and spawns conflict-resolver. That stays agent / route work after the step answers step_push_rejected (BO-4500c-5-v); the step resolves nothing."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A rejection the remote reports as not a fast-forward (or as fetch-first) is step_push_rejected;
+    every other push failure is step_push_failed; both carry git's stderr verbatim in detail. The
+    distinction is read from git's machine-readable push status, not guessed from free text alone.
+  - The step never retries a push itself; one fresh call by the caller is the retry (the reference page states that a caller should resolve the divergence before calling again on step_push_rejected).
+test_intent:
+  - clause: it answers failed with reason_code step_push_rejected and git's rejection message in detail
+    needs_test: true
+    reason: Telling a non-fast-forward rejection from other push failures is classification a diverged test remote drives.
+  - clause: the remote branch still points at the commit it pointed at before the call
+    needs_test: true
+    reason: A forced retry would move the remote ref, which reading the ref before and after detects.
+  - clause: the step made no forced send, no merge, no rebase and no conflict resolution in the workspace
+    needs_test: true
+    reason: Merge or rebase recovery inside the step is a plausible wrong version that the workspace's unchanged HEAD and the recorded commands expose.
+  - clause: no review is looked up or opened
+    needs_test: true
+    reason: A failed push must end the call before the look-up, which the stand-in gh records.
+  - clause: it answers failed with reason_code step_push_failed and git's message in detail
+    needs_test: true
+    reason: A credential or network failure is a separate branch of the push classification.
+delivers_to: null
+expects_from: null
+test_spec:
+  - name: test_non_fast_forward_rejection_is_failed_push_rejected_with_git_message
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A real bare origin whose feature/bo-9999-demo holds a commit the workspace lacks rejects the push; the answer is failed + step_push_rejected with git's rejection text verbatim in detail.
+    proves_clause: "it answers failed with reason_code step_push_rejected and git's rejection message in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_rejected_push_leaves_the_remote_branch_where_it_was
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The remote branch's commit read with git ls-remote before and after the call is the same.
+    proves_clause: "the remote branch still points at the commit it pointed at before the call"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_rejected_push_makes_no_force_merge_rebase_or_resolution_in_the_workspace
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The recording git wrapper shows no force push, fetch-merge, merge, rebase, reset or checkout, and the workspace's HEAD, index and working tree are unchanged.
+    proves_clause: "the step made no forced send, no merge, no rebase and no conflict resolution in the workspace"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_rejected_push_looks_up_and_opens_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake gh recorded no pr list, pr create or api call after a push rejection.
+    proves_clause: "no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_other_push_failures_are_failed_push_failed_with_git_message
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A refused credential (pre-receive hook rejecting) and an unreachable remote each give failed + step_push_failed with git's stderr verbatim in detail, and are not classified as rejected.
+    proves_clause: "it answers failed with reason_code step_push_failed and git's message in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_reports_a_rejected_push_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the diverged-origin fixture and asserts the failed answer, exit 1 and an unchanged remote ref.
+    proves_clause: "it answers failed with reason_code step_push_rejected and git's rejection message in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Divergence resolution is a neighbour, not this step: catching up with the shared line is the
+  reserved sync_with_main.py slot (BO-4500 notes) and conflict-resolver for the agent path. The
+  step's job is to report the rejection so the route can decide, and to leave the remote exactly as
+  it found it.

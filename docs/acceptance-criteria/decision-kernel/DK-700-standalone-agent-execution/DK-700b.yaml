@@ -1,0 +1,77 @@
+id: DK-700b
+title: "Have the task's background gathered and checked before the work begins"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Ask for a task's context to be assembled on its own, and get an honest
+  readiness report back.
+
+  Before any specialist runs, you can ask for a task's background to be gathered
+  as a step in its own right. Everything it must have is found reliably, you can
+  optionally have what is allowed ordered by how relevant it is, and you are told
+  how much of your reading allowance was used and exactly what is still missing.
+  It reports "ready" only when every must-have piece was actually found; a missing
+  must-have is named as a specific gap rather than passed over in silence. If you
+  switched this step off it says so plainly, and a source that was switched on but
+  could not answer is reported as unavailable — never confused with a gap or with
+  "nothing there".
+depends_on:
+  - DK-700
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-preparation.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      resolveMandatory, rankOptional and reportBudgetGaps with the missingMandatory,
+      disabledPrep and backendUnavailable branches.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Decision 4 — context preparation is invocable on its own, resolves mandatory
+      references deterministically, may optionally rank only permitted evidence,
+      reports budget and an explicit gap list, and distinguishes gathered from
+      partial / unavailable / disabled.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+origin_agent: product-owner
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-700b-1
+  - DK-700b-2
+  - DK-700b-3
+  - DK-700b-4
+  - DK-700b-5
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DERIVED FROM standalone-context-preparation (all steps). Branches carried into
+  L2: missingMandatory (partial/unavailable, names the gap, never
+  gathered-with-a-hole), disabledPrep (no reads performed, disabled reported
+  distinctly from unavailable), backendUnavailable (status unavailable, failing
+  source named, distinct from disabled and no_evidence). Planned eval case B.
+
+  STANDING PROMISES TO CARRY INTO L2: preparation is independently callable and
+  MUST NOT block the curated-input baseline when deliberately disabled; optional
+  ranking may reorder but never adds or removes a mandatory reference; the budget
+  is the single shared read/token allowance; disabled vs unavailable vs no_evidence
+  vs a named gap are four distinct dispositions. Keep "where it came from" and
+  "how much allowance was used" in benefit language at L1; locators, hashes and
+  token counts are the L2's concern.
+
+  Docs: a how-to for calling preparation on its own as a readiness check, and a
+  sequence diagram for the resolve -> optional rank -> budget+gap report path.

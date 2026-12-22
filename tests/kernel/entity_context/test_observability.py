@@ -44,7 +44,7 @@ def test_trace_distinguishes_incomplete_scan_omitted_cards_and_later_work(rig):
     assert summary["coverage"]["scan_complete"] is True
     assert summary["coverage"]["counts"]["omitted"] > 0
     run = api("kernel.entity_context", "recognize_entities")
-    with patch("time.monotonic", side_effect=itertools.chain([0.0], itertools.repeat(3.0))):
+    with patch("time.monotonic", side_effect=itertools.chain([0.0], itertools.repeat(rig.config.entity_context.max_seconds + 1.0))):
         expired = run(task_for(rig.repo, "Zephyr and Decision Kernel"), rig.config)
     assert not expired.coverage.scan_complete and expired.budgets.lookups == 0
     assert expired.limitations != saved.limitations

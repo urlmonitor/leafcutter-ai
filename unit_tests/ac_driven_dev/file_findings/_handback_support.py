@@ -21,7 +21,6 @@ ARCHITECTURE: The REAL plan-feature.js under run_workflow_under_e2 on the "techn
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -32,6 +31,7 @@ for _extra in ("unit_tests", "unit_tests/ac_store", "scripts/ac_store"):
     sys.path.insert(0, str(REPO_ROOT / _extra))
 
 import _workflow_engine_harness as harness  # noqa: E402
+from _pause_shell_reply import shell_labels, written_record  # noqa: E402
 from _acd_2500d_5_i_fixtures import run_prepass  # noqa: E402
 from _approval_holds import build_report  # noqa: E402
 from _rule_check_fixtures import make_store, valid_record  # noqa: E402
@@ -93,6 +93,7 @@ def labels(prepass: dict, holds: dict, **overrides) -> dict:
         "branch-check": {"output": "ac-authoring/file-findings", "exit_code": 0},
         "commit-stage-output": {"status": "committed", "commit_answer": {"status": "committed", "reason_code": None, "reason": None, "sha": "abc1234"}},
         "peek-pause-record": NO_RECORD, "read-pause-record": NO_RECORD, "pause-persist-verify": PAUSE,
+        "orphan-scan-pause-record": NO_RECORD,
         "clear-pause-record": {"ok": True}, "clear-pause-record-verify": {"exists": False},
         "design-prepass": prepass,
         "stage-test-design-author": designer_reply(),
@@ -104,7 +105,7 @@ def labels(prepass: dict, holds: dict, **overrides) -> dict:
         "it-po-findings-round-3": planner_reply(),
     }
     table.update(overrides)
-    return table
+    return shell_labels(table)  # ACD-1300e-3: the pause-record steps answer as shell-runner (pause_store.py JSON in stdout)
 
 
 def by_round(monkeypatch) -> None:
@@ -147,7 +148,5 @@ def gate_context(result) -> dict:
     for call in calls(result, "pause-persist"):
         if GATE not in call.prompt:
             continue
-        match = re.search(r"--record '(\{.*\})'", call.prompt, re.DOTALL)
-        assert match, f"pause-persist prompt carries no record: {call.prompt[:400]}"
-        return json.loads(match.group(1)).get("context") or {}
+        return written_record(call.prompt).get("context") or {}  # ACD-1300e-3: one percent-encoded argument
     pytest.fail(f"the run never paused at {GATE}; dispatched: {names(result)}")

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "sync_step.json",
+  "description": "Vocabulary of the shared catch-up step (templates/scripts/sync_with_main.py). The step checks this structure by hand (sync_step_config.py); this schema is the published form and is not deployed.",
+  "type": "object",
+  "required": ["answer_version", "statuses", "success_statuses", "status_families", "answer_keys", "reason_codes", "caller_actions", "check_source_locations"],
+  "properties": {
+    "answer_version": {"type": "integer", "minimum": 1},
+    "statuses": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "success_statuses": {"type": "array", "items": {"type": "string"}},
+    "status_families": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "answer_keys": {"type": "object", "minProperties": 1},
+    "reason_codes": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "caller_actions": {"type": "object", "additionalProperties": {"enum": ["stop", "hand_off_resolver", "hand_off_check"]}},
+    "check_source_locations": {"type": "array", "items": {"type": "string"}}
+  }
+}

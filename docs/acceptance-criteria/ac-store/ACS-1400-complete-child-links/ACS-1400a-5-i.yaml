@@ -1,0 +1,67 @@
+id: ACS-1400a-5-i
+components:
+  - ac_store
+title: "The identifier-hierarchy reference documents parent derivation for root numbers of three or more digits"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement author reads the parent-derivation rules in the store's
+    identifier-hierarchy reference,
+  When they apply the rules to a top-level record whose root number has four
+    digits, and to a feature record beneath it,
+  Then the rules yield the four-digit top-level record as the feature record's
+    parent,
+  And they yield no parent for the four-digit top-level record,
+  And they do not yield the bare component prefix with the number removed for
+    either,
+  And the first two rules state that a root number is a run of three or more
+    digits,
+  And the worked examples include a four-digit family alongside the existing
+    three-digit ones,
+  And the rules as documented give the same parent as the store's own derivation
+    routine for every worked example.
+depends_on:
+  - ACS-1400a-5
+  - ACS-1400a-2-ii
+doc_links:
+  - path: docs/reference/ac-id-hierarchy.md
+    relationship: related
+    status: exists
+    relevance: "THE TEXT THAT MUST CHANGE. 'Derivation rules (ACS-100i-1)', rules 1 and 2 (lines 80-81, re-verified 2026-12-17) still read `^[A-Z]{2,6}-[0-9]{3}$` and `^[A-Z]{2,6}-[0-9]{3}[a-z]+$`. Change both to three or more digits and add a four-digit example such as ACS-1700a -> ACS-1700, ACS-1700 -> none."
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: related
+    status: exists
+    relevance: "The implemented rule the documentation must agree with. It is already correct; do not change it."
+assigned_agent: documentation-expert
+estimated_complexity: XS
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400a-2-ii
+  contract: "The pinned four-digit derivation behaviour the documented rules must agree with"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "DOCUMENTATION-ONLY. The derivation routine already anchors on three or more digits."
+  - "Land it in the same pass as ACS-1400a-5, which brings the parent back-link rule in the written reference into line with the enforced one."
+change_target:
+  - docs
+risk_surface: internal
+notes: |
+  FOLDED FROM ACS-1700a-1-iii (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. The target moved: ACS-1700a-1-iii named the schema reference, but
+  the derivation rules now live in the identifier-hierarchy reference.
+
+  Out of scope here, noted for the documentation author: the same rules also omit
+  the family-qualified prefix (KM-ADM-100) and the digit-suffixed alpha level
+  (BP-800a2) that ACS-800d-5 added on 2026-12-14. This L3 covers the digit count
+  only.

@@ -8,7 +8,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -228,7 +228,8 @@ amended_by:
 superseded_by: null
 covered_by:
   - TQ-100b-5-i
-implemented_by: []
+implemented_by:
+  - templates/scripts/commit_guardian/check_coverage_tag_parity.py
 notes: |
   Four definition sites exist today, not two, and they carry three distinct
   behaviours: the canonical capturing rule in the test-enforcement module (applied

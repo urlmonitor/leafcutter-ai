@@ -35,6 +35,7 @@ from _rule_check_fixtures import (  # noqa: E402
     make_store,
     run_cli_subprocess,
 )
+from _pause_shell_reply import shell_labels  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 PLAN_FEATURE_JS = REPO_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -92,6 +93,7 @@ def _run_ba_stage(check_reply: dict):
         "commit-stage-output": {"status": "committed", "commit_answer": {"status": "committed", "reason_code": None, "reason": None, "sha": "abc1234"}},
         _CHECK_LABEL: check_reply,
     }
+    labels = shell_labels(labels)  # ACD-1300e-3: the pause-record steps answer as shell-runner
     args = {
         "run_id": "rule-check-run",
         "resume_answer": {
@@ -127,7 +129,7 @@ def test_stage_not_reported_complete_while_check_failed():
 
     _assert_stage_blocked(result)
     check = next(call for call in result.agent_calls if call.label == _CHECK_LABEL)
-    assert check.agent_type == "worktree-agent"  # a shell-permitted agent runs the script
+    assert check.agent_type == "shell-runner"  # ADR-070: the script step is one plain command on the shell executor
     assert "requirement_rule_check.py" in check.prompt
     assert "--stage ba" in check.prompt and "--changed-since HEAD" in check.prompt
     assert _FAILING_FILE in json.dumps(result.result), (

@@ -1,0 +1,198 @@
+id: BO-4500c-3-i
+title: "The default branch is the one the repository reports now, never a stale local record or an assumed main, and a base equal to the head is refused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-3.yaml"
+criteria: |
+  Given the workspace's local record says the remote's default branch is main,
+  And the repository itself now reports trunk as its default branch,
+  And the workspace is on the branch trunk,
+  When the step is called,
+  Then it answers refused with reason_code policy_protected_branch naming trunk,
+  And with the workspace on feature/bo-9999-demo instead, the review's base is trunk.
+
+  Given a workspace with no local record of the remote's default branch, on the branch
+    feature/bo-9999-demo,
+  When the step is called and the repository cannot be asked for its default branch, for example
+    because the remote does not answer,
+  Then it answers failed with reason_code step_default_branch_unreadable,
+  And it does not assume main, does not send the branch to the remote and opens no review.
+
+  Given the workspace is on feature/bo-9999-demo and the caller names feature/bo-9999-demo as the
+    base,
+  When the step is called,
+  Then it answers refused with reason_code policy_base_is_head,
+  And no review is looked up or opened.
+depends_on: [BO-4500c-3]
+doc_links:
+  - path: templates/scripts/commit_step_base.py
+    relationship: related
+    status: exists
+    relevance: "refuse_protected_branch (:134-148) reads only the locally recorded refs/remotes/origin/HEAD and silently protects only main/master when none is recorded. Start from it; do not carry the local-only read."
+  - path: config/skills_config.default.json
+    relationship: related
+    status: exists
+    relevance: "Carries a configured default_branch: main (:25). The step reads the default from the repository, not from this configured value."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    HOW THE DEFAULT IS ASKED (the IT PO's choice the BA left open): the remote's own symbolic HEAD,
+    queried over git's transport at the time of the call (an ls-remote style symref query against
+    origin). It needs no gh account, works through SSH host aliases and runs with the cleared
+    environment of BO-4500c-2-i. The locally recorded refs/remotes/origin/HEAD is never consulted
+    and is not updated by the step.
+  - An unanswered or unparseable query is failed + step_default_branch_unreadable with git's output in detail; there is no fallback to main, master, the local record or skills_config default_branch.
+  - A base equal to the head (after both are known) is refused policy_base_is_head before the push.
+test_intent:
+  - clause: it answers refused with reason_code policy_protected_branch naming trunk
+    needs_test: true
+    reason: A stale local record that still says main is the case where a local-only read lets trunk through.
+  - clause: with the workspace on feature/bo-9999-demo instead, the review's base is trunk
+    needs_test: true
+    reason: The base must come from the remote's answer, not from the stale local record.
+  - clause: it answers failed with reason_code step_default_branch_unreadable
+    needs_test: true
+    reason: An unreachable remote must fail closed, which a fallback to main would not.
+  - clause: it does not assume main, does not send the branch to the remote and opens no review
+    needs_test: true
+    reason: The failure must stop the call before the push, which the test remote's refs show.
+  - clause: it answers refused with reason_code policy_base_is_head
+    needs_test: true
+    reason: Comparing the base with the head is a guard a missing check would skip.
+  - clause: no review is looked up or opened
+    needs_test: true
+    reason: The guard must run before the look-up, which a recording stand-in gh shows.
+delivers_to: null
+expects_from: null
+test_spec:
+  - name: test_stale_local_record_does_not_let_the_renamed_default_branch_through
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A clone whose refs/remotes/origin/HEAD still says main while the bare origin's HEAD now names trunk, workspace on trunk, gives refused + policy_protected_branch naming trunk; the local record is never consulted or updated.
+    proves_clause: "it answers refused with reason_code policy_protected_branch naming trunk"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - read the locally recorded origin HEAD only
+      - fall back to main and master when the local record is stale
+  - name: test_base_comes_from_the_remote_answer_not_the_stale_local_record
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With the same stale clone on feature/bo-9999-demo the recorded creation call and the answer's base are trunk.
+    proves_clause: "with the workspace on feature/bo-9999-demo instead, the review's base is trunk"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - read the locally recorded origin HEAD only
+  - name: test_unanswered_default_branch_query_is_failed_default_branch_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A workspace with no local origin/HEAD record whose origin does not answer (unreachable path and a garbled symref reply) gives failed + step_default_branch_unreadable with git's output in detail.
+    proves_clause: "it answers failed with reason_code step_default_branch_unreadable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - fall back to main when the query fails
+      - fall back to skills_config default_branch
+  - name: test_unreadable_default_branch_assumes_no_main_and_sends_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: In the same fixtures the recorded creation calls name no base main, the origin's refs are unchanged and no review call was made.
+    proves_clause: "it does not assume main, does not send the branch to the remote and opens no review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - fall back to main when the query fails
+      - push before the default branch is known
+  - name: test_base_equal_to_head_is_refused_policy_base_is_head
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: On feature/bo-9999-demo with --base feature/bo-9999-demo the answer is refused + policy_base_is_head, and with a different base the same call proceeds (the contrast proves the comparison).
+    proves_clause: "it answers refused with reason_code policy_base_is_head"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the base equals head condition
+      - the gate always allows
+  - name: test_base_is_head_refusal_precedes_any_review_lookup
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The recording fake gh holds no pr list or pr create call and the origin's refs are unchanged after the base-is-head refusal.
+    proves_clause: "no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the base equals head condition
+      - look up the review before the base check
+      - the gate always allows
+  - name: test_open_pr_cli_asks_the_remote_for_its_default_branch_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv on the stale-clone fixture and asserts the printed refusal for trunk and exit 1.
+    proves_clause: "it answers refused with reason_code policy_protected_branch naming trunk"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY THE STALE-RECORD SCENARIO. A repository whose default was renamed (main -> trunk) after the
+  clone keeps the old local record until someone refreshes it. The commit step's rule reads that
+  local record only (by design: no network before a commit). Delivery needs the network anyway,
+  so this step asks the repository. How (a remote symref query or gh's repository view) is the IT
+  PO's choice; both must run with environment tokens cleared if they go through gh (BO-4500c-2-i).

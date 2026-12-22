@@ -1,0 +1,64 @@
+id: ACS-1400b-1-iii
+components:
+  - ac_store
+  - build_pipeline
+title: "The store-wide run works from an installed project, because every file it reads is deployed"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the package has been built into a consumer project whose layout does not
+    contain the package's own source tree,
+  And that project's store contains one child record its parent does not name,
+  When the recurring store-wide check runs from its installed location,
+  Then it reports that record and its answer is delivered as for any other run,
+  And the run does not end by failing to load any module it imports or any data
+    file it reads,
+  And the run does not fall back to a narrower built-in default because a file it
+    reads is absent,
+  And every module and every data file the run reads is present in the installed
+    layout because the build's deploy list declares it.
+depends_on:
+  - ACS-1400b-1
+doc_links:
+  - path: CLAUDE.md
+    relationship: related
+    status: exists
+    relevance: "'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest'. A dependency is any file the run reads, data files included. A missing module crashes; a missing data file can silently narrow the check. Verify from a consumer layout, because the package workspace contains every file by construction."
+  - path: scripts/ac_store/validate_ac_schema.py
+    relationship: related
+    status: exists
+    relevance: "The precedent ACS-1400b already points at: an AC-store check wired to a required CI gate. Its deploy entries are the model to copy."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1400b-1-i
+  contract: "The store-wide run whose installed-layout behaviour this covers"
+origin_agent: business-analyst
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+it_requirements:
+  - "Add every module the run imports and every non-code file it reads to the build deploy list in the same change. The build's closure guard checks the declaration; it does not replace it."
+  - "Coverage must run the check from a built consumer layout, reusing the shared reference layout where the test only reads it. Running it from the package source tree cannot detect the defect."
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOLDED FROM ACS-1700a-4-i (business-analyst, 2026-12-17), per the ACS-1700 /
+  ACS-1400 split. That record covered two surfaces (commit gate and CI gate) for a
+  block-now check. Under ACS-1400 the commit-time check (ACS-1400a) and the
+  store-wide run (ACS-1400b) are different instruments, and the two-surface parity
+  record (ACS-1700a-4) is retired. This L3 covers the store-wide run only.
+
+  The precedent it guards against: a module behind a required CI gate was left out
+  of the deploy list, so the deployed hook crashed while every unit test passed.

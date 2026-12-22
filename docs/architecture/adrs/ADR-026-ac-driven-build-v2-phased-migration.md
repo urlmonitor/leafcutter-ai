@@ -4,7 +4,7 @@ description: "Decision to roll out the single-source / AC-as-unit-of-work / thin
 type: "adr"
 status: "active"
 created: "2026-08-12"
-last_updated: "2026-08-17"
+last_updated: "2026-12-21"
 deciders:
   - BrainCandy
 components:
@@ -177,10 +177,18 @@ ac_unit_of_work:
   > to "tickets demoted" under one exit gate, with no state you could stop at and ship.
   > 2a delivers the value on its own; 2b is the cosmetic half and can be deferred without
   > stranding 2a. The old phase id no longer exists in `docs/roadmap.json`.
-- **`phase_acbuild_3_migration`** — consumers: `build.py` deploys new artefacts and warns on
-  `schema_version` skew; opt-in idempotent backfill; dual-readers retained ≥2 minor releases
-  while in-flight fat tickets drain; only then remove fat-ticket generation and the
-  legacy-derive path.
+
+  > **Dropped 2026-12-21.** [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) builds
+  > straight from acceptance criteria with no ticket, so there is no ticket left to thin.
+  > BrainCandy dropped `phase_acbuild_2b_ticket_demotion` from `docs/roadmap.json`. Its place
+  > in the order is taken by `phase_langgraph_migration` (ADR-086 tiers 1-4).
+- **`phase_acbuild_3_migration`** — *(rewritten 2026-12-21 per ADR-086)* consumers move onto
+  the graph runtime: `build.py` deploys the graph runtime and the new AC fields and warns on
+  `schema_version` skew; opt-in idempotent backfill; the ticket build routes (build-ticket,
+  build-feature, build-epic) are retired once the AC-driven build graph has built, in a real
+  run, the kinds of AC their remaining work needs (ADR-086 §6.3). The original text was: dual-readers retained ≥2
+  minor releases while in-flight fat tickets drain; only then remove fat-ticket generation and
+  the legacy-derive path.
 
 ### Non-negotiable safety rules (from the deliberation)
 

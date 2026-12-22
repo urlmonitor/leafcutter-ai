@@ -1,0 +1,138 @@
+id: BO-1400c-2
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review confirms the visible result reaches the person it is meant for, and flags a result that nobody sees"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+criteria: |
+  Given a change under pre-merge review adds a commit check "check-widget-size" that prints
+    the warning "widget file over 200 lines" and lets the commit proceed
+  And the commit tool shows a person the printed output of a check only when that check stops
+    the commit, and discards the printed output of a check that lets the commit proceed
+  When the review verifies who sees the warning
+  Then the review names the intended audience of the warning (the person committing) and the
+    channel it was printed to
+  And the review raises a finding stating that the warning is printed but not shown to the
+    person committing, because the check lets the commit proceed
+  And when the same review verifies a check whose message appears in the output of an
+    attempted commit in a throwaway copy of the repository, the review records the message
+    as seen and quotes the line in which it appeared
+depends_on:
+  - BO-1400c
+  - BO-1400c-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-026.md
+    relationship: context
+    status: exists
+    relevance: "The named instance: a passing check's printed output is discarded."
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: "Detection question 4: is the output actually seen?"
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- 'Severity (left to the IT PO by the BA): when the message is the part''s intended outcome (a warn-only check),
+  the printed-but-not-shown finding is BLOCKER under BO-1400d''s verdict rules, because the part protects nobody;
+  when the message accompanies an effect that was observed, it is a non-blocking finding.'
+- Which output the commit tool shows and which it discards is taken from the captured output of the attempted commit
+  in the throwaway copy, not recalled (KI-CG-026 records that a passing check's output is discarded).
+- '''Seen'' requires the message line to be quoted from the captured output of the real way in.'
+delivers_to: null
+expects_from:
+  ac_id: BO-1400c-1
+  contract: "The real-way-in record, whose observed output this behavior traces to its audience."
+test_intent:
+- clause: the review names the intended audience of the warning (the person committing) and the channel it was printed
+    to
+  needs_test: true
+  reason: Naming the audience and channel is the step that turns 'it printed' into a checkable claim.
+- clause: the review raises a finding stating that the warning is printed but not shown to the person committing,
+    because the check lets the commit proceed
+  needs_test: true
+  reason: Raising the unseen-warning finding is the outcome KI-CG-026 shows reviewers miss.
+- clause: when the same review verifies a check whose message appears in the output of an attempted commit in a
+    throwaway copy of the repository, the review records the message as seen and quotes the line in which it appeared
+  needs_test: true
+  reason: Quoting the line from real output is the evidence of 'seen', and a recalled message would pass falsely.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  The parent L1 requires "reaches the person it is meant for" in the Then clauses; it is
+  carried here. Severity of the unseen-warning finding (blocking vs not) is left to the IT PO
+  and the verdict rules of BO-1400d; the behavior is that it is raised, not omitted.
+test_spec:
+  - name: test_bo_1400c_2_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to name the intended audience of a warning (the person committing) and the channel it was printed to. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review names the intended audience of the warning (the person committing) and the channel it was printed to"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a finding when a warning is printed but not shown to the person committing because the check lets the commit proceed. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review raises a finding stating that the warning is printed but not shown to the person committing, because the check lets the commit proceed"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to record a message as seen and quote its line when it appears in the output of an attempted commit in a throwaway copy. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the same review verifies a check whose message appears in the output of an attempted commit in a throwaway copy of the repository, the review records the message as seen and quotes the line in which it appeared"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_2_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review names the intended audience of the warning (the person committing) and the channel it was printed to"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

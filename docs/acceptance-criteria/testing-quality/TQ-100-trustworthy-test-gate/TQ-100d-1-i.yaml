@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -44,7 +44,9 @@ amended_by:
     note: "Added it_requirements (past-expiry => loud fail AND stops exempting; date-stable comparison; named message). Confirmed python-coder / S."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/known_failing_tests.py
+  - config/known_failing_tests.yaml
 notes: |
   Self-expiry is the anti-rot guarantee: an exemption cannot outlive its declared
   expiry. Past-expiry => flagged + failing + no longer exempting.

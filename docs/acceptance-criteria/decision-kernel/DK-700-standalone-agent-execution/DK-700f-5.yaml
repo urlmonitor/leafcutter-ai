@@ -1,0 +1,193 @@
+id: DK-700f-5
+title: "Draft, lint and correct criteria once in a bounded loop on the generic graph, publishing only a validated batch"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a configured graph that runs one injected specialist on a single curated
+  case and renders its proposed criteria into a staged change,
+  When the loop lints the actual staged change with the real business-analyst
+  authoring-stage requirement_rule_check followed by the six named precommit AC
+  hooks (check-ac-schema, check-ac-tree-limits, check-ac-governance,
+  check-ac-parent-covered-by, check-ac-circular-deps, check-ac-pattern-refs),
+  Then a correctable, business-analyst-fixable violation produces precise,
+  actionable diagnostics, each naming the offending record id, the checker or hook
+  that reported it, the field or rule broken and the change that would satisfy it,
+  And that violation drives exactly one corrective re-invocation — a new invocation
+  carrying the diagnostic plus the original approved facts — whose output is
+  re-staged on a clean snapshot and re-checked as the whole batch, never only the
+  previously failing records,
+  And a passing verdict with records_checked greater than zero over exactly the
+  proposal scope publishes the validated batch and its repair manifest once,
+  And the loop makes at most two specialist calls per run (one draft and at most
+  one correction).
+depends_on:
+  - DK-700f
+  - DK-700f-4
+  - DK-700f-4-ii
+  - DK-700f-4-iii
+  - DK-700f-4-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: >-
+      The run-ba, stage-snapshot, lint-batch and accept-batch steps and the
+      correctionPass branch — one correction then a clean re-check and accept.
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-first-pass (accepted first try) and run-fail-then-pass
+      (one correction then accepted); SpecialistGraphCase sgc-ba-retry-on-lint
+      (2 provider calls, 1 publish).
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — offline authoring-stage validation kept separate from any live run."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- Must invoke the real BA-stage requirement_rule_check and the six named pre-commit AC hooks as an installed consumer runs them, against the actual staged diff; no re-implementation or subset of their rules is allowed.
+- A completed validation must hold a result for each of the six hooks and for the BA-stage check; an incomplete check set must be treated as a checker error, never as success.
+- Specialist calls must be hard-capped at two per run, independent of any caller configuration.
+- Corrective input must be a typed, machine-readable payload (original approved facts, rejected draft, diagnostic list), kept distinct from the replay path, and the correction must carry a new invocation identity.
+- 'Each round must persist machine-readable evidence: round index, kind, invocation id, input fingerprint, every check verdict, usage and cost where known, and the final disposition.'
+- Lint results must never be reported as behavioural or semantic correctness; semantic judgments stay with a separate evaluation.
+- Renderer omissions (for example a missing declares_side_effect) must not be classified as BA-fixable or retried, and the specialist must not be able to suppress a declared effect.
+- The baseline must run offline with the scripted provider and pinned fixtures.
+- The correction round must target the same specialist role, installed catalog entry and provider selection as the draft round.
+- The fail-then-pass and fail-twice cases must use the pinned non-auto-repaired stale test-intent violation (a bare "." as the entire Then response) and record the BA-stage diagnostic (exit code, verdict, rule_family) verbatim as data; held-out evaluation cases must stay out of these fixtures.
+test_intent:
+- clause: a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it
+  needs_test: true
+  reason: Each diagnostic's record id, checker, rule and remedy are computed from checker output and a lossy mapping would hand the specialist an unusable correction.
+- clause: that violation drives exactly one corrective re-invocation — a new invocation carrying the diagnostic plus the original approved facts — whose output is re-staged on a clean snapshot and re-checked as the whole batch, never only the previously failing records
+  needs_test: true
+  reason: Exactly one new corrective invocation followed by a whole-batch recheck on a clean snapshot is the loop's control logic, which a test can drive with the stale test-intent fixture.
+- clause: a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once
+  needs_test: true
+  reason: Publishing only on a passing verdict with positive records_checked over the exact scope is the acceptance gate a wrong condition would turn into fabricated success.
+- clause: the loop makes at most two specialist calls per run (one draft and at most one correction)
+  needs_test: true
+  reason: The two-call cap is a count a runaway loop would exceed.
+test_spec:
+  - name: test_fixable_violation_yields_precise_diagnostics
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each diagnostic names record id, checker or hook, field or rule and the satisfying change, for the stale test-intent fixture."
+    proves_clause: "a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_violation_drives_exactly_one_correction_and_whole_batch_recheck
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "One new-identity corrective call with diagnostic plus approved facts, re-staged on a clean snapshot and whole batch re-checked."
+    proves_clause: "that violation drives exactly one corrective re-invocation — a new invocation carrying the diagnostic plus the original approved facts — whose output is re-staged on a clean snapshot and re-checked as the whole batch, never only the previously failing records"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_publish_only_on_pass_with_records_checked_over_exact_scope
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Publishes batch and repair manifest once only on a pass with records_checked above zero over the proposal scope."
+    proves_clause: "a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the records_checked condition"
+      - "drop the proposal scope condition"
+      - "drop the passing verdict condition"
+      - "the gate always allows"
+  - name: test_loop_makes_at_most_two_specialist_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Draft plus at most one correction; never a third call regardless of configuration."
+    proves_clause: "the loop makes at most two specialist calls per run (one draft and at most one correction)"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_lint_loop_runs_real_checkers_through_its_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs the loop entry with the real requirement_rule_check and six precommit hooks on a staged change."
+    proves_clause: "a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_loop_publishes_batch_and_manifest_to_real_location
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Publishes to the real output location and reads the batch and repair manifest back."
+    proves_clause: "a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from:
+  ac_id: DK-700f-4
+  contract: "The DK-700f-4 graph factory: role + ordered hook ids (list[str], dotted registry identifiers) + trusted hook registry + invocation grant in; runnable graph out whose run yields the shared runner's validated result, an ordered event trace (list of {phase: str, hook_id: str | null}) and a disposition (str), with at most one atomic publish. The loop attaches its pre-node and post-validator lint hooks through this factory only."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-700f-5-i
+  - DK-700f-5-ii
+  - DK-700f-5-iii
+  - DK-700f-5-iv
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  NEW under DK-700f: the separately selectable BA draft/lint/correction behaviour
+  that uses the generic configurable graph (DK-700f-4). Lint loop uses the real
+  requirement_rule_check then the six named precommit AC hooks over the actual
+  staged change in the v4 ba-lint-subgraph data. Baseline runs offline with the
+  scripted provider — no live host, no Jev, no semantic evaluation. The stop
+  conditions (scope, empty diff, exhaustion, checker failure, replay) are the L3s.
+  Does NOT mark anything implemented or approved beyond the Product Truth gate.
+  Graph-hook prerequisites (gate-ba handback): the loop attaches its pre-node and
+  post-validator lint hooks through the generic graph, so it depends concretely on
+  DK-700f-4-ii (declared phase order), DK-700f-4-iii (hook admission under caller
+  and invocation rights) and DK-700f-4-iv (mandatory guards kept). It does not
+  depend on the recorded Claude adapter seam (DK-700d-3-ii), live models, semantic
+  evaluation or context preparation.

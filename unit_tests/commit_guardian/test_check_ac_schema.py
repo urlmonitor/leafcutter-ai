@@ -1330,7 +1330,7 @@ class TestAC1UnstagedFilesNotValidated(unittest.TestCase):
     """
 
     def test_unstaged_invalid_file_does_not_block_commit(self) -> None:
-        # covers: AC-1 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-1 (TICKET-20260622-AcSchemaHookStagedScope)
         """An AC file with a schema violation that is NOT staged must not block the commit.
 
         The test places a schema-violating file (missing criteria) in the AC store
@@ -1381,7 +1381,7 @@ class TestAC1UnstagedFilesNotValidated(unittest.TestCase):
         )
 
     def test_unstaged_file_with_invalid_status_does_not_block(self) -> None:
-        # covers: AC-1 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-1 (TICKET-20260622-AcSchemaHookStagedScope)
         """An AC file with status: unknown that is NOT staged must not block the commit.
 
         FAILS before the fix: whole-store scan in Phase 1 validates the unstaged
@@ -1439,7 +1439,7 @@ class TestAC2StagedInvalidFileBlocksCommit(unittest.TestCase):
     """
 
     def test_staged_missing_criteria_blocks_commit(self) -> None:
-        # covers: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
         """A staged AC file with missing 'criteria' exits 1 with an error mentioning criteria.
 
         FAILS before the fix: HOOK_TEST_STAGED_FILES is not yet a Phase 1 seam so
@@ -1461,7 +1461,7 @@ class TestAC2StagedInvalidFileBlocksCommit(unittest.TestCase):
         self.assertIn("criteria", result.stderr)
 
     def test_staged_invalid_status_blocks_commit(self) -> None:
-        # covers: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
         """A staged AC file with status: unknown exits 1 mentioning the bad value.
 
         FAILS before the fix: HOOK_TEST_STAGED_FILES seam for Phase 1 not wired.
@@ -1485,7 +1485,7 @@ class TestAC2StagedInvalidFileBlocksCommit(unittest.TestCase):
         self.assertIn("unknown", result.stderr)
 
     def test_staged_malformed_id_blocks_commit(self) -> None:
-        # covers: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-2 (TICKET-20260622-AcSchemaHookStagedScope)
         """A staged AC file with id: NOTVALID exits 1 mentioning the id error.
 
         FAILS before the fix: HOOK_TEST_STAGED_FILES seam for Phase 1 not wired.
@@ -1519,7 +1519,7 @@ class TestAC3NoStagedAcFilesExitsZero(unittest.TestCase):
     """
 
     def test_empty_staged_list_exits_zero_even_with_invalid_store(self) -> None:
-        # covers: AC-3 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-3 (TICKET-20260622-AcSchemaHookStagedScope)
         """No staged AC files: exit 0 even when the store contains schema violations.
 
         We place an invalid file (missing criteria) in the store but pass an
@@ -1561,7 +1561,7 @@ class TestAC3NoStagedAcFilesExitsZero(unittest.TestCase):
         )
 
     def test_hook_test_staged_files_unset_falls_back_to_git(self) -> None:
-        # covers: AC-3 (TICKET-20260622-AcSchemaHookStagedScope — production path)
+        # refs: AC-3 (TICKET-20260622-AcSchemaHookStagedScope — production path)
         """When HOOK_TEST_STAGED_FILES is absent, the hook queries git diff --cached.
 
         In a temp dir with no git repo the git call will fail gracefully and the
@@ -1621,7 +1621,7 @@ class TestAC4CrossFilePatternChecksUseFullStore(unittest.TestCase):
     """
 
     def test_staged_consuming_ac_can_find_unstaged_deprecated_pattern(self) -> None:
-        # covers: AC-4 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-4 (TICKET-20260622-AcSchemaHookStagedScope)
         """A staged consuming AC that implements_pattern a deprecated (unstaged) pattern
         must still exit 1 with the deprecated-pattern error.
 
@@ -1690,7 +1690,7 @@ class TestAC4CrossFilePatternChecksUseFullStore(unittest.TestCase):
         )
 
     def test_staged_consuming_ac_validates_against_unstaged_active_pattern(self) -> None:
-        # covers: AC-4 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-4 (TICKET-20260622-AcSchemaHookStagedScope)
         """A staged consuming AC referencing an active (unstaged) pattern exits 0.
 
         The lookup index must find the active pattern even though it is not staged,
@@ -1761,7 +1761,7 @@ class TestAC5FailOpenOnGitUnavailable(unittest.TestCase):
     """
 
     def test_hook_no_git_env_makes_phase1_use_empty_staged_list(self) -> None:
-        # covers: AC-5 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-5 (TICKET-20260622-AcSchemaHookStagedScope)
         """When HOOK_NO_GIT is set, the staged-files lookup must return [] for
         Phase 1 (just as it does for Phase 2), so the hook exits 0 even when
         an invalid file sits in the store.
@@ -1820,7 +1820,7 @@ class TestAC6StagingSeamWiredForExistingExitOneTests(unittest.TestCase):
     """
 
     def test_seam_wired_missing_criteria_exits_one(self) -> None:
-        # covers: AC-6 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-6 (TICKET-20260622-AcSchemaHookStagedScope)
         """HOOK_TEST_STAGED_FILES seam is wired: a file with missing criteria exits 1.
 
         This test is the canonical AC-6 guard.  It passes ONLY when the seam is
@@ -1855,7 +1855,7 @@ class TestAC6StagingSeamWiredForExistingExitOneTests(unittest.TestCase):
         self.assertIn("criteria", result.stderr)
 
     def test_seam_wired_valid_file_exits_zero(self) -> None:
-        # covers: AC-6 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-6 (TICKET-20260622-AcSchemaHookStagedScope)
         """HOOK_TEST_STAGED_FILES seam is wired: a valid file listed there exits 0.
 
         Complement to test_seam_wired_missing_criteria_exits_one: a valid file
@@ -1879,7 +1879,7 @@ class TestAC6StagingSeamWiredForExistingExitOneTests(unittest.TestCase):
         )
 
     def test_seam_empty_string_ignores_store_violations(self) -> None:
-        # covers: AC-6 + AC-3 (TICKET-20260622-AcSchemaHookStagedScope)
+        # refs: AC-6 + AC-3 (TICKET-20260622-AcSchemaHookStagedScope)
         """HOOK_TEST_STAGED_FILES='' (empty) means no staged files → exit 0.
 
         Even when an invalid file lives in the store, an empty staged list
@@ -1920,7 +1920,7 @@ class TestAC6StagingSeamWiredForExistingExitOneTests(unittest.TestCase):
         )
 
     def test_seam_file_not_in_store_is_ignored_gracefully(self) -> None:
-        # covers: AC-6 (TICKET-20260622-AcSchemaHookStagedScope — edge case)
+        # refs: AC-6 (TICKET-20260622-AcSchemaHookStagedScope — edge case)
         """A path in HOOK_TEST_STAGED_FILES that does not exist is skipped gracefully.
 
         The seam must not raise an exception when a listed path is absent from

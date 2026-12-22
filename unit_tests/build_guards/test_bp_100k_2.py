@@ -78,6 +78,8 @@ from importlib.abc import Loader
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 
+from unit_tests._standalone_package_sources import copy_runtime_sources
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _TEMPLATES_DIR = _REPO_ROOT / "templates"
 _SCRIPTS_DIR = _REPO_ROOT / "scripts"
@@ -221,6 +223,7 @@ def _build_synthetic_full_package(workspace: Path) -> Path:
         shutil.copytree(
             _REPO_ROOT / rel, pkg_root / rel, ignore=shutil.ignore_patterns("__pycache__")
         )
+    copy_runtime_sources(_REPO_ROOT, pkg_root)
     return pkg_root
 
 

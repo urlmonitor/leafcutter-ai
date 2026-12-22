@@ -1,0 +1,1904 @@
+{
+  "id": "leafcutter/ba-lint-correction",
+  "component": "decision-kernel",
+  "name": "Draft, lint and correct criteria in a bounded subgraph",
+  "level": "agent",
+  "summary": "A bounded subgraph runs one specialist, lints its staged criteria offline, and accepts only a passing batch.",
+  "kind": "data",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "standalone-runner",
+    "decision-kernel",
+    "business-analyst",
+    "ac-store",
+    "lint",
+    "eval",
+    "target-design"
+  ],
+  "entities": [
+    "SpecialistInvocation",
+    "SpecialistResult",
+    "Ac",
+    "AcStore",
+    "GuardrailFinding",
+    "RunnerEvalCase"
+  ],
+  "steps": [
+    {
+      "id": "supply-case",
+      "label": "Supply the curated case",
+      "description": "The caller supplies one curated case naming the approved selection, the pinned base and the identifiers and scope to protect, as the only input the run starts from.",
+      "agent": "ba-lint-subgraph",
+      "actor_kind": "human",
+      "order": 1,
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ba_lint_case",
+            "fields": [
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/flow",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/nodes",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/mock_data",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/base",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/occupied_ids",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/scope",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "ba_lint_case",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Complete curated case; the single explicit input the subgraph starts from",
+            "value": {
+              "parent": "UXP-920a",
+              "flow": "fern-and-fig/customer-buys-a-plant",
+              "nodes": [
+                "detail",
+                "notify"
+              ],
+              "mock_data": "fern-and-fig/catalog",
+              "base": "origin/main@a1b2c3d4",
+              "occupied_ids": [
+                "UXP-920a"
+              ],
+              "scope": "ux-prototyping/UXP-920-plant-availability"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ba_lint_case/parent: string (required)",
+        "ba_lint_case/flow: string (required)",
+        "ba_lint_case/nodes: array (required)",
+        "ba_lint_case/mock_data: string (required)",
+        "ba_lint_case/base: string (required)",
+        "ba_lint_case/occupied_ids: array (optional; default [])",
+        "ba_lint_case/scope: string (required)"
+      ],
+      "produces": []
+    },
+    {
+      "id": "run-ba",
+      "label": "Run the injected specialist once",
+      "description": "The subgraph runs the injected specialist one time from the supplied context alone, offline and with no retrieval or live host, and receives its proposed criteria.",
+      "agent": "business-analyst",
+      "actor_kind": "llm",
+      "order": 2,
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload_schema",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_payload",
+                "types": [
+                  "object"
+                ],
+                "required": true,
+                "applies": "ba_input"
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "capability_result",
+            "fields": [
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/output_payload",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null,
+                "applies": "ba_output"
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The invocation the subgraph builds for the offline backend",
+            "value": {
+              "work_item_id": "work-00000000000000a1",
+              "capability_id": "ba.decompose-l1",
+              "input_payload_schema": "ba.decompose-l1.input@3",
+              "input_payload": {
+                "parent": "UXP-920a",
+                "flow": "fern-and-fig/customer-buys-a-plant",
+                "nodes": [
+                  "detail",
+                  "notify"
+                ],
+                "mock_data": "fern-and-fig/catalog"
+              },
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1"
+            }
+          },
+          {
+            "contract": "capability_result",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Completed offline from supplied context; cost provenance stays unavailable",
+            "value": {
+              "invocation_id": "inv-00000000000000a1",
+              "work_item_id": "work-00000000000000a1",
+              "status": "completed",
+              "output_payload": {
+                "files": [
+                  "UXP-920a-1.yaml",
+                  "UXP-920a-1-i.yaml"
+                ]
+              },
+              "usage": [
+                {
+                  "provider": "native",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_payload_schema: string (required)",
+        "capability_invocation/input_payload: object (required; applies ba_input schema)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "capability_result/invocation_id: string (required)",
+        "capability_result/work_item_id: string (required)",
+        "capability_result/status: string (required)",
+        "capability_result/output_payload: object|null (optional; default null; applies ba_output schema)",
+        "capability_result/usage: array (optional; default [])"
+      ]
+    },
+    {
+      "id": "stage-snapshot",
+      "label": "Render into a disposable snapshot",
+      "description": "The subgraph renders the proposed criteria into a throwaway full copy of the record store at the pinned base, protecting the occupied identifiers and scope and applying the deterministic repairs.",
+      "agent": "standalone-ba-renderer",
+      "actor_kind": "deterministic",
+      "order": 3,
+      "reads": [
+        "SpecialistResult"
+      ],
+      "writes": [
+        "Ac",
+        "AcStore"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ba_output",
+            "fields": [
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "ac_record",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/covered_by",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/components",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/test_intent",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/declares_side_effect",
+                "types": [
+                  "boolean",
+                  "null"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ba_output",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "The proposed file batch whose records are rendered into the snapshot",
+            "value": {
+              "files": [
+                "UXP-920a-1.yaml",
+                "UXP-920a-1-i.yaml"
+              ]
+            }
+          },
+          {
+            "contract": "ac_record",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "A sound staged record: a full outcome clause with a matching intent clause and the parent back-link set",
+            "value": {
+              "id": "UXP-920a-1",
+              "title": "Plant availability is shown on the detail page",
+              "component": "ux-prototyping",
+              "components": [
+                "ux_prototyping"
+              ],
+              "status": "active",
+              "criteria": "Given an out-of-stock plant\nWhen the customer opens its detail page\nThen the add-to-cart control is replaced by a notify-me control",
+              "parent": "UXP-920a",
+              "covered_by": [],
+              "level": "L2",
+              "work_status": "todo",
+              "readiness": "draft",
+              "origin_agent": "business-analyst",
+              "declares_side_effect": false,
+              "test_intent": [
+                {
+                  "clause": "the add-to-cart control is replaced by a notify-me control",
+                  "needs_test": true,
+                  "reason": "An observable swap on the detail page that a rendered-component test can assert."
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ba_output/files: array (required)",
+        "ba_output/files/*: string (each present item/value)"
+      ],
+      "produces": [
+        "ac_record/id: string (required)",
+        "ac_record/parent: string (optional)",
+        "ac_record/covered_by: array (optional; default [])",
+        "ac_record/components: array (required)",
+        "ac_record/status: string (required)",
+        "ac_record/criteria: string (required)",
+        "ac_record/test_intent: array (optional)",
+        "ac_record/declares_side_effect: boolean|null (optional)"
+      ]
+    },
+    {
+      "id": "lint-batch",
+      "label": "Lint the staged change",
+      "description": "The subgraph runs the authoring-stage rule check and the matching commit-time record checks over the actual staged change, and requires a clean result, at least one checked record and the exact scope.",
+      "agent": "ac-store-rule-check",
+      "actor_kind": "deterministic",
+      "order": 4,
+      "reads": [
+        "Ac",
+        "AcStore"
+      ],
+      "writes": [
+        "GuardrailFinding"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ac_record",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/parent",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/test_intent",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/location",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/records_checked",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/family_counts",
+                "types": [
+                  "object"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "lint_verdict",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "A clean verdict over the two drafts and the one parent repair",
+            "value": {
+              "verdict": "passed",
+              "location": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability",
+              "records_checked": 3,
+              "findings": [],
+              "family_counts": {
+                "record schema": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                },
+                "parent-to-child back-links": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                },
+                "test intent coverage": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                }
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ac_record/id: string (required)",
+        "ac_record/parent: string (optional)",
+        "ac_record/test_intent: array (optional)"
+      ],
+      "produces": [
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/location: string (required)",
+        "lint_verdict/records_checked: integer (required)",
+        "lint_verdict/findings: array (required)",
+        "lint_verdict/family_counts: object (required)"
+      ]
+    },
+    {
+      "id": "accept-batch",
+      "label": "Accept the validated batch",
+      "description": "On a clean verdict the subgraph accepts the validated batch and repair manifest and records the round's identity, result, usage, cost and final disposition for a separate evaluation.",
+      "agent": "ba-lint-subgraph",
+      "actor_kind": "deterministic",
+      "order": 5,
+      "reads": [
+        "SpecialistResult",
+        "GuardrailFinding"
+      ],
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ba_output",
+            "fields": [
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/files/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/records_checked",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/usage",
+                "types": [
+                  "array"
+                ],
+                "required": false,
+                "default": []
+              },
+              {
+                "path": "/cost",
+                "types": [
+                  "object",
+                  "null"
+                ],
+                "required": false,
+                "default": null
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ba_output",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "The accepted batch, taken only after the clean verdict",
+            "value": {
+              "files": [
+                "UXP-920a-1.yaml",
+                "UXP-920a-1-i.yaml"
+              ]
+            }
+          },
+          {
+            "contract": "lint_verdict",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The clean verdict the acceptance is gated on",
+            "value": {
+              "verdict": "passed",
+              "records_checked": 3
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "The first-round record preserved for a separate evaluation",
+            "value": {
+              "round": 1,
+              "kind": "first",
+              "invocation_id": "inv-00000000000000e5",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "passed",
+              "accepted": true,
+              "disposition": "accepted",
+              "usage": [
+                {
+                  "provider": "scripted",
+                  "cost_provenance": "unavailable",
+                  "calls": 0
+                }
+              ],
+              "cost": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ba_output/files: array (required)",
+        "ba_output/files/*: string (each present item/value)",
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/records_checked: integer (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)",
+        "lint_round/usage: array (optional; default [])",
+        "lint_round/cost: object|null (optional; default null)"
+      ]
+    }
+  ],
+  "branches": [
+    {
+      "id": "correctionPass",
+      "from": "lint-batch",
+      "condition": "the first verdict fails with a fixable rule family",
+      "label": "Correct once and re-validate",
+      "description": "The subgraph rejects the whole draft, re-runs the same specialist once with the diagnostic and the original approved facts in its goal, re-stages on a clean snapshot, and the re-check passes.",
+      "agent": "business-analyst",
+      "actor_kind": "llm",
+      "outcome_kind": "failure",
+      "reads": [
+        "Ac",
+        "GuardrailFinding"
+      ],
+      "writes": [
+        "SpecialistResult",
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/records_checked",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "ac_record",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/criteria",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/test_intent",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "lint_verdict",
+            "mode": "full",
+            "origin": "reconstructed",
+            "label": "Reconstructed from the offline EVAL-A observation: all six record checks pass but the authoring-stage check fails on test-intent coverage",
+            "value": {
+              "verdict": "failed",
+              "location": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability",
+              "records_checked": 3,
+              "findings": [
+                {
+                  "file": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a-1.yaml",
+                  "record_id": "UXP-920a-1",
+                  "rule_family": "test intent coverage",
+                  "disposition": "failed",
+                  "message": "an intent clause has no matching outcome clause in the criteria",
+                  "line": null,
+                  "detail": null
+                }
+              ],
+              "family_counts": {
+                "record schema": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                },
+                "test intent coverage": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                }
+              }
+            }
+          },
+          {
+            "contract": "ac_record",
+            "mode": "full",
+            "origin": "reconstructed",
+            "label": "Reconstructed from EVAL-A: a punctuation-only outcome clause left a stale intent clause the renderer did not clear",
+            "value": {
+              "id": "UXP-920a-1",
+              "title": "Plant availability is shown on the detail page",
+              "component": "ux-prototyping",
+              "components": [
+                "ux_prototyping"
+              ],
+              "status": "active",
+              "criteria": "Given an out-of-stock plant\nWhen the customer opens its detail page\nThen .",
+              "parent": "UXP-920a",
+              "covered_by": [],
+              "level": "L2",
+              "work_status": "todo",
+              "readiness": "draft",
+              "origin_agent": "business-analyst",
+              "declares_side_effect": false,
+              "test_intent": [
+                {
+                  "clause": ".",
+                  "needs_test": true,
+                  "reason": "A clause left stale after the outcome text was reduced to punctuation."
+                }
+              ]
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "The corrective round: a new invocation identity with the same input fingerprint, accepted on the clean re-check",
+            "value": {
+              "round": 2,
+              "kind": "corrective",
+              "invocation_id": "inv-00000000000000f6",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "passed",
+              "accepted": true,
+              "disposition": "accepted"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/records_checked: integer (required)",
+        "lint_verdict/findings: array (required)",
+        "ac_record/id: string (required)",
+        "ac_record/criteria: string (required)",
+        "ac_record/test_intent: array (optional)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    },
+    {
+      "id": "correctionExhausted",
+      "from": "lint-batch",
+      "condition": "the single allowed correction still fails the re-check",
+      "label": "Correction exhausted",
+      "description": "After the one correction still fails the re-check, the subgraph stops with the draft rejected and both rounds' evidence kept, having made at most two specialist calls.",
+      "agent": "ba-lint-subgraph",
+      "actor_kind": "deterministic",
+      "outcome_kind": "exit",
+      "reads": [
+        "GuardrailFinding"
+      ],
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "lint_verdict",
+            "mode": "full",
+            "origin": "reconstructed",
+            "label": "Reconstructed: the re-check still fails after the single correction",
+            "value": {
+              "verdict": "failed",
+              "location": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability",
+              "records_checked": 3,
+              "findings": [
+                {
+                  "file": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a-1.yaml",
+                  "record_id": "UXP-920a-1",
+                  "rule_family": "test intent coverage",
+                  "disposition": "failed",
+                  "message": "an intent clause still has no matching outcome clause in the criteria",
+                  "line": null,
+                  "detail": null
+                }
+              ],
+              "family_counts": {
+                "test intent coverage": {
+                  "evaluated": 3,
+                  "not_evaluated": 0
+                }
+              }
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "The exhausted corrective round: not accepted, stopped with both rounds' evidence kept",
+            "value": {
+              "round": 2,
+              "kind": "corrective",
+              "invocation_id": "inv-00000000000000f7",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "failed",
+              "accepted": false,
+              "disposition": "stopped"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/findings: array (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    },
+    {
+      "id": "checkerError",
+      "from": "lint-batch",
+      "condition": "a checker, renderer or required bundled asset is unavailable or would evaluate fail-open",
+      "label": "Checker or infrastructure error",
+      "description": "When a check cannot run soundly, a required bundled schema or registry is missing, or an evaluation would fall open, the subgraph stops as a checker error and makes no claim that the batch passed.",
+      "agent": "ac-store-rule-check",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "AcStore"
+      ],
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/records_checked",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/findings",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "lint_verdict",
+            "mode": "full",
+            "origin": "reconstructed",
+            "label": "Reconstructed: a required bundled source could not be read, so the run fails closed with nothing checked",
+            "value": {
+              "verdict": "failed",
+              "location": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability",
+              "records_checked": 0,
+              "findings": [
+                {
+                  "file": "config/ac_store_schema.json",
+                  "record_id": null,
+                  "rule_family": "record schema",
+                  "disposition": "failed",
+                  "message": "rule source unreadable: the bundled store schema was resolved from the consumer root and not found",
+                  "line": null,
+                  "detail": null
+                }
+              ],
+              "family_counts": {}
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Stopped as a checker error without claiming a pass",
+            "value": {
+              "round": 1,
+              "kind": "first",
+              "invocation_id": "inv-00000000000000a8",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "failed",
+              "accepted": false,
+              "disposition": "stopped"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/records_checked: integer (required)",
+        "lint_verdict/findings: array (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    },
+    {
+      "id": "scopeMismatch",
+      "from": "lint-batch",
+      "condition": "the checked scope does not exactly match the staged proposal scope",
+      "label": "Scope mismatch",
+      "description": "When the verdict's checked location or record set is not exactly the proposal's scope, the subgraph rejects the batch as out of scope without accepting it, even when the verdict itself passes.",
+      "agent": "ba-lint-subgraph",
+      "actor_kind": "deterministic",
+      "outcome_kind": "failure",
+      "reads": [
+        "AcStore"
+      ],
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "lint_verdict",
+            "fields": [
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/location",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/records_checked",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "lint_verdict",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "A passing verdict whose checked location and count are broader than the proposal scope",
+            "value": {
+              "verdict": "passed",
+              "location": "docs/acceptance-criteria/ux-prototyping",
+              "records_checked": 5,
+              "findings": [],
+              "family_counts": {
+                "test intent coverage": {
+                  "evaluated": 5,
+                  "not_evaluated": 0
+                }
+              }
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Rejected as out of scope even though the verdict passed",
+            "value": {
+              "round": 1,
+              "kind": "first",
+              "invocation_id": "inv-00000000000000b9",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "passed",
+              "accepted": false,
+              "disposition": "rejected"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "lint_verdict/verdict: string (required)",
+        "lint_verdict/location: string (required)",
+        "lint_verdict/records_checked: integer (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    },
+    {
+      "id": "interruptedReplay",
+      "from": "run-ba",
+      "condition": "a run is interrupted and resumed",
+      "label": "Interrupted run replayed",
+      "description": "A run interrupted during the artifact write is replayed and resumes under a new invocation identity with the same input fingerprint, kept distinct from a correction.",
+      "agent": "ba-lint-subgraph",
+      "actor_kind": "deterministic",
+      "outcome_kind": "alternative",
+      "reads": [
+        "SpecialistInvocation"
+      ],
+      "writes": [
+        "SpecialistResult",
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "capability_invocation",
+            "fields": [
+              {
+                "path": "/work_item_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/capability_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "capability_invocation",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "The replayed invocation: same fingerprint, a new work identity",
+            "value": {
+              "work_item_id": "work-00000000000000ca",
+              "capability_id": "ba.decompose-l1",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1"
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Recorded as a replay, distinct from a corrective round",
+            "value": {
+              "round": 1,
+              "kind": "replay",
+              "invocation_id": "inv-00000000000000ca",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "passed",
+              "accepted": true,
+              "disposition": "accepted"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "capability_invocation/work_item_id: string (required)",
+        "capability_invocation/capability_id: string (required)",
+        "capability_invocation/input_fingerprint: string (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    },
+    {
+      "id": "emptyDiff",
+      "from": "stage-snapshot",
+      "condition": "rendering the proposals yields no staged change",
+      "label": "Empty staged change",
+      "description": "When the render reproduces the pinned base and leaves no staged change, the subgraph stops with nothing to validate and the batch not accepted.",
+      "agent": "standalone-ba-renderer",
+      "actor_kind": "deterministic",
+      "outcome_kind": "exit",
+      "reads": [
+        "SpecialistResult"
+      ],
+      "writes": [
+        "RunnerEvalCase"
+      ],
+      "implements": [],
+      "impl_status": "not_started",
+      "impl_asof": "2026-12-20",
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "ba_output",
+            "fields": [
+              {
+                "path": "/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "lint_round",
+            "fields": [
+              {
+                "path": "/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/invocation_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/input_fingerprint",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verdict",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/accepted",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/disposition",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "ba_output",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "A batch whose rendered content equals the base, so the staged change is empty",
+            "value": {
+              "files": [
+                "UXP-920a-1.yaml"
+              ]
+            }
+          },
+          {
+            "contract": "lint_round",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Stopped with nothing to validate and the batch not accepted",
+            "value": {
+              "round": 1,
+              "kind": "first",
+              "invocation_id": "inv-00000000000000db",
+              "input_fingerprint": "sha256:9c1f0a7e2b44d8e1",
+              "verdict": "failed",
+              "accepted": false,
+              "disposition": "stopped"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "ba_output/files: array (required)"
+      ],
+      "produces": [
+        "lint_round/round: integer (required)",
+        "lint_round/kind: string (required)",
+        "lint_round/invocation_id: string (required)",
+        "lint_round/input_fingerprint: string (required)",
+        "lint_round/verdict: string (required)",
+        "lint_round/accepted: boolean (required)",
+        "lint_round/disposition: string (required)"
+      ]
+    }
+  ],
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 11,
+    "total": 11,
+    "asof": "2026-12-20"
+  },
+  "acceptance_scenarios": [
+    {
+      "for": "supply-case",
+      "given": "a curated case naming the approved parent, flow, selected nodes and mock data, a pinned base, the occupied identifiers and the feature-folder scope",
+      "when": "the run is started from that single input with no context preparation, retrieval, scheduler or live host",
+      "then": "the subgraph begins from the supplied case alone and reproduces the same way offline from fixtures and in an installed consumer after relocation"
+    },
+    {
+      "for": "run-ba",
+      "given": "the curated case and the injected specialist bound to the offline backend",
+      "when": "the subgraph runs the specialist exactly once",
+      "then": "it completes from the supplied context alone with no live model call and proposes exactly the two criteria UXP-920a-1 and UXP-920a-1-i"
+    },
+    {
+      "for": "stage-snapshot",
+      "given": "the two proposed criteria and the pinned base",
+      "when": "the subgraph renders them into a throwaway full copy of the record store",
+      "then": "the occupied identifiers and scope are protected, the deterministic parent back-link and coverage repairs are applied, and the staged change holds the two drafts plus the one parent repair"
+    },
+    {
+      "for": "lint-batch",
+      "given": "the staged change of the two drafts and the parent repair with the real store schema and component registry present",
+      "when": "the subgraph runs the authoring-stage rule check and the six matching record checks over the actual staged change",
+      "then": "it requires a passed verdict, a positive checked count and the exact scope, and treats a skipped, empty or fail-open check as a checker error rather than a pass"
+    },
+    {
+      "for": "accept-batch",
+      "given": "a clean verdict over the staged change",
+      "when": "the subgraph accepts the result",
+      "then": "it takes only the validated batch and repair manifest and preserves the round's identity, result, usage, cost where known and the accepted disposition for a separate evaluation"
+    },
+    {
+      "for": "correctionPass",
+      "given": "a first verdict that fails on the test-intent-coverage family because a punctuation-only outcome left a stale intent clause while all six record checks pass",
+      "when": "the subgraph routes the diagnostic and the original approved facts into one corrective re-invocation and re-checks on a clean snapshot",
+      "then": "the re-check passes, the batch is accepted, and the corrective round is recorded with a new invocation identity and the same input fingerprint, distinct from a replay"
+    },
+    {
+      "for": "correctionExhausted",
+      "given": "a first failure already corrected once",
+      "when": "the single allowed correction still fails the re-check",
+      "then": "the subgraph stops with the draft rejected, keeps both rounds' evidence and has made at most two specialist calls"
+    },
+    {
+      "for": "checkerError",
+      "given": "a run in an installed consumer where a required bundled schema or registry is resolved from the consumer root and missing, or a check would evaluate fail-open",
+      "when": "the subgraph runs the checks",
+      "then": "it stops as a checker error, resolves the installed assets without overwriting consumer files on a sound run, and never reports the batch as passed"
+    },
+    {
+      "for": "scopeMismatch",
+      "given": "a verdict whose checked location or record count is not exactly the staged proposal scope",
+      "when": "the subgraph compares the checked scope to the proposal scope",
+      "then": "it rejects the batch as out of scope without accepting it, even when the verdict itself is passed"
+    },
+    {
+      "for": "interruptedReplay",
+      "given": "a run interrupted during the artifact write",
+      "when": "the run is replayed",
+      "then": "it resumes under a new invocation identity with the same input fingerprint and is recorded as a replay, kept distinct from a corrective round"
+    },
+    {
+      "for": "emptyDiff",
+      "given": "a render whose output reproduces the pinned base",
+      "when": "the subgraph inspects the staged change",
+      "then": "it finds nothing to validate and stops with the batch not accepted"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (targeted plan-feature handback draft)",
+      "date": "2026-12-20",
+      "note": "New data journey sibling under DK-700f for ADR-083: an independently buildable bounded subgraph that runs one injected specialist on a single curated case, renders into a disposable record-store snapshot, lints the actual staged change with the real authoring-stage rule check and matching commit-time record checks, and accepts only a validated batch, allowing exactly one correction. The requirement rule-check verdict and the AC record are source-reviewed from the installed checker and store schema; the kernel invocation and result are the real runtime boundary; the curated case and round record are proposed designs. The failed-then-corrected path uses the verified offline EVAL-A observation (punctuation-only outcome, stale intent clause, test-intent-coverage failure while all six record checks pass). Preserves the DK-700f-1 direct-versus-thin-graph parity owned by the standalone-agent-execution journey; invents no runtime and adds no screen. The business-analyst will derive the ACs and back-link each step after review."
+    }
+  ],
+  "contract_definitions": {
+    "ba_lint_case": {
+      "schema": "docs/product-truth/schemas/ba-lint-case.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed single explicit input for the subgraph, transcribed into a bounded local schema; it is a design awaiting implementation, not an implemented DTO. The selection fields mirror standalone-ba-input and the base, occupied_ids and scope carry the pinned base and the protected identifiers and folder."
+    },
+    "ba_input": {
+      "schema": "docs/product-truth/schemas/standalone-ba-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused role-specific design applied inside the general kernel payload: the inner selection the subgraph forwards as the specialist input. A proposed schema, not an implemented service DTO."
+    },
+    "ba_output": {
+      "schema": "docs/product-truth/schemas/standalone-ba-output.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused role-specific design applied inside the general kernel payload: the proposed file batch the subgraph renders and later accepts. A proposed schema, not an implemented service DTO."
+    },
+    "capability_invocation": {
+      "model": "capability_invocation",
+      "authority": "runtime",
+      "note": "Validated single-capability invocation of the decision kernel reused by this subgraph; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "capability_result": {
+      "model": "capability_result",
+      "authority": "runtime",
+      "note": "Normalised capability result of the decision kernel reused by this subgraph; projections shown remove required-field constraints only, and omitted required or defaulted fields remain in the runtime contract."
+    },
+    "ac_record": {
+      "schema": "config/ac_store_schema.json",
+      "authority": "source_reviewed",
+      "note": "The installed acceptance-criterion store schema the record checks enforce (config/ac_store_schema.json). The staged record is validated against the whole schema; the fields documented here are the subset the render and the checks reason about. Reviewed from the shipped schema, not an automatic parity claim against the hooks."
+    },
+    "lint_verdict": {
+      "schema": "docs/product-truth/schemas/ba-lint-verdict.schema.json",
+      "authority": "source_reviewed",
+      "note": "Transcribed from the one JSON report printed by scripts/ac_store/requirement_rule_check.py (built in scripts/ac_store/_rc_report.py build_report); exit status is 0 only when verdict is passed. Manually reviewed documentation, not automatic source parity."
+    },
+    "lint_round": {
+      "schema": "docs/product-truth/schemas/ba-lint-round.schema.json",
+      "authority": "illustrative_design",
+      "note": "Proposed per-round record the subgraph preserves for a separate evaluation; a design awaiting implementation. Round identity and kind keep a corrective round distinct from an interrupted replay even when the input fingerprint repeats."
+    }
+  }
+}

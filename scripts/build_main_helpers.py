@@ -416,6 +416,31 @@ def _print_write_summary(total: int, dry_run: bool) -> None:
             print(f"Up-to-date: {uptodate} files (unchanged)")
 
 
+def _read_package_version(package_root: Path) -> str:
+    """Read the package version from config/version.json.
+
+    Returns the ``version`` string from ``config/version.json`` relative to
+    *package_root*.  Falls back to ``"unknown"`` when the file is absent or
+    malformed so the build never hard-fails on a missing version marker.
+    Moved here from build.py unchanged (BO-4300b-4-iii), so registering the
+    install-declarations phase did not grow build.py past its size ratchet.
+
+    Args:
+        package_root: Absolute path to the leafcutter package root.  The file
+            ``config/version.json`` must live directly under this directory.
+
+    Returns:
+        Version string (e.g. ``"2.0.0"``), or ``"unknown"`` on any read error.
+    """
+    version_path = package_root / "config" / "version.json"
+    try:
+        with version_path.open(encoding="utf-8") as fh:
+            data = json.load(fh)
+        return str(data["version"])
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        return "unknown"
+
+
 def _write_version_files(
     target_root: Path, computed_version: str, package_version: str, dry_run: bool
 ) -> None:

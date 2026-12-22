@@ -90,10 +90,13 @@ class FinalizeScratchCase(RealMakerCase):
         """Run finalize once; return hub tip, scratch answer/path, removal outcome and results."""
         hub_tip = self.push_new_hub_commit()
         state_before = self.project_state()
-        # (1) finalize's own workspace, made for real
+        # (1) finalize's own workspace: made earlier by the maker (the work already has it), then found by
+        #     finalize's own read-only locate, run for real (FIN-100g-5: finalize never ensures it)
         probe = run_scenario(FINALIZE, hostile_reply("ok"))
         main_cmd = maker_command_line([c for c in probe.agent_calls if c.label == WORKSPACE_LABEL][0].prompt)
         assert isinstance(main_cmd, str), "finalize's workspace dispatch carries no maker command"
+        made = self.exec_maker_command(main_cmd.replace(" locate ", " ensure ", 1))
+        self.assertEqual(made["answer"].get("status"), "ok", msg=f"{made['res']}")
         main = self.exec_maker_command(main_cmd)
         self.assertEqual(main["answer"].get("status"), "ok", msg=f"{main['res']}")
         # (2) the scratch copy: capture the command finalize dispatches, run it for real

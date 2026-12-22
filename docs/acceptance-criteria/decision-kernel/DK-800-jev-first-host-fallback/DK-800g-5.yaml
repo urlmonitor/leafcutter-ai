@@ -1,0 +1,70 @@
+id: DK-800g-5
+title: "Sequence diagram shows retrieval-needs answering through Jev first, then the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given retrieval-needs interpretation answers through the shared template,
+  When a reader opens the retrieval-needs documentation,
+  Then a sequence diagram shows the request, the Jev call, the unsure check, the durable host
+    wait, the resume with the fingerprint check and the returned needs with their engine field,
+  And it shows the confident-Jev path ending without a host request.
+depends_on:
+  - DK-800g
+  - DK-800g-2
+  - DK-800g-3
+  - DK-800g-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/c3-043-retrieval-needs-jev-first-sequence.md
+  state: to_be_created
+- path: docs/architecture/components/decision-kernel.md
+  state: existing
+it_requirements:
+- 'Follows the write-c4-diagram conventions: the next free c3 number at build time (c3-039 onward were
+  free on main on 2026-12-21), a declared diagram parent, and a link from the decision-kernel component
+  page.'
+- The engine field shown on the returned needs uses the output contract's spelling.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: 'Delivered is a sequence diagram of retrieval-needs interpretation through the template:
+  request, Jev call, unsure check, durable host wait, resume with the fingerprint check, and returned
+  needs with their engine field, plus the confident-Jev path that ends without a host request. A reviewer
+  checks the order of messages against ADR-087 §4 and the retrieval-needs code, since the diagram itself
+  runs nothing.'
+notes: |
+  Documentation AC for DK-800g documentation_triggers: sequence-diagram. Source: ADR-087 §4 and the
+  Context flowchart.
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the decision-kernel component page that lists the kernel diagrams and must link the new retrieval-needs sequence diagram.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

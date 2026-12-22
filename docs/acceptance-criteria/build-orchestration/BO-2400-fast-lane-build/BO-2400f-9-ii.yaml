@@ -1,0 +1,96 @@
+id: BO-2400f-9-ii
+components:
+  - build_orchestration
+title: "A built parent whose children are not all done stays todo at finish and is not a stale-todo error; one whose children are all done is still marked done"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run whose built set contains a parent acceptance criterion (one whose
+    covered_by names child criteria) that entered the set only as an unmet prerequisite,
+  And at least one of that parent's children is neither done before the run nor marked done
+    by this run,
+  When the run performs its finish-time done transition,
+  Then the parent is not marked done, even when a covering test for it passes,
+  And the parent is left at work_status todo, never at in_progress,
+  And the stale-todo guard does not report the parent, so the run still succeeds when every
+    other built criterion was marked done,
+  And every built criterion that is not such a parent is marked done exactly as before.
+
+  Given a parent acceptance criterion in the built set whose children are all done and covered,
+    counting children marked done earlier in this same finish step,
+  When the run performs its finish-time done transition,
+  Then the parent is marked done,
+  And the commit-time done-proof check accepts that parent (the run and the check apply one
+    composite rule, so the run never marks a parent done that the check would refuse).
+depends_on: [BO-2400f-9, BO-2400f-9-i]
+doc_links:
+  - path: scripts/build_orchestration/_fl_lifecycle.py
+    relationship: modifies
+    status: exists
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: modifies
+    status: exists
+  - path: scripts/commit_guardian/check_done_proof.py
+    relationship: constrains
+    status: exists
+  - path: scripts/ac_store/_done_proof_composite.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+test_required: true
+test_spec:
+  - name: test_pulled_in_parent_with_unbuilt_children_stays_todo_and_run_succeeds
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    description: "A tmp store holds a composite parent pulled in as a prerequisite (covered_by names two todo children that are not in the built set, and a passing covers test names the parent) plus two built leaves with passing covers tests. fast_lane.main(['mark_done', ...]) exits 0; the leaves are done on disk; the parent is todo on disk (it entered as in_progress); stale is empty and the parent is not in marked_done."
+  - name: test_pulled_in_parent_without_own_test_is_not_reported_stale
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    description: "Same store without a covers test for the parent, so its coverage gate fails: mark_done still exits 0, the parent is todo on disk and not in stale, the leaves are done, and the hook reports no violation."
+  - name: test_parent_whose_children_are_all_done_is_marked_done
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    description: "Control: a composite parent in the built set whose two children are also built (passing covers tests) is marked done in the same mark_done call after its children, exit 0, stale empty; check_staged_done_proofs reports no violation for the parent record."
+delivers_to: null
+expects_from:
+  ac_id: BO-2400f-9
+  contract: "The finish-time done transition and the stale-todo guard (BO-2400f-9-i) over the built set."
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+implemented_by:
+  - scripts/build_orchestration/_fl_lifecycle.py
+  - scripts/build_orchestration/fast_lane.py
+change_target: code
+risk_surface: internal
+notes: |
+  ORIGIN. Fast-lane run for BO-4500c-2: select_connected returned BO-4500c-1 (an L2 composite
+  whose covered_by children -1-i..-1-iv were all todo) through depends_on, because the
+  connected-set walk treats any L2/L3 as a leaf. mark_done's verify_done_eligible called
+  BO-4500c-1 eligible and flipped it done; the check-done-proof hook then refused the commit
+  ("composite BO-4500c-1 is marked done but its covered_by children are not all
+  done-and-covered"). Had it stayed todo, check_no_stale_todo would have failed the run. Two
+  readers of the done-proof rule disagreed on composites, so the run could not ship either way.
+
+  USER DECISION (BrainCandy, 2026-12-22): such a parent stays todo and that does not fail the
+  run; a composite whose children are all done (including ones flipped in the same run) may
+  still be marked done; leaf behaviour is unchanged.
+
+  RULE SHARED WITH THE HOOK. "Parent" and "children all done and covered" are decided by the
+  hook's own predicates in scripts/ac_store/_done_proof_composite.py (_composite_child_ids,
+  _unproven_composite_children), not by a copy. A parent whose children are all retired falls
+  back to the single-record rule exactly as in the hook, and so is NOT exempt from the
+  stale-todo guard.

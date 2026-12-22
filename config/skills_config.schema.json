@@ -118,6 +118,14 @@
       "description": "Name of the default/main branch for PR targets and merge operations.",
       "default": "main"
     },
+    "github_delivery": {
+      "type": "object",
+      "description": "Where the shared review step (open_pr.py) delivers work. Absent, or a member absent/null, means 'names none': no account switch. No account is named in the shipped default.",
+      "properties": {
+        "account": {"type": ["string", "null"], "minLength": 1, "description": "GitHub login gh must be switched to before any review call."},
+        "repository": {"type": ["string", "null"], "description": "owner/name (or host/owner/name) of the repository reviews are opened against; default is origin's."}
+      }
+    },
     "top_level_packages": {
       "type": "array",
       "items": {"type": "string"},

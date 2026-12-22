@@ -1,0 +1,124 @@
+id: DK-700a-5-ii
+title: "Detect catalog drift and honour dry-run and overwrite on rebuild"
+component: decision-kernel
+components:
+  - build_pipeline
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an installed catalog carrying a manifest hash for each role entry, and a
+  canonical template that has since changed for one role and been retired for
+  another,
+  When the build runs again in dry-run mode,
+  Then it reports the exact drift — the changed role entry and the retired role
+  entry — and leaves every installed file unchanged,
+  And when the build runs again without dry-run, the changed role's entry is
+  regenerated to match the new template, the retired role's entry no longer
+  appears in the catalog, and unchanged entries keep their prior hash,
+  And the existing compiler, agent-card and self-description build checks still
+  pass over the regenerated catalog.
+depends_on:
+  - DK-700a-5
+  - DK-700a-5-i
+doc_links:
+  - path: docs/analysis/standalone-cli-role-generation.md
+    relationship: related
+    status: exists
+    relevance: "Check manifest hashes, rebuild after a template change, retire stale entries, respect dry-run and overwrite."
+  - path: scripts/build.py
+    relationship: related
+    status: exists
+    relevance: "The build whose dry-run and overwrite behaviour the catalog phase must honour."
+  - path: unit_tests/test_agent_self_description_validation.py
+    relationship: related
+    status: exists
+    relevance: "An existing self-description check that must stay green over the regenerated catalog."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: modifies
+    status: exists
+    relevance: "The catalog-generating build phase where per-role manifest-hash drift detection and the dry-run / overwrite behaviour are added."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-700a-5-i
+    contract: "The generated catalog manifest and its per-role hashes that drift detection compares against."
+declared_files:
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
+it_requirements:
+  - "Dry-run must be strictly read-only: it reports drift and makes zero writes to any installed file."
+  - "Drift detection must compare per-role manifest hashes; an unchanged role must retain its prior hash byte-for-byte across rebuilds (idempotent regeneration)."
+  - "An overwrite rebuild must remove a retired role from the catalog; no stale entry may survive."
+  - "The existing compiler, agent-card and self-description build checks must stay green over the regenerated catalog (reused, not replaced)."
+test_intent:
+  - clause: "it reports the exact drift — the changed role entry and the retired role entry — and leaves every installed file unchanged"
+    needs_test: true
+    reason: "Reporting the precise changed and retired entries while writing nothing is the computed dry-run behaviour a wrong diff or an accidental write would break."
+  - clause: "when the build runs again without dry-run, the changed role's entry is regenerated to match the new template, the retired role's entry no longer appears in the catalog, and unchanged entries keep their prior hash"
+    needs_test: true
+    reason: "Regenerate-changed, drop-retired and preserve-unchanged-hash are three computed outcomes a faulty overwrite path would silently get wrong."
+  - clause: "the existing compiler, agent-card and self-description build checks still pass over the regenerated catalog"
+    needs_test: true
+    reason: "That the pre-existing build checks remain green over the regenerated catalog is behaviour a regression could break."
+test_spec:
+  - name: test_dry_run_reports_drift_and_writes_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Running the real build (scripts/build.py) in dry-run mode after a template changes for one role and is retired for another reports exactly those two drifted entries and leaves every installed file byte-for-byte unchanged."
+    proves_clause: "it reports the exact drift — the changed role entry and the retired role entry — and leaves every installed file unchanged"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_overwrite_rebuild_regenerates_retires_and_preserves_hashes
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Running the real build without dry-run after the same template drift regenerates the changed role's manifest entry, drops the retired role's entry, and leaves every unchanged role's manifest hash identical, read back from the installed catalog file."
+    proves_clause: "when the build runs again without dry-run, the changed role's entry is regenerated to match the new template, the retired role's entry no longer appears in the catalog, and unchanged entries keep their prior hash"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_existing_build_checks_stay_green_over_regenerated_catalog
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The existing compiler, agent-card and self-description build checks still pass when run over the regenerated catalog produced after a template drift and rebuild."
+    proves_clause: "the existing compiler, agent-card and self-description build checks still pass over the regenerated catalog"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+file_findings:
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The same build_agents() phase that compiles each role's prompt is the site where per-role manifest-hash drift detection and dry-run/overwrite handling must be added."
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_agents_skills.py
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  Keeps the generated catalog honest across template edits without a second
+  hand-maintained list. Dry-run is the no-change path; overwrite is the
+  regenerate-and-retire path. Content equality of individual compiled prompts is
+  the build's existing compiler/card/self-description checks, reused not replaced.

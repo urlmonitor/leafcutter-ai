@@ -1,0 +1,116 @@
+id: DK-1000e-3-i
+title: An older skill copy that resubmits anyway is refused the same way and does not block the person's
+  own answer
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the old /leafcutter copy's answer "approve" for q-approve-7c7d was refused as in
+    DK-1000e-3,
+  When the same session submits it a second time,
+  Then it is refused with the same reason and message and nothing is recorded,
+  And run-7c7d6474612b438b stays waiting on q-approve-7c7d,
+  And the person's answer "approve" given afterwards with `leafcutter answer` is accepted as
+    the first answer to that question.
+depends_on:
+- DK-1000e-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/interaction/core.py
+  state: to_be_created
+it_requirements:
+- 'A refused submission never counts as the first answer: first-write-wins (DK-900f-1-iii) considers ledger entries
+  only, and refusals write none.'
+- A repeated refused submission gets the identical code, message and mark; it is not treated as a replay of an accepted
+  answer.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000e-3
+  contract: The channel_unverified refusal with message, where-to-answer, install command and the not-resubmittable
+    mark, recorded as a session refusal without a ledger entry.
+test_intent:
+- clause: it is refused with the same reason and message and nothing is recorded
+  needs_test: true
+  reason: A second relay getting a different code or being recorded would let an old copy wear the refusal down.
+- clause: run-7c7d6474612b438b stays waiting on q-approve-7c7d
+  needs_test: true
+  reason: The decision must stay at the same waiting point after repeated refusals.
+- clause: the person's answer "approve" given afterwards with `leafcutter answer` is accepted as the first answer
+    to that question
+  needs_test: true
+  reason: If a refused relay counted as first, the person would be locked out of their own question.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  A refused relay must not count as the first answer (first recorded answer wins, DK-900f-1-iii), or the old copy could lock the person out of their own question.
+test_spec:
+- name: test_second_refused_submission_gets_the_identical_reason_and_message
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Submit the session answer twice: same code, message and mark both times; no ledger file; not treated as a replay.'
+  proves_clause: it is refused with the same reason and message and nothing is recorded
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_run_stays_waiting_after_repeated_refusals
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: run-7c7d6474612b438b still waits on q-approve-7c7d.
+  proves_clause: run-7c7d6474612b438b stays waiting on q-approve-7c7d
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_persons_answer_afterwards_is_accepted_as_the_first_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Terminal answer after the refusals is accepted; the ledger file is the first and only entry.
+  proves_clause: the person's answer "approve" given afterwards with `leafcutter answer` is accepted as the first answer to that question
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_second_resume_refusal_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Two main(["resume", ...]) calls with real argv; identical exit 3 payloads.
+  proves_clause: it is refused with the same reason and message and nothing is recorded
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

@@ -72,7 +72,6 @@ from __future__ import annotations
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from inspect import signature
 from pathlib import Path
@@ -91,84 +90,19 @@ sys.path.insert(0, str(_MODULE_DIR))
 # file comes from the pinned base_ref kwarg / gate_passed+reason+red+... keys
 # not yet existing on the current implementation.
 from fast_lane import verify_red_baseline  # noqa: E402
+from unit_tests.build_orchestration._fast_lane_test_support import (  # noqa: E402
+    _commit_all,
+    _init_repo,
+    _make_git_worktree as _make_worktree,
+    _run_git,
+    _tag_names as _names,
+    _write,
+)
 
 
 # ---------------------------------------------------------------------------
 # Git fixture helpers — real git repos, real commits, real test files.
 # ---------------------------------------------------------------------------
-
-
-def _run_git(args: list[str], cwd: Path) -> str:
-    """Run a git subcommand in *cwd* and return stdout; raise on failure."""
-    result = subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    if result.returncode != 0:
-        raise AssertionError(
-            f"git {' '.join(args)} failed in {cwd} (exit {result.returncode}): "
-            f"{result.stderr}"
-        )
-    return result.stdout
-
-
-def _init_repo(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-    _run_git(["init", "-b", "main", "-q"], cwd=path)
-    _run_git(["config", "user.email", "test-writer@example.com"], cwd=path)
-    _run_git(["config", "user.name", "Test Writer"], cwd=path)
-    _run_git(["config", "core.autocrlf", "false"], cwd=path)
-
-
-def _commit_all(path: Path, message: str) -> None:
-    _run_git(["add", "-A"], cwd=path)
-    _run_git(["commit", "-q", "-m", message], cwd=path)
-
-
-def _write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-
-
-def _make_worktree(tmp_root: Path, base_files: dict[str, str]) -> Path:
-    """Create an origin repo with *base_files* committed, clone it, return the clone.
-
-    The clone ("work" worktree) is git's own real remote-tracking setup: after
-    `git clone`, HEAD == origin/main (no divergence).  Any file subsequently
-    written into the work worktree and left uncommitted or untracked is, by
-    construction, absent from the merge-base version of its content and MUST
-    be classified newly-added under BO-2400a-3-ii's git-derived partition.
-    This mirrors the real fast-lane worktree, which is always a fresh clone
-    off origin/main with the batch's tests written but not yet committed.
-
-    Args:
-        tmp_root: Parent directory to create "origin" and "work" subdirs in.
-        base_files: Mapping of repo-relative path -> file content (dedented)
-            to commit into the origin repo before cloning.  When empty, a
-            placeholder README is committed so the initial commit is non-empty.
-
-    Returns:
-        Path to the cloned "work" worktree (the repo `verify_red_baseline`
-        would be pointed at via `test_root=work_dir / "..."`).
-    """
-    origin_dir = tmp_root / "origin"
-    _init_repo(origin_dir)
-    if not base_files:
-        _write(origin_dir / "README.md", "placeholder\n")
-    else:
-        for rel_path, content in base_files.items():
-            _write(origin_dir / rel_path, content)
-    _commit_all(origin_dir, "base")
-
-    work_dir = tmp_root / "work"
-    _run_git(["clone", "-q", str(origin_dir), str(work_dir)], cwd=tmp_root)
-    _run_git(["config", "user.email", "test-writer@example.com"], cwd=work_dir)
-    _run_git(["config", "user.name", "Test Writer"], cwd=work_dir)
-    _run_git(["config", "core.autocrlf", "false"], cwd=work_dir)
-    return work_dir
 
 
 def _find_entry(entries: list[dict] | None, func_name: str) -> dict | None:
@@ -177,16 +111,6 @@ def _find_entry(entries: list[dict] | None, func_name: str) -> dict | None:
         if str(entry.get("nodeid", "")).endswith(f"::{func_name}"):
             return entry
     return None
-
-
-def _names(entries: list[dict] | None) -> set[str]:
-    """Return the set of trailing '::func_name' suffixes present in *entries*."""
-    out: set[str] = set()
-    for entry in entries or []:
-        nodeid = str(entry.get("nodeid", ""))
-        if "::" in nodeid:
-            out.add(nodeid.rsplit("::", 1)[-1])
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +143,7 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
         - List both green tests individually in green_at_baseline with their
           nodeid and ac_id -- never collapsed into a count.
         """
-        ac_id = "BO-FL-V-001"
+        ac_id = "BO-93008a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         _write(
@@ -289,7 +213,7 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
         The verdict must be produced by a fold over the whole newly-added set,
         not a short-circuit on the count of reds -- one is enough.
         """
-        ac_id = "BO-FL-V-002"
+        ac_id = "BO-93009a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         for name in ("test_green_1", "test_green_2", "test_green_3"):
@@ -330,7 +254,7 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
         though the overall mixed-outcome case (test above) already exercises
         the bug in general.
         """
-        ac_id = "BO-FL-V-003"
+        ac_id = "BO-93010a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         _write(
@@ -385,7 +309,7 @@ class TestPreexistingExcludedFromVerdict(unittest.TestCase):
         """A pre-existing green test must appear in `preexisting`, not
         `green_at_baseline`, and must not prevent the gate from passing.
         """
-        ac_id = "BO-FL-IV-001"
+        ac_id = "BO-93006a-1"
         base_files = {
             "tests/test_preexisting.py": f"""\
                 def test_preexisting_passes():
@@ -438,7 +362,7 @@ class TestPreexistingExcludedFromVerdict(unittest.TestCase):
         change the verdict (gate_passed, reason, red, green_at_baseline) --
         only the pre-existing test's OWN reported outcome may differ.
         """
-        ac_id = "BO-FL-IV-002"
+        ac_id = "BO-93007a-1"
 
         def _build(preexisting_body: str) -> dict:
             tmp_root = self.tmp_root / preexisting_body.__hash__().__str__()
@@ -521,7 +445,7 @@ class TestAppendedFunctionGranularity(unittest.TestCase):
         original three stay pre-existing, even though the FILE itself was
         modified (git would report the whole file as changed).
         """
-        ac_id = "BO-FL-III-001"
+        ac_id = "BO-93005a-1"
         base_files = {
             "tests/test_mixed_file.py": f"""\
                 def test_orig_a():
@@ -652,7 +576,7 @@ class TestPartitionIsGitDrivenNotCallerSupplied(unittest.TestCase):
         outright (no such parameter exists), and the ordinary git-derived
         call (with no such argument) must still classify correctly on its own.
         """
-        ac_id = "BO-FL-II-002"
+        ac_id = "BO-93004a-1"
         base_files = {
             "tests/test_existing.py": f"""\
                 def test_existing_passes():
@@ -720,7 +644,7 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
         """FAILED/XFAIL -> red; PASSED/XPASS -> green; SKIPPED/ERROR/unknown
         -> inconclusive, each reported with its raw outcome token.
         """
-        ac_id = "BO-FL-VI-001"
+        ac_id = "BO-93011a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         func_names = [
@@ -796,7 +720,7 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
         see zero red tests here and make the gate vacuous in every real
         invocation.
         """
-        ac_id = "BO-FL-VI-002"
+        ac_id = "BO-93012a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         test_file = test_root / "test_xfail_only.py"
@@ -841,7 +765,7 @@ class TestThreeHaltReasons(unittest.TestCase):
         """An empty newly-added (and pre-existing) set halts with
         no_new_covering_tests.
         """
-        ac_id = "BO-FL-I-001"
+        ac_id = "BO-93001a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         test_root.mkdir(parents=True, exist_ok=True)
@@ -854,7 +778,7 @@ class TestThreeHaltReasons(unittest.TestCase):
     def test_ac3i_all_green_newly_added_halts_with_correct_reason(self) -> None:
         # covers: BO-2400a-3-i
         """An all-green newly-added set halts with all_new_tests_green_at_baseline."""
-        ac_id = "BO-FL-I-002"
+        ac_id = "BO-93002a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         test_file = test_root / "test_all_green.py"
@@ -892,7 +816,7 @@ class TestThreeHaltReasons(unittest.TestCase):
         """Green + inconclusive newly-added tests (no red at all) halt with
         no_red_outcome_among_new_tests.
         """
-        ac_id = "BO-FL-I-003"
+        ac_id = "BO-93003a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
         test_file = test_root / "test_green_and_skip.py"
@@ -959,7 +883,7 @@ class TestBaselinePartitionUnavailable(unittest.TestCase):
             "Test fixture assumption violated: the tempdir used for this "
             "scenario must NOT be inside any git repository.",
         )
-        ac_id = "BO-FL-VII-001"
+        ac_id = "BO-93013a-1"
         test_root = self.tmp_root / "tests"
         _write(
             test_root / "test_orphan.py",
@@ -990,7 +914,7 @@ class TestBaselinePartitionUnavailable(unittest.TestCase):
         _write(repo_dir / "README.md", "placeholder\n")
         _commit_all(repo_dir, "initial")
 
-        ac_id = "BO-FL-VII-002"
+        ac_id = "BO-93014a-1"
         test_root = repo_dir / "tests"
         _write(
             test_root / "test_no_origin.py",
@@ -1033,7 +957,7 @@ class TestIdempotency(unittest.TestCase):
         write nothing to the worktree (no fetch, no ref update, no index
         write) as a side effect of resolving the merge-base.
         """
-        ac_id = "BO-FL-VIII-001"
+        ac_id = "BO-93015a-1"
         base_files = {
             "tests/test_preexisting.py": f"""\
                 def test_preexisting_passes():

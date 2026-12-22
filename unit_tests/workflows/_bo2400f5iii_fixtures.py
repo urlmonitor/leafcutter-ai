@@ -48,7 +48,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
 from workflows._fast_lane_claim_fixtures import claim_declined, claim_ran  # noqa: E402
 from workflows._tq500g1v_fixtures import wrong_version_passing  # noqa: E402
 from _workflow_engine_harness import HarnessResult, run_workflow_under_e2  # noqa: E402
-from _workflow_engine_workspace import resolve_connected_reply, workspace_ensure_from_opened  # noqa: E402
+from _workflow_engine_workspace import catch_up_continue_responses, resolve_connected_reply, workspace_ensure_from_opened  # noqa: E402
 
 WORKFLOW_PATH = _REPO_ROOT / "templates" / "workflows-js" / "fast-lane-ship.js"
 
@@ -88,9 +88,15 @@ EXCLUDED_LABELS = frozenset(
 #   halts are pinned in test_tq500g1v_route_halts.py.
 WRONG_VERSION_PREFIX = "fastlane-wv-"
 
+# - "catch-up-step" / "catch-up-reader" (BO-4500d-6-ii): the shared catch-up's two shell steps likewise have
+#   their OWN halt contract -- a declined or unusable reply halts as a ``blocked`` payload with
+#   failing_phase "catch-up", quoting the reply, opening no pull request. Pinned in
+#   test_bo2400f5iii_declined_step_core.py (TestDeclinedCatchUpStepsEndTheRunQuotingTheReply).
+CATCH_UP_LABELS = frozenset({"catch-up-step", "catch-up-reader"})
+
 
 def _is_excluded(label: str) -> bool:
-    return (label in EXCLUDED_LABELS or label.startswith("release-on")
+    return (label in EXCLUDED_LABELS or label in CATCH_UP_LABELS or label.startswith("release-on")
             or label.startswith(WRONG_VERSION_PREFIX))
 
 
@@ -167,6 +173,7 @@ BASE_RESPONSES: dict[str, Any] = {
 }
 
 BASE_RESPONSES.update(wrong_version_passing())
+BASE_RESPONSES.update(catch_up_continue_responses())  # BO-4500d-6: the shared catch-up before the PR
 
 
 def run_lane(overrides: dict[str, Any] | None = None) -> HarnessResult:

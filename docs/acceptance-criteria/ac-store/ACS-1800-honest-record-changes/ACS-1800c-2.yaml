@@ -1,0 +1,242 @@
+id: ACS-1800c-2
+title: "Every outcome produces exactly one JSON answer on standard output, with an exit status that agrees"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given a temporary repository whose own test tree holds no test tagged for ACS-200e,
+    with frozen byte copies of the real records ACS-200e and BO-202 in its store, once
+    LF and once CRLF, and one command-line request for each of these outcomes:
+    landed (work_status todo to in_progress on ACS-200e),
+    already set (work_status todo to todo on ACS-200e),
+    refused for an unknown id (ACS-9999z),
+    refused for an unknown field (work_stauts on ACS-200e),
+    refused for a duplicated key (a BO-202 copy with two column-0 work_status lines),
+    refused for a value the schema does not allow (work_status finished on ACS-200e),
+    refused because the record cannot be read (an ACS-200e copy cut off mid-criteria),
+    refused because the record changed after it was read (the writer paused at
+      ACS-1800b-3's pause point (i) while a tool that bypasses the writer sets
+      readiness to reviewed, as in ACS-1800b-3's third scenario),
+    busy (a second writer invocation on ACS-200e started while a first invocation,
+      paused at ACS-1800b-3's pause point (i), holds the record for longer than the
+      writer's stated wait limit; the limit may be set short for the test),
+    refused for a protected field without authority (criteria on ACS-200e),
+    refused for a done request without a passing proof (work_status done on ACS-200e),
+    failed because the new content did not read back (ACS-1800b-2's injected cut-off
+      fault),
+    failed because the directory is not writable (ACS-200e in a directory the writer
+      may not create files in; when the tests run as root, where permission faults do
+      not fire, an injected fault that makes file creation fail with a permission
+      error stands in),
+    internal error (a fault injected that raises an unexpected error inside the writer),
+  When each request runs as a command,
+  Then standard output holds exactly one JSON document and nothing else, which a strict
+    JSON parser accepts,
+  And the document names its outcome from one closed set of outcome names,
+  And the exit status is zero for landed and already set, and non-zero for every
+    other outcome,
+  And any diagnostic text appears only on standard error,
+  And after the busy request the ACS-200e file is byte-identical to the file as the
+    first invocation left it.
+depends_on: [ACS-1800c, ACS-1800d, ACS-1800e]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      THE ANSWER (schema ac_record.answer.v1). One JSON object; every key below is always
+      present, null or [] when it does not apply. schema: "ac_record.answer.v1".
+      outcome: one name from the closed set fixed in this record's it_requirements.
+      operation: "set_field" | "add_item". id: string | null. field: string | null.
+      store_root: repository-relative POSIX path of the store (e.g. "docs/acceptance-criteria") | null.
+      record_path: store-relative POSIX path of the record | null.
+      value_before: JSON value loaded before the change | null. value_after: JSON value
+      read back from disk after the swap (or loaded from disk when nothing was written) | null.
+      reason: string (null only for landed and already_set). differing_fields: [string].
+      allowed_values: [JSON value] | null. verdict: {eligible: bool, reason: string,
+      unfinished_children: [string]} | null (done requests only, ACS-1800e-1).
+      parent: {outcome: "found" | "top_level" | "not_determinable", id: string | null,
+      path: store-relative POSIX | null, reason: string | null} | null (ACS-1800f-1).
+      stage: [repository-relative POSIX path] (non-empty only for landed, ACS-1800f-4).
+      Exit status: 0 landed, already_set; 1 internal_error; 2 every refused_* except
+      refused_busy; 3 refused_busy; 4 failed_write; 5 not_landed_read_back_mismatch.
+      The module entry returns the same mapping the command prints.
+  - agent: documentation-expert
+    contract: >-
+      The closed outcome set, each outcome's exit status and the answer keys listed above,
+      as the single source the reference document (ACS-1800c-4) lists. The writer exposes
+      the closed set as one importable constant so the document's set-equality check reads
+      it from code, not from a copy.
+  - agent: llm-expert
+    contract: >-
+      The same JSON answer on stdout of the ac_record.py command, read by agent steps
+      (ACS-1800g-4): act on outcome; exit 0 means landed or already_set; report value_after
+      and parent from the answer, never the requested value.
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE CLOSED OUTCOME SET (IT PO decision on names). landed, already_set,
+    refused_input_not_accepted, refused_unknown_id, refused_duplicate_id,
+    refused_unknown_field, refused_duplicate_key, refused_unreadable_record,
+    refused_value_not_allowed, refused_not_a_list, refused_value_not_storable,
+    refused_candidate_check, refused_changed_after_read, refused_busy,
+    refused_no_authority, refused_done_proof, failed_write, not_landed_read_back_mismatch,
+    internal_error. Every refused_* and failed_write outcome means nothing was written;
+    not_landed_read_back_mismatch means a write happened and the read-back disagreed.
+    The set is one constant in scripts/ac_store/_ac_record_answer.py; adding an outcome
+    means changing that constant and the reference together.
+  - >-
+    EXACTLY ONE ANSWER PER INVOCATION. The command prints exactly one JSON document to
+    stdout, produced in one place after every path (including parser errors, argument
+    errors and internal errors), and nothing else; every diagnostic goes to stderr through
+    the project logger. Printing must not be split, so a crash after a partial print is
+    impossible by construction (the document is built first, then written in one call).
+  - >-
+    An unexpected exception anywhere in the writer becomes internal_error with the
+    exception type and message in reason (no traceback on stdout or stderr), logged at
+    ERROR; the file is unchanged unless the swap already happened, in which case the
+    read-back still decides the outcome.
+  - >-
+    The answer carries no absolute path and no timestamp, so two runs of the same request
+    on two copies of a store produce equal answers (ACS-1800c-3).
+  - >-
+    IT PO HANDBACK DECISION 2, HOW EACH INJECTED CASE OF THE FOURTEEN IS PRODUCED, all
+    through the test-owned seam runner (ACS-1800b-1) running the real command:
+    changed-after-read and busy use _ac_record_guard.STAGE_HOOK at STAGE_AFTER_READ (pause
+    point i, ACS-1800b-3), one hook writing the file as a bypassing tool and the other
+    blocking while a second command runs with a short --wait-limit; the candidate-check
+    failure uses _ac_record_guard.CANDIDATE_HOOK (ACS-1800b-2); the failed write replaces
+    _ac_record_guard.create_temp_copy with a function raising
+    PermissionError(errno.EACCES, ...) when the tests run as root and chmod has no effect,
+    and uses a real unwritable directory otherwise; the internal error sets STAGE_HOOK to
+    raise RuntimeError at STAGE_AFTER_READ, before anything is written. Reason: every
+    non-natural outcome is reached through the same four named seams, so the test-writer
+    invents none.
+test_intent:
+  - clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
+    needs_test: true
+    reason: Every one of the fourteen outcomes is produced on a different path, and any path that prints twice or prints text breaks every caller that parses stdout.
+  - clause: the document names its outcome from one closed set of outcome names
+    needs_test: true
+    reason: A path that invents an ad hoc outcome string would escape caller branching, which only checking every outcome against the closed set catches.
+  - clause: the exit status is zero for landed and already set, and non-zero for every other outcome
+    needs_test: true
+    reason: Callers that read only the exit status would treat a refusal as success if any path exits zero, so each outcome's status must be checked.
+  - clause: any diagnostic text appears only on standard error
+    needs_test: true
+    reason: A stray warning on stdout makes the JSON unparseable, which only capturing both streams for every outcome reveals.
+  - clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
+    needs_test: true
+    reason: A busy invocation that wrote after giving up waiting would corrupt the first invocation's change, which only a byte comparison shows.
+test_spec:
+  - name: test_every_outcome_prints_exactly_one_strict_json_document_on_stdout
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Parametrised over the fourteen requests (landed, already_set, unknown id, unknown field, duplicate key, value not allowed, unreadable record, changed after read, busy, no authority for criteria, done without proof, candidate check failure, failed write, internal error) in a temporary git repository holding frozen real ACS-200e and BO-202 (LF and CRLF) and a test tree with nothing tagged for ACS-200e; run the real command as a subprocess through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) and parse stdout with json.loads in strict mode; stdout holds exactly one document and nothing else. Injected cases = changed after read via STAGE_HOOK at STAGE_AFTER_READ writing the file, busy via a blocking STAGE_AFTER_READ hook plus a second command with a short --wait-limit, candidate check failure via CANDIDATE_HOOK, failed write via create_temp_copy raising PermissionError(errno.EACCES, ...) when running as root, internal error via STAGE_HOOK raising RuntimeError at STAGE_AFTER_READ.
+    proves_clause: standard output holds exactly one JSON document and nothing else, which a strict JSON parser accepts
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_every_outcome_name_belongs_to_the_closed_set
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: For all fourteen requests the document's outcome is a member of the one importable closed-set constant in _ac_record_answer.py, and the run observes each non-landed name at least once.
+    proves_clause: the document names its outcome from one closed set of outcome names
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_exit_status_is_zero_only_for_landed_and_already_set
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Assert returncode 0 for landed and already_set and the documented non-zero status for each other outcome (1 internal, 2 refused, 3 busy, 4 failed_write, 5 mismatch).
+    proves_clause: the exit status is zero for landed and already set, and non-zero for every other outcome
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - exit zero on a refusal
+      - exit zero when the answer is internal_error
+  - name: test_diagnostics_appear_only_on_standard_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Capture both streams for every outcome and assert stdout parses as the single document, so no log line leaks onto stdout.
+    proves_clause: any diagnostic text appears only on standard error
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_busy_invocation_does_not_alter_the_record_the_first_invocation_left
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: First invocation, run through the seam runner with STAGE_HOOK blocking at STAGE_AFTER_READ until a release file appears, holds ACS-200e; a second command with a short --wait-limit answers refused_busy (exit 3); read_bytes of the file equals the bytes the first invocation left once it finishes.
+    proves_clause: after the busy request the ACS-200e file is byte-identical to the file as the first invocation left it
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+- action: amended
+  agent: main-loop (user decision)
+  date: '2026-12-22'
+  reason: >-
+    depends_on adds ACS-1800d and ACS-1800e. Two of the fourteen requests (no authority
+    for criteria, done without proof) need the authority and done gates those areas
+    build, so this requirement cannot be done before them. User decision 2026-12-22:
+    split ACS-1800c and finish this requirement with ACS-1800e. Criteria unchanged.
+superseded_by: null
+covered_by: [ACS-1800c-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The fourteen requests cover every outcome ACS-1800c lists plus the refusals and
+  failures specified in ACS-1800a-2-ii, ACS-1800b-2, ACS-1800b-2-i and ACS-1800b-3.
+  "Changed after it was read" is produced by a tool that bypasses the writer, not by a
+  second writer invocation: under the exclusion ACS-1800b-3 (ii) and ACS-1800c-1-i
+  force, a second invocation waits and then lands, or answers busy. "Busy" is the
+  answer of an invocation that cannot obtain the record within the writer's wait
+  limit. The limit's value is the IT PO's call and is stated in the reference
+  (ACS-1800c-4).
+  The temporary repository matters: the real test tree holds
+  unit_tests/ac_store/test_acs_200e_validator_schema_parity.py, tagged for ACS-200e. Outcome names, answer field
+  names and the exact non-zero exit statuses are the IT PO's call and are documented
+  in the reference (ACS-1800c-4). The answer also carries the parent (ACS-1800f) and,
+  for a done request, the verdict and its reason (ACS-1800e-1).

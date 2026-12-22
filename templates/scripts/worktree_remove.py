@@ -143,12 +143,12 @@ def _fetch_origin(workspace: Path) -> Any:
     a plain fetch and put the previous FETCH_HEAD bytes back (or remove the
     file when there was none), so a refused remove leaves the folder as found.
     """
-    proc = wg.run_git(["fetch", "--no-write-fetch-head", "origin"], workspace)
+    proc = wg.run_git(["fetch", "--prune", "--no-write-fetch-head", "origin"], workspace)
     if proc.returncode == 0 or "unknown option" not in proc.stderr.lower():
         return proc
     head = workspace / ".git" / "FETCH_HEAD"
     before = head.read_bytes() if head.is_file() else None
-    proc = wg.run_git(["fetch", "origin"], workspace)
+    proc = wg.run_git(["fetch", "--prune", "origin"], workspace)
     try:
         if before is None:
             head.unlink(missing_ok=True)

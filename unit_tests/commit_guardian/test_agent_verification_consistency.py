@@ -137,7 +137,7 @@ class TestVerificationConsistencyBlocking(unittest.TestCase):
 
     def test_ac1_tools_lacks_edit_and_write(self) -> None:
         # covers: GE-116a-1
-        # covers: AC-1
+        # refs: AC-1
         """AC-1: that agent's declared abilities include neither Edit nor Write.
 
         Given a staged agent template with requires_verification: true and tools
@@ -164,7 +164,7 @@ class TestVerificationConsistencyBlocking(unittest.TestCase):
     # Alias: same scenario, named per Test Requirements table
     def test_blocks_when_requires_verification_true_and_no_edit_or_write(self) -> None:
         # covers: GE-116a-1
-        # covers: AC-2
+        # refs: AC-2
         """AC-2: the commit is blocked fail-closed.
 
         Staged agent template with requires_verification: true and tools of only
@@ -371,8 +371,8 @@ class TestVerificationConsistencyBlockMessage(unittest.TestCase):
 
     def test_block_message_names_offender_and_both_fixes(self) -> None:
         # covers: GE-116b-1
-        # covers: AC-3
-        # covers: AC-4
+        # refs: AC-3
+        # refs: AC-4
         """AC-3: block reported as failure of the consistency guard.
         AC-4: the offending agent definition is not committed.
 

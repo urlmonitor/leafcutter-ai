@@ -169,7 +169,7 @@ def real_red_baseline_verdicts() -> tuple[str, dict, dict]:
     tmp = Path(tempfile.mkdtemp(prefix="tq500g1viii_rb_"))
     try:
         work, _ = gitfx.make_worktree(tmp)
-        ac_root, ac_id = work / "docs" / "acceptance-criteria", "TQ-FIX-8-RB"
+        ac_root, ac_id = work / "docs" / "acceptance-criteria", "TQ-9801a-1"
         gitfx.write_ac_yaml(ac_root, ac_id, gitfx.t1_t2_t3_test_spec())
         gitfx.write_t1_t2_t3_test_files(work / "tests", ac_id, include={gitfx.T2_NAME, gitfx.T3_NAME})
         passed, na = _heavy(work, ac_root, ac_id), _heavy(work, ac_root, None)

@@ -159,6 +159,11 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_done_proof_entry_point_gate.py", "_done_proof_entry_point_gate.py"),
     ("scripts/ac_store/_done_proof_automation_gate.py", "_done_proof_automation_gate.py"),
     ("scripts/ac_store/_done_proof_reachability_gate.py", "_done_proof_reachability_gate.py"),
+    # TQ-100b size-ratchet: two more done_proof.py siblings, both imported at MODULE
+    # scope by done_proof.py (tag scanning; reachability observation). Same failure
+    # mode and second-copy note as above (test_bp_1100g_3_ii.py::_MODULE_FILES).
+    ("scripts/ac_store/_done_proof_tag_scan.py", "_done_proof_tag_scan.py"),
+    ("scripts/ac_store/_done_proof_reachability_observation.py", "_done_proof_reachability_observation.py"),
     # done_proof_kind_support.py (TQ-500f-3-i): red-baseline kind classification,
     # imported by _fl_common.py. No leading underscore (BP-900h-4): that reads as
     # "same-dir sibling", wrong for this cross-directory import.
@@ -476,13 +481,17 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
     # own doc_links relevance note: "extend that derivation rather than
     # adding a second, parallel one".
     for core_config_name in (
-        "ac_store_schema.json",
+        "ac_store_schema.json", "ac_record_protected_fields.json",  # ACS-1800d-1
         "agent_registry.json",
         "doc_types.json",
         "diagram_types.json",
         "skill_registry.json",
         "guardrail_gates.yaml",
-        "paths.json", "surface_craft_map.yaml", "commit_step.json",
+        "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
+        # BO-3500a-1: read by the deployed _fl_dispatch_plan.py (fast_lane.py
+        # dispatch_plan) from <install>/config/; the schema travels with it.
+        "fast_lane_roster.json", "fast_lane_roster.schema.json",
         # BP-900b-5: read by the deployed commit_classifier.py and
         # commit_pattern_learner.py (commit.md Step 2a), and by agent prompts
         # (onboard.md and test-writer.md read the defaults; test-writer.md
@@ -587,3 +596,6 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
 # - 2026-10-05 07:01 UTC [python-coder]: Deploy the composite proof sibling
 #   imported by done_proof so consumer installations retain language-aware proof.
 #   (#TICKETLESS reason=user-authorized-composite-proof-ci-repair)
+# - 2026-12-22 [claude]: Deploy config/fast_lane_roster.json and its schema; the
+#   deployed _fl_dispatch_plan.py reads the roster from <install>/config/.
+#   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)

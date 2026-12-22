@@ -260,12 +260,12 @@ class TestBP300e6AgentJsonOnlyContract(unittest.TestCase):
         """
         producers = _derive_all_machine_parsed_producers()
 
-        # Original 8 from commit b8172a1e:
+        # Original 8 from commit b8172a1e, minus worktree-agent: finalize Step 7 now asks the
+        # workspace maker directly (BO-4300g-3-ii), so no workflow dispatches worktree-agent any more.
         original_8 = {
             "status-checker",
             "ac-triage",
             "pt-classifier",
-            "worktree-agent",
             "commit",
             "pull-request",
             "test-runner",

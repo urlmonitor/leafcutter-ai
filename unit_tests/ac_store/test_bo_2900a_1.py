@@ -128,7 +128,7 @@ class TestDirectImportProofIsRefusedWhenUnitHasAnEntryPoint(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1-DIRECT"
+        self.fixture_ac_id = "BO-90501a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1_direct_import_fixture"
         write_fixture_file(
@@ -224,7 +224,7 @@ class TestSameCriterionBecomesEligibleOnceTheProofDrivesTheEntryPoint(unittest.T
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1-VIAMAIN"
+        self.fixture_ac_id = "BO-90503a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1_via_main_fixture"
         write_fixture_file(
@@ -295,7 +295,7 @@ class TestUnitWithNoEntryPointIsNotJudgedByThisRule(unittest.TestCase):
         root = Path(self._tmp.name)
         self.ac_root = root / "acs"
         self.test_root = root / "tests"
-        self.fixture_ac_id = "BO-TEST-2900A1-NOENTRY"
+        self.fixture_ac_id = "BO-90502a-1"
         write_ac(self.ac_root, self.fixture_ac_id)
         self.module_name = "test_bo2900a1_no_entry_point_fixture"
         write_fixture_file(

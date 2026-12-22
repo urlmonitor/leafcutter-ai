@@ -1,0 +1,181 @@
+id: DK-700f-4-v
+title: "Compile each role's ordered hook ids, prerequisites and bounded retry from template frontmatter into the installed catalog"
+component: decision-kernel
+components:
+  - build_pipeline
+  - agent_registry
+  - template_compiler
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given canonical role template frontmatter that declares a role's ordered
+  optional hook ids, its declared prerequisites and its bounded retry options,
+  When Leafcutter is built for a consumer,
+  Then each active role's installed role-catalog entry carries that role's ordered
+  optional hook ids, declared prerequisites and bounded retry options compiled
+  from the same frontmatter the build already reads,
+  And the generic graph factory configures a role's graph from those catalog
+  fields with no per-role generated graph code,
+  And an unknown or ill-ordered hook id in a role's frontmatter is reported at
+  build time rather than compiled into the catalog.
+depends_on:
+  - DK-700f-4
+  - DK-700a-5-i
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "Hook ids are dotted registry identifiers (e.g. prenode.pin-snapshot-base); the catalog is the trusted source the graph reads."
+  - path: scripts/build_phases_agents_skills.py
+    relationship: related
+    status: exists
+    relevance: "The build phase that already compiles installed prompts and emits the role catalog (DK-700a-5-i)."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — the catalog is produced only by the build; no second author-maintained list."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: scripts/build_phases_agents_skills.py
+  state: existing
+- path: scripts/build_phases_agent_validation.py
+  state: existing
+- path: kernel/standalone_agent/catalog.py
+  state: existing
+- path: kernel/standalone_agent/graph/factory.py
+  state: to_be_created
+it_requirements:
+- Graph-configuration fields must be compiled only by the existing build from canonical template frontmatter; no second author-maintained configuration list may exist.
+- Canonical templates are the edit surface; build outputs must never be edited directly (ADR-001).
+- Build-time validation must fail the build with a message naming the role, the hook id and the defect, and must never silently drop or reorder entries.
+- 'The catalog extension must be additive and backward-compatible: existing DK-700a-5-i catalog consumers keep working, and a role without graph-configuration frontmatter compiles to empty or default values.'
+- Bounded retry options must have a hard upper bound enforced at build time, so no unbounded retry value can be compiled.
+- Must not regress the existing Claude, Gemini or agent-card build outputs.
+test_intent:
+- clause: each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads
+  needs_test: true
+  reason: The compiled catalog fields are computed from frontmatter and a missing or reordered field would misconfigure every role's graph.
+- clause: the generic graph factory configures a role's graph from those catalog fields with no per-role generated graph code
+  needs_test: true
+  reason: Configuring from catalog fields with no per-role code is a structural property a test can check across roles.
+- clause: an unknown or ill-ordered hook id in a role's frontmatter is reported at build time rather than compiled into the catalog
+  needs_test: true
+  reason: Build-time rejection of an unknown or ill-ordered hook id is validation logic a gap would compile into the installed catalog.
+test_spec:
+  - name: test_catalog_entry_carries_ordered_hooks_prerequisites_and_bounded_retry
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Build compiles each active role's ordered hook ids, prerequisites and bounded retry options from frontmatter into the catalog entry."
+    proves_clause: "each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_graph_factory_configures_role_from_catalog_fields
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The factory configures several roles from catalog fields with no per-role generated graph code."
+    proves_clause: "the generic graph factory configures a role's graph from those catalog fields with no per-role generated graph code"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_unknown_or_ill_ordered_hook_id_fails_build_naming_role_hook_and_defect
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Build fails with a message naming role, hook id and defect and compiles nothing into the catalog."
+    proves_clause: "an unknown or ill-ordered hook id in a role's frontmatter is reported at build time rather than compiled into the catalog"
+    code_file: scripts/build_phases_agent_validation.py
+    must_catch:
+      - "drop the unknown hook id condition"
+      - "drop the hook ordering condition"
+      - "the gate always allows"
+  - name: test_role_without_graph_frontmatter_compiles_to_defaults_and_load_catalog_still_works
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Additive catalog: a role without graph fields gets empty defaults and load_catalog accepts the manifest."
+    proves_clause: "each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads"
+    code_file: kernel/standalone_agent/catalog.py
+  - name: test_real_build_emits_graph_configuration_in_catalog
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Real build.py deploy through the shared reference layout writes the extended role_catalog.json."
+    proves_clause: "each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads"
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_real_build_writes_catalog_artifact_and_reads_it_back
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Reads the deployed role_catalog.json back and checks the compiled fields."
+    proves_clause: "each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads"
+    code_file: scripts/build_phases_agents_skills.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_phases_agents_skills.py
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - scripts/build_phases_agent_validation.py
+  - kernel/standalone_agent/catalog.py
+file_findings:
+  - file: kernel/standalone_agent/catalog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It loads and validates the role catalog the criteria extend."
+    decision: null
+  - file: scripts/build_phases_agent_validation.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It validates agent template frontmatter at build time, the surface for rejecting unknown hook ids."
+    decision: null
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It builds the role-catalog manifest from template frontmatter that the criteria extend."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/catalog.py
+  - scripts/build_phases_agent_validation.py
+  - scripts/build_phases_agents_skills.py
+delivers_to: null
+expects_from:
+  ac_id: DK-700a-5-i
+  contract: "The build-generated, versioned, install-relative role-catalog manifest (one entry per active role) emitted by the build phase in scripts/build_phases_agents_skills.py from canonical template frontmatter; this record extends each entry additively with ordered optional hook ids (list[str]), declared prerequisites (list[str]) and bounded retry options (object with an integer upper bound)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  Extends the DK-700a-5-i catalog with the graph-configuration fields the factory
+  reads; reuses the existing build and the catalog on main. Does NOT re-specify
+  catalog generation and does NOT copy the generic metadata or evaluation work
+  from DK-700a-5. No per-role generated graph code.

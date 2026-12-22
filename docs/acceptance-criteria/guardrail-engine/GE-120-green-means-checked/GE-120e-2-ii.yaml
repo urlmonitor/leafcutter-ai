@@ -1,0 +1,573 @@
+id: GE-120e-2-ii
+title: "A check recorded as handed its files that actually reads the staged set itself is named, and the shipped records say what each check really does"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - precommit_hooks
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a fixture hook manifest in which one check's entry records that the commit path
+    hands it its files,
+  And that check, when it is handed a list of files, inspects the files it finds in the
+    staged set instead of the files it was handed,
+  When the change-set-source determination runs over that manifest,
+  Then the determination names that check,
+  And the determination reports a failure,
+  And a check whose entry records that it is handed its files, while the same entry tells
+    the commit path to pass it no file names, is named and reported as a failure in the
+    same way,
+  And a check recorded as handed its files that gets its files only through the shared
+    change-set resolver, which gives it the files it is handed and the staged set only when
+    it is handed none, is not named,
+  And a check recorded as handed its files that reads the staged set itself when it is
+    handed none, without going through the shared change-set resolver, is named as a
+    failure, even when it inspects exactly the files it is handed,
+  And the determination examines every entry recorded as handed its files, not only the
+    entries recorded as working out their own change set,
+  And run over the shipped hook manifest, the determination reports no failure, so every
+    shipped record states what its check actually does.
+
+  Coverage note: drive the determination with an explicit fixture manifest path, as
+  GE-120e-2 requires. Plant one misrecorded check of each kind (reads the staged set while
+  handed files; recorded as handed while configured to receive none) and assert each is
+  named and the result is a failure. A determination that has never been seen to fail on
+  a handed-its-files entry is not evidence. The shipped-manifest clause is a separate run
+  against the real manifest. It is the only clause that forces the existing records to be
+  corrected.
+depends_on:
+  - GE-120e-2
+  - GE-126a-1-id
+doc_links:
+  - path: templates/scripts/commit_guardian/change_set_source.py
+    relationship: modifies
+    status: exists
+    relevance: "The determination. Per the KI it examines only self_derived entries today, so a wrong handed_by_commit_path record is never caught."
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    relationship: modifies
+    status: exists
+    relevance: "hooks_manifest.hooks[].change_set_source is the record being corrected. Per the KI, 72 of the 75 pass_filenames: false entries are recorded handed_by_commit_path."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: modifies
+    status: exists
+    relevance: "Amendment 2 defines handed_by_commit_path as 'the commit path hands this check its file list; it derives nothing' and closes the vocabulary at two values. See notes: a truthful record for a check that must keep reading the whole staged set may need a third value, which is an ADR amendment."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261116-pre-commit-run-files-is-vacuous-for-index-reading-hooks.md
+    relationship: context
+    status: exists
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: templates/scripts/commit_guardian/change_set_source.py
+    state: existing
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    state: existing
+it_requirements:
+  - >-
+    VOCABULARY DECISION (IT PO, 2026-11-17). Add one closed value, reads_no_change_set: "this check
+    judges repository state as a whole and reads neither a handed file list nor the staged set; its
+    entry carries pass_filenames: false". It is for canaries, drift, parity and integrity checks and
+    the like. It is NOT for whole-set checks: under GE-126a-1-ic those are handed their files
+    (pass_filenames: true, require_serial: true) and stay handed_by_commit_path. The vocabulary stays
+    closed at three values, and any other value fails the determination. Record this as ADR-038
+    Amendment 3 in the same change. The amendment also records the argv-first contract of
+    GE-126a-1-ia, -ib1 to -ib4 and -ic (handed means "judges the handed paths, and reads the staged set only
+    through the shared resolver") and GE-126a-1-ic's whole-set rule.
+  - >-
+    pass_filenames IS A CONSISTENCY CHECK HERE, NOT A MEMBERSHIP DISCRIMINATOR, so this record and
+    GE-120e-2 do not contradict each other. Membership of the governed self_derived set is still
+    decided from the recorded change_set_source alone. pass_filenames is read only to find
+    contradictions: handed_by_commit_path with pass_filenames false, and reads_no_change_set with
+    pass_filenames true.
+  - >-
+    AN ENTRY WITH NO pass_filenames KEY IS READ AS false (user decision 2026-11-17). This matches the
+    config generator: scripts/build_precommit.py _render_hook_yaml emits pass_filenames false when the
+    key is absent. So a handed_by_commit_path entry that omits the key is the "recorded handed while
+    configured to receive no file names" contradiction and is named. Fixture-helper consequence, in the
+    same work: unit_tests/portability/ge_120e_2/_support.py _write_fixture_manifest defaults
+    pass_filenames to true when a hook dict omits it, so existing fixtures that mean "handed" stay
+    handed instead of turning red by accident, and _support._ALLOWED_SOURCE_VALUES gains
+    reads_no_change_set. unit_tests/portability/ge_120e_2/test_ge_120e_2_determination.py is already
+    over the 400-line file-size limit (503 lines on 2026-11-17): any change to it must leave it net
+    non-growing, and new tests go in a new file.
+  - >-
+    ONE RESOLVER, ENFORCED (user decision 2026-11-17). A handed_by_commit_path check that hand-rolls its
+    own "handed paths, else the staged set" fallback without GE-126a-1-ia's shared resolver IS named as
+    a failure, even when that fallback behaves correctly. The control clause is met only through the
+    resolver: a check whose only staged-set read is the resolver's no-paths fallback is not named.
+  - >-
+    EVERY handed_by_commit_path ENTRY IS EXAMINED. Its check must obtain its paths only through
+    GE-126a-1-ia's shared resolver. A staged-set read of its own is named. The determination must not
+    name a check whose only staged-set read is the resolver's no-paths fallback (the control clause),
+    and it must not be a text scan that flags every staged-set read (a named wrong version).
+  - >-
+    reads_no_change_set IS CHECKED IN REVERSE. A check recorded that way that reads the staged set or
+    calls the resolver is named. Otherwise the new value becomes the new home for wrong records.
+  - >-
+    GE-120e-2's BUDGET STANDS. A full manifest pass takes under 200 ms and spawns no subprocess per
+    entry, so the determination stays static. The behavioural proof that handed checks really judge
+    their handed paths is GE-126a-1-id's out-of-process differential test, not this determination.
+  - >-
+    AN EXISTING TEST CONTRACT CHANGES IN THE SAME WORK (decision 2).
+    test_ge120e2_recorded_source_decides_membership_not_pass_filenames is in
+    unit_tests/portability/ge_120e_2/test_ge_120e_2_determination.py, with its fixture built through
+    unit_tests/portability/ge_120e_2/_support.py. Its fixture entry is recorded handed_by_commit_path
+    with pass_filenames false, and the test expects that entry to be left out of the governed set.
+    The exclusion assertion stays. Any assertion in it that the determination as a whole passes on
+    that fixture must now expect a failure naming that entry. Alternatively, the fixture entry moves
+    to pass_filenames true if the test is about membership only, and this record's own test owns the
+    contradiction case. Audit the other GE-120e-2 tests in both files under
+    unit_tests/portability/ge_120e_2/, and unit_tests/portability/test_ge_120e_2_i.py, for the same
+    fixture pair before changing the determination.
+  - >-
+    THE SHIPPED MANIFEST IS CORRECTED, NOT RECLASSIFIED WHOLESALE. Entries that GE-126a-1-ia, -ib1 to -ib4 or -ic flipped
+    stay handed_by_commit_path. Each check that reads no change set becomes reads_no_change_set. No
+    entry moves to self_derived unless its check really consumes get_authored_change(). Edit the
+    template only, run build.py, and confirm that both deployed manifest copies and
+    .pre-commit-config.yaml agree and that check-hook-parity passes.
+  - >-
+    NAMED SHIPPED-RECORD CORRECTIONS (main-loop decision 2026-11-17), entry by entry, in
+    templates/scripts/commit_guardian/commit_guardian.json. (1) check-build-epic-gate-verdicts:
+    recorded self_derived (the shared authored-change source), but its script reads git diff --cached
+    itself and does not take its change set from get_authored_change(). Once GE-126a-1-ic hands it its
+    paths through the shared resolver as a whole-set check, its truthful record is
+    handed_by_commit_path. (2) check-presence-only-assertions: recorded handed_by_commit_path, but its
+    script uses the shared authored-change source. Its truthful record is self_derived, and it stays a
+    whole-set check under GE-126a-1-ic. Neither correction may change the check's merge scoping. (3)
+    check-reachability: recorded handed_by_commit_path, but its script reads no change set (its entry
+    passes only --mode precommit, and with no --automation supplied it reports nothing to check). Its
+    entry stays at pass_filenames: false, and its truthful record is reads_no_change_set; GE-126a-1-ib3
+    does not convert it. (4) transform-agent-registry: earlier records said it would become
+    reads_no_change_set. That no longer holds: GE-126a-1-ib4 flips its entry to pass_filenames: true so
+    it receives the named paths as its dry-run signal, so its record stays handed_by_commit_path and
+    must not be moved to reads_no_change_set (which requires pass_filenames: false). These are named
+    because they were observed by reading the scripts or decided at the final pass; they do not narrow
+    the general rule above, and every other entry is still corrected by what its check actually does.
+  - >-
+    FAILURE OUTPUT NAMES EACH OFFENDING ENTRY AND WHICH CONTRADICTION IT HAS (recorded handed while
+    configured to receive no file names; reads the staged set itself while recorded handed; recorded
+    as reading no change set while reading one), one line per entry, never a bare count. No entry
+    count is hard-coded anywhere.
+  - >-
+    The explicit manifest path is honoured as GE-120e-2 already requires. The determination reuses
+    GE-120c-3's manifest reader and adds no second one.
+test_intent:
+  - clause: the determination names that check
+    needs_test: true
+    reason: Today the determination checks only self_derived entries, so a misrecorded handed check is never named.
+  - clause: the determination reports a failure
+    needs_test: true
+    reason: Naming a check without failing the result would let a wrong record pass the gate.
+  - clause: a check whose entry records that it is handed its files, while the same entry tells the commit path to pass it no file names, is named and reported as a failure in the same way
+    needs_test: true
+    reason: This manifest contradiction is the shape of most of the wrong shipped records, and nothing detects it today.
+  - clause: a check recorded as handed its files that gets its files only through the shared change-set resolver, which gives it the files it is handed and the staged set only when it is handed none, is not named
+    needs_test: true
+    reason: The control stops a determination that flags every staged-set read, including the resolver's legitimate no-paths fallback.
+  - clause: a check recorded as handed its files that reads the staged set itself when it is handed none, without going through the shared change-set resolver, is named as a failure, even when it inspects exactly the files it is handed
+    needs_test: true
+    reason: Without it a check that hand-rolls its own fallback passes, so the one-resolver rule is never enforced and the fallback logic can drift per check.
+  - clause: the determination examines every entry recorded as handed its files, not only the entries recorded as working out their own change set
+    needs_test: true
+    reason: A determination that still iterates only self_derived entries passes every planted fixture it never looks at.
+  - clause: run over the shipped hook manifest, the determination reports no failure, so every shipped record states what its check actually does
+    needs_test: true
+    reason: Only a run over the real manifest forces the existing wrong records to be corrected.
+test_spec:
+  - name: test_ge120e2ii_handed_entry_that_reads_the_staged_set_is_named_with_its_contradiction
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      A fixture manifest (explicit path) records one entry handed_by_commit_path with pass_filenames true whose script
+      inspects git diff --cached instead of its argv; the determination names that id, and its output carries one line for
+      that entry stating that it is recorded handed while reading the staged set itself. A second planted script is run out
+      of process in a real scratch repo (clean staged set, violating unstaged handed file) to show the fixture really passes
+      while ignoring the file it was handed.
+    proves_clause: the determination names that check
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - the determination still iterates only self_derived entries, so a planted misrecorded handed check is never named
+      - the output is a bare count of failures with no line naming the entry and its contradiction
+      - only the first offending entry is named when several are planted
+  - name: test_ge120e2ii_misrecorded_handed_entry_makes_the_determination_fail
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      For each planted misrecording kind the id is in result.failures and absent from handed_its_files and self_deriving (the
+      three-way partition holds), and the change_set_source.py CLI run as a subprocess on the fixture manifest exits 1 and
+      prints the id.
+    proves_clause: the determination reports a failure
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+  - name: test_ge120e2ii_handed_entry_configured_to_receive_no_file_names_is_named_and_fails
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      A handed_by_commit_path entry with pass_filenames false and an otherwise clean script is named, the result fails, and
+      the output line states that it is recorded handed while configured to receive no file names; the same entry with
+      pass_filenames true is not named.
+    proves_clause: a check whose entry records that it is handed its files, while the same entry tells the commit path to pass it no file names, is named and reported as a failure in the same way
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - pass_filenames is used as the membership discriminator instead of only as a consistency check
+      - the contradiction is checked for self_derived entries only
+      - an entry recorded handed with pass_filenames false is named only when its script also reads the staged set
+  - name: test_ge120e2ii_resolver_form_fallback_is_not_named
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      Control fixture in the resolver form. The handed check's script imports the shared resolver module _change_set_input
+      and takes its paths only through the resolver's per-file rule (handed paths, else the staged set), recorded handed with
+      pass_filenames true; the determination does not name it and the CLI exits 0. Run out of process in a scratch repo the
+      same script refuses a violating handed file, refuses a staged violation when handed nothing, and passes when nothing is
+      handed or staged.
+    proves_clause: a check recorded as handed its files that gets its files only through the shared change-set resolver, which gives it the files it is handed and the staged set only when it is handed none, is not named
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - the determination is a text scan that flags every staged-set read, including the legitimate no-paths fallback inside the resolver
+      - the determination scans the resolver module itself as though it were a check
+      - the determination demands that a handed check never mention the staged set at all
+  - name: test_ge120e2ii_hand_rolled_fallback_without_the_resolver_is_named
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      New file unit_tests/portability/ge_120e_2/test_ge_120e_2_ii_handed_entries.py, static (no subprocess per entry, inside
+      the 200 ms budget). A fixture manifest (explicit path) records one entry handed_by_commit_path with pass_filenames true
+      whose script reads the staged set itself when handed nothing and inspects exactly its handed files otherwise, and never
+      imports or uses the shared resolver _change_set_input (GE-126a-1-ia). The determination names that id, reports a failure,
+      and its output line states the contradiction. Variants: the same script with the resolver import renamed or aliased, and
+      with the resolver named only in a comment or string, are still named when the check does not really use it; the
+      resolver-form control from the previous entry is not named.
+    proves_clause: a check recorded as handed its files that reads the staged set itself when it is handed none, without going through the shared change-set resolver, is named as a failure, even when it inspects exactly the files it is handed
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - a determination that accepts any correct fallback, naming only checks that ignore their handed files
+      - a determination keyed on a string match that a renamed import defeats
+  - name: test_ge120e2ii_every_handed_entry_is_examined_not_only_self_derived
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      Fixture manifests of one, four and eight handed entries with the single misrecorded entry placed first, in the middle
+      and last, plus one self_derived-only manifest, each give exactly the planted ids in failures and nothing else, so no
+      position or count escapes the sweep.
+    proves_clause: the determination examines every entry recorded as handed its files, not only the entries recorded as working out their own change set
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - the determination examines only entries recorded self_derived
+      - the sweep stops at the first failure or skips entries after it
+      - only entries with pass_filenames true are examined
+      - a hard-coded entry count bounds the sweep
+  - name: test_ge120e2ii_reads_no_change_set_value_is_checked_in_reverse
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      An entry recorded reads_no_change_set whose script reads the staged set, one that imports the resolver, and one
+      recorded that way with pass_filenames true are each named with their own contradiction line; a clean one with
+      pass_filenames false is not named; a value outside the three-value vocabulary still fails.
+    proves_clause: the determination names that check
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+    must_catch:
+      - the new value is accepted without checking the script, becoming the new home for wrong records
+      - the vocabulary is left open so an unknown value is accepted
+  - name: test_ge120e2ii_shipped_records_state_what_each_check_does
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      The determination run over the deployed copy of the shipped manifest (from the shared_reference_layout, read-only)
+      reports no failure, every recorded value is one of the three, every reads_no_change_set entry has pass_filenames false
+      and a script that neither reads the staged set nor imports the resolver, and every self_derived entry consumes
+      get_authored_change.
+    proves_clause: run over the shipped hook manifest, the determination reports no failure, so every shipped record states what its check actually does
+    code_file: templates/scripts/commit_guardian/commit_guardian.json
+    must_catch:
+      - shipped records are reclassified wholesale to self_derived, which fails the shared-source rule
+      - a check that reads the staged set is left recorded handed_by_commit_path
+      - a check that reads no change set is left recorded handed instead of reads_no_change_set
+      - a check recorded reads_no_change_set still reads the staged set or calls the resolver
+  - name: test_ge120e2ii_reachable_through_the_deployed_determination_cli
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: e2e
+    angle: reachability
+    description: >-
+      The deployed change_set_source.py is run as python3 change_set_source.py with a manifest path as a subprocess; it exits
+      1 and names each planted offender on its own line for the fixture manifest, and exits 0 for the shipped deployed manifest.
+    proves_clause: run over the shipped hook manifest, the determination reports no failure, so every shipped record states what its check actually does
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+  - name: test_ge120e2ii_determination_stays_static_and_inside_the_budget
+    target_dir: unit_tests/portability/ge_120e_2/
+    framework: unittest
+    type: behavioral
+    angle: boundary
+    description: >-
+      With subprocess run and Popen patched to fail the test, a full determination pass over the shipped manifest completes
+      without spawning a process and in under 200 ms on its best of five runs.
+    proves_clause: run over the shipped hook manifest, the determination reports no failure, so every shipped record states what its check actually does
+    code_file: templates/scripts/commit_guardian/change_set_source.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - templates/scripts/commit_guardian/change_set_source.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - unit_tests/portability/ge_120e_2/test_ge_120e_2_determination.py
+  - unit_tests/portability/ge_120e_2/test_ge_120e_2_consumers_and_reachability.py
+  - unit_tests/portability/ge_120e_2/_support.py
+  - unit_tests/portability/test_ge_120e_2_i.py
+  - scripts/build_precommit.py
+  - scripts/suite_performance/pytest_shared_reference_layout.py
+file_findings:
+  - file: templates/scripts/commit_guardian/change_set_source.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _classify_hook sends a handed_by_commit_path entry straight to handed_its_files without reading its script or its pass_filenames, and the value vocabulary is the closed two-item frozenset _ALLOWED_SOURCE_VALUES, so both the handed-entry examination and the third value are changes in this file.
+    decision: null
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: All 82 hooks_manifest entries carry change_set_source and an explicit pass_filenames key, 79 of them handed_by_commit_path (72 with pass_filenames false) and 3 self_derived, so the records to correct are in this file and the 9 entries that read no change set are the ones that take reads_no_change_set.
+    decision: null
+  - file: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    verdict: describes, does not implement
+    line_range: 52-90
+    found_in: null
+    reason: Amendment 2 states the closed two-value change_set_source table and the rule that pass_filenames is not the discriminator, which is prose that Amendment 3 must extend, while the determination itself lives in change_set_source.py.
+    decision:
+      choice: assignment stands
+      reason: The ADR is declared only because Amendment 3 must land in the same commit as the vocabulary change in change_set_source.py, which stays with python-coder.
+      by: it-po
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/change_set_source.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+
+delivers_to: null
+expects_from:
+  - ac_id: GE-126a-1-ia
+    contract: >-
+      The shared resolver module templates/scripts/commit_guardian/_change_set_input.py that every
+      handed check obtains its paths through, whose no-paths fallback is the legitimate staged-set
+      read this determination must not name; and the check-feedback-id and check-secrets entries at
+      pass_filenames: true.
+  - ac_id: GE-126a-1-ib1
+    contract: >-
+      hooks_manifest.hooks[] with every per-file documentation and diagram entry at pass_filenames: true,
+      obtaining its paths only through the shared resolver.
+  - ac_id: GE-126a-1-ib2
+    contract: >-
+      hooks_manifest.hooks[] with every per-file acceptance-criterion, ticket and registry entry at
+      pass_filenames: true, obtaining its paths only through the shared resolver.
+  - ac_id: GE-126a-1-ib3
+    contract: >-
+      hooks_manifest.hooks[] with every per-file code-quality entry at pass_filenames: true, obtaining its
+      paths only through the shared resolver, and check-reachability (which reads no change set) left at
+      pass_filenames: false with its change_set_source untouched, for this record to record as
+      reads_no_change_set.
+  - ac_id: GE-126a-1-ib4
+    contract: >-
+      hooks_manifest.hooks[] with every remaining per-file entry (roadmap, path registry, glossary,
+      evaluations, pre-commit canary) at pass_filenames: true, obtaining its paths only through the
+      shared resolver, and transform-agent-registry at pass_filenames: true (receiving the named paths
+      as its dry-run signal, no per-file group membership) with change_set_source still
+      handed_by_commit_path and any staged-set read of its own going through the shared resolver.
+  - ac_id: GE-126a-1-ic
+    contract: >-
+      hooks_manifest.hooks[] with every whole-set entry at pass_filenames: true and require_serial:
+      true (still handed_by_commit_path, or self_derived where the check consumes
+      get_authored_change()), and every check that reads no change set still at pass_filenames: false.
+      check-presence-only-assertions still using get_authored_change() and
+      check-build-epic-gate-verdicts taking its staged set through the shared resolver, both with their
+      change_set_source values untouched, so this record can correct them (self_derived and
+      handed_by_commit_path respectively).
+  - ac_id: GE-120e-2
+    contract: >-
+      determine_change_set_sources(manifest_path) in templates/scripts/commit_guardian/change_set_source.py,
+      honouring an explicit manifest path and returning the named offenders and a result status, and
+      the required change_set_source key on every hooks_manifest entry.
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+  - reason: technical-enrichment
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added estimated_complexity M, declared_files (determination, manifest,
+      ADR-038 for Amendment 3), it_requirements (third value reads_no_change_set for checks that read
+      no change set; pass_filenames used only as a consistency check; the GE-120e-2 test contract that
+      changes, named by file and test; the 200 ms static budget kept), test_intent (6 clauses),
+      expects_from (GE-126a-1-i, GE-120e-2), and declares_side_effect false (derived). readiness left
+      at draft for the user.
+  - reason: re-pointed after the GE-126a-1-i split
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. GE-126a-1-i was split (user approved) into GE-126a-1-ia, -ib, -ic and -id.
+      depends_on GE-126a-1-i -> GE-126a-1-id (lands last, after -ia, -ib and -ic). expects_from
+      GE-126a-1-i replaced by three entries: -ia (resolver, two flips), -ib (per-file flips), -ic
+      (whole-set flips). it_requirements references to GE-126a-1-i re-pointed to the child that
+      delivers each item. Notes left as written (historical).
+  - reason: final-gate decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added two user-approved it_requirements: an entry with no pass_filenames key
+      is read as false (with its fixture-helper consequence and the over-limit test file kept net
+      non-growing), and a hand-rolled fallback without the shared resolver is named (one-resolver rule).
+      expects_from GE-126a-1-ib replaced by its four surface children; two it_requirements re-pointed the
+      same way. Recorded the decision "assignment stands" on the ADR-038 file finding.
+  - reason: follow-up decisions
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Added an it_requirement naming two shipped-record corrections entry by entry:
+      check-build-epic-gate-verdicts self_derived to handed_by_commit_path (it reads git diff --cached
+      itself), and check-presence-only-assertions handed_by_commit_path to self_derived (it uses the
+      shared authored-change source). expects_from re-pointed: check-presence-only-assertions now
+      comes from GE-126a-1-ic, not GE-126a-1-ib3.
+  - reason: >-
+      the user's one-resolver decision at the final gate (2026-11-17): a handed check that
+      hand-rolls a correct "no paths given, so read the staged set" fallback without the shared
+      change-set resolver is named as a failure.
+    action: criteria amended
+    agent: business-analyst
+    date: '2026-11-17'
+    entry: >-
+      The not-named control clause now requires the check to get its files through the shared
+      change-set resolver (the per-file rule of the resolver GE-126a-1-ia delivers) instead of
+      any check that reads the staged set only when handed none. Added one clause: a check
+      recorded as handed its files that reads the staged set itself when handed none, without
+      the resolver, is named as a failure. All other criteria text unchanged. test_intent and
+      test_spec not touched (IT PO / test-designer fields).
+  - reason: test_intent aligned with the BA's one-resolver criteria amendment
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. test_intent: the control-clause entry's clause string updated to the
+      amended criteria wording (gets its files only through the shared change-set resolver), and
+      one entry added (needs_test true) for the new clause naming a hand-rolled staged-set
+      fallback, so all 7 outcome clauses have exactly one entry. notes: the "THE CONTROL CLAUSE
+      AND THE STATIC BUDGET" open question marked resolved by the user's 2026-11-17 one-resolver
+      decision (appended; history kept). test_spec not touched (test-designer field). readiness
+      left at draft.
+  - reason: final-pass decisions on check-reachability and transform-agent-registry
+    date: '2026-11-17'
+    by: it-po
+    entry: >-
+      criteria untouched. Named shipped-record corrections extended: (3) check-reachability
+      handed_by_commit_path to reads_no_change_set (it reads no change set and is not a member of
+      GE-126a-1-ib3's slice), and (4) transform-agent-registry stays handed_by_commit_path and is not
+      moved to reads_no_change_set, because GE-126a-1-ib4 now flips it to pass_filenames: true so it
+      receives the named paths as its dry-run signal. expects_from updated to match: GE-126a-1-ib2 no
+      longer delivers transform-agent-registry at pass_filenames: false; GE-126a-1-ib3 delivers
+      check-reachability untouched at pass_filenames: false; GE-126a-1-ib4 delivers
+      transform-agent-registry at pass_filenames: true. test_spec not touched (test-designer field).
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-16'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+declares_side_effect: false
+notes: |
+  PLACEMENT. GE-120e-2 owns the change_set_source record and the determination. GE-120e is
+  at its five-L2 cap, so this is an L3 under GE-120e-2. GE-120e-2 was work_status: done and
+  is reopened to todo in the same change, so it does not become a done composite with an
+  unfinished child. GE-120e and GE-120 are already todo.
+
+  NOT A DUPLICATE OF GE-120e-2-i. GE-120e-2-i runs each handed-its-files check against a
+  commit whose only trip-worthy content is carried in, and asserts it raises no objection.
+  That is a test of attribution. A check that reads `git diff --cached` passes it on an
+  ordinary commit, because the staged set and the authored change are the same there, so
+  GE-120e-2-i cannot see this defect. This record asks a different question: is the check
+  really handed its files, or does it go and find them itself? GE-120e-2-i's done status is
+  therefore consistent with the 72 wrong records the KI found.
+
+  AMENDS A STATED CONTRACT. RAISE THIS AT IT PO, DO NOT LET IT SLIP THROUGH.
+    - GE-120e-2's test contract includes "a fixture entry with pass_filenames false but a
+      recorded handed-its-files source is excluded from the governed set". Membership is
+      unchanged by this record. But the determination as a whole must now FAIL on that
+      fixture, because the entry is a contradiction (recorded as handed, configured to
+      receive nothing). If that existing test asserts an overall pass, it must change in
+      the same work.
+    - GE-120e-2's it_requirements say pass_filenames is not the discriminator for
+      MEMBERSHIP. This record does not use it as one. It uses pass_filenames only as a
+      consistency check on entries that claim to be handed files. The two are compatible,
+      and the IT PO should say so in the it_requirements so a reviewer does not read it as
+      a contradiction.
+
+  WHY IT DEPENDS ON GE-126a-1-i. With the vocabulary closed at two values, the only truthful
+  alternative to handed_by_commit_path today is self_derived. ADR-038 then requires the check
+  to take its change set from the shared authored-change source, which these checks do not
+  do. Reclassifying them before GE-126a-1-i would turn the determination red. Once
+  GE-126a-1-i lands, a check that is handed the named paths really is handed its files, and
+  most records become true without a new value. Checks that must keep reading the whole
+  staged set (cross-file checks, see GE-126a-1-i notes) still need a truthful record. Whether
+  that is self_derived plus migration to the shared source, or a third closed value, is an
+  ADR-038 amendment decision for the IT PO and architect. It is not decided here.
+
+  NAMED WRONG VERSIONS (for the IT PO's must_catch): "determination still iterates only
+  self_derived entries" (planted misrecorded handed check is not named); "consistency check
+  is a text scan that flags any staged-set read" (the legitimate no-files fallback in the
+  control clause is falsely named); "shipped records reclassified wholesale to self_derived"
+  (the shipped-manifest clause fails on the shared-source rule).
+
+  NOT AUTHORED HERE: declares_side_effect (derived per BO-2900g-2), test_spec,
+  it_requirements, estimated_complexity. Those are IT PO fields.
+
+  ------------------------------------------------------------------------------
+  IT PO ENRICHMENT, 2026-11-17. Supersedes the "NOT AUTHORED HERE" paragraph above.
+
+  THE ADR-038 DECISION THE BA LEFT OPEN. Checks that keep reading the whole staged set get no
+  new value. Under GE-126a-1-i they are handed their files and also union in the staged set,
+  so handed_by_commit_path becomes true of them. The third value, reads_no_change_set, exists
+  for a different group: checks that read no change set at all. Without it, the contradiction
+  clause fails them on the shipped manifest and neither existing value describes them. FOR THE
+  USER: GE-120e-2's approved criteria describe two sources (handed by the commit path, or the
+  shared authored-change source). A third value, meaning "no change set", extends that list.
+  ADR-038 Amendment 3 records it. Confirm it at the final gate.
+
+  WHO WRITES THE AMENDMENT. The ADR file is declared here because this record changes the
+  vocabulary the ADR closes, and the amendment must land in the same commit as the code. If
+  the user prefers the adr-author specialist, the amendment becomes a sibling L3 assigned to
+  adr-author that depends on this record, and the ADR leaves this declared_files list.
+
+  THE CONTROL CLAUSE AND THE STATIC BUDGET. The determination recognises a legitimate no-paths
+  fallback by the shared resolver. A check that hand-rolls a correct fallback without the
+  resolver already breaks GE-126a-1-i's one-resolver rule. Whether naming it is acceptable
+  under this record's control clause is noted for the user in the IT PO caveats. The
+  test-designer's control fixture should use the resolver form.
+  RESOLVED 2026-11-17 (IT PO): the user decided one resolver at the final gate. A handed check
+  that hand-rolls its own fallback without the shared resolver is named as a failure, even when
+  that fallback behaves correctly. The BA amended the criteria to match (control clause now
+  requires the resolver; new clause names the hand-rolled fallback), and the "ONE RESOLVER,
+  ENFORCED" it_requirement records the same rule. The static budget is unaffected.

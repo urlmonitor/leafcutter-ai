@@ -31,9 +31,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -296,14 +298,23 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="Unique run identifier used as the filename stem.",
     )
-    write_p.add_argument(
+    record_group = write_p.add_mutually_exclusive_group(required=True)
+    record_group.add_argument(
         "--record",
-        required=True,
         metavar="JSON_STRING",
         help=(
             "JSON string containing the pending-question payload. "
             "Expected keys: run_id, gate_id, question, context, status. "
             "'created_at' (epoch int) is added automatically if absent."
+        ),
+    )
+    record_group.add_argument(
+        "--record-encoded",
+        metavar="PERCENT_ENCODED_JSON",
+        help=(
+            "The same JSON payload, percent-encoded as UTF-8 so it crosses a "
+            "command line as one argument of letters, digits, '-', '_', '.' "
+            "and '%%' only (ACD-1300e-3-iii)."
         ),
     )
 
@@ -344,6 +355,28 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _record_text(args: argparse.Namespace) -> str:
+    """Return the record JSON text from --record or the strictly decoded --record-encoded.
+
+    Args:
+        args: Parsed write arguments (exactly one of record / record_encoded is set).
+
+    Returns:
+        The JSON text of the record.
+
+    Raises:
+        ValueError: When --record-encoded holds an invalid percent escape or invalid UTF-8.
+    """
+    if args.record_encoded is None:
+        return args.record
+    if re.search(r"%(?![0-9A-Fa-f]{2})", args.record_encoded):
+        raise ValueError("Could not decode --record-encoded: invalid percent escape")
+    try:
+        return urllib.parse.unquote(args.record_encoded, encoding="utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"Could not decode --record-encoded: {exc}") from exc
+
+
 def _cmd_write(args: argparse.Namespace) -> int:
     """Execute the write subcommand.
 
@@ -354,7 +387,13 @@ def _cmd_write(args: argparse.Namespace) -> int:
         0 on success; 1 on invalid JSON input or write failure.
     """
     try:
-        record = json.loads(args.record)
+        text = _record_text(args)
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}))
+        print(str(exc), file=sys.stderr)
+        return 1
+    try:
+        record = json.loads(text)
     except json.JSONDecodeError as exc:
         result: dict = {"ok": False, "error": f"Invalid JSON for --record: {exc}"}
         print(json.dumps(result))
@@ -453,5 +492,10 @@ DECISION HISTORY
   resumed and still listed as waiting -- see ADR-024 and this ticket's
   Implementation Notes). Idempotent by design: clearing an already-absent
   record is success, not an error. (#EPIC-StartingNewWorkTheProperWayAlways/15)
+- 2026-11-04 12:00 [python-coder]: Added `write --record-encoded`: the record crosses
+  the command line as ONE percent-encoded argument so no quote, dollar sign,
+  backtick or line break in it can be split or expanded by a shell; decoding is
+  strict (invalid escape or invalid UTF-8 exits non-zero naming the decode
+  failure, nothing stored). `--record` keeps working. (#ACD-1300e-3/iii)
 ====================================================================
 """

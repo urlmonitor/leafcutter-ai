@@ -1,0 +1,264 @@
+id: BO-4500c-4-iii
+title: "The review's description is the caller's file, character for character, on the command-line and REST paths alike, and the step adds no text of its own"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given a body file of 6 lines holding a backticked identifier `open_pr`, the text $(whoami), a
+    pair of double quotes, a line holding only EOF, and a trailing newline,
+  And the title "Fix `parse` for \"quoted\" names",
+  When the step opens a review through the command line, and in a second repository through the
+    REST fallback,
+  Then in both runs the review's description, read back from the repository, equals the file's
+    text exactly,
+  And in both runs the review's title, read back, equals the title exactly,
+  And no command named in the description or title was run,
+  And in both runs the description reached gh by file, never as a value written into the command
+    line, a heredoc or a REST field given inline.
+
+  Given a call with no body file, with a body file path that does not exist, with a body file that
+    cannot be read, or with a body file that is empty,
+  When the step checks its inputs,
+  Then it answers refused with reason_code policy_body_file_missing, policy_body_file_not_found,
+    policy_body_file_unreadable or policy_body_file_empty respectively,
+  And nothing is sent to the remote and no review is looked up or opened.
+
+  Given a call with no title, or a title made only of spaces,
+  When the step checks its inputs,
+  Then it answers refused with reason_code policy_title_missing and nothing is sent.
+
+  Given any review the step opens,
+  When its title and description are compared with what the caller gave,
+  Then the step has added, removed or reworded nothing -- no footer, no prefix, no trailer.
+depends_on: [BO-4500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "MUST BE COVERED item (3): body from a file, always -- CLI path and REST path alike; never inline, never a heredoc, never -f body=. The caller writes the file; the step never authors text."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: related
+    status: exists
+    relevance: "Hardened source (:933-938): write the body to a file and pass --body-file; 'a body containing a backticked identifier has been published as \"<identifier>: command not found\"'."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: heredoc body (:676) and inline REST body with escaped quotes and newlines (:691)."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: 'a body read from this text' handed to an agent inline (:1889) and REST body=\"<body>\" (:1897)."
+  - path: templates/agents/pull-request.md
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: gh pr create --body \"$(cat <<'EOF' ...)\" (:356)."
+  - path: templates/skills/build-single-ticket/SKILL.md
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY (not in the L1's list; found on verification): REST fallback with -f body=\"<PR body>\" (:162)."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    BODY BY FILE ON BOTH PATHS. The CLI path hands gh the caller's file path; the REST path hands
+    gh the body as a field read from a file or as a request-body file. The body's text is never
+    placed in an argument, an environment variable, a heredoc or an inline -f field, and no
+    child runs through a shell (argument lists only).
+  - >-
+    TITLE. Taken as given from --title or --title-file (the file's text with one trailing newline
+    removed), never trimmed, prefixed or reworded; a missing, unreadable or blank title (blank
+    after whitespace is stripped, for the check only) is refused policy_title_missing naming the
+    source. The title reaches gh as one argument-list element, never through a shell.
+  - >-
+    BODY CHECKS run in the read-only phase (call order step 1), in the order missing flag, path not
+    found, not readable, empty, each its own policy_ code; the file is read as bytes to check
+    emptiness and is otherwise passed to gh untouched (no re-encoding, no newline normalisation,
+    no footer).
+test_intent:
+  - clause: in both runs the review's description, read back from the repository, equals the file's text exactly
+    needs_test: true
+    reason: Backticks, $(...), quotes, a bare EOF line and a trailing newline each break a different inline-passing mistake.
+  - clause: in both runs the review's title, read back, equals the title exactly
+    needs_test: true
+    reason: A title with backticks and quotes is mangled by any shell hop, which the read-back exposes.
+  - clause: no command named in the description or title was run
+    needs_test: true
+    reason: Shell substitution of the fixture's $(whoami) leaves a side effect a sentinel can detect.
+  - clause: in both runs the description reached gh by file, never as a value written into the command line, a heredoc or a REST field given inline
+    needs_test: true
+    reason: The recorded gh arguments prove how the text was passed, which a read-back alone cannot.
+  - clause: it answers refused with reason_code policy_body_file_missing, policy_body_file_not_found, policy_body_file_unreadable or policy_body_file_empty respectively
+    needs_test: true
+    reason: Four input faults map to four codes, and a collapsed check would give them all one code.
+  - clause: nothing is sent to the remote and no review is looked up or opened
+    needs_test: true
+    reason: Input checks must precede every side effect, which the test remote and stand-in gh record.
+  - clause: it answers refused with reason_code policy_title_missing and nothing is sent
+    needs_test: true
+    reason: A whitespace-only title is the case a truthiness check lets through.
+  - clause: the step has added, removed or reworded nothing -- no footer, no prefix, no trailer
+    needs_test: true
+    reason: A generated footer is a plausible addition that a byte comparison of the published text catches.
+delivers_to: null
+expects_from: null
+test_spec:
+  - name: test_description_read_back_equals_the_body_file_on_cli_and_rest_paths
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The six-line fixture (backticked identifier, $(whoami), double quotes, a bare EOF line, trailing newline) goes through the CLI creation and, in a second repository whose CLI creation fails with the EMU error, through REST; the stateful fake stores the received body and the test compares it byte for byte.
+    proves_clause: "in both runs the review's description, read back from the repository, equals the file's text exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - pass the body inline with --body
+      - pass the body through a heredoc
+      - pass the REST body as an inline -f field
+  - name: test_title_read_back_equals_the_given_title_exactly
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The title with a backticked word and escaped double quotes, given once as --title and once as --title-file, is stored by the fake exactly as given on both paths.
+    proves_clause: "in both runs the review's title, read back, equals the title exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - run the title through a shell
+  - name: test_no_command_named_in_description_or_title_is_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A sentinel command placed on PATH and named in the body and title through command substitution is never executed (no marker file appears) on either path.
+    proves_clause: "no command named in the description or title was run"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - start a child through a shell
+  - name: test_description_reaches_gh_by_file_never_inline
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The recorded argv and environment of the fake gh on both paths hold the body file path (--body-file, or a file-backed REST field) and never the body text, a heredoc or an inline -f body= value.
+    proves_clause: "in both runs the description reached gh by file, never as a value written into the command line, a heredoc or a REST field given inline"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - pass the body inline with --body
+      - pass the REST body as an inline -f field
+  - name: test_each_body_file_fault_has_its_own_policy_code
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: No --body-file, a path that does not exist, an unreadable file and an empty file give refused with policy_body_file_missing, policy_body_file_not_found, policy_body_file_unreadable and policy_body_file_empty respectively (empty judged on bytes).
+    proves_clause: "it answers refused with reason_code policy_body_file_missing, policy_body_file_not_found, policy_body_file_unreadable or policy_body_file_empty respectively"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - collapse the four body file faults into one code
+      - drop the empty file condition
+      - drop the path exists condition
+  - name: test_input_refusals_send_nothing_and_open_no_review
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After each of the four body refusals and the title refusal the bare origin's refs are unchanged and the fake gh recorded no call at all.
+    proves_clause: "nothing is sent to the remote and no review is looked up or opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - push before the input checks
+      - the gate always allows
+  - name: test_missing_or_blank_title_is_refused_policy_title_missing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: No title, a title of spaces and a --title-file holding only whitespace each give refused + policy_title_missing naming the source, and nothing is sent.
+    proves_clause: "it answers refused with reason_code policy_title_missing and nothing is sent"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - accept a whitespace only title
+      - check the title by truthiness only
+  - name: test_step_adds_removes_and_rewords_nothing_in_title_or_description
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Published title and body are compared byte for byte with the inputs (one trailing newline removed from a title file only), so a footer, prefix, trailer or trimmed trailing newline fails.
+    proves_clause: "the step has added, removed or reworded nothing -- no footer, no prefix, no trailer"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_publishes_the_awkward_body_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv and the awkward body file and asserts exit 0, an opened answer and the stored body equal to the file.
+    proves_clause: "in both runs the review's description, read back from the repository, equals the file's text exactly"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for KI-BO-20260925's body divergence and quick-fix's backtick incident, run
+  against the step. The fixture text is chosen so every known inline-body failure shows: backticks
+  and $(...) are shell substitution, double quotes break inline quoting, a line holding only EOF
+  ends a heredoc early, and a trailing newline is what escaping usually drops.
+
+  OUT OF SCOPE (L1), as a criterion here (fourth scenario): writing title or body text. The title
+  is taken as given; whether it arrives as an argument or a second file is the IT PO's choice, but
+  it is never passed through a shell.
+
+  "Read back from the repository" makes the check observable: a stand-in gh that records its
+  arguments proves how the description was passed; a read-back proves what was published. The
+  test needs both.

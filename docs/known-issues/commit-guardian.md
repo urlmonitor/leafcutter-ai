@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-14'
+last_updated: '2026-12-22'
 components:
   - commit_guardian
 related_docs:
@@ -73,7 +73,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 87** (0 blocker, 35 high, 52 low) · **Resolved: 30** (recounted from the directory 2026-12-14, after KI-CG-014 was resolved by BO-2900g-2-iii)
+**Open: 90** (0 blocker, 35 high, 55 low) · **Resolved: 30** (recounted from the directory 2026-12-22, after KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals was filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
 
 ## Open
 
@@ -160,6 +160,8 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `low` | KI-CG-20261116-arch-bypass-token-reads-the-previous-commit-message — five pre-commit hooks read `[NO-ARCH-UPDATE]` from the previous commit's message (`COMMIT_EDITMSG` / `git log -1`), so a commit's own token is ignored and the next commit is silently excused; graded medium, same root cause as KI-CG-20260901 | [open-low-ki-cg-20261116-arch-bypass-token-reads-the-previous-commit-message.md](commit-guardian/open-low-ki-cg-20261116-arch-bypass-token-reads-the-previous-commit-message.md) |
 | `low` | KI-CG-20261116-removing-a-feedback-id-line-is-not-caught — `check-feedback-id` judges only sign-off headings a commit adds, so deleting the `feedback-id:` line under an existing heading passes unnoticed; left out of GE-123e by decision | [open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md](commit-guardian/open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md) |
 | `low` | KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change — the shared change-set source checks only that git started, not its exit status, so a failing `git diff --cached` comes back as a clean empty change and every consumer passes having examined nothing; graded medium, fix scheduled under GE-123e-4-i | [open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md](commit-guardian/open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md) |
+| `low` | KI-CG-20261221-ac-limits-path-separator-blind-on-windows — the AC tree-limits hook matches staged paths with `str(node.source_path).endswith(...)`, so on Windows backslash source paths never match git's forward-slash paths and it exits 0 having checked nothing; graded medium, Linux CI still enforces the cap | [open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md](commit-guardian/open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md) |
+| `low` | KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals — during a merge, `check-contract-shrinking` judges the branch's own already-committed test removals against `MERGE_HEAD` and pairs them with main's production changes, so every catch-up merge after a test-only removal commit is refused; only `SKIP` gets through, which the commit step drops and auto mode blocks; graded medium | [open-low-ki-cg-20261222-contract-shrinking-merge-rejudges-branch-test-removals.md](commit-guardian/open-low-ki-cg-20261222-contract-shrinking-merge-rejudges-branch-test-removals.md) |
 
 ## Resolved
 
@@ -193,3 +195,4 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `low` | KI-CG-20261012-folder-density-conflicts-with-flat-ac-store — `check-folder-density` refused every BA-stage commit that took a flat AC tree past 15 files — RESOLVED: GE-133a (PR #1168) sets `docs/acceptance-criteria/` aside via `folder_density.set_aside_locations` (`_density_set_aside.py`) | [resolved-low-ki-cg-20261012-folder-density-conflicts-with-flat-ac-store.md](commit-guardian/resolved/resolved-low-ki-cg-20261012-folder-density-conflicts-with-flat-ac-store.md) |
 | `low` | KI-CG-20261023-contract-shrinking-counts-moved-skips-as-added — `check-contract-shrinking` reported every added `pytest.skip` line, even one that replaced an identical skip or sat in a brand-new test file — RESOLVED 2026-10-24 (GE-111f-1): skips and xfails are netted per file and kind, and files added in the diff are not judged | [resolved-low-ki-cg-20261023-contract-shrinking-counts-moved-skips-as-added.md](commit-guardian/resolved/resolved-low-ki-cg-20261023-contract-shrinking-counts-moved-skips-as-added.md) |
 | `high` | KI-CG-20261023-output-drift-gaps-on-gemini-workflow-scripts — `check-output-drift` blocked every commit in a maker workspace with 9 GAPs for `.gemini/workflows/*.js`, which a plain build had carried from `.claude/workflows` into the unrelated `gemini/workflows` family — RESOLVED 2026-10-25 (BP-1500g-2-ii): the capability merge carries a contested item to the antigravity surface only when the package's own output there already holds that name. Residual noted 2026-10-25: copies written before the fix stay in `.leafcutter/gemini/workflows/` and the shim restores them to `.gemini/` on every rebuild until removed by hand | [resolved-high-ki-cg-20261023-output-drift-gaps-on-gemini-workflow-scripts.md](commit-guardian/resolved/resolved-high-ki-cg-20261023-output-drift-gaps-on-gemini-workflow-scripts.md) |
+| `low` | KI-CG-20261222-complexity-routes-unreadable-to-restructuring — when `check-complexity` cannot read a file's previous version (e.g. a git timeout), it still prints the restructuring-specialist next step and `AUTOFIX_AGENT: restructuring-specialist`, though no function was judged too complex | [open-low-ki-cg-20261222-complexity-routes-unreadable-to-restructuring.md](commit-guardian/open-low-ki-cg-20261222-complexity-routes-unreadable-to-restructuring.md) |

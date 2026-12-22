@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -33,6 +33,8 @@ it_requirements:
   - "Must document the settled configuration surface concretely: the `testing_quality.enforcement_mode` key in commit_guardian.json AND the LEAFCUTTER_TEST_ENFORCEMENT_MODE env override (env takes precedence), the three valid values (report-only | exclude-unbuilt | blocking), and the no-config safe default of report-only."
   - "Must state precisely what each mode does to the run outcome (report-only = surface all/block none; exclude-unbuilt = exclude not-done-feature tests; blocking = enforce done-AC and untagged tests), and what happens to a now-failing run when a maintainer switches modes."
   - "Reference doc (lookup-oriented), authored to pass the repo's doc-frontmatter / doc-length / doc-type commit hooks; place under docs/ where a fresh consumer install can reach it (ADR-001), consistent with the parent L1's reference-doc trigger."
+test_required: false
+test_rationale: "Documentation-only deliverable (a reference page) with no executable surface a test could drive. The mode behaviour it documents is tested under TQ-100e-1; frontmatter, length and doc type are enforced by the commit hooks."
 delivers_to: null
 expects_from:
   ac_id: TQ-100e-1
@@ -46,7 +48,8 @@ amended_by:
     note: "Added it_requirements (document the settled config surface: commit_guardian.json testing_quality.enforcement_mode + LEAFCUTTER_TEST_ENFORCEMENT_MODE override + three values + report-only default; per-mode outcome semantics; pass doc hooks; deliverable placement). Confirmed reference-author / S (exists in registry, is_ticket_phase) — satisfies parent L1 documentation_triggers: [reference-doc]."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - docs/reference/test-enforcement-modes.md
 notes: |
   Satisfies the parent L1 documentation_triggers: [reference-doc]. Lookup-oriented
   (what each stage does, how to set it), consulted at promotion time. ID-derived

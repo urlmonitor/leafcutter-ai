@@ -1,0 +1,62 @@
+"""
+MODULE: kernel.standalone_agent.errors
+GOAL: The three refusal categories the standalone CLI maps to its fixed exit codes.
+BUSINESS CONTEXT: DK-700f-2 fixes cli_exit_code semantics: 2 == invalid input/role/prerequisite
+    (rejected at admission before any provider starts), 3 == provider unavailable or failed,
+    4 == invalid output or a forbidden write (the whole batch is rejected atomically).
+ARCHITECTURE: kernel.standalone_agent.cli.main catches exactly these three types and maps each
+    to its exit code and receipt status; any other exception is a genuine bug and propagates.
+"""
+
+from __future__ import annotations
+
+from typing import NoReturn
+
+
+class StandaloneAgentError(Exception):
+    """Base of every refusal the standalone runner raises on purpose."""
+
+
+class AdmissionError(StandaloneAgentError):
+    """The assignment, role or a required prerequisite was invalid (exit code 2).
+
+    Raised before any provider is started and before any file is written.
+    """
+
+
+class ProviderUnavailableError(StandaloneAgentError):
+    """The selected provider could not run or failed mid-run (exit code 3)."""
+
+
+class OutputRejectedError(StandaloneAgentError):
+    """A proposed file or the output destination was invalid (exit code 4).
+
+    Raised before any file is written; the whole batch is rejected atomically.
+    """
+
+
+def fail_admission(message: str) -> NoReturn:
+    """Raise AdmissionError (single raise site, so TRY003 stays satisfied at call sites).
+
+    Args:
+        message: Human-readable reason the assignment, role or a prerequisite was refused.
+    """
+    raise AdmissionError(message)
+
+
+def fail_provider_unavailable(message: str) -> NoReturn:
+    """Raise ProviderUnavailableError (single raise site).
+
+    Args:
+        message: Human-readable reason the selected provider could not run.
+    """
+    raise ProviderUnavailableError(message)
+
+
+def fail_output_rejected(message: str) -> NoReturn:
+    """Raise OutputRejectedError (single raise site).
+
+    Args:
+        message: Human-readable reason the output or a proposed file was refused.
+    """
+    raise OutputRejectedError(message)

@@ -1,0 +1,200 @@
+id: BO-4500c-2-ii
+title: "An install configuration the step cannot read is never taken to mean 'no account named', and the configuration is found in every real install layout"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-2.yaml"
+criteria: |
+  Given the install configuration file exists but cannot be read, or is not valid JSON,
+  When the step is called for feature/bo-9999-demo,
+  Then it answers failed with reason_code step_config_unreadable and a reason naming the file,
+  And it makes no account switch, does not send the branch to the remote and opens no review.
+
+  Given the install configuration holds the account key with the value "" (an empty string), 42,
+    or ["octo-maintainer"],
+  When the step reads it,
+  Then it answers refused with reason_code policy_account_config_invalid and a reason naming the
+    key and the value it found,
+  And it does not treat that value as "no account named".
+
+  Given a consumer project installed from the package, whose layout does not contain the package's
+    own source tree,
+  And its install configuration names octo-maintainer,
+  When the step is called from that install,
+  Then it reads octo-maintainer from the configuration and switches to it,
+  Because the place the step reads must exist in a real install, unlike the settings file
+    finalize reads today, which no layout has.
+depends_on: [BO-4500c-2]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: Pre-flight 2 reads settings.json or config/settings.json (:604), which exist in no layout, through a model that cats the file, and an unreadable reply means 'proceeding with no account constraint' (:611)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260925-templates-hardcode-a-personal-gh-account.md
+    relationship: describes
+    status: exists
+    relevance: "'finalize reads gh_target_account from a settings.json no layout has' -- in this repo finalize never switches."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest': verify from a consumer layout, not the package workspace."
+  - path: docs/architecture/adrs/worktree-maker-amendment-1-2026-09-27.md
+    relationship: describes
+    status: exists
+    relevance: "A1.11: the order in which a workspace's install configuration is derived (derived_skills_config.json, the project's <d>/skills_config.json, the enclosing install's). The step reads the configuration in that same order."
+  - path: config/skills_config.schema.json
+    relationship: related
+    status: exists
+    relevance: "Gains the github_delivery {account, repository} declaration (BO-4500c-2)."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    WHICH FILE IS THE INSTALL CONFIGURATION. The one the workspace's install was built from, found
+    in the workspace maker's derivation order (worktree-maker amendment 1, A1.11), relative to
+    --workspace: (1) <workspace>/.leafcutter/derived_skills_config.json when present (the maker's
+    copy for a workspace whose project config is untracked, as in this package's own workspaces);
+    (2) <workspace>/<d>/skills_config.json for <d> in build.py's auto-detect order .claude,
+    .gemini, .cursor, .github, .cline (a consumer main checkout, or a tracked config); (3) the
+    enclosing install's <parent>/<d>/skills_config.json, only when its top_level_packages names
+    the workspace's directory (the package's dev-layout main checkout). One resolution, reused
+    from or kept identical to the maker's; never an upward walk, never settings.json, never a path
+    under another install's .leafcutter/.
+  - >-
+    ABSENT vs UNREADABLE vs MALFORMED (IT PO decision on the BA's open point). No file found at
+    any of those places means "names none": no switch, matching the KI's "absent -> no switch";
+    the searched paths are logged to standard error. A file found but unreadable or not a JSON
+    object is failed + step_config_unreadable naming it. github_delivery that is not an object,
+    or an account that is not a non-empty string, is refused + policy_account_config_invalid
+    naming the key and the value found.
+  - >-
+    The real-layout scenario is proven from a consumer layout produced by build.py --target-dir,
+    never from the package workspace (repo CLAUDE.md "New Hook / Gate Dependencies Must Be in the
+    Build Deploy-Manifest").
+test_intent:
+  - clause: it answers failed with reason_code step_config_unreadable and a reason naming the file
+    needs_test: true
+    reason: An unreadable file read as no account named is the finalize defect, so the distinction must be proven.
+  - clause: it makes no account switch, does not send the branch to the remote and opens no review
+    needs_test: true
+    reason: The failure must come before every side effect, which only a recording stand-in and a test remote show.
+  - clause: it answers refused with reason_code policy_account_config_invalid and a reason naming the key and the value it found
+    needs_test: true
+    reason: Type checking of the account value is validation logic that each malformed value exercises differently.
+  - clause: it does not treat that value as "no account named"
+    needs_test: true
+    reason: A falsy-value check would read an empty string as absent, which is the exact wrong version to catch.
+  - clause: it reads octo-maintainer from the configuration and switches to it, Because the place the step reads must exist in a real install, unlike the settings file finalize reads today, which no layout has
+    needs_test: true
+    reason: Only a run from a built consumer layout shows that the resolved configuration path exists outside the package workspace.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Install-configuration resolution: given --workspace, the path the step read (derived file, then
+    <workspace>/<d>/skills_config.json, then the enclosing install's under the top_level_packages
+    rule) or none; github_delivery read from it as {account: non-empty string or absent/null,
+    repository: owner/name string or absent/null}; no file means names none, an unreadable file
+    is step_config_unreadable, a malformed value is policy_account_config_invalid.
+expects_from: null
+test_spec:
+  - name: test_unreadable_or_non_json_install_config_is_failed_step_config_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: An install configuration that exists but is a directory, has no read permission, holds invalid JSON or holds a JSON array each gives failed + step_config_unreadable naming that file, never the no-account path (finalize's unreadable-means-no-constraint default).
+    proves_clause: "it answers failed with reason_code step_config_unreadable and a reason naming the file"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat an unreadable file as no account named
+      - drop the valid JSON object condition
+  - name: test_unreadable_install_config_has_no_side_effects
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixtures the fake gh records no switch and no review call and the bare origin's refs are unchanged.
+    proves_clause: "it makes no account switch, does not send the branch to the remote and opens no review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_non_string_or_empty_account_is_refused_account_config_invalid_naming_key_and_value
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: github_delivery.account of "", 42 and ["octo-maintainer"], and a github_delivery that is not an object, each give refused + policy_account_config_invalid with the key and the found value in reason.
+    proves_clause: "it answers refused with reason_code policy_account_config_invalid and a reason naming the key and the value it found"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_empty_string_account_is_not_read_as_no_account_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With account "" the call is refused and the recorded gh calls hold no switch and no review call; with the key absent or null the call proceeds with no switch (the contrast proves a falsy check is not used).
+    proves_clause: "it does not treat that value as \"no account named\""
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - treat a falsy account value as absent
+      - drop the string type condition
+  - name: test_consumer_layout_install_config_is_found_and_the_account_switched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Marked shared_layout_reader and using shared_reference_layout (no own build.py); writes skills_config.json naming octo-maintainer in the layout's install config directory, runs the layout's deployed scripts/open_pr.py as a subprocess from outside the package source tree with a fake gh, and asserts the switch to octo-maintainer; also covers the derived_skills_config.json then <d>/skills_config.json resolution order.
+    proves_clause: "it reads octo-maintainer from the configuration and switches to it, Because the place the step reads must exist in a real install, unlike the settings file finalize reads today, which no layout has"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ABSENT vs UNREADABLE vs MALFORMED are three different answers:
+    - file present and readable, key absent or null -> no account named, no switch (BO-4500c-2);
+    - file unreadable or not JSON -> failed + step_config_unreadable (here);
+    - key present with a value that is not a non-empty account name -> refused +
+      policy_account_config_invalid (here).
+  Whether a MISSING install configuration file counts as "names none" (no switch) or as
+  unreadable is for the IT PO to decide from how the install configuration is defined; the BA
+  default is "names none", matching the KI's "absent -> no switch".
+  The third scenario is the real-artifact check repo CLAUDE.md asks for: run from a consumer
+  layout built by the package, never from the package's own workspace, which holds every file by
+  construction.

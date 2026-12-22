@@ -1,0 +1,194 @@
+id: BO-4500c-1-i
+title: "A gh result the step cannot read, or one that contradicts itself, ends the call failed and never opened or reused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given a call in which the gh command-line creation of the review exits 0 but prints no review
+    address,
+  When the step reads that result,
+  Then it answers failed with reason_code step_gh_output_unreadable and the printed output in detail,
+  And it does not answer opened.
+
+  Given a call in which a gh call that should print JSON prints a truncated object, for example
+    the first 200 characters of a review list,
+  When the step reads that result,
+  Then it answers failed with reason_code step_gh_output_unreadable,
+  And it neither opens a review nor answers reused on the strength of the part it could read.
+
+  Given a workspace in which no gh command can be found,
+  When the step is called,
+  Then it answers failed with reason_code step_gh_unavailable,
+  And the branch is not sent to the remote, so no branch is left on the remote without a review.
+depends_on: [BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (6): 'An unreadable, partial or contradictory gh result is never opened or reused.'"
+  - path: templates/workflows-js/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: an unparseable reply is returned as status ok, 'verify PR manually' (:712-718)."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "DO NOT CARRY: an unparseable open reply continues and counts Step 1 done with pr_number null (:770-777)."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    STRICT READING. Every gh result the step relies on is parsed against the exact shape it asked
+    for (for JSON: a complete document of the requested type with every requested field); a
+    result that exits 0 but does not have that shape is step_gh_output_unreadable with the raw
+    output in detail. No partial read, regex fallback or "best effort" field extraction may
+    produce opened or reused.
+  - >-
+    gh PRESENCE BEFORE ANY SIDE EFFECT. Whether gh can be run is established in the read-only
+    phase by its first call (call order step 3, BO-4500c-4 notes), before the branch is sent; a gh that cannot be
+    started at that point is step_gh_unavailable and nothing leaves the workspace.
+  - Errors are handled per the project error handling policy; a gh that cannot be started is a caught OSError logged at WARNING, never an uncaught exception.
+test_intent:
+  - clause: it answers failed with reason_code step_gh_output_unreadable and the printed output in detail
+    needs_test: true
+    reason: Recognising a success exit with no review address is parsing logic a lenient reader gets wrong.
+  - clause: it does not answer opened
+    needs_test: true
+    reason: Answering opened on an exit code alone is the KI-BO-007 defect this record closes.
+  - clause: it answers failed with reason_code step_gh_output_unreadable
+    needs_test: true
+    reason: A truncated JSON document must be rejected, which a parser that tolerates partial input would not do.
+  - clause: it neither opens a review nor answers reused on the strength of the part it could read
+    needs_test: true
+    reason: Acting on the readable prefix of a truncated list would duplicate or wrongly reuse a review.
+  - clause: it answers failed with reason_code step_gh_unavailable
+    needs_test: true
+    reason: A missing gh executable must map to its own step code, which only running without gh on the path shows.
+  - clause: the branch is not sent to the remote, so no branch is left on the remote without a review
+    needs_test: true
+    reason: The order of the gh check before the push is behaviour that a reordering would silently break.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1
+  contract: "The one-answer contract (answer_version 1): status failed with reason_code step_gh_output_unreadable or step_gh_unavailable, the raw gh output in detail, pr_number/pr_url/path_used null."
+test_spec:
+  - name: test_creation_exit_zero_without_review_address_is_failed_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake gh whose pr create exits 0 and prints no address makes the step answer failed + step_gh_output_unreadable with the printed text in detail (finalize's unparseable-open-counts-done default must not return).
+    proves_clause: "it answers failed with reason_code step_gh_output_unreadable and the printed output in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the review address condition
+      - treat exit status 0 as opened
+  - name: test_creation_exit_zero_without_address_is_never_opened
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixture the answer's status is not opened, pr_number and pr_url are null and no confirming read-back is trusted.
+    proves_clause: "it does not answer opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_truncated_json_list_is_failed_unreadable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A fake gh pr list printing the first 200 characters of a real review list (exit 0) makes the step answer failed + step_gh_output_unreadable; a lenient or regex reader would not.
+    proves_clause: "it answers failed with reason_code step_gh_output_unreadable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the complete JSON document condition
+      - read the readable prefix of a truncated list
+  - name: test_truncated_list_neither_creates_nor_reuses
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With the truncated list the fake gh records no pr create call and the answer is not reused even though the prefix names review 42.
+    proves_clause: "it neither opens a review nor answers reused on the strength of the part it could read"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_missing_gh_is_failed_gh_unavailable
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Run with a PATH that holds git but no gh executable; the answer is failed + step_gh_unavailable and no traceback appears.
+    proves_clause: "it answers failed with reason_code step_gh_unavailable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_missing_gh_sends_nothing_to_the_remote
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With gh absent the bare origin's refs are byte-identical before and after the call (gh presence is checked before the push).
+    proves_clause: "the branch is not sent to the remote, so no branch is left on the remote without a review"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - drop the gh presence condition
+      - push before the gh check
+      - the gate always allows
+  - name: test_open_pr_cli_run_without_gh_is_reachable_and_fails_closed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with real argv and no gh on PATH and asserts the failed answer and exit 1.
+    proves_clause: "it answers failed with reason_code step_gh_unavailable"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The contradiction case "creation said yes, the repository says no" is BO-4500c-4-vi
+  (step_unconfirmed); the unreadable look-up case is BO-4500c-4-i (step_probe_failed). This record
+  covers what is left: a gh answer that cannot be read at all, and gh being absent. The third
+  scenario fixes the order (gh checked before anything is sent) so a missing gh never strands a
+  pushed branch with no review.

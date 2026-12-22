@@ -110,7 +110,16 @@ origin_agent: business-analyst
 created: 2026-08-26
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - GE-126a-1-ia
+  - GE-126a-1-ib
+  - GE-126a-1-ib1
+  - GE-126a-1-ib2
+  - GE-126a-1-ib3
+  - GE-126a-1-ib4
+  - GE-126a-1-ic
+  - GE-126a-1-id
+  - GE-126a-1-i
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

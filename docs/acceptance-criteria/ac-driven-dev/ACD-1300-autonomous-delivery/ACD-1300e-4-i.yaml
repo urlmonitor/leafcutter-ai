@@ -32,7 +32,7 @@ doc_links:
     relationship: modifies
     status: exists
     relevance: "The guide this record extends; ACD-1300e-4 owns its multi-decision walkthrough."
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
     relationship: describes
     status: exists
     relevance: "Detection and workaround sections: what an operator does today with a pause_persist_failed run."

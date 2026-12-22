@@ -26,6 +26,8 @@ requires_verification: true
 signoff: false
 visibility: internal
 domain: null
+graph_prerequisites:
+- docs/product-truth
 produces: requirement_records
 config_keys: {}
 adopter_notes: |
@@ -472,6 +474,26 @@ If implementing one behavior requires work from two agents:
 - Use `depends_on` to express ordering
 
 Never assign multiple agents to one AC. Never leave `assigned_agent` empty.
+
+### Dependencies of a standalone capability
+
+Walk through one independent run and its evaluation. Split unrelated behaviors.
+Classify each relationship before writing the AC.
+
+- **Structural parent.** Keep the immediate parent in `depends_on` for the
+  hierarchy. This link alone creates no requirement to build siblings.
+- **Mandatory prerequisite.** Keep every producer the baseline needs in
+  `depends_on`. When consuming an artifact, describe its contract with
+  `expects_from` and the matching `delivers_to` on the producer.
+- **Optional runtime input.** If the baseline still works without it, describe
+  the option in prose. Keep it out of both `depends_on` and `expects_from.ac_id`.
+  Ticket generation treats either field as a hard build dependency.
+- **Later integration.** Put required inputs on the extension that consumes
+  them. For example, a variant that needs prepared context can depend on its
+  producer even when the supplied-input baseline runs without it.
+
+Trace the resulting prerequisites back to the minimum inputs. Resolve gaps
+with the upstream owner before adding dependencies.
 
 ---
 

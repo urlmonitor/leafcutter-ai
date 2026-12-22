@@ -1,0 +1,260 @@
+id: BO-4500d-1-ii
+title: "One published answer reader turns any reply into continue, hand-off or stop -- and a reply it does not recognise is never continue"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given the answer reader published with the catch-up step, which every consumer calls to decide
+    what to do with a reply,
+  When it is given a well-formed answer of each status,
+  Then up_to_date and merged map to continue,
+  And conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch
+    and head_branch unchanged, when its reason_code is conflict_unmerged_paths,
+  And conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying
+    the reason and conflicted_files, and never to a hand-off to the conflict resolver,
+  And hook_failed maps to hand off the check failure, carrying hook_name, failing_files and
+    hook_output unchanged,
+  And deletions_found and refused map to stop, carrying the reason.
+
+  Given each of these replies in turn: empty standard output; text that is not JSON; two JSON
+    objects; a JSON object whose status is already_up_to_date; an answer whose answer_version is
+    2; a refused answer whose reason_code is not in the published list; a refused answer whose
+    reason_code is conflict_unmerged_paths; a merged answer whose merge_sha is null; an up_to_date
+    answer whose judged_against is null; a conflict answer whose conflicted_files is empty,
+  When the reader is given each one,
+  Then every one maps to stop with the reason "unrecognised answer" and the offending part named,
+  And none of them maps to continue or to a hand-off.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "The FIN-100h rule at :845-867 (a refused or unrecognised status never reaches success) is the hardened copy; the fail-open default at :827-828 (a malformed reply becomes already_up_to_date) is the weaker one this record forbids."
+  - path: unit_tests/workflows/test_fin_100h_refusal_not_success.py
+    relationship: related
+    status: exists
+    relevance: "Existing FIN-100h tests against the JS body. Per ADR-086 §5.2 their behaviour is re-proved here against the reader."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE READER, ITS OWN MODULE. templates/scripts/sync_with_main_answer.py, beside the step, is a
+    Python function plus a CLI: raw reply text on stdin in, one decision JSON object on stdout out.
+    A graph node imports it without running the step, and the same top-level templates/scripts/*.py
+    deploy phase installs it. It reads the statuses, the reason-code families and answer_version
+    from config/sync_step.json, the same file the step reads, and never from a copy. It is not a
+    _shared/ JS block (ADR-086 §7.1).
+  - >-
+    DECISION SHAPE: {decision: "continue" | "hand_off_resolver" | "hand_off_check" | "stop", reason:
+    string or null, reason_code: string or null, payload: object}. The decision is chosen by status
+    and, for conflict, by reason_code: conflict + conflict_unmerged_paths is hand_off_resolver;
+    conflict + conflict_markers_remain is stop, for a person, with payload {conflicted_files} and
+    the answer's reason and reason_code, and never hand_off_resolver (the resolver works from git's
+    unmerged list, which is empty for staged files, so a hand-off would loop). For
+    hand_off_resolver the payload is exactly {conflicted_files, base_branch, head_branch}, copied
+    unchanged: the conflict-resolver input contract (templates/agents/conflict-resolver.md :48-58).
+    For hand_off_check it is exactly {hook_name, failing_files, hook_output}. Every refused answer,
+    step_ codes included, is stop carrying the answer's reason and reason_code; the reader never
+    decides a retry (BO-4500d-1 CONFIG PATH). Otherwise stop carries reason "unrecognised answer:
+    <offending part>" with reason_code null.
+  - >-
+    FAIL CLOSED, no default branch to continue. Anything that is not exactly one JSON object of the
+    configured answer_version, whose status is in the configured list, whose reason_code is
+    allowed for that status's family, and which keeps the status invariants maps to stop as an
+    unrecognised answer. The invariants: up_to_date and merged carry a 40-hex judged_against;
+    merged carries a 40-hex merge_sha; conflict carries a non-empty conflicted_files and both branch
+    keys. CONTINUE INVARIANTS (review S3): up_to_date and merged map to continue only when, in
+    addition, audit is not null, audit.compared_against equals judged_against,
+    deleted_shared_content is an empty list, and either audit.files_differing is greater than 0 or
+    audit.result_tree equals audit.shared_tree; a status of up_to_date or merged that breaks any of
+    these is an unrecognised answer, never continue. The reason names the first offending part (the
+    key, or "not JSON", "more than one object", "empty"). The finalize fail-open default
+    (finalize-feature.js :827-828) is the named wrong version.
+  - >-
+    The reader and the step must not drift apart: the step's six real answers (BO-4500d-1), fed to
+    the reader, map to their expected decisions. This rules out a reader that accepts only
+    hand-made fixtures.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    templates/scripts/sync_with_main_answer.py: a function taking the raw reply text and returning
+    {decision: continue | hand_off_resolver | hand_off_check | stop, reason, reason_code, payload},
+    and a CLI doing the same from stdin to one JSON object on stdout. The hand_off_resolver payload
+    is the conflict-resolver agent's input object {conflicted_files: list of paths, base_branch:
+    string, head_branch: string}, unrenamed. The regression record BO-4500d-5 re-proves FIN-100h
+    against it. Graph route adoption (ADR-086 route L1s) imports it, and no consumer
+    re-implements the mapping.
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "One-answer contract, the published status list, reason-code families and answer_version, read from config/sync_step.json."
+test_intent:
+  - clause: "up_to_date and merged map to continue"
+    needs_test: true
+    reason: These are the only two statuses that may let a route go on to push, so the mapping is the safety boundary.
+  - clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged, when its reason_code is conflict_unmerged_paths"
+    needs_test: true
+    reason: Renamed keys are the pull-request agent's existing defect, so the payload keys must be checked exactly, and the hand-off is limited to the reason_code whose files are on git's unmerged list.
+  - clause: "conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying the reason and conflicted_files, and never to a hand-off to the conflict resolver"
+    needs_test: true
+    reason: A resolver handed already-staged files finds nothing on git's unmerged list, so a mapping by status alone would make a graph loop.
+  - clause: "hook_failed maps to hand off the check failure, carrying hook_name, failing_files and hook_output unchanged"
+    needs_test: true
+    reason: A check failure folded into stop or continue would lose the information a fixer needs.
+  - clause: "deletions_found and refused map to stop, carrying the reason"
+    needs_test: true
+    reason: Lost shared-line content must stop a route, and continuing on it is the 2026-07-23 incident.
+  - clause: "every one maps to stop with the reason \"unrecognised answer\" and the offending part named"
+    needs_test: true
+    reason: Each malformed reply hits a different validation branch, and finalize already shipped a fail-open default once.
+  - clause: "none of them maps to continue or to a hand-off"
+    needs_test: true
+    reason: A hand-off on a malformed conflict answer would send an empty file list to the resolver, which is a quiet failure.
+test_spec:
+  - name: test_up_to_date_and_merged_answers_map_to_continue
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Pipes the real up_to_date and merged answers (produced by running sync_with_main.py in real repositories) into the reader CLI as a subprocess; asserts decision continue for both and one decision JSON object on stdout."
+    proves_clause: "up_to_date and merged map to continue"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_conflict_answer_hands_off_to_resolver_with_exact_keys
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real conflict answer whose reason_code is conflict_unmerged_paths; asserts decision hand_off_resolver and payload equal to exactly {conflicted_files, base_branch, head_branch} with values copied unchanged, no renamed keys such as branch or base."
+    proves_clause: "conflict maps to hand off to the conflict resolver, carrying conflicted_files, base_branch and head_branch unchanged, when its reason_code is conflict_unmerged_paths"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rename a payload key of the resolver hand-off
+  - name: test_conflict_markers_remain_answer_maps_to_stop_never_to_the_resolver
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Feeds the real conflict answer whose reason_code is conflict_markers_remain (a staged file that still holds markers); asserts decision stop with the answer's reason and reason_code carried and payload {conflicted_files}, and that decision is never hand_off_resolver."
+    proves_clause: "conflict whose reason_code is conflict_markers_remain maps to stop, for a person, carrying the reason and conflicted_files, and never to a hand-off to the conflict resolver"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - map conflict to a hand-off to the resolver by status alone
+      - ignore the reason_code of a conflict answer
+  - name: test_hook_failed_answer_hands_off_the_check_failure
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real hook_failed answer; asserts decision hand_off_check and payload equal to exactly {hook_name, failing_files, hook_output} unchanged."
+    proves_clause: "hook_failed maps to hand off the check failure, carrying hook_name, failing_files and hook_output unchanged"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_deletions_found_and_refused_map_to_stop_with_the_reason
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Feeds the real deletions_found answer and real refused answers, step_ codes included (for example step_shared_line_missing and step_audit_unreadable); asserts decision stop with the answer's reason and reason_code carried for each, and never a retry decision."
+    proves_clause: "deletions_found and refused map to stop, carrying the reason"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_each_malformed_reply_maps_to_stop_unrecognised_answer_naming_the_part
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Parametrised over the ten replies (empty output, non-JSON text, two JSON objects, status already_up_to_date, answer_version 2, refused with an unlisted code, refused with conflict_unmerged_paths, merged with null merge_sha, up_to_date with null judged_against, conflict with empty conflicted_files); asserts decision stop with reason starting unrecognised answer and naming the offending part for each."
+    proves_clause: "every one maps to stop with the reason \"unrecognised answer\" and the offending part named"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - default an unrecognised reply to continue
+      - read a malformed reply as already up to date
+      - drop the reason_code family condition
+      - drop the status invariant condition
+  - name: test_no_malformed_reply_maps_to_continue_or_a_hand_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same ten replies, also run through the CLI over stdin; asserts decision is never continue, hand_off_resolver or hand_off_check, and that a conflict answer with an empty file list never reaches the resolver. Also asserts the six real step answers map to their expected decisions so the reader and the step cannot drift."
+    proves_clause: "none of them maps to continue or to a hand-off"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - default an unrecognised reply to continue
+      - the gate always allows
+  - name: test_up_to_date_or_merged_answer_breaking_a_continue_invariant_never_continues
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Starting from a real up_to_date and a real merged answer, makes one change at a time and feeds each to the reader CLI: audit null; audit.compared_against different from judged_against; deleted_shared_content non-empty; audit.files_differing 0 with audit.result_tree different from audit.shared_tree. Asserts decision stop with reason starting unrecognised answer naming the offending part for each, never continue; and that the unchanged answers, and one with files_differing 0 and equal tree ids, still map to continue."
+    proves_clause: "none of them maps to continue or to a hand-off"
+    code_file: templates/scripts/sync_with_main_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the audit not null condition
+      - drop the compared_against equals judged_against condition
+      - drop the deleted_shared_content empty condition
+      - drop the files_differing or equal tree ids condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-markers-remain-stops
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  WHY A READER IS PART OF THE STEP, NOT OF EACH CONSUMER. Coverage point 7 requires "an
+  unrecognised or malformed answer never reaches success in ANY consumer" (finalize's FIN-100h
+  rule). Adoption by the consumers is out of scope (L1 ADOPTION SPLIT), so the only way this L1 can
+  prove the rule is to ship the one mapping every consumer must use, and prove it here. The
+  analysis's C2 cluster (five reply-reading styles, fallbacks that read an unreadable reply as ok)
+  is the failure this prevents.
+
+  FRAMEWORK NEUTRAL. A Python function plus a CLI. It is NOT a new _shared/ JS block: ADR-086 §7.1
+  freezes new _shared/ blocks and new COMMIT-ANSWER-style adoptions. Graph nodes are Python and
+  import it; a person can pipe an answer into the CLI.
+
+  The already_up_to_date case is deliberate: it is finalize Step 2's status word today, and a
+  consumer migrated carelessly would keep emitting it. The reader must not accept it as up_to_date.
+
+  The conflict_unmerged_paths-on-refused case checks the family rule from BO-4500d-1's notes: a
+  code from the conflict family under refused is a contract violation, not a refusal.
+
+  conflict IS TWO DECISIONS, BY reason_code (independent review S2, 2026-12-21). The resolver works
+  from git's unmerged list (conflict-resolver.md :68-72); a file with leftover markers that has been
+  staged is no longer on that list, so handing conflict_markers_remain to the resolver gives it
+  nothing to do and a graph would loop. conflict_unmerged_paths -> hand off to the resolver;
+  conflict_markers_remain -> stop, for a person (BO-4500d-4-i first scenario).

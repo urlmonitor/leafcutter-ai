@@ -1,0 +1,60 @@
+id: ACS-1700e
+title: "No requirement escapes the rules by being unclassified"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Records that never said what they are get classified, not quietly skipped.
+
+  Some requirements never declared whether they are a goal, a feature, or a piece
+  of detail, so no rule can tell whether they need a parent above them or a place
+  on the plan. Rather than letting them slip through unchecked, they are surfaced
+  and given their classification, so the connectedness guarantees hold across the
+  entire store with no silent exceptions.
+documentation_triggers: [reference-doc]
+depends_on: [ACS-1700]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1700e-1
+  - ACS-1700e-2
+  - ACS-1700e-3
+  - ACS-1700e-4
+implemented_by: []
+notes: |
+  PO-INITIATED (not in the original request) — flagged to the user on 2026-08-13.
+  Rationale for including it rather than deferring: 66 records in the store carry
+  no level field at all, so neither ACS-1700a nor ACS-1700b can classify them. Any
+  implementation of those two rules must then either skip the 66 (a silent hole —
+  precisely the fail-open posture the user is buying out of) or misclassify them.
+  A prerequisite of both rules therefore belongs in the same L0, not in a separate
+  clean-up effort that lands later.
+  BA/IT-PO: the level a record should carry is derivable in most cases from its id
+  shape (root / alpha / numeric / extension) per the parent-derivation algorithm in
+  docs/reference/ac-schema.md; treat derivation as the default and human
+  confirmation as the exception. Whether an unclassifiable record blocks or is
+  quarantined pending classification is an L2 decision, but it must NOT be silently
+  skipped.
+  BA DECISION (2026-08-13) — block-vs-quarantine resolved as a RATCHET, split
+  across two L2s: records ALREADY in the store that cannot be classified are
+  QUARANTINED (ACS-1700e-2 — reported on every run of both surfaces, counted, never
+  treated as passing, and auto-dispatched to the PO), while any record a commit
+  STAGES without a level is BLOCKED (ACS-1700e-3). The unclassified set therefore
+  cannot grow and shrinks whenever anyone touches a member of it. Full reasoning is
+  recorded in the notes of ACS-1700e-2.
+change_target: schema
+risk_surface: internal

@@ -6,7 +6,7 @@ component: testing-quality
 level: L1
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -34,6 +34,7 @@ superseded_by: null
 covered_by:
   - TQ-100c-1
   - TQ-100c-2
+  - TQ-100c-3
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

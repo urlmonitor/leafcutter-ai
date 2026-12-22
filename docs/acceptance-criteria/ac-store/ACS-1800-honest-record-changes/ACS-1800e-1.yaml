@@ -1,0 +1,237 @@
+id: ACS-1800e-1
+title: "Done is written only after the writer itself obtains a passing done-proof verdict for that record"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml"
+criteria: |
+  Given a temporary repository holding a store with a frozen byte copy of the real
+    leaf record ACS-200e (work_status todo, covered_by empty), once LF and once CRLF,
+    and in that repository's own test tree one test tagged "# covers: ACS-200e" that
+    passes,
+  When the writer is asked to set work_status to done on ACS-200e, with no test
+    location given by the caller,
+  Then the writer asks the done-proof check the repository's commit-time done-proof
+    gate uses for a verdict on ACS-200e at that moment,
+  And the verdict passes and work_status reads done afterwards,
+  And the answer reports the change landed and carries the verdict and its reason.
+
+  Given the same repository after the tagged test is changed to fail,
+  When the writer is asked to set work_status to done with the value spelled in each
+    of these ways in turn: done, "done" with double quotes, 'done' with single quotes,
+    and done followed by a space,
+  Then no request results in a file whose loaded work_status is done,
+  And every spelling that would load as done is refused citing the failing test,
+  And the file is byte-identical to before after every request.
+depends_on: [ACS-1800e]
+doc_links:
+  - path: scripts/ac_store/done_proof.py
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      For any request whose candidate loads work_status "done": the answer's verdict key
+      is {eligible: bool, reason: string, unfinished_children: [AC id]} taken from
+      done_proof.verify_done_eligible for that record at that moment; landed only when
+      eligible is true; otherwise refused_done_proof with the verdict's reason. Callers
+      (finalize via mark_ac_done, ACS-1800g-1; the fast lane, ACS-1800g-1-i) read outcome
+      and verdict and never compute a verdict of their own.
+  - agent: architecture-diagram-author
+    contract: >-
+      The work_status transitions the writer allows: todo <-> in_progress, done -> todo or
+      in_progress unguarded, todo or in_progress -> done guarded by the writer's own
+      passing verdict (composite rule inside the verdict); a refused transition leaves the
+      state unchanged. Drawn by ACS-1800e-5.
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_done.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE GATE IS KEYED ON THE CANDIDATE, NOT THE REQUEST. Whenever the candidate's loaded
+    work_status equals "done" and the record's current loaded value is not "done", the
+    verdict is required, whatever spelling, quoting, insertion or operation produced it.
+  - >-
+    THE ORACLE IS THE ONE check_done_proof USES: done_proof.verify_done_eligible(ac_id,
+    ac_root=<the store>, test_root=<the git work-tree root that holds the store>), with the
+    same store and test root check_done_proof uses by default. The writer imports or
+    reimplements no part of the verdict rule, including the composite rule. If ADR-086's
+    ac_proof module replaces done_proof behind check_done_proof, the writer follows the
+    gate in the same change.
+  - >-
+    IT PO DECISION 1, OPTION (b): VERDICT BEFORE THE LOCK, RECHECK UNDER IT. Sequence: (1)
+    read the target without the lock and record the SHA-256 of its bytes and of every
+    store record the verdict depends on: the target itself (which carries test_required
+    and test_rationale, read by the waiver predicate) and every record in its transitive
+    covered_by closure as resolved by _done_proof_composite's own child-id helpers
+    (imported, never copied), plus the absence of any record not found; (2) obtain the
+    verdict (ACS-1800e-3 environment); (3) take the lock (ACS-1800b-3); (4) re-read the
+    target and every recorded file; if any byte differs, a recorded file vanished, or a
+    second file now carries one of those ids, answer refused_changed_after_read with a
+    reason naming the record that changed; (5) only then build, check, swap and read back.
+    Reason for (b) over (a): holding the lock through a test run would serialise
+    fast-lane batches for minutes and force a wait limit longer than any test run, and (a)
+    would still not lock the children, so it gives no stronger guarantee for composites.
+    Accepted residual: a test file edited after the verdict is not detected (the verdict
+    is "at that moment").
+  - >-
+    An unavailable verdict is never a pass: oracle start failure, crash, timeout, non-JSON
+    output or a missing test tree is refused_done_proof with the cause (ACS-1800e-2).
+  - >-
+    IT PO HANDBACK DECISION 3, THE ONE ORACLE LAUNCHER (stable names in
+    scripts/ac_store/_ac_record_done.py). obtain_verdict(ac_id: str, *, ac_root: Path,
+    test_root: Path) -> dict is the only function the writer calls for a done candidate.
+    It builds the child's argument list and environment and calls start_oracle_child(argv:
+    list[str], *, env: dict[str, str], cwd: Path, timeout_s: float) ->
+    subprocess.CompletedProcess[str]. That launcher is the ONLY place in the writer's six
+    modules that starts a process: no other writer module imports subprocess or calls
+    os.system, os.popen, os.exec* or os.spawn*. The writer calls both functions through the
+    module attribute at call time. The child is <writer interpreter> -E -s <path of
+    _ac_record_done.py> --oracle-child --ac-id <id> --ac-root <store> --test-root <root>,
+    run in the decision 2 environment (ACS-1800e-3). Its entry, oracle_child_main(argv:
+    list[str]) -> int, calls done_proof.verify_done_eligible and prints exactly one JSON
+    object {"eligible": bool, "reason": str, "unfinished_children": [str]}. If the oracle
+    raises, it prints {"error": "<ExceptionType>: <message>"} and exits 3. The timeout is
+    the module constant ORACLE_TIMEOUT_S, which is done_proof's own pytest budget plus a
+    fixed margin (ACS-1800e-2); no caller can set it. Tests wrap
+    start_oracle_child to count calls and read the argv (which carries the id, the store
+    and the test root), replace it to return a canned CompletedProcess, or replace it with
+    a function that fails the test if it is ever called. Reason: a single launcher gives
+    one seam for counting, observing and replacing the oracle, and keeps the real child
+    path the one that production runs.
+  - >-
+    THE TEST ROOT IS FOUND WITHOUT STARTING A PROCESS. The git work-tree root is located by
+    walking up from the store for a .git directory or .git file, never by running git, so
+    the done path starts exactly one process, the oracle child, and no git process at all
+    (ACS-1800f-4).
+test_intent:
+  - clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
+    needs_test: true
+    reason: A writer with its own copy of the rule, or one that trusts a cached verdict, would drift from the gate, and only observing the real oracle consulted at write time shows it is the same check.
+  - clause: the verdict passes and work_status reads done afterwards
+    needs_test: true
+    reason: The landed path through the gate must actually write done when the proof passes.
+  - clause: the answer reports the change landed and carries the verdict and its reason
+    needs_test: true
+    reason: Callers act on the verdict in the answer, so its presence and content must be checked.
+  - clause: no request results in a file whose loaded work_status is done
+    needs_test: true
+    reason: Quoted and space-padded spellings all load as done or near-done, and a gate keyed on the request text would let one through.
+  - clause: every spelling that would load as done is refused citing the failing test
+    needs_test: true
+    reason: The refusal must come from the failing verdict, which shows the gate fired on the loaded value for each spelling.
+  - clause: the file is byte-identical to before after every request
+    needs_test: true
+    reason: Any spelling that slipped past the gate would change the file, which a byte comparison after each request catches.
+test_spec:
+  - name: test_done_request_consults_the_real_oracle_at_write_time_with_the_store_and_test_root_check_done_proof_uses
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: In a temporary git repository (git init, store with the frozen real ACS-200e, a test tree with one passing test tagged covers ACS-200e) run set-field work_status done; wrap _ac_record_done.start_oracle_child (in process or in the child through the test-owned seam runner unit_tests/ac_store/ac_record_seam_runner.py) to record its argv and call the real launcher; the argv of the oracle child (interpreter -E -s, _ac_record_done.py --oracle-child) must carry --ac-id ACS-200e, --ac-root the store and --test-root the git work-tree root, found by walking up for .git, and _ac_record_done.obtain_verdict is the only caller. Then flip the tagged test to fail and ask again; the second verdict differs, so no verdict is cached or computed by a copy of the rule.
+    proves_clause: the writer asks the done-proof check the repository's commit-time done-proof gate uses for a verdict on ACS-200e at that moment
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - reimplement the verdict rule inside the writer instead of calling the oracle
+      - reuse a verdict obtained earlier instead of asking at write time
+      - take the test root from the caller
+      - the gate always allows
+  - name: test_passing_verdict_writes_done_and_work_status_loads_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Run the real command as a subprocess in the temporary git repository (LF and CRLF) with the tagged test passing; exit status 0 and the loaded work_status is done.
+    proves_clause: the verdict passes and work_status reads done afterwards
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_landed_answer_carries_the_verdict_and_its_reason
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: The answer's verdict key is {eligible true, reason non-empty, unfinished_children []} and outcome is landed; the file on disk reads done.
+    proves_clause: the answer reports the change landed and carries the verdict and its reason
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_no_spelling_of_done_results_in_a_done_file_while_the_tagged_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Tagged test now failing; request values done, a JSON string holding the characters "done" with its double quotes, a JSON string holding 'done' with single quotes, and "done " with a trailing space, through the command and the module; the loaded work_status is never done afterwards. Spellings that are not in the schema enum are refused by the enum rule and the others by the failing verdict.
+    proves_clause: no request results in a file whose loaded work_status is done
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - key the done gate on the request text instead of the loaded candidate value
+      - drop the candidate loads as done condition
+      - the gate always allows
+  - name: test_every_spelling_that_loads_as_done_is_refused_citing_the_failing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For the spellings that load as done (done, and the trailing-space form which a plain YAML scalar loads as done) the outcome is refused_done_proof and the reason names the failing tagged test.
+    proves_clause: every spelling that would load as done is refused citing the failing test
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_is_byte_identical_after_every_spelling_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Compare the record bytes after each of the four requests.
+    proves_clause: the file is byte-identical to before after every request
+    code_file: scripts/ac_store/_ac_record_done.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/done_proof.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800e-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  THE DONE DECISION (ACS-1800e, settled at gate-po). This AC CONSUMES the verdict and
+  never re-specifies the rule (BO-2500 at mark time, TQ-400 over time). The oracle is
+  the one check_done_proof uses (done_proof.py today; if ADR-086's ac_proof module
+  replaces it, the writer follows the gate, never keeps a copy). The gate applies
+  whenever the new content's LOADED work_status equals done, whatever spelling the
+  request used. It is never keyed on the request text. Refusals are
+  ACS-1800e-2, the no-bypass matrix is ACS-1800e-3, composites are ACS-1800e-4.

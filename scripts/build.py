@@ -58,22 +58,34 @@ from build_phases import (
     reset_uptodate_count,
     build_workflow_tools,
     build_knowledge_scripts,
-    build_knowledge_sink_declaration,
     build_build_orchestration_scripts,
     build_agent_support_scripts,
-    AGENT_SUPPORT_SCRIPT_DIRS,
-    AGENT_SUPPORT_SCRIPT_FILES,
     build_template_standalone_scripts,
     build_product_truth,
+    build_standalone_agent_runtime,
+    run_phase_groups,
     check_command_reachability,
-    AC_STORE_DEPLOY_MAP,
     set_local_change_baseline,
     announce_if_local_change_replaced,
     run_feedback_writer_check,
 )
 from agent_preparation_delivery import refuse_if_agents_compiled
+from build_shim_paths import build_install_declarations
 from build_phases_collisions import _check_deploy_collision_guard
 from build_phases_knowledge import _manifest_knowledge_scripts, _manifest_workflow_tool_scripts
+from build_guard_source_paths import (
+    _guard_source_paths_ac_store,
+    _guard_source_paths_commit_guardian,
+    _guard_source_paths_feedback,
+    _guard_source_paths_doc_compliance,
+    _guard_source_paths_sync_platforms,
+    _guard_source_paths_workflow_tools,
+    _guard_source_paths_knowledge,
+    _guard_source_paths_build_orchestration,
+    _guard_source_paths_agent_support,
+    _guard_source_paths_ac_mode_detection,
+    _guard_source_paths_release,
+)
 from build_deploy_manifest_helpers import (
     _manifest_ac_store_scripts,
     _manifest_commit_guardian_scripts,
@@ -171,6 +183,7 @@ from build_main_helpers import (
     _run_clean_mode_if_requested,
     _run_shim_and_hook_install,
     _run_post_build_scans,
+    _read_package_version,  # moved there by BO-4300b-4-iii; tests reach it as _build._read_package_version
 )
 
 
@@ -469,12 +482,6 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
         if (scripts_src / fname).is_file():
             manifest.add(f"scripts/ac_store/{fname}")
 
-    # Backward-compatibility: honour a templates/scripts/ mirror if one is ever added.
-    templates_scripts = package_root / "templates" / "scripts"
-    for fname in ("goal_to_epic.py", "build_ac_mode_detection.py"):
-        if (templates_scripts / fname).is_file():
-            manifest.add(f"scripts/{fname}")
-
     # scripts/release/check_changelog_presence.py: deployed by the dedicated
     # _deploy_fast_lane_release_dependency() helper (called from
     # build_build_orchestration_scripts) rather than a generic glob, because it
@@ -525,7 +532,8 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
         "doc_types.json",
         "diagram_types.json",
         "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
-        "paths.json", "surface_craft_map.yaml", "commit_step.json",
+        "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
         # config/reachability_exemptions.yaml: read by both
         # scripts/commit_guardian/_reachability_inventory.py (the shared
         # BO-2900d seam) and scripts/commit_guardian/check_done_proof.py.
@@ -577,215 +585,7 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
     return manifest
 
 
-def _guard_source_paths_ac_store(package_root: Path) -> set[str]:
-    """Return SOURCE paths for the ac_store deployable scripts (BP-100n-4 split).
-
-    Derived from AC_STORE_DEPLOY_MAP's own SOURCE column (the SAME constant
-    _manifest_ac_store_scripts derives the deploy-namespace side from), so
-    this set and the deployable set stay 1:1 by construction —
-    test_guard_source_paths_match_deployable_set enforces this. Before
-    BP-900g-8 this scanned every file physically present in
-    scripts/ac_store/, which is a STRICT SUPERSET of what AC_STORE_DEPLOY_MAP
-    actually deploys (e.g. audit_authoring_components.py exists in source but
-    is not, and should not be, deployed) — that divergence is exactly why
-    _manifest_ac_store_scripts needed the same fix (BP-900g-5's fifth
-    it_requirement).
-    """
-    source_paths: set[str] = set()
-    for src_rel, _dest_name in AC_STORE_DEPLOY_MAP:
-        if (package_root / src_rel).is_file():
-            source_paths.add(src_rel)
-    return source_paths
-
-
-def _guard_source_paths_commit_guardian(package_root: Path) -> set[str]:
-    """Return SOURCE paths for commit_guardian scripts (BP-100n-4 split).
-
-    Source is under templates/scripts/commit_guardian/. Mirrors the
-    commit_guardian.json addition in _manifest_commit_guardian_scripts() —
-    must stay 1:1 or test_guard_source_paths_match_deployable_set fails on
-    cardinality (AC BP-900g-8-ii).
-    """
-    source_paths: set[str] = set()
-    src_cg = package_root / "templates" / "scripts" / "commit_guardian"
-    if src_cg.is_dir():
-        for f in src_cg.rglob("*"):
-            if f.is_file() and f.suffix == ".py":
-                source_paths.add(
-                    f"templates/scripts/commit_guardian/{f.relative_to(src_cg).as_posix()}"
-                )
-        if (src_cg / "commit_guardian.json").is_file():
-            source_paths.add("templates/scripts/commit_guardian/commit_guardian.json")
-    return source_paths
-
-
-def _guard_source_paths_feedback(package_root: Path) -> set[str]:
-    """Return SOURCE paths for feedback scripts (BP-100n-4 split).
-
-    Source is under templates/scripts/feedback/.
-    _manifest_feedback_scripts raises RuntimeError when the dir is
-    absent/empty so we re-implement the scan here to use the source path
-    directly.
-
-    Raises:
-        RuntimeError: When ``templates/scripts/feedback/`` is absent or empty
-            (propagated from ``_manifest_feedback_scripts``).
-    """
-    source_paths: set[str] = set()
-    src_fb = package_root / "templates" / "scripts" / "feedback"
-    if src_fb.is_dir():
-        for f in src_fb.iterdir():
-            if f.is_file() and f.suffix == ".py":
-                source_paths.add(f"templates/scripts/feedback/{f.name}")
-    # Mirror the RuntimeError from _manifest_feedback_scripts for consistency.
-    if not any(p.startswith("templates/scripts/feedback/") for p in source_paths):
-        raise RuntimeError(  # noqa: TRY003
-            f"_get_source_paths_for_guard: tracked source directory "
-            f"'{src_fb}' is absent or contains no .py files. "
-            "Restore templates/scripts/feedback/ from git history."
-        )
-    return source_paths
-
-
-def _guard_source_paths_doc_compliance(package_root: Path) -> set[str]:
-    """Return SOURCE paths for doc-compliance scripts (BP-100n-4 split).
-
-    Source is templates/doc-compliance/, deployed to
-    scripts/doc_compliance/. Paired with _manifest_doc_compliance_scripts —
-    test_guard_source_paths_match_deployable_set asserts equal cardinality,
-    and it caught this pair being added to only one side (KI-BP-023).
-    """
-    source_paths: set[str] = set()
-    src_dc = package_root / "templates" / "doc-compliance"
-    if src_dc.is_dir():
-        for f in src_dc.rglob("*.py"):
-            if f.is_file():
-                source_paths.add(
-                    f"templates/doc-compliance/{f.relative_to(src_dc).as_posix()}"
-                )
-        if (src_dc / "doc_compliance.json").is_file():
-            source_paths.add("templates/doc-compliance/doc_compliance.json")
-    return source_paths
-
-
-def _guard_source_paths_sync_platforms(package_root: Path) -> set[str]:
-    """Return SOURCE paths for sync_platforms scripts (BP-100n-4 split).
-
-    Source is templates/scripts/sync_platforms/, deployed to
-    scripts/sync_platforms/. Paired with _manifest_sync_platforms_scripts.
-    """
-    source_paths: set[str] = set()
-    src_sp = package_root / "templates" / "scripts" / "sync_platforms"
-    if src_sp.is_dir():
-        for f in src_sp.rglob("*.py"):
-            if f.is_file():
-                source_paths.add(
-                    f"templates/scripts/sync_platforms/{f.relative_to(src_sp).as_posix()}"
-                )
-    return source_paths
-
-
-def _guard_source_paths_workflow_tools(package_root: Path) -> set[str]:
-    """Return SOURCE paths for workflow-tool scripts (BP-100n-4 split).
-
-    Source namespace equals deploy namespace. Delegates to
-    _manifest_workflow_tool_scripts (build_phases_knowledge.py), already
-    imported above, instead of re-listing the identical script-name tuple a
-    second time here -- the two functions computed the exact same set from
-    the exact same rule (KM-KGS-100a-3-xi: a duplicated tuple would need a
-    second edit for every future workflow-tool script addition, and this
-    file is already over its GE-127b-1 check-file-size ratchet limit with
-    zero growth budget). (#TICKETLESS reason=km-kgs-100a-3-xi-fastlane)
-    """
-    return _manifest_workflow_tool_scripts(package_root)
-
-
-def _guard_source_paths_knowledge(package_root: Path) -> set[str]:
-    """Return SOURCE paths for knowledge scripts (BP-100n-4 split).
-
-    Source namespace equals deploy namespace. Delegates to
-    _manifest_knowledge_scripts (build_phases_knowledge.py), already
-    imported above, instead of re-listing the identical script-name tuple a
-    second time here -- this file is already over its GE-127b-1
-    check-file-size ratchet limit with zero growth budget (see the identical
-    reasoning on _guard_source_paths_workflow_tools just above), so a new
-    scripts/knowledge/*.py module (e.g. INF-700a-2's harvest_status.py) is
-    registered once, in _manifest_knowledge_scripts's own tuple, and read
-    from here rather than needing a second edit in this file too.
-    test_guard_source_paths_match_deployable_set still asserts the two sets
-    are 1:1 -- trivially true now that this IS that set.
-    """
-    return _manifest_knowledge_scripts(package_root)
-
-
-def _guard_source_paths_build_orchestration(package_root: Path) -> set[str]:
-    """Return SOURCE paths for build_orchestration scripts (BP-100n-4 split).
-
-    Source namespace equals deploy namespace. Must stay in lockstep with
-    _manifest_build_orchestration_scripts — test_guard_source_paths_match_
-    deployable_set asserts the two sets are 1:1.
-    """
-    source_paths: set[str] = set()
-    bo_src = package_root / "scripts" / "build_orchestration"
-    if bo_src.is_dir():
-        for f in bo_src.glob("*.py"):
-            if f.is_file():
-                source_paths.add(f"scripts/build_orchestration/{f.name}")
-    return source_paths
-
-
-def _guard_source_paths_agent_support(package_root: Path) -> set[str]:
-    """Return SOURCE paths for agent-support scripts (BP-100n-4 split).
-
-    Source namespace equals deploy namespace. Derived from the same spec as
-    _manifest_agent_support_scripts so the two stay 1:1
-    (test_guard_source_paths_match_deployable_set asserts equal cardinality).
-    """
-    source_paths: set[str] = set()
-    for dir_name in AGENT_SUPPORT_SCRIPT_DIRS:
-        src_dir = package_root / "scripts" / dir_name
-        if src_dir.is_dir():
-            for f in src_dir.rglob("*.py"):
-                if f.is_file():
-                    source_paths.add(
-                        f"scripts/{f.relative_to(package_root / 'scripts').as_posix()}"
-                    )
-    for file_name in AGENT_SUPPORT_SCRIPT_FILES:
-        if (package_root / "scripts" / file_name).is_file():
-            source_paths.add(f"scripts/{file_name}")
-    return source_paths
-
-
-def _guard_source_paths_ac_mode_detection(package_root: Path) -> set[str]:
-    """Return SOURCE paths for goal_to_epic.py / build_ac_mode_detection.py.
-
-    (BP-100n-4 split.) Source is scripts/<name>, but build_ac_store deploys
-    them to scripts/ac_store/<name>. The deploy-namespace counterparts are
-    added in _get_source_deployable_scripts; both must be registered or
-    test_guard_source_paths_match_deployable_set fails on cardinality.
-    """
-    source_paths: set[str] = set()
-    for fname in ("goal_to_epic.py", "build_ac_mode_detection.py"):
-        if (package_root / "scripts" / fname).is_file():
-            source_paths.add(f"scripts/{fname}")
-    return source_paths
-
-
-# _guard_source_paths_template_standalone moved to build_deploy_manifest_helpers.py.
-
-
-def _guard_source_paths_release(package_root: Path) -> set[str]:
-    """Return SOURCE paths for scripts/release/check_changelog_presence.py.
-
-    (BP-100n-4 split.) Source namespace equals deploy namespace (see the
-    matching block in _get_source_deployable_scripts) -- must be registered
-    here too or test_guard_source_paths_match_deployable_set fails on
-    cardinality.
-    """
-    source_paths: set[str] = set()
-    if (package_root / "scripts" / "release" / "check_changelog_presence.py").is_file():
-        source_paths.add("scripts/release/check_changelog_presence.py")
-    return source_paths
+# The other _guard_source_paths_* helpers live in build_guard_source_paths.py.
 
 
 def _guard_source_paths_core_config(package_root: Path) -> set[str]:
@@ -803,7 +603,8 @@ def _guard_source_paths_core_config(package_root: Path) -> set[str]:
         "doc_types.json",
         "diagram_types.json",
         "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
-        "paths.json", "surface_craft_map.yaml", "commit_step.json",
+        "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
         "reachability_exemptions.yaml",
         "entry_kind_vocabulary.json",
         # Read by check_roadmap_schema.py; undeclared until KI-CG-010 fixed its path.
@@ -1230,29 +1031,6 @@ def _check_intra_package_closure_guard(package_root: Path) -> int:
     return 1
 
 
-def _read_package_version(package_root: Path) -> str:
-    """Read the package version from config/version.json.
-
-    Returns the ``version`` string from ``config/version.json`` relative to
-    *package_root*.  Falls back to ``"unknown"`` when the file is absent or
-    malformed so the build never hard-fails on a missing version marker.
-
-    Args:
-        package_root: Absolute path to the leafcutter package root.  The file
-            ``config/version.json`` must live directly under this directory.
-
-    Returns:
-        Version string (e.g. ``"2.0.0"``), or ``"unknown"`` on any read error.
-    """
-    version_path = package_root / "config" / "version.json"
-    try:
-        with version_path.open(encoding="utf-8") as fh:
-            data = json.load(fh)
-        return str(data["version"])
-    except (OSError, json.JSONDecodeError, KeyError, TypeError):
-        return "unknown"
-
-
 def _compute_version_str(package_root: Path) -> str:
     """Derive the next SemVer version by scanning changelog entries.
 
@@ -1378,10 +1156,11 @@ def _run_phases(
         ("Sync platforms", build_sync_platforms),
         ("Workflow tools", build_workflow_tools),
         ("Knowledge scripts", build_knowledge_scripts),
-        ("Knowledge sink declaration", build_knowledge_sink_declaration),
+        ("Install declarations (knowledge sink, shim paths)", build_install_declarations),
         ("Build orchestration scripts", build_build_orchestration_scripts),
         ("Agent support scripts", build_agent_support_scripts),
         ("Template standalone scripts", build_template_standalone_scripts),
+        ("Standalone agent runtime", build_standalone_agent_runtime),
     ]
 
     # Phases that write user-curated scaffolds at target_root (write-if-absent)
@@ -1401,23 +1180,8 @@ def _run_phases(
         ("Doc index", build_doc_index),
     ]
 
-    total = 0
-    for label, fn in artifact_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in internal_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in scaffold_phases:
-        _heading(label)
-        total += fn(target_root, config, dry_run, effective_force)
-        print()
-
-    return total
+    groups = ((output_root, artifact_phases), (output_root, internal_phases), (target_root, scaffold_phases))
+    return run_phase_groups(groups, config, dry_run, effective_force, _heading)
 
 
 # _PRE_CONSOLIDATION_PATHS moved to build_ownership.py (BP-1500g-1 / ADR-041);
@@ -1923,6 +1687,8 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-20 [DK-700e-1] Deploy the standalone agent alongside internal tools.
+#   All three phase groups share one ordered loop. (#TICKETLESS reason=fast-lane-dk-700e-2)
 # - 2026-08-26 [python-coder/BP-900g-8 review-fix]: Registered
 #   scripts/release/check_changelog_presence.py in both
 #   _get_source_deployable_scripts() and _get_source_paths_for_guard() (source

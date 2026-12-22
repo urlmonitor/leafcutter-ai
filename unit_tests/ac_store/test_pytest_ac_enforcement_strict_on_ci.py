@@ -40,7 +40,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _CI_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 # Synthetic AC ids used by the subprocess probe.
-_NOT_DONE_AC = "ZZ-PROBE-NOTDONE-1"
+_NOT_DONE_AC = "ZZ-91401a-1"
 
 _PROBE_BODY = f'''
 def test_probe_failing_not_done_ac():

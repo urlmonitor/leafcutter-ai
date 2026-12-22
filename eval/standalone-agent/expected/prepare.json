@@ -1,0 +1,45 @@
+{
+  "required_paths": [
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+    "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+    "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+    "docs/acceptance-criteria/index.yaml"
+  ],
+  "forbidden": [
+    "kernel/context_enrichment.py"
+  ],
+  "cases": {
+    "all_present": {
+      "status": "gathered",
+      "required": [
+        "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+        "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+        "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+        "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+        "docs/acceptance-criteria/index.yaml"
+      ]
+    },
+    "missing_parent": {
+      "omit": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+      "gap": "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+      "admission": "blocked",
+      "specialist_calls": 0
+    },
+    "ranking_unavailable": {
+      "required": [
+        "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+        "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+        "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+        "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+        "docs/acceptance-criteria/index.yaml"
+      ],
+      "fallback": "deterministic",
+      "diagnostic": "ranking unavailable"
+    },
+    "disabled": {
+      "status": "disabled",
+      "reads": 0
+    }
+  }
+}

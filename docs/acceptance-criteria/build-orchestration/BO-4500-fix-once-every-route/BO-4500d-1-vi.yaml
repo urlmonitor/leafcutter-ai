@@ -1,0 +1,92 @@
+id: BO-4500d-1-vi
+title: "Component diagram: the catch-up step, the graph nodes and the command line that call it, and the conflict resolver it hands off to"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given a reader wants to see where catching up with the shared line happens,
+  When they open the component diagram,
+  Then it shows the catch-up step as one component with its configuration file and its answer
+    reader,
+  And it shows its callers: a graph node (finalize, the fast-lane / AC-driven build close step,
+    quick-fix before push) and a person at the command line, each reaching the step as a command
+    with one JSON answer,
+  And it shows the conflict-resolver node as a separate component that receives the conflict
+    answer and never calls the version-control remote,
+  And it shows the remote shared line as read by the step and never written by it,
+  And it shows the workspace's commit checks as a component the step's merge commit runs.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Link the diagram from the component page."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+  - path: docs/architecture/components/build-orchestration-catch-up-step.md
+    state: to_be_created
+it_requirements:
+  - >-
+    A component diagram in the write-c4-diagram conventions, inline on the child page
+    docs/architecture/components/build-orchestration-catch-up-step.md together with the sequence
+    (BO-4500d-4-v) and state (BO-4500d-4-vi) diagrams, and linked from
+    docs/architecture/components/build-orchestration.md. Amended 2026-12-21: the three diagrams were
+    first drawn inline on the component page, which took it over the doc-length limit, so they moved
+    to one child page. Inline diagrams carry no number from scripts/next_diagram_seq.py.
+  - >-
+    Name the components by their built paths: templates/scripts/sync_with_main.py,
+    config/sync_step.json and templates/scripts/sync_with_main_answer.py. Mark the graph-node callers
+    as planned until each ADR-086 route L1 lands, and show the person at the CLI as live. Show the
+    conflict-resolver agent (templates/agents/conflict-resolver.md) as a separate component that
+    receives the conflict answer's three keys.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The step, its configuration file, its answer reader and its callers as built."
+test_required: false
+test_rationale: >-
+  This record delivers one component diagram of the catch-up step, its configuration file, its
+  answer reader, its callers and the conflict resolver. A diagram has no executable behaviour. It is
+  reviewed against the built files named in it_requirements, and a test that searched the diagram
+  for component names would only prove that the words are present.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose Entry Points list and children front-matter list the diagrams that the new diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+- reason: doc-length-2026-12-21-diagrams-moved-to-child-page
+  by: user
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger component-diagram ("a new shared step called by graph
+  nodes and a CLI"). Callers are drawn as the consumers the answer must serve; their adoption is
+  out of scope (L1 ADOPTION SPLIT), so the diagram marks them as planned until each route L1 lands.
+  Diagram id: run the next-free-number allocator immediately before publishing (repo CLAUDE.md
+  "Ticket-Mandated Sequential Resource Paths Go Stale").

@@ -1,0 +1,79 @@
+id: BO-3500a-4
+components:
+  - documentation_system
+  - build_orchestration
+title: "The fast-lane how-to explains that work goes to the declared craft, how to see a run's crafts, and the two refusals"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given the per-member dispatch plan, the roster query and the two declaration refusals are built,
+  When an operator reads the fast-lane how-to,
+  Then it explains that each requirement is handed to the craft its assigned_agent declares, and
+    that the crafts a run can dispatch are read from one declared roster,
+  And it shows how to ask which crafts a run can produce before starting a build,
+  And it describes the two refusals separately, a declared name that is no craft in this project
+    and a craft this project has that the run lacks, with the reason code and the remedy each
+    carries,
+  And it states that a requirement declaring no craft is routed by the standing default and is
+    marked as routed by default.
+depends_on: [BO-3500a-1, BO-3500a-2, BO-3500a-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500a.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: how-to. The operator-facing description must stop implying that the answer depends on which kind of work was aimed at."
+  - path: docs/how-to/fast-lane-build.md
+    relationship: modifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The roster query is a CLI subcommand of a framework-neutral Python step (§4.1). The JS route itself does not change (§7.1), so the how-to describes the CLI, not a new route behaviour."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/fast-lane-build.md
+    state: existing
+it_requirements:
+  - "Describe the built behaviour as it is when the page is written: the roster file, the CLI subcommand and the reason codes as named in the code. If a name differs from this record's wording, the built name wins."
+  - "Keep the two refusals in separate subsections, each giving its reason code (unresolvable_craft, capability_gap) and its remedy (fix-record, add-capability), so an operator can match a refusal they meet to the right fix."
+  - "State plainly that the JS fast-lane route still dispatches only test-writer and python-coder, and that routing other crafts in a run arrives with the ADR-086 graph route. The page must not promise mixed-craft runs that no route yet performs."
+  - "Follow the how-to genre and frontmatter conventions enforced by the doc hooks."
+delivers_to: null
+expects_from: null
+test_required: false
+test_rationale: >-
+  This record changes one operator how-to page and adds no executable behaviour. The page
+  describes the roster query and the two refusal reason codes, whose behaviour is proved by
+  the BO-3500a-2 and BO-3500a-3 tests. The page's structure and frontmatter are checked at
+  commit by the documentation hooks.
+file_findings:
+  - file: docs/how-to/fast-lane-build.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the operator how-to for the fast-lane build that the criteria extend, and it does not yet describe declared crafts or the two refusals
+    decision: null
+file_findings_opened_files:
+  - docs/how-to/fast-lane-build.md
+origin_agent: it-po
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-3500a's how-to documentation trigger. Authored by the IT PO during the ADR-086
+  re-enrichment (2026-12-22), because the BO-3500 folder had no documentation-expert record
+  and the batch could not otherwise be given readiness reviewed.
