@@ -191,11 +191,13 @@ def test_flow_real_corpus_deep_equality_and_no_rewrites():
         if record.native_id not in registered:
             assert "manifest_entry" not in record.derived
     # Reviewed anchor (KM-400a-1-x): the registration carries a shorter summary.
-    finalize = "leafcutter/finalize-feature"
-    assert len(registered[finalize]["summary"]) < len(source[finalize]["summary"])
+    # The anchor needs a flow whose summary is long enough for the manifest to
+    # shorten it; finalize-feature v3's summary no longer is, so this one is used.
+    anchor = "fern-and-fig/customer-buys-a-plant"
+    assert len(registered[anchor]["summary"]) < len(source[anchor]["summary"])
     by_id = {record.native_id: record for record in records}
-    assert by_id[finalize].description == source[finalize]["summary"]
-    assert by_id[finalize].derived["manifest_entry"]["summary"] == registered[finalize]["summary"]
+    assert by_id[anchor].description == source[anchor]["summary"]
+    assert by_id[anchor].derived["manifest_entry"]["summary"] == registered[anchor]["summary"]
     assert all(p.read_bytes() == data for p, data in before.items())
 
 
