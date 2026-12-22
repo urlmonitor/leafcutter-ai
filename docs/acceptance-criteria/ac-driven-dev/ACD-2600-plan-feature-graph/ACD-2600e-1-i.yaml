@@ -1,0 +1,66 @@
+id: ACD-2600e-1-i
+title: "On the technical route only the named requirements are enriched, unless a flow approved earlier in the run brings the analyst back"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The technical route enriches only the named criteria
+    Given triage answers technical for a request, naming the existing criteria ACD-2600a-1 and ACD-2600a-2
+    When the run routes past triage
+    Then the product owner and the business analyst do not run
+    And the IT product owner enriches ACD-2600a-1 and ACD-2600a-2 and no other criterion
+
+  Scenario: A flow approved earlier in the run brings the analyst back
+    Given a run on the technical route for ACD-2600a-1 in which a flow was approved at its gate earlier in the run
+    When the run routes to authoring
+    Then the business analyst runs before the IT product owner
+depends_on:
+  - ACD-2600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch technicalRoute and its acceptance scenario."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch technicalRoute ("the product owner and business analyst are skipped and
+  the IT product owner enriches only the named criteria, unless a flow was approved
+  earlier in the run"). Its own test because the "unless" clause reverses the skip.
+
+  OPEN (reported): the flow does not say how a flow comes to be approved on a technical
+  run (does the technical route pass through classification and the design stages?).
+  The second scenario is taken from the flow as written.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
+  technicalRoute.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: technicalRoute
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

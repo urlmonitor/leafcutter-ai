@@ -31,7 +31,12 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600a-1
+  - ACD-2600a-2
+  - ACD-2600a-3
+  - ACD-2600a-4
+  - ACD-2600a-5
 implemented_by: []
 documentation_triggers:
   - state-diagram
@@ -68,13 +73,15 @@ notes: |
 
   BA INPUT, G5 (decision 26: an L2 under this L1). Rule-check repairs have their own
   budget, separate from the person's edit budget. The repair loop is bounded (N,
-  configured) and every repair is listed to the person at the gate (finding, what was
+  configured; decision 40: default 1 round, ACD-2600a-3-ii) and every repair is listed
+  to the person at the gate (finding, what was
   changed). A failed rule check after approve must not consume the person's edit, and
   when repairs run out the drafts are committed or kept, never left uncommitted.
   Evidence (origin/main plan-feature.js, gap file G5): MAX_EDIT_RETRIES = 1 (:54); a
   failed rule check converts approve into edit (:2570); a second failure aborts with
-  drafts uncommitted (:2589-2599, :2692). Where repairs run out, the handling is
-  ACD-2600c's M2 failure gate ("the rule check failing after its redraft").
+  drafts uncommitted (:2589-2599, :2692). Where repairs run out, the handling is the
+  M2 failure gate (BO-4600e-5; ADR-084 §9.3 "rule check still failing after its
+  redraft"), specified for plan-feature in ACD-2600a-3-ii.
 
   FIRST-DELIVERY SLICE: the gate L2s are part of the walking-skeleton order (priority
   high, see ACD-2600 notes).

@@ -42,7 +42,12 @@ amended_by:
   by: product-owner
   directed_by: user
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600d-1
+  - ACD-2600d-2
+  - ACD-2600d-3
+  - ACD-2600d-4
+  - ACD-2600d-5
 implemented_by: []
 documentation_triggers:
   - sequence-diagram

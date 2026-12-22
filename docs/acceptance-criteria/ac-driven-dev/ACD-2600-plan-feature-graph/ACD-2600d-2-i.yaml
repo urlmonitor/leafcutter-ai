@@ -1,0 +1,68 @@
+id: ACD-2600d-2-i
+title: "Requirements from a cited flow, or from a flow another stage wrote, are linked even when the flow stage never ran"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A flow written by the mock-data stage
+    Given the mock-data stage of a planning run wrote flow leafcutter/standalone-build-pair and the flow stage did not run
+    When the business analyst runs and its criteria are committed
+    Then the business analyst was given leafcutter/standalone-build-pair
+    And each committed criterion derived from it is linked to the node it came from
+
+  Scenario: A cited flow that no stage wrote
+    Given a planning run whose flow relation is cite with reference flow leafcutter/generate-product-truth, and no stage of the run wrote a flow
+    When the business analyst's criteria are committed
+    Then each committed criterion derived from it is linked to the cited node it came from
+depends_on:
+  - ACD-2600d-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from the trigger clause of branch reconcileFlowLinks."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  Regression for KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow, both
+  symptoms: (1) DK-700a-5 run, flow written in the MOCK-DATA stage
+  (standalone-build-pair.flow.json, 3ad070a2d) never reached the BA; (2) UXP-590 run,
+  existing flow generate-product-truth cited, back-links dropped. The JS trigger was
+  "the flow stage ran" (ptFlowProduced, plan-feature.js:2113, :2165, :2292, :2615); the
+  graph trigger is "any stage wrote a .flow.json or flow_relation is cite" (ACD-2600d
+  notes item 1). Own test because the obvious implementation keys on the flow stage.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
+  reconcileFlowLinks.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: reconcileFlowLinks
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

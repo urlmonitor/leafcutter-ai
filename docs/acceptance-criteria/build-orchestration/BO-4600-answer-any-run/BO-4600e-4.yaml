@@ -1,0 +1,91 @@
+id: BO-4600e-4
+title: "State diagram and reference: how a run moves through retry, failure gate, restartable stop, crash and resume, and the records and settings behind it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The state diagram shows every failure and restart transition
+    Given the state diagram of a run's failure and restart handling,
+    When it is read,
+    Then it shows these transitions, each labelled with what triggers it: a retryable failure going
+      back to running as the next attempt while the retry limit is not used up; a question for a
+      person that is not a failure and returns to the same step; a failure that needs a person
+      going to waiting at the failure gate, with the answers retry, redraft, accept partial and
+      cancel and where each leads; a failure the person must fix outside the run going to failed
+      and restartable; resume going from failed and restartable back to running when the route
+      fingerprint matches; a resume with a different route fingerprint being refused and leaving
+      the run in the same state; a crash during a call, where the run still says running while no
+      process holds it, and the resume that keeps a finished attempt or runs an unfinished one
+      again,
+    And it marks failed and restartable as not final, and completed and cancelled as final,
+    And each state is labelled with the run state the run list shows for it.
+
+  Scenario: The run reference explains the records, the rules and the setting
+    Given the reference for the one way in to runs,
+    When a reader looks up how a failed run is recorded and restarted,
+    Then it lists every field of the failure record with its meaning and an example value,
+    And it lists the run record's route, route fingerprint and failure fields,
+    And it states which failures are retried on their own, which wait at the failure gate with
+      which answers, and which stop the run until the person fixes the cause,
+    And it states what enters the route fingerprint and what does not, with the example that an
+      edit to instruction text leaves it unchanged,
+    And it describes the attempt folders, their completion marker and how resume treats a
+      finished and an unfinished attempt,
+    And it states the resume rules: one restart command, no choice of step, what the person may
+      change before resuming, and the refusal when the route fingerprint differs,
+    And it names the retry-limit setting and its default of 2,
+    And these sections are added to the existing run reference instead of a second reference
+      page, and the state diagram is linked from it.
+depends_on:
+  - BO-4600e
+  - BO-4600e-1
+  - BO-4600e-1-i
+  - BO-4600e-2
+  - BO-4600e-3
+  - BO-4600e-5
+  - DK-900e-4
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: planned
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: related
+    status: exists
+  - path: docs/how-to/documentation/write-reference.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-4
+  contract: "The run reference page (the one way in, its operations, run states, records and refusal reasons) that these sections extend."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: state-diagram and reference-doc on BO-4600e. Merged into one
+  documentation AC on 2026-12-22 (decision 39) so that BO-4600e-5 could carry the general
+  failure gate; the documentation-expert routes the diagram to architecture-diagram-author and
+  the reference sections to reference-author.
+  - The run states are the six of DK-900e-2 (kernel/graphs/run_states.json); the diagram labels
+    with them and adds no seventh state (section 9.7: no new RunStatus). Re-measure the diagram
+    id with scripts/next_diagram_seq.py just before publishing (CLAUDE.md, KI on stale
+    sequential ids).
+  - DK-900e-4 owns the run reference (PR #1538, not in this store yet). This AC extends it; if
+    DK-900e-4 lands later, the sections are written into its page when it exists.
+  - The plan-feature route's own failure points have their own diagram (ACD-2600c-4), which
+    links to this one.

@@ -1,0 +1,44 @@
+id: ACD-2600d-4
+title: "Sequence diagram: from the flow lookup to the links written back into every flow of the run"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the flow handling of ACD-2600d-1, ACD-2600d-2 and ACD-2600d-3 and their edge cases
+  When the sequence diagram is produced
+  Then it shows, in order: the candidate-flow lookup; the classifier answering one flow relation; the cite gate on relation cite; the design authors on relation extend or create; the business analyst receiving the flow the relation calls for; the business-analyst gate showing the new criteria and the contradiction proposals; the stage commit; the links written back into each flow of the run
+  And it shows the relation none skipping every design author and gate
+  And it shows the links being written when the flow was cited or written by a stage other than the flow stage
+  And it shows the approved contradiction changes going into the same stage commit as the new criteria
+depends_on:
+  - ACD-2600d-1
+  - ACD-2600d-2
+  - ACD-2600d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600d's documentation_triggers entry "sequence-diagram" (BA
+  section 7b). Carries no product_truth (derived from the documentation trigger).

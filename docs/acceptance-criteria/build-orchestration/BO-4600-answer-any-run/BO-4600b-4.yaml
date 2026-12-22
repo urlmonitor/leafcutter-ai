@@ -1,0 +1,60 @@
+id: BO-4600b-4
+title: "How-to: see and act on waiting work in Atlas, from pairing the browser to restarting a failed run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the guide for driving a run, which already covers answering in the terminal and in Atlas,
+  When a reader who has never opened Atlas follows its Atlas section,
+  Then it takes them, in order, through: starting Atlas and pairing their browser with the printed
+    link; reading the run screen; opening a waiting question and the requirements and flows linked
+    beside it; answering it; starting a route; stopping a run; reading a failure that waits on them
+    and a failed run that can be restarted; restarting it after fixing the cause,
+  And it states that the screen works only from the paired browser on the same machine, and shows
+    the refusal a request from anywhere else gets,
+  And every screenshot or answer shown comes from a real run,
+  And it extends the existing guide for driving a run instead of adding a second guide.
+depends_on:
+  - BO-4600b
+  - BO-4600a-1
+  - BO-4600a-3
+  - BO-4600a-5
+  - BO-4600b-1
+  - BO-4600b-2
+  - BO-4600b-3
+  - DK-900f-3
+doc_links:
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-3
+  contract: "The how-to for starting, following, answering and reading a run (docs/how-to/drive-a-graph-run.md), which this AC extends with the Atlas section."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to on BO-4600a and on BO-4600b. One Atlas section serves both L1s
+  (seeing and acting are one walk-through), so BO-4600a has no how-to AC of its own (rationale
+  reported to the caller). DK-900f-3 already walks through "answering a waiting question at the
+  terminal and in Atlas"; this AC adds only what DK does not cover: pairing, the artifact links,
+  the failure displays and restarting from Atlas.

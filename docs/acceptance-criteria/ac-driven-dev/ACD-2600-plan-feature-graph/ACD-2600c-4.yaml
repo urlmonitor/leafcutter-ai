@@ -1,0 +1,47 @@
+id: ACD-2600c-4
+title: "State diagram: where each of the planning's own failure points goes, the failure gate or a restartable stop"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the planning's own failure points of ACD-2600c-1, ACD-2600c-2, ACD-2600c-3, ACD-2600a-3-ii, ACD-2600g-3 and ACD-2600b-3
+  When the state diagram is produced
+  Then it shows, for each planning step that can fail in its own way, the transition its failure takes: a rule check still failing after its repair rounds, a lost unit reply and a failed commit check going to the failure gate; a refused commit, an approval that does not read back, an unreadable rule-check report and a moved branch going to a restartable stop
+  And it labels each transition with the step and the failure that causes it
+  And it shows that each restartable stop returns to the failed step through a resume, and has no transition that ends the planning for good
+  And it links to the general failure diagram of BO-4600e-4 for automatic retry, the failure gate's answers and the restart rules, instead of drawing them again
+depends_on:
+  - ACD-2600c-1
+  - ACD-2600c-2
+  - ACD-2600c-3
+  - BO-4600e-4
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: planned
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600c's documentation_triggers entry "state-diagram" (BA
+  section 7b). Narrowed on 2026-12-22 (decision 39): BO-4600e-4 owns the general diagram
+  (retry, failure gate and its answers, restartable stop, crash, resume, route change);
+  this one shows only plan-feature's own failure points and links to it.

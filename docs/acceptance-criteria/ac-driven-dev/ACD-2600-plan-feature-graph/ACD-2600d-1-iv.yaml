@@ -1,0 +1,87 @@
+id: ACD-2600d-1-iv
+title: "Design artifacts are drafted one at a time in the order mock data, mockup, flow, and each is committed before the next one starts"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A full set is drafted in a fixed order, one artifact at a time
+    Given a request whose classification asks for mock data, a mockup and a new flow
+    When the run drafts its design artifacts
+    Then the mock-data author runs first and is the only author running
+    And the mockup author starts only after the mock data was approved at its gate and committed
+    And the flow author starts only after the mockup was approved at its gate and committed
+    And no two design authors run at the same time
+
+  Scenario: Each flow to extend or create gets its own draft, one after the other
+    Given a request whose classification asks for mock data and two flows, one to extend and one to create
+    When the run drafts its design artifacts
+    Then the mock-data author runs first
+    And the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create
+    And no mockup author runs
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step draftPt ('it drafts only the next artifact in the order mock data, mockup, flow, a flow relation of extend or create gets one flow draft per flow') and branch nextPtArtifact ('the mockup author runs next, and the flow author runs after the mockup is committed')."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step draftPt (fixed order mock data, mockup, flow; one flow draft per flow to
+  extend or create) and branch nextPtArtifact (after a design artifact is committed, the
+  run goes back to draft the next one the classifier asked for). Added on 2026-12-22 to
+  close a coverage gap: no AC claimed the order, only which artifacts run (ACD-2600d-1,
+  ACD-2600d-1-ii) and that every drafted flow is added to the run's flow list
+  (ACD-2600d-2).
+
+  SOURCE: ACD-2600 notes ("draftPt (mock data, mockup, flow, in that fixed order)") and
+  gap G2 (one flow draft per flow, decision 26). The mockups are drafted from the mock
+  data and the flow from both, which is why the order is fixed.
+
+  TECHNICAL READING. The graph routes from commitStage back to the next product-truth
+  author node on the classifier's outcome (nextPtArtifact); one author node at a time,
+  never a parallel fan-out. Each draft goes through publishProposals, ptGate and
+  commitStage before the next author starts.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: draftPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: nextPtArtifact
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

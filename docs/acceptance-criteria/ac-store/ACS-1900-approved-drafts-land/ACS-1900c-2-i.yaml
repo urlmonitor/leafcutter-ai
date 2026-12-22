@@ -1,0 +1,62 @@
+id: ACS-1900c-2-i
+title: "Even when the batch cannot be read at all, the step answers with one refusal document and never with a crash trace or empty output"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three calls of the shared apply step:
+    call A names a batch folder that does not exist,
+    call B names a batch folder whose proposed set is not valid JSON,
+    call C names a target workspace that does not exist,
+  When each call runs,
+  Then each prints exactly one answer document with the status "refused", an empty list of
+    landed paths and its own reason code, and nothing else on its standard output,
+  And no call prints a crash trace on its standard output,
+  And the step ends unsuccessfully each time and no file is created anywhere.
+depends_on:
+  - ACS-1900c-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: planned
+    relevance: "Section 9.3: an unparseable or error answer from a step is an M3 stop; the graph can only branch on a parseable answer."
+assigned_agent: python-coder
+estimated_complexity: XS
+delivers_to: null
+expects_from:
+  ac_id: ACS-1900c-2
+  contract: "The refusal answer shape."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: the eight refusals of ACS-1900c-2 all start from a readable batch; a step that
+    only answers once its inputs parsed would still crash on these three. A diagnostic trace
+    may go to the error stream; standard output carries only the one answer.
+  - Suggested codes: batch_unreadable (A and B may share it, with different reasons),
+    workspace_missing.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

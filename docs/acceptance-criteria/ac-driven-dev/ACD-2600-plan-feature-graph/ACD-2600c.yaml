@@ -38,7 +38,12 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600c-1
+  - ACD-2600c-2
+  - ACD-2600c-3
+  - ACD-2600c-4
+  - ACD-2600c-5
 implemented_by: []
 documentation_triggers:
   - state-diagram
@@ -70,7 +75,7 @@ notes: |
         automatic redraft; a non-retryable FAILED result, or FAILED once retries run
         out; a PARTIAL result (accept_partial offered); a WAITING result with no
         routable addressee (redraft or cancel only); commit hook_failed; the rule
-        check failing after its redraft.
+        check failing after its repair rounds (configurable, default 1, decision 40).
     Not a failure (§9.3, decision 34): a WAITING result that names a routable
         addressee (a question for a person, or a handback to another role) opens a
         gate, and its answer continues the same specialist run (DK-900a); no
@@ -81,6 +86,21 @@ notes: |
         worktree, approve, open_pr or rule-check JSON errors.
     Crash mid-call: status running but the run lock is free; resume re-runs the node;
         a COMPLETED attempt is adopted without re-running the agent.
+
+  SPLIT AFTER DECISION 39 (2026-12-22). BO-4600e's children own the general rules
+  above: M1 retry (BO-4600e-3, question-is-not-a-failure BO-4600e-3-i), the M2 failure
+  gate and its answers (BO-4600e-5), the M3 stop and resume (BO-4600e-1, blocked and
+  admission refusals BO-4600e-1-iii), crash adoption (BO-4600e-2) and the route-change
+  refusal (BO-4600e-1-i). ACD-2600c's children keep only plan-feature's own mapping and
+  depend on them:
+    c-1  commit hook_failed -> M2, commit refused -> M3 (flow commitFails)
+    c-2  approval read-back failure -> M3 (flow approvalFails)
+    c-3  unreadable rule-check report -> M3 (flow step ruleCheck)
+    c-4  state diagram of these points; c-5 how-to.
+  Two more plan-feature points stay where their trees already specify them, so no
+  scenario is written twice: rule check out of repair rounds -> M2 (ACD-2600a-3-ii,
+  rounds configurable, default 1, decision 40) and lost unit reply -> M2 (ACD-2600g-3).
+  The moved branch on resume -> M3 is ACD-2600b-3.
 
   RESTART. Route-neutral mechanics are BO-4600e's: `leafcutter resume` is the only
   restart verb, no --from, each attempt in <stage>/attempt-<n>/ with an atomic
@@ -93,10 +113,9 @@ notes: |
   DEPENDS ON DK-900f-2 (PR #1538, not in this store yet; the store accepts the edge).
 
   STATUS VOCABULARY. RunRecord gains route, route_fingerprint, failure (§9.7; no new
-  enum value).
-  The flow schema change ("failed" non-terminal while restartable;
-  paused_awaiting_input becomes waiting_human) is an edit to the flow file, not the
-  AC store.
+  enum value). The flow uses the kernel's existing RunStatus values only: waiting_human
+  (RunStatus.WAITING_HUMAN, kernel/contracts/enums.py) while a gate waits, and failed,
+  non-terminal while failure.restartable is true.
 
   DK-700 PREREQUISITES (another session; not yet distinct DK-700 ACs, so depends_on
   names the nearest parents DK-700a-2 and DK-700f-1; replace with exact ids when they

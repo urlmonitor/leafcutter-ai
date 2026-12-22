@@ -1,0 +1,82 @@
+id: ACS-1900c-2
+title: "A refused landing answers with a stable reason code per kind of refusal, the offending paths and an empty landed list"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the refused batches of ACS-1900b-1 (file not in the proposed set), ACS-1900b-1-i
+    (changed since the agent wrote it), ACS-1900b-1-ii (proposed file missing), ACS-1900b-2 (no passing
+    validation), ACS-1900b-3 (target outside the allowed trees), ACS-1900b-4 (undeclared
+    overwrite), ACS-1900b-4-i (changed record missing) and ACS-1900b-5 (could not place),
+  When the shared apply step is run on each of the eight batches,
+  Then each run prints exactly one answer document and nothing else on its standard output,
+    with the status "refused", an empty list of landed paths, a reason code, the offending
+    paths and a reason in plain words,
+  And the eight reason codes are eight different codes,
+  And running the step a second time on the same refused batch gives the same reason code and
+    the same offending paths,
+  And the step ends unsuccessfully each time.
+depends_on:
+  - ACS-1900c
+  - ACS-1900b-1
+  - ACS-1900b-2
+  - ACS-1900b-3
+  - ACS-1900b-4
+  - ACS-1900b-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals; branch restartableStop lists an error answer from a step among the M3 causes."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: planned
+    relevance: "Section 9.2: edges branch on typed fields, never on error text. On origin/main (97a304323), not yet on this branch."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-4600e-1
+    contract: "Refusal answer {status: refused, paths: [], code, offending_paths, reason}; a step's error answer is a restartable stop under the general rule."
+expects_from:
+  - ac_id: ACS-1900b-1
+    contract: "Refusal kinds and offending paths from every check of ACS-1900b."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1900c-2-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Suggested codes (the IT-PO fixes them): not_in_manifest, changed_since_written,
+    missing_from_batch, not_validated, path_outside_allowed_trees, undeclared_overwrite,
+    changed_record_missing, write_failed. Exit code non-zero and fixed per status (documented
+    in ACS-1900c-4). changed_since_written replaces changed_after_review (decision 38,
+    2026-12-22: the step runs before the gate review, so it can only compare against what the
+    agent wrote).
+  - Which failure mode a step's error answer gets is the general rule of BO-4600e-1 (ADR-084
+    section 9.3: M3, restartable stop); after decision 39 ACD-2600c maps only plan-feature's
+    own failure points and adds nothing for a publish refusal.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

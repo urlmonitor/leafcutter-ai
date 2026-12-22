@@ -42,7 +42,12 @@ amended_by:
   by: product-owner
   directed_by: user
 superseded_by: null
-covered_by: []
+covered_by:
+  - BO-4600e-1
+  - BO-4600e-2
+  - BO-4600e-3
+  - BO-4600e-4
+  - BO-4600e-5
 implemented_by: []
 documentation_triggers:
   - state-diagram
@@ -65,8 +70,15 @@ notes: |
   by DK, cite, do not restate): the run / resume / status / answer verbs and the
   launcher (DK-900e-1, DK-900f-1, DK-900f-2), the run folder and run list (DK-900e-2),
   packaging, pins and install (DK-900g), the interaction core (DK-900f-5), refusing a
-  second process on a running run (DK-900f-2-i), optional tracing (DK-900g-2-i). Which
-  failure gets which mode is per route (plan-feature: ACD-2600c).
+  second process on a running run (DK-900f-2-i), optional tracing (DK-900g-2-i).
+
+  SCOPE AFTER DECISION 39 (2026-12-22). BO-4600e's children own the general rules of
+  §9.3 that hold for every route: M1 automatic retry (e-3, with the not-a-failure
+  question in e-3-i), the M2 failure gate and its answers (e-5), the M3 restartable stop
+  and resume (e-1, with blocked and admission refusals in e-1-iii), crash adoption (e-2)
+  and the route-change refusal (e-1-i). A route keeps only its own failure points
+  (plan-feature: ACD-2600c, ACD-2600a-3-ii, ACD-2600g-3, ACD-2600b-3), which depend on
+  these. The state diagram and the reference are one documentation AC (e-4).
 
   WHAT IT MEANS TECHNICALLY.
     - NodeFailure (§9.2): one typed record per failure with node, kind, code, attempt,

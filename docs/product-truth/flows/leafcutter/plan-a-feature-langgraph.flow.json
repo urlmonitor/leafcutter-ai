@@ -113,7 +113,10 @@
         "planning_request/submitted_at: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1"
+      ]
     },
     {
       "id": "startRun",
@@ -487,7 +490,10 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1"
+      ]
     },
     {
       "id": "triage",
@@ -743,7 +749,10 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1"
+      ]
     },
     {
       "id": "lookupFlows",
@@ -939,7 +948,10 @@
         "flow_candidates/candidates/*/basis: string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1"
+      ]
     },
     {
       "id": "classifyPt",
@@ -1316,7 +1328,11 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600b-1",
+        "ACD-2600d-1"
+      ]
     },
     {
       "id": "draftPt",
@@ -1486,7 +1502,11 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1-iv",
+        "ACD-2600d-2"
+      ]
     },
     {
       "id": "publishProposals",
@@ -1514,7 +1534,25 @@
       "consumes": [],
       "produces": [],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACS-1900a-1",
+        "ACS-1900a-2",
+        "ACS-1900b-1",
+        "ACS-1900b-1-i",
+        "ACS-1900b-1-ii",
+        "ACS-1900b-2",
+        "ACS-1900b-3",
+        "ACS-1900b-3-i",
+        "ACS-1900b-4",
+        "ACS-1900b-4-i",
+        "ACS-1900b-5",
+        "ACS-1900b-5-i",
+        "ACS-1900c-1",
+        "ACS-1900c-2",
+        "ACS-1900c-2-i",
+        "ACS-1900c-3"
+      ]
     },
     {
       "id": "ptGate",
@@ -1705,7 +1743,18 @@
         "gate_decision/answered_at: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "BO-4600a-1",
+        "BO-4600a-2",
+        "BO-4600a-3",
+        "BO-4600a-3-i",
+        "BO-4600b-1",
+        "BO-4600b-2",
+        "BO-4600b-3",
+        "BO-4600b-3-i",
+        "BO-4600b-3-ii"
+      ]
     },
     {
       "id": "commitStage",
@@ -1944,7 +1993,11 @@
         "stage_commit/ac_ids: array (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1",
+        "ACS-1900c-1"
+      ]
     },
     {
       "id": "authorPo",
@@ -2267,13 +2320,16 @@
         "planning_unit/written_ids: array (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600g-1"
+      ]
     },
     {
       "id": "ruleCheck",
       "label": "Check the criteria against the rules",
       "description": "After every authoring stage, a script checks the new or changed criteria against the requirement rules and lets the run go on only when the check passes.",
-      "agent": "plan-feature graph node running `scripts/ac_store/requirement_rule_check.py --stage <po|ba|itpo|test-design>` on the stage's records as a subprocess (argument list, no shell) and branching on the verdict of its JSON report; the script exits 0 only when the verdict is passed. A failed verdict starts the bounded repair loop of ruleCheckFails, whose rounds are counted in the stage's repairs and never against the person's edit budget (gap G5); an unparseable or error report is an M3 restartable stop (ADR-084 §9.3)",
+      "agent": "plan-feature graph node running `scripts/ac_store/requirement_rule_check.py --stage <po|ba|itpo|test-design>` on the stage's records as a subprocess (argument list, no shell) and branching on the verdict of its JSON report; the script exits 0 only when the verdict is passed. It runs after the author node and before that stage's gate. A failed verdict starts the repair loop of ruleCheckFails, bounded by a configured number of rounds (default 1, decision 40), whose rounds are counted in the stage's repairs and never against the person's edit budget (gap G5); an unparseable or error report is an M3 restartable stop (ADR-084 §9.3)",
       "actor_kind": "deterministic",
       "order": 11,
       "reads": [
@@ -2483,7 +2539,12 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-3",
+        "ACD-2600a-3-ii",
+        "ACD-2600c-3"
+      ]
     },
     {
       "id": "gatePo",
@@ -2706,7 +2767,14 @@
         "gate_decision/answered_at: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600g-1",
+        "BO-4600a-1",
+        "BO-4600a-2",
+        "BO-4600a-3",
+        "BO-4600b-1"
+      ]
     },
     {
       "id": "authorBa",
@@ -3175,7 +3243,13 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1",
+        "ACD-2600d-1-iii",
+        "ACD-2600d-3",
+        "ACD-2600g-2"
+      ]
     },
     {
       "id": "gateBa",
@@ -3358,7 +3432,11 @@
         "gate_decision/answered_at: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-3",
+        "ACD-2600g-2"
+      ]
     },
     {
       "id": "authorItpo",
@@ -3935,7 +4013,10 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600g-2"
+      ]
     },
     {
       "id": "finalGate",
@@ -4165,7 +4246,14 @@
         "planning_run/paused_at_gate: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-1",
+        "BO-4600a-1",
+        "BO-4600a-2",
+        "BO-4600a-3",
+        "BO-4600b-1"
+      ]
     },
     {
       "id": "approveAcs",
@@ -4414,7 +4502,10 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-1"
+      ]
     },
     {
       "id": "deliverBranch",
@@ -4509,7 +4600,11 @@
         "planning_run/ended_at: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1",
+        "ACD-2600e-2"
+      ]
     }
   ],
   "branches": [
@@ -4735,7 +4830,11 @@
         "planning_run/ended_at: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1-ii",
+        "ACD-2600b-1-i"
+      ]
     },
     {
       "id": "technicalRoute",
@@ -4796,7 +4895,10 @@
       ],
       "produces": [],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1-i"
+      ]
     },
     {
       "id": "behavioralRoute",
@@ -4957,15 +5059,18 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-1"
+      ]
     },
     {
       "id": "embeddedRun",
       "from": "startRun",
       "condition": "The graph is started as a sub-graph of a parent graph instead of by its own run command",
       "label": "Run embedded in a parent graph",
-      "description": "The run uses the parent's run, checkpoint and workspace, skips its own workspace and pull request steps, and hands its result back, and a cancel inside it ends only this part.",
-      "agent": "plan-feature graph compiled as a sub-graph of a parent graph (the stand-alone `leafcutter run plan-feature` compiles the same graph with its own run folder): it uses the parent's run id, checkpoint and workspace, skips the run-folder and workspace parts of startRun and the deliverBranch node, raises its gates as the parent's pending questions, opens no pull request and returns {status, branch, ac_ids, priority}; a cancel inside it returns status cancelled and ends only the sub-graph (decision 3)",
+      "description": "The run uses the parent's run and workspace and hands its result back; a cancel or failure stops only this part, its siblings keep running, and the parent shows which part failed, where and why.",
+      "agent": "plan-feature graph compiled as a sub-graph of a parent graph (the stand-alone `leafcutter run plan-feature` compiles the same graph with its own run folder): it uses the parent's run id, checkpoint and workspace, skips the run-folder and workspace parts of startRun and the deliverBranch node, raises its gates as the parent's pending questions, opens no pull request and returns {status, branch, ac_ids, priority}; a cancel inside it returns status cancelled and ends only the sub-graph (decision 3). A failure inside it is isolated (decision 41): the sub-graph stops as failed and restartable and hands back status failed as a typed value instead of raising, because a raise fails the whole parallel superstep in LangGraph and would stop its sibling sub-graphs; the siblings keep running, the parent records the sub-graph's NodeFailure (which sub-graph, step, cause, remedy) where its status shows it, and the parent's `leafcutter resume <parent-run-id>` re-enters only the stopped sub-graph at its failed step",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -5063,6 +5168,21 @@
               "ac_ids": [],
               "priority": null
             }
+          },
+          {
+            "contract": "subgraph_result",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Output: illustrative hand-back of one of several embedded runs that stopped as failed and restartable; its siblings keep running and the parent records its NodeFailure; not an execution receipt",
+            "value": {
+              "status": "failed",
+              "branch": "ac/plan-feature-langgraph-flow",
+              "ac_ids": [
+                "ACD-3200",
+                "ACD-3200a"
+              ],
+              "priority": null
+            }
           }
         ],
         "missing_bindings": [
@@ -5083,7 +5203,12 @@
         "subgraph_result/priority: null|string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600e-2",
+        "ACD-2600e-3",
+        "ACD-2600e-3-i"
+      ]
     },
     {
       "id": "noProductTruth",
@@ -5162,7 +5287,10 @@
         "planning_run/pt_outcome: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1"
+      ]
     },
     {
       "id": "citeGate",
@@ -5343,7 +5471,11 @@
         "gate_decision/answered_at: string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1-i",
+        "ACD-2600d-1-iii"
+      ]
     },
     {
       "id": "screenlessFlow",
@@ -5457,7 +5589,10 @@
         "planning_stage/capability: string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1-ii"
+      ]
     },
     {
       "id": "nextPtArtifact",
@@ -5613,7 +5748,10 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-1-iv"
+      ]
     },
     {
       "id": "reconcileFlowLinks",
@@ -5774,7 +5912,11 @@
         "flow_backlinks/skipped: array (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-2",
+        "ACD-2600d-2-i"
+      ]
     },
     {
       "id": "treeSplit",
@@ -5863,7 +6005,11 @@
         "planning_unit/planned_count: integer (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600g-1",
+        "ACD-2600g-1-i"
+      ]
     },
     {
       "id": "unitReplyLost",
@@ -5993,7 +6139,10 @@
         "planning_run/failure/handling: string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600g-3"
+      ]
     },
     {
       "id": "retireContradicted",
@@ -6105,7 +6254,10 @@
         "contradiction_proposals/proposals/*/decision: null|string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600d-3"
+      ]
     },
     {
       "id": "gateEdit",
@@ -6279,7 +6431,10 @@
         "planning_stage/attempts: integer (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-3"
+      ]
     },
     {
       "id": "editBudgetUsed",
@@ -6405,7 +6560,10 @@
         "planning_run/status: string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-3-i"
+      ]
     },
     {
       "id": "gateCancel",
@@ -6628,7 +6786,10 @@
         "planning_run/ended_at: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-2"
+      ]
     },
     {
       "id": "pauseResume",
@@ -6636,7 +6797,7 @@
       "condition": "A gate is reached and the person has not answered yet",
       "label": "Pause, then resume where it stopped",
       "description": "The run saves its checkpoint and waits at the gate; when the person answers later it resumes from that checkpoint without re-running approved stages or rescanning the workspace.",
-      "agent": "plan-feature graph: `interrupt()` saves the checkpoint (thread_id = run id), sets status waiting_human (renamed from paused_awaiting_input) and the process may exit; `leafcutter answer` (or Atlas through the CLI) only checks the answer and records it in the ledger, then starts a detached `leafcutter resume <run-id>`, and a run lock refuses a second resumer (decision 6); resume runs worktree ensure first, loads that checkpoint and never rescans git or asks the classifier again",
+      "agent": "plan-feature graph: `interrupt()` saves the checkpoint (thread_id = run id), sets status waiting_human (the kernel's existing RunStatus.WAITING_HUMAN; no new status value, ADR-084 §9.7) and the process may exit; `leafcutter answer` (or Atlas through the CLI) only checks the answer and records it in the ledger, then starts a detached `leafcutter resume <run-id>`, and a run lock refuses a second resumer (decision 6); resume runs worktree ensure first, loads that checkpoint and never rescans git or asks the classifier again",
       "actor_kind": "deterministic",
       "outcome_kind": "alternative",
       "reads": [
@@ -6756,7 +6917,12 @@
         "planning_run/ended_at: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600b-1",
+        "ACD-2600b-1-i",
+        "BO-4600b-1"
+      ]
     },
     {
       "id": "lateAnswer",
@@ -6998,7 +7164,10 @@
         "workspace_answer/workspace_path: string (optional)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600b-2"
+      ]
     },
     {
       "id": "branchMovedOnResume",
@@ -7144,15 +7313,18 @@
         "planning_run/failure/remedy: null|string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600b-3"
+      ]
     },
     {
       "id": "ruleCheckFails",
       "from": "ruleCheck",
       "condition": "The rule check reports a failed verdict",
       "label": "Rule check fails: bounded repairs, then the failure gate",
-      "description": "The author stage repairs the findings in a bounded loop of its own, each round listed, and if the check still fails the person decides at the failure gate.",
-      "agent": "plan-feature graph: a failed verdict starts a repair round of the author node, recorded in the stage's repairs and never charged to the person's edit budget (decision 11, gap G5); when the check still fails after the repair budget (one round, decision 11) the failure is a NodeFailure of kind rule_check with handling M2 and goes to failureGate (ADR-084 §9.3); drafts are committed or kept with their paths listed, never left uncommitted by an abort",
+      "description": "Before the gate, the author stage repairs the findings for up to a configured number of rounds, each round listed, and if the check still fails the person decides at the failure gate.",
+      "agent": "plan-feature graph: a failed verdict starts a repair round of the author node, recorded in the stage's repairs and never charged to the person's edit budget (decision 11, gap G5); the number of rounds is read from configuration, default 1 (decision 40; proposed key limits.max_rule_check_repairs beside limits.max_retries in config/kernel_config.default.json), and graph code never hard-codes it; when the check still fails after the last round the failure is a NodeFailure of kind rule_check with handling M2 and goes to failureGate (ADR-084 §9.3); drafts are kept in the workspace with their paths listed, never discarded by an abort",
       "actor_kind": "deterministic",
       "outcome_kind": "failure",
       "reads": [
@@ -7321,7 +7493,7 @@
           {
             "name": "Rule-check repair bound",
             "direction": "both",
-            "reason": "Gap G5 needs rule-check repairs bounded, listed and kept apart from the person's edit budget, and decision 11 gives the repair its own one-time budget, separate from the person's one edit. Where that bound is configured and how the repair list reaches the gate payload are not decided, and the repairs shape here is a design proposal.",
+            "reason": "Gap G5 needs rule-check repairs bounded, listed and kept apart from the person's edit budget; decision 11 gives the repair its own budget, separate from the person's one edit, and decision 40 makes the number of rounds configurable with a default of 1. The configuration key (proposed limits.max_rule_check_repairs) is not built and how the repair list reaches the gate payload is not decided, and the repairs shape here is a design proposal.",
             "source": "docs/product-truth/schemas/plan-feature-stage.schema.json"
           }
         ]
@@ -7342,7 +7514,10 @@
         "planning_run/failure/handling: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600a-3-ii"
+      ]
     },
     {
       "id": "agentRetry",
@@ -7444,7 +7619,10 @@
         "planning_stage/attempt_path: null|string (optional)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "BO-4600e-3"
+      ]
     },
     {
       "id": "failureGate",
@@ -7749,7 +7927,12 @@
         "planning_run/failure: null|object (optional)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "BO-4600a-4",
+        "BO-4600e-3-i",
+        "BO-4600e-5"
+      ]
     },
     {
       "id": "restartableStop",
@@ -7899,7 +8082,15 @@
         "planning_run/failure/provider: null|string (required)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "BO-4600a-5",
+        "BO-4600b-2",
+        "BO-4600e-1",
+        "BO-4600e-1-i",
+        "BO-4600e-1-ii",
+        "BO-4600e-1-iii"
+      ]
     },
     {
       "id": "interruptedAttempt",
@@ -8002,7 +8193,11 @@
         "planning_stage/attempt_path: null|string (optional)"
       ],
       "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "BO-4600e-2",
+        "BO-4600e-2-i"
+      ]
     },
     {
       "id": "commitFails",
@@ -8165,7 +8360,10 @@
         "planning_run/failure/restartable: boolean (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600c-1"
+      ]
     },
     {
       "id": "approvalFails",
@@ -8270,7 +8468,10 @@
         "planning_run/status: string (required)"
       ],
       "impl_asof": "2026-12-21",
-      "impl_status": "not_started"
+      "impl_status": "not_started",
+      "implements": [
+        "ACD-2600c-2"
+      ]
     },
     {
       "id": "itpoHandback",
@@ -8364,7 +8565,7 @@
       "for": "startRun",
       "given": "a recorded request started stand-alone",
       "when": "the planning run starts",
-      "then": "the run gets a run id, a run folder under the operational log root, a checkpoint thread whose id equals the run id and its graph version, the workspace maker answers ok with a workspace path and branch that the run records before any agent runs, every later step reads and writes only inside that workspace, and leafcutter status with that id reports the run as running"
+      "then": "the run gets a run id, a run folder under the operational log root, a checkpoint thread whose id equals the run id, the route fingerprint of the graph it started on, the workspace maker answers ok with a workspace path and branch that the run records before any agent runs, every later step reads and writes only inside that workspace, and leafcutter status with that id reports the run as running"
     },
     {
       "for": "triage",
@@ -8494,9 +8695,9 @@
     },
     {
       "for": "embeddedRun",
-      "given": "a parent graph that runs plan-feature as a sub-graph with its own run id, checkpoint and workspace",
-      "when": "the sub-graph runs to its end or the person cancels inside it",
-      "then": "no own run folder, workspace step or pull request is made, its gates appear as the parent's pending questions, it hands back status, branch, criteria ids and priority, and a cancel hands back status cancelled while the parent run goes on"
+      "given": "a parent graph with its own run id, checkpoint and workspace that runs plan-feature as one or more sub-graphs",
+      "when": "a sub-graph runs to its end, the person cancels inside it, or it fails",
+      "then": "no own run folder, workspace step or pull request is made, its gates appear as the parent's pending questions, it hands back status, branch, criteria ids and priority, a cancel hands back status cancelled while the parent run goes on, and when one of several sub-graphs fails only that one stops as failed and restartable, its siblings keep running, the parent shows which sub-graph failed, at which step and why, and resuming the parent re-enters only the stopped sub-graph"
     },
     {
       "for": "noProductTruth",
@@ -8590,9 +8791,9 @@
     },
     {
       "for": "ruleCheckFails",
-      "given": "a rule check that reports a failed verdict after an approve",
+      "given": "an author stage whose drafts the rule check fails before its gate is shown, with the repair rounds left at their default of one",
       "when": "the author stage repairs the findings",
-      "then": "each repair round is listed on the stage without touching the person's edit budget, the repairs stop at their own bound, and if the check still fails the run waits at the failure gate with the drafts kept and listed, never left uncommitted by an abort"
+      "then": "each repair round is listed on the stage without touching the person's edit budget, the repairs stop at the configured number of rounds, and if the check still fails the run waits at the failure gate with the drafts kept and listed, never discarded by an abort"
     },
     {
       "for": "agentRetry",
@@ -8660,7 +8861,13 @@
       "action": "extended",
       "by": "flow-author (plan-feature LangGraph flow v3)",
       "date": "2026-12-22",
-      "note": "v3, from the 2026-12-22 planning decisions 3, 6-8, 11-15 and 24-27 (with the round-10 decisions 33 and 34 applied where they touch the same nodes), the sizing-audit gaps G1-G6 and ADR-084 section 9 (Node failure and restart, PR #1554). Flow relation: new deterministic step lookupFlows before classifyPt; classifyPt sets flow_relation none, cite, extend or create with reference_flow and nodes; new citeGate; the business analyst's input depends on the relation; new reconcileFlowLinks runs whenever any stage wrote a flow file or the run cites one, keyed by (flow id, node id). G1 screenlessFlow; G2 one flow draft per flow and flow_ids on the run. Failure handling replaces agentNodeFails with agentRetry (M1), failureGate (M2: retry, redraft, accept_partial, cancel), restartableStop (M3, leafcutter resume) and interruptedAttempt; commitFails and approvalFails map to M2 and M3. The run schema gains the NodeFailure shape and the optional mode, flow_relation, reference_flow, flow_nodes and flow_ids fields; failed is non-terminal while restartable; paused_awaiting_input is renamed waiting_human; gate_decision gains retry, redraft and accept_partial. Final gate: defer keeps the run waiting, a missing priority keeps the gate open, an invalid priority is refused. G5: ruleCheckFails has its own bounded, listed repair budget and then goes to the failure gate; gateEdit counts edits and new editBudgetUsed keeps the gate open with approve, redraft and cancel (ADR-084 section 9.8). New lateAnswer, workspaceMissingOnResume and branchMovedOnResume. G3 treeSplit and a tree plan shown at gatePo; G4 authorBa and designTests fan out per planned unit with unitReplyLost; G6 contradicted criteria via retireContradicted. Decision 3: new embeddedRun. To stay within the 20-step journey bound, ensureWorkspace is merged into startRun (its node still runs first and again on every resume). ADR-083 citation corrected to Accepted. The illustrative code path in the design pre-pass examples is kernel/graphs per decision 33. New design schemas: plan-feature-flow-candidates, -unit, -contradictions, -answer-refusal, -subgraph-result and -flow-backlinks. Dataset leafcutter/plan-feature-runs v4; implements left empty for the business-analyst."
+      "note": "v3, from the 2026-12-22 planning decisions 3, 6-8, 11-15 and 24-27 (with the round-10 decisions 33 and 34 applied where they touch the same nodes), the sizing-audit gaps G1-G6 and ADR-084 section 9 (Node failure and restart, PR #1554). Flow relation: new deterministic step lookupFlows before classifyPt; classifyPt sets flow_relation none, cite, extend or create with reference_flow and nodes; new citeGate; the business analyst's input depends on the relation; new reconcileFlowLinks runs whenever any stage wrote a flow file or the run cites one, keyed by (flow id, node id). G1 screenlessFlow; G2 one flow draft per flow and flow_ids on the run. Failure handling replaces agentNodeFails with agentRetry (M1), failureGate (M2: retry, redraft, accept_partial, cancel), restartableStop (M3, leafcutter resume) and interruptedAttempt; commitFails and approvalFails map to M2 and M3. The run schema gains the NodeFailure shape and the optional mode, flow_relation, reference_flow, flow_nodes and flow_ids fields; failed is non-terminal while restartable; a waiting run has the kernel's existing status waiting_human (RunStatus.WAITING_HUMAN, ADR-084 section 9.7 forbids a new value; an earlier wording of this note called it a rename of paused_awaiting_input, corrected on 2026-12-22); gate_decision gains retry, redraft and accept_partial. Final gate: defer keeps the run waiting, a missing priority keeps the gate open, an invalid priority is refused. G5: ruleCheckFails has its own bounded, listed repair budget and then goes to the failure gate; gateEdit counts edits and new editBudgetUsed keeps the gate open with approve, redraft and cancel (ADR-084 section 9.8). New lateAnswer, workspaceMissingOnResume and branchMovedOnResume. G3 treeSplit and a tree plan shown at gatePo; G4 authorBa and designTests fan out per planned unit with unitReplyLost; G6 contradicted criteria via retireContradicted. Decision 3: new embeddedRun. To stay within the 20-step journey bound, ensureWorkspace is merged into startRun (its node still runs first and again on every resume). ADR-083 citation corrected to Accepted. The illustrative code path in the design pre-pass examples is kernel/graphs per decision 33. New design schemas: plan-feature-flow-candidates, -unit, -contradictions, -answer-refusal, -subgraph-result and -flow-backlinks. Dataset leafcutter/plan-feature-runs v4; implements left empty for the business-analyst."
+    },
+    {
+      "action": "extended",
+      "by": "Claude (AC and flow reconciliation, decisions 38-41)",
+      "date": "2026-12-22",
+      "note": "Reconciled with the ACD-2600, BO-4600 and ACS-1900 drafts and the planning decisions 38-41. Decision 38: the order publishProposals -> ruleCheck -> gate -> commitStage is kept; publishProposals guarantees exactly the files the agent proposed and commitStage exactly what was reviewed. Decision 40: ruleCheck and ruleCheckFails state that the rule check runs after the author node and before that stage's gate, with a configurable number of repair rounds (default 1, proposed key limits.max_rule_check_repairs beside limits.max_retries), after which the failure gate opens and the drafts are kept; the ruleCheckFails scenario no longer runs after an approve. Decision 41: embeddedRun isolates a failed embedded sub-graph (it stops failed and restartable, its siblings keep running, the parent shows which sub-graph, at which step and why, and a resume re-enters only the stopped sub-graph); a failed subgraph_result example was added. pauseResume names the kernel's existing RunStatus.WAITING_HUMAN; the startRun scenario records the route fingerprint (ADR-084 section 9.5) instead of a graph version. implements written for every behavioural L2/L3 of the three trees, so the product_truth back-references on the ACs are generated, not hand-filled."
     }
   ],
   "contract_definitions": {

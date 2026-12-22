@@ -1,0 +1,57 @@
+id: BO-4600b-3-i
+title: "Atlas listens only on this machine's own loopback address, in development and in normal start alike"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a machine whose network address is 192.168.1.20,
+  And Atlas started on port 4319, once in development mode and once in normal start mode,
+  When a connection to 192.168.1.20:4319 is attempted in each mode,
+  Then the connection is refused in both modes,
+  And in both modes the run screen opens at http://127.0.0.1:4319 and at http://localhost:4319.
+depends_on:
+  - BO-4600b-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 4.1: --hostname 127.0.0.1 in both the dev and the start script; Context: 'Not pinned to loopback' today."
+assigned_agent: frontend-coder
+estimated_complexity: XS
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: infrastructure
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: the Host/Origin check of BO-4600b-3 rejects foreign requests that arrive; binding
+    only loopback stops other machines from connecting at all. ADR-085's Context records that dev
+    and start run plain next dev / next start today, so each script needs its own check.
+  - On a machine with no second interface the test binds-checks the listening address instead of
+    connecting from outside; the IT-PO picks the seam.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,75 @@
+id: ACD-2600a-2
+title: "Cancelling at a gate stops the planning there, commits nothing more and lists the drafts left uncommitted"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Cancelling at a design gate keeps the draft in the workspace and names it
+    Given planning run pf-20261025-e9a3 waits at its mock-data gate with one drafted dataset that has not been committed
+    When the person cancels at that gate
+    Then the run's state is cancelled, with the mock-data gate named as where it was cancelled
+    And no further step of the run starts and no commit is made
+    And the drafted dataset is still in the workspace, unchanged
+    And the path of the drafted dataset is listed to the person as not committed
+
+  Scenario: Cancelling at a later gate keeps every stage approved before it
+    Given a planning run whose product-owner stage was approved and committed, waiting at the business-analyst gate with 3 drafted criteria that have not been committed
+    When the person cancels at the business-analyst gate
+    Then the product-owner stage's commit is still on the run's branch, unchanged
+    And the paths of the 3 drafted criteria are listed to the person as not committed
+    And no pull request is opened
+depends_on:
+  - ACD-2600a
+  - DK-900f-1-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch gateCancel and its acceptance scenario."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch gateCancel (scenario "the run is cancelled at that gate, nothing more is
+  committed, the uncommitted draft paths are listed for the person, and a cancel
+  attempted from a Claude Code session is refused"). The last clause (a cancel from an
+  agent session is refused and the run is untouched) is DK-900f-1-iv and is cited, not
+  restated.
+
+  TECHNICAL READING. "where it was cancelled" = PlanningRun.cancelled_at (mock record
+  pf-20261025-e9a3 has cancelled_at pt-gate-mockdata). The listed draft paths are the
+  gate payload's artifact_paths that the run did not commit. Applies to every gate of
+  the flow (ptGate, gatePo, gateBa, citeGate, finalGate, the failure gate); the two
+  scenarios pick a design gate and an authoring gate.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node gateCancel.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateCancel
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

@@ -1,0 +1,45 @@
+id: ACD-2600e-4
+title: "Sequence diagram: the same planning run on its own and inside a bigger job"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the behaviour of ACD-2600e-1, ACD-2600e-2 and ACD-2600e-3
+  When the sequence diagram is produced
+  Then it shows a standalone run in order: the request, the run start with its own run folder and saved place, the workspace maker, triage, the stages with a gate and a commit each, the final approval and the pull request
+  And it shows, beside it, the same steps run inside a parent run: the parent's run id, saved place and workspace, the planning gates appearing among the parent's waiting questions, no pull request, and the hand-back of status, branch, criteria ids and priority to the parent
+  And it shows a cancel inside the planning part handing back status cancelled while the parent goes on
+  And it shows one of several planning parts handing back status failed while its siblings keep running, the parent showing which part failed, where and why, and a resume of the parent re-entering only that part
+depends_on:
+  - ACD-2600e-1
+  - ACD-2600e-2
+  - ACD-2600e-3
+  - ACD-2600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600e's documentation_triggers entry "sequence-diagram" (BA
+  section 7b). Carries no product_truth (derived from the documentation trigger).

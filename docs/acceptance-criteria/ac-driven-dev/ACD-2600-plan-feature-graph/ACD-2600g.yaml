@@ -33,7 +33,12 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600g-1
+  - ACD-2600g-2
+  - ACD-2600g-3
+  - ACD-2600g-4
+  - ACD-2600g-5
 implemented_by: []
 documentation_triggers:
   - how-to
@@ -74,20 +79,21 @@ notes: |
       per flow slice), each unit sized to fit one agent invocation's context.
     - Each unit's reply is validated (typed result, schema-valid proposal batch);
       the ids each unit wrote are recorded in run state per unit.
-    - An unparseable or missing reply is a typed failure of THAT unit, handled by
-      ACD-2600c's modes (M1/M2), never converted to "wrote nothing". Completed units
-      are kept; resume re-runs only the failed unit.
+    - An unparseable or missing reply is a typed failure of THAT unit, handled by the
+      general failure modes (BO-4600e: M1 retry, M2 failure gate; decision 39), never
+      converted to "wrote nothing" (ACD-2600g-3). Completed units are kept; resume
+      re-runs only the failed unit.
     - Approval, commit and the PR body list exactly the union of recorded unit ids.
-    - The flow (plan-a-feature-langgraph) still has ONE authorBa node per run; it
-      must gain a per-unit fan-out for authorBa and designTests (flow-author edit, not
-      an AC-store change).
+    - Flow v3 (plan-a-feature-langgraph) already runs authorBa and designTests once
+      per planned unit (their step scenarios say so) and has the unitReplyLost branch;
+      no flow change is still needed for the fan-out.
     - Evidence: one BA dispatch per stage reads all flows (554 KB for the three
       workspace flows), the 184 KB dataset and its 1,058-line template, and returns
       one JSON (:2466-2501); business-analyst.md:667-680 assumes a checkpointing
       orchestrator that does not exist; an unparseable reply becomes written = []
       (:2503-2512), so committed files are never approved or listed in the PR
       (:2729).
-    - Depends on DK-700 typed results (PARTIAL batches) through ACD-2600c.
+    - Depends on DK-700 typed results (PARTIAL batches) through BO-4600e-5.
 
   NEIGHBOURS. Contradicted existing ACs and multi-flow back-links are ACD-2600d (G6,
   G2). The rule-check repair budget is ACD-2600a (G5).

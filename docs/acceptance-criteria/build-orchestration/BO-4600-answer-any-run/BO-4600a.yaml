@@ -40,7 +40,12 @@ amended_by:
   by: product-owner
   directed_by: user
 superseded_by: null
-covered_by: []
+covered_by:
+  - BO-4600a-1
+  - BO-4600a-2
+  - BO-4600a-3
+  - BO-4600a-4
+  - BO-4600a-5
 implemented_by: []
 documentation_triggers:
   - how-to

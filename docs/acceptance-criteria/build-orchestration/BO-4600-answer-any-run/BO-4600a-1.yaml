@@ -1,0 +1,112 @@
+id: BO-4600a-1
+title: "The Atlas run screen lists every run of the project with its route, state and waiting question, exactly as the run list gives them"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds four runs started from two different worktrees:
+    pf-20261025-7c1e on route plan_feature, completed,
+    pf-20261025-b402 on route plan_feature, waiting for a person at gate-ba,
+    pf-20261025-e9a3 on route plan_feature, cancelled at pt-gate-mockdata,
+    gr-build-0311 on the build route, failed,
+  When the person opens the Atlas run screen,
+  Then it shows exactly these four runs, each with its route and its state as the run list
+    reports it,
+  And for pf-20261025-b402 it shows the waiting step gate-ba and that a question waits for the
+    person,
+  And the runs and states shown equal what the run command's list returns for the same project at
+    the same moment,
+  And opening and refreshing the screen leaves every file in every run's folder unchanged.
+depends_on:
+  - BO-4600a
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo and finalGate render on screen plan-feature-gate-review: a person sees the waiting run before answering."
+  - path: docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json
+    relationship: related
+    status: exists
+    relevance: "Four run cards (pf-20261025-7c1e completed, pf-20261025-b402 paused at gate-ba, pf-20261025-e9a3 cancelled, pf-20261025-31d8 covered)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.1 (list every run with route, state and pending interaction), section 2.1 (read the run-store files read-only, never the checkpoint database)."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-2
+  contract: "The one project-wide run list with the six run states, read from the run-store files under <operational_log_root>/runs/<run-id>/."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600a-1-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The run list itself, the six states and their mapping (kernel/graphs/run_states.json) are
+    DK-900e-2's; Atlas renders them and composes no state string of its own. Atlas reads the
+    same list the run command gives (either by calling the run command's list or by reading the
+    same files with the same state file); ADR-085 section 1.4 forbids importing or running a
+    graph in Atlas's process.
+  - Atlas never opens checkpoints.sqlite (ADR-085 section 2.1). Its only writes are BO-4600b's
+    run-control endpoints.
+  - Mock data: plan-feature-runs (pf-*) and standalone-agent-runner (gr-build-0311, failed at the
+    red gate). In the mock data the PlanningRun field "route" holds the triage route
+    (strategic/behavioral); here "route" means the registered route name (plan_feature), as in
+    ADR-084 section 9.7. Reported to the caller as a naming clash.
+  - Atlas is not in config/package_boundary.json and does not ship to adopters (BO-4600a notes,
+    open); in a project without Atlas the terminal answer command (DK-900f-1) keeps every
+    question answerable.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

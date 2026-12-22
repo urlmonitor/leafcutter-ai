@@ -1,0 +1,47 @@
+id: ACD-2600c-5
+title: "How-to: read why a planning run failed and carry it on"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the planning's own failure points of ACD-2600c-1, ACD-2600c-2 and ACD-2600c-3 and the general failure handling of BO-4600e
+  When the how-to guide is written
+  Then it shows a reader how to read a planning run's failure: the step, the kind, the code, the attempt, the files and the remedy
+  And it lists the planning's own failure points and, for each, whether the run waits at the failure gate or stops until the reader fixes the cause
+  And it walks through a failed commit check at the failure gate and a refused commit fixed and then resumed with the run id
+  And it states that a resume never redoes a finished step and cannot be told to start from a chosen step
+  And it links to the run reference of BO-4600e-4 for the general rules instead of repeating them
+  And every message shown is copied from a run of the new planning
+depends_on:
+  - ACD-2600c-1
+  - ACD-2600c-2
+  - ACD-2600c-3
+  - BO-4600e-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600c's documentation_triggers entry "how-to" (BA section
+  7b). Narrowed on 2026-12-22 (decision 39): the general retry, failure-gate and
+  restart rules are documented once, in BO-4600e-4's run reference.

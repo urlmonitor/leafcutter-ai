@@ -1,0 +1,44 @@
+id: ACD-2600g-4
+title: "How-to: plan a large request, approve its split, and deal with a unit that came back lost"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
+  When the how-to guide is written
+  Then it shows a reader the product-owner gate of a large request with the planned units, their parents and counts, and what approving that split means
+  And it explains that the analyst and the test designer work one unit at a time and that the gates and the pull request list each unit's ids
+  And it shows the failure gate for a unit whose reply came back lost, and what retry does
+  And it states that the tree limits are planned for before anything is written and that a limit override is never used to make a request fit
+  And every message shown is copied from a run of the new planning
+depends_on:
+  - ACD-2600g-1
+  - ACD-2600g-2
+  - ACD-2600g-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600g's documentation_triggers entry "how-to" (BA section
+  7b). Carries no product_truth (derived from the documentation trigger).

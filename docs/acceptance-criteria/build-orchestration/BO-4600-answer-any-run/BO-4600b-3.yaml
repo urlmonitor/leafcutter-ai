@@ -1,0 +1,74 @@
+id: BO-4600b-3
+title: "The screen's actions work only from the paired browser on this machine; any other request is refused and changes nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given Atlas was started on port 4319 and the person opened its pairing link once in their
+    browser,
+  And pf-20261025-b402 waits at gate-ba,
+  When four requests to answer "Approve" for gate-ba arrive at Atlas:
+    request A from the paired browser,
+    request B with no pairing cookie,
+    request C with the pairing cookie but the Origin https://evil.example,
+    request D with the pairing cookie but the Host rebind.example:4319,
+  Then request A is accepted,
+  And requests B, C and D are each refused with a reason naming what was missing or wrong,
+  And none of B, C or D reaches the run command: the run gains no answer from them and no file in
+    the run's folder changes because of them.
+depends_on:
+  - BO-4600b
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 3.5 (HttpOnly, SameSite=Strict cookie from a single-use pairing URL printed by leafcutter atlas; reject any Origin or Host that is not Atlas's own loopback address), section 4.1 (127.0.0.1:<port> or localhost:<port>)."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600b-3-i
+  - BO-4600b-3-ii
+implemented_by: []
+change_target:
+  - code
+  - infrastructure
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The check guards all four write endpoints (start, answer, cancel, continue); the scenario uses
+    the answer endpoint. Every GET route stays read-only (ADR-085 section 4.2).
+  - Refused requests must not reach the run command, so no channel proof is computed for them.
+  - DK-900f-1 explicitly leaves "the Atlas server handler, pairing cookie and loopback binding
+    (ADR-085 sections 3.5 and 4)" out of its scope; they are here.
+  - The pairing link is printed by `leafcutter atlas` (ADR-085 section 3.5). If printing it lives in
+    the Python launcher and checking it in Atlas, the IT-PO may split this AC by agent.
+  - Port 4319 is the Atlas port in the user's setup; the test uses whatever port it starts on.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

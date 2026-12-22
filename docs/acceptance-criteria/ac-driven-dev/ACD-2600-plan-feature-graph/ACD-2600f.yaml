@@ -42,6 +42,10 @@ amended_by: []
 superseded_by: null
 covered_by:
   - ACD-2600f-1
+  - ACD-2600f-2
+  - ACD-2600f-3
+  - ACD-2600f-4
+  - ACD-2600f-5
 implemented_by: []
 documentation_triggers:
   - how-to

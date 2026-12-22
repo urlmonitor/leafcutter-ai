@@ -35,7 +35,12 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600b-1
+  - ACD-2600b-2
+  - ACD-2600b-3
+  - ACD-2600b-4
+  - ACD-2600b-5
 implemented_by: []
 documentation_triggers:
   - how-to

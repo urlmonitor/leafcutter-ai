@@ -1,0 +1,104 @@
+id: BO-4600b-2
+title: "From the same screen the person starts a route, stops a run or restarts a stopped one, and each action is confirmed at once"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the registered routes are plan_feature and the build route,
+  And pf-20261025-b402 waits at gate-ba,
+  And pf-20261222-7e20 is failed and restartable at author-ba, and the person has since switched
+    the business-analyst provider to claude,
+  And the person's browser is paired with Atlas,
+  When on the Atlas run screen the person starts plan_feature with the request "Show how many it-po
+    hand-back rounds ran in the final-gate summary", cancels pf-20261025-b402, and restarts
+    pf-20261222-7e20,
+  Then the start offers only plan_feature and the build route to choose from, and the screen shows
+    the new run's id at once, before any step of that run has finished,
+  And the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the
+    state cancelled,
+  And pf-20261222-7e20 continues at author-ba under the same run id,
+  And each of the three actions is confirmed on the screen with the run command's answer before
+    the run it concerns takes a further step.
+depends_on:
+  - BO-4600b
+  - BO-4600a-1
+  - BO-4600a-5
+  - BO-4600e-1
+  - DK-900e-1
+  - DK-900f-1-iv
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch restartableStop (restart after the person fixes the cause); step ptGate cancel ('approves it, asks for an edit, or cancels the run')."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 1.2 (start, answer, cancel, continue), 1.4 (route name from the runner's registry, never free text), 4.2 (the write surface is only start, answer, cancel and continue), 5.1."
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-1
+    contract: "The run command's start operation returning the run id at once."
+  - ac_id: DK-900f-1-iv
+    contract: "The cancel operation as a person gate needing a verified channel."
+  - ac_id: DK-900f-2
+    contract: "The continue operation for a stopped run."
+  - ac_id: BO-4600a-5
+    contract: "The restart action, shown only for a restartable run."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - ui
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Start, cancel and continue are three endpoints over three run-command operations; they are
+    one behaviour here (pass the action through the run command, show its answer at once). The
+    IT-PO may split them into three ACs if the endpoints differ enough.
+  - The route list comes from the runner's registry (ADR-085 section 1.4). A start naming an
+    unregistered route is refused by the run command (DK-900e-1-i), not re-checked here.
+  - Restart covers both a failed-restartable run (BO-4600e) and a run whose process died with no
+    pending question (DK-900f-2), through the same continue endpoint (BO-4600b notes). The
+    restartable case is used in the scenario because it is the one this tree adds.
+  - Cancel is a person gate and needs the atlas channel proof (DK-900f-1-iv); start and continue
+    carry no decision and need none (ADR-085 section 5.1).
+  - Naming: ADR-084 section 9.4 calls the restart verb "leafcutter resume"; DK-900f-2 and ADR-085
+    call the operation "continue". Reported to the caller.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

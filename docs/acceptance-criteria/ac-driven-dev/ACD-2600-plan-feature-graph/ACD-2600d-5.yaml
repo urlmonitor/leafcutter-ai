@@ -1,0 +1,46 @@
+id: ACD-2600d-5
+title: "Reference: flow relations, what the analyst receives for each, how links are keyed, and the contradiction proposals"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the flow handling of ACD-2600d-1, ACD-2600d-2 and ACD-2600d-3
+  When a reader looks up how a planning run relates new requirements to flows
+  Then the reference lists the candidate bases (parent link, sibling link, entity overlap) and what an empty candidate list means
+  And it lists the four flow relations none, cite, extend and create, and for each what the business analyst receives and which design steps run
+  And it states that a flow still marked draft is handed on as a draft unless it was approved at its gate in the same run
+  And it states that links are keyed by flow and node together, when they are written, and how a link that could not be made is reported
+  And it lists the three contradiction proposals retire, supersede and amend, what each changes on the existing record, and that only approved proposals are applied
+depends_on:
+  - ACD-2600d-1
+  - ACD-2600d-2
+  - ACD-2600d-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-023-product-truth-flow-first-upstream-layer.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600d's documentation_triggers entry "reference-doc" (BA
+  section 7b). Carries no product_truth (derived from the documentation trigger).

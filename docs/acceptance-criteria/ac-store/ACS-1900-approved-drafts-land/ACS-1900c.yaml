@@ -28,7 +28,12 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACS-1900c-1
+  - ACS-1900c-2
+  - ACS-1900c-3
+  - ACS-1900c-4
+  - ACS-1900c-5
 implemented_by: []
 documentation_triggers:
   - reference-doc

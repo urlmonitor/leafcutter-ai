@@ -1,0 +1,120 @@
+id: ACD-2600a-1
+title: "Nothing is approved at the final gate until the person approves the whole set with a valid priority"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Approving with a valid priority releases the set
+    Given planning run pf-20261025-7c1e waits at the final gate with the drafted criteria ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 and a preview of what approval will release
+    When the person answers approve with priority high
+    Then the answer is accepted
+    And ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high
+    And every approved criterion is read back and shows approved with priority high
+    And the run goes on to delivery
+
+  Scenario: Approving without a priority keeps the gate open
+    Given planning run pf-20261025-7c1e waits at the final gate
+    When the person answers approve without a priority
+    Then no criterion becomes approved
+    And the final gate asks again, offering the priorities critical, high, medium and low
+    And the run is still waiting for a person at the final gate
+
+  Scenario: An invalid priority is refused by name
+    Given planning run pf-20261025-7c1e waits at the final gate
+    When the person answers approve with priority "urgent"
+    Then the answer is refused with a reason naming "urgent" and the allowed priorities critical, high, medium and low
+    And no criterion becomes approved and no commit is made
+    And the run is still waiting for a person at the final gate
+
+  Scenario: Deferring keeps the run waiting, never completed
+    Given planning run pf-20261025-7c1e waits at the final gate
+    When the person answers defer
+    Then the run's state is waiting for a person at the final gate, not completed
+    And no criterion becomes approved
+    And a later answer approve with priority medium at the same gate is accepted
+
+  Scenario: Held criteria are shown apart and cannot be approved
+    Given ACD-3200a-2 is held back by an approval rule with the reason "reference file pending"
+    When the final gate is shown
+    Then ACD-3200a-2 is listed separately with the reason "reference file pending" and with no approve choice of its own
+    And when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved
+    And ACD-3200a-2 is listed in the approval's result as held with the reason "reference file pending"
+depends_on:
+  - ACD-2600a
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step finalGate and step approveAcs and their acceptance scenarios."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 5.2: every gate behaviour of the JS route is carried over; the final-gate parity rules come from it."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step finalGate (scenario "held criteria ... approve with a valid priority ...
+  defer keeps the run waiting ..."), step approveAcs (scenario "released records become
+  approved with that priority, held records are listed with their reason, and every
+  written record is read back"). The read-back FAILURE path is ACD-2600c-2.
+
+  SOURCE: ACD-2600a notes, decision 11 items 1 and 2 (JS parity). Edit and cancel at the
+  final gate are not restated here: edit is ACD-2600a-3, cancel is ACD-2600a-2.
+
+  TECHNICAL READING. The preview is approve_acs.py --dry-run; approval runs
+  approve_acs.py on the released ids (readiness approved + priority). "Held" = the
+  approval rule's hold_reason (closed HOLD_REASONS vocabulary); "reference file
+  pending" is one real value. Defer = the gate's interrupt() stays open, run status
+  waiting for a person (not completed). Answers pass the shared interaction core
+  (DK-900f-5): an answer naming a choice the gate does not offer is DK-900f-5-iv's,
+  not restated. Example run id and criteria ids come from mock dataset
+  leafcutter/plan-feature-runs (record pf-20261025-7c1e).
+
+  PRODUCT_TRUTH is generated (2026-12-22) by generate_product_truth.py from the
+  implements of flow nodes finalGate and approveAcs
+  (KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: approveAcs
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

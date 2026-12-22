@@ -1,0 +1,65 @@
+id: ACD-2600d-1-i
+title: "A cited flow is confirmed by the person at a light gate before any requirement is written"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the classifier answered cite with reference flow leafcutter/plan-a-feature-langgraph and the nodes finalGate and approveAcs
+  When the run reaches the cite gate
+  Then the gate shows the reference flow's path and the nodes finalGate and approveAcs
+  And no criterion has been written yet
+  And when the person answers approve, the relation stays cite and the business analyst later gets that flow with exactly the nodes finalGate and approveAcs
+  And when the person answers edit with the note "cite gateBa instead of finalGate", the classifier runs again with that note and the cite gate asks again with the classifier's new answer
+depends_on:
+  - ACD-2600d-1
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch citeGate and its acceptance scenario."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch citeGate ("approve keeps the relation and the business analyst later
+  receives that flow and those nodes, edit runs the classifier again with the person's
+  note, and no criteria are written before the answer"). ACD-2600d notes item 1: the
+  cite is confirmed at a light gate through the same answer path as every gate
+  (DK-900f-1, DK-900f-5). Its own test because the gate exists only on relation cite.
+
+  OPEN: the flow gives the cite gate only approve and edit; whether it also offers
+  cancel (like every other gate, ACD-2600a-2) is not stated.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node citeGate.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: citeGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,126 @@
+id: BO-4600b-1
+title: "An answer given on the Atlas screen is confirmed at once, recorded as coming from Atlas, and the run carries on by itself"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at gate-ba and the person's browser is paired with
+    Atlas,
+  When the person chooses "Approve" for gate-ba on the Atlas run screen,
+  Then the screen confirms, in answer to that same request, that the answer was taken for gate-ba,
+    showing the run command's answer, before the run has finished its next step,
+  And the run's answer record for gate-ba shows the channel "atlas" and the person as the one who
+    answered,
+  And pf-20261025-b402 continues after gate-ba in its own process, also when the person closes the
+    screen straight after the confirmation,
+  And Atlas itself adds no answer, run or checkpoint file: every change in the run's folder comes
+    from the run command Atlas called.
+depends_on:
+  - BO-4600b
+  - BO-4600a-3
+  - DK-900f-1
+  - DK-1000c-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo, finalGate ('the answer is accepted only through the submission entry point with its verified channel recorded'; GateDecision examples with channel atlas) and branch pauseResume (answer recorded, then a detached resume)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 1.2, 1.4 (run command with a fixed argument list), 2.2 (Atlas writes no ledger entry, checkpoint or run file), 3.4 (Atlas's server-side handler computes the atlas proof; the browser never gets the key)."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1000c-1-i
+    contract: "The install-level fact that Atlas in this install can take answers, true once Atlas's answer endpoint is installed, so the where-to-answer block names Atlas."
+expects_from:
+  - ac_id: DK-900f-1
+    contract: "The answer operation of the run command, reached with a fixed argument list and the atlas channel proof computed by kernel/interaction/channel_proof.py; it returns one JSON object as soon as the answer is recorded."
+  - ac_id: DK-1000c-2
+    contract: "The detached resume after an accepted answer (decision 34)."
+  - ac_id: BO-4600a-3
+    contract: "The answer controls for the question's offered answers."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - ui
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Scope (BO-4600b notes): only the Atlas server handler. The answer operation, the channel
+    proof, the person-only rule, late and duplicate answers and the resume after an answer are
+    DK's (DK-900f-1, DK-900f-1-iii, DK-900f-5, DK-1000c-2, DK-1000e) and are cited, not restated.
+  - "Confirms at once": the endpoint returns the run command's one JSON object as soon as the
+    answer is recorded and never waits for the run (BO-4600b notes).
+  - CONFLICT reported to the caller: BO-4600b notes say the handler computes the proof "with the
+    one module DK-900f-1 defines ... it never re-implements the proof"; DK-900f-1 says that module
+    "documents the canonical form so Atlas's server-side handler can produce identical proofs".
+    Atlas's server is Node (Next.js) and cannot import the Python module, so either Atlas calls a
+    Python command to compute it or the proof is implemented twice with a shared test vector.
+  - The edit-with-feedback and final-gate priority answers go through the same handler; their
+    shapes are the route's (ACD-2600).
+  - Flow back-link: ptGate, gatePo, finalGate and pauseResume .implements list BO-4600b-1 (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: pauseResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

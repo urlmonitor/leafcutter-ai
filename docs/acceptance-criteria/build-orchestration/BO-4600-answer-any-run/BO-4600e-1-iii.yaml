@@ -1,0 +1,77 @@
+id: BO-4600e-1-iii
+title: "A blocked result, or an admission refusal about the role, the assignment or a limit, also stops the run as restartable, naming the reason"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A blocked result names what it is waiting for
+    Given planning run pf-20261222-7e20's step author-ba returns a blocked result naming the
+      prerequisite "DK-700a-2",
+    When the run handles the result,
+    Then the run stops in the state failed, marked restartable, with an open failure naming the
+      step author-ba and the prerequisite "DK-700a-2",
+    And no automatic retry runs and the failure gate is not opened.
+
+  Scenario: An admission refusal about the role or its limits stops the run
+    Given admission refuses planning run pf-20261222-7e20's step author-ba because the role is
+      unavailable, or because the assignment is invalid, or because a limit is exceeded,
+    When the run handles the refusal,
+    Then in each case the run stops in the state failed, marked restartable, with an open failure
+      naming the step author-ba and the reason,
+    And no automatic retry runs and the failure gate is not opened.
+depends_on:
+  - BO-4600e-1
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch restartableStop: its condition lists role unavailable, invalid assignment, limit exceeded and a blocked result."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.3: admission role_unavailable, assignment_invalid or limit_exceeded is M3; a BLOCKED result is M3, naming its prerequisite."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "The restartable stop and the open NodeFailure on the run record."
+  - ac_id: DK-700a-2
+    contract: "Typed BLOCKED results and stable admission codes on AdmissionError."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-3 under decision 39,
+  because section 9.3 fixes these modes for every route).
+  - Admission codes role_unavailable, assignment_invalid, limit_exceeded (stable codes on
+    AdmissionError are a DK-700 runner prerequisite, section 9.10). The edge branches on the
+    code, never on error text (section 9.2).
+  - Own test: a mapping that sends every non-COMPLETED result to the failure gate passes
+    BO-4600e-5 and fails here.
+  - Provider unavailable is BO-4600e-1 itself; resuming after the fix is the same resume.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

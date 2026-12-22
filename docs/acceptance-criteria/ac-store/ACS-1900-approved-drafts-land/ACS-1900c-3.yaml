@@ -1,0 +1,73 @@
+id: ACS-1900c-3
+title: "Every kind of work lands drafts through the same step, which gives the same answer for the same batch whether a graph or a person calls it"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the validated batch of ACS-1900a-1 copied unchanged into two identical workspaces,
+  When the planning graph's publish step lands it into the first workspace, and a person lands
+    it into the second workspace by running the step from a terminal with the same batch,
+  Then both answers are identical apart from the workspace each one names,
+  And both workspaces hold byte-identical files at the same four repository paths,
+  And when the same batch with one extra file the agent did not propose is given to both
+    callers, both refuse
+    it with the same reason code and the same offending path.
+depends_on:
+  - ACS-1900c
+  - ACS-1900c-1
+  - ACS-1900c-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow step publishProposals: 'plan-feature graph node calling the one shared apply_proposals step script'."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "Section 4.3: a shared step is authored once and every route points at it; section 7.1 freezes new adoption by the JS routes."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600
+    contract: "The step callable as a command with a fixed argument list (batch folder, proposed set, validation result, workspace) and as a module function returning the same answer."
+expects_from:
+  ac_id: ACS-1900c-1
+  contract: "The landed answer."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ACS-1900c notes: callable as a module and as a command; graph nodes run step scripts as argv
+    subprocesses (ADR-084 section 3.1). The JS routes keep their current path until retired
+    (ADR-086 section 7.1); this record does not move them.
+  - The future ADR-086 umbrella slot (a) must depend on ACS-1900 and not author the step again
+    (ACS-1900 notes). First consumer: ACD-2600 (publishProposals).
+  - The test runs the planning graph's publish node and a terminal subprocess on two temp
+    workspaces; a test that calls the same Python function twice does not prove that the graph
+    uses the shared step.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

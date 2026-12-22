@@ -1,0 +1,66 @@
+id: ACS-1900b-4
+title: "A batch that would overwrite an existing record it did not declare as a change is refused"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the workspace already holds
+    docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-1.yaml,
+  And a validated batch carries a file for that same path declared as a new record, not as a
+    change to an existing record, together with one other new record, ACD-3200a-4.yaml,
+  When the shared apply step is asked to land the batch,
+  Then the batch is refused with the reason that the target already exists and the batch did
+    not declare a change to it, naming ACD-3200a-1.yaml,
+  And ACD-3200a-1.yaml in the workspace keeps exactly its previous bytes,
+  And ACD-3200a-4.yaml does not appear in the workspace.
+depends_on:
+  - ACS-1900b
+  - ACS-1900a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-2
+    contract: "A refusal kind 'undeclared overwrite' with the existing path."
+expects_from:
+  ac_id: ACS-1900a-2
+  contract: "The per-file new-or-change declaration the batch carries."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1900b-4-i
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The positive side (a declared change lands byte for byte) is ACS-1900a-2.
+  - The check is on the workspace as it is at landing time, not as it was when the batch was
+    drafted: a record another stage landed in between counts as existing.
+  - Suggested stable code: undeclared_overwrite.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

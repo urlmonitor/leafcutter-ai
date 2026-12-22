@@ -3851,6 +3851,812 @@
         "asof": "2026-10-23"
       }
     ],
+    "ACD-2600a-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "approveAcs",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "finalGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600a-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gateCancel",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600a-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gateEdit",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ruleCheck",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600a-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "editBudgetUsed",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600a-3-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ruleCheck",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ruleCheckFails",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600b-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "classifyPt",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage",
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "pauseResume",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600b-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "coveredRoute",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Ac",
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "pauseResume",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600b-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "workspaceMissingOnResume",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600b-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "branchMovedOnResume",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600c-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "commitFails",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600c-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "approvalFails",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600c-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ruleCheck",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "authorBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "classifyPt",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage",
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "lookupFlows",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "noProductTruth",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "citeGate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-1-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "screenlessFlow",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-1-iii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "authorBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "citeGate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-1-iv": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "draftPt",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "nextPtArtifact",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "draftPt",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "reconcileFlowLinks",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-2-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "reconcileFlowLinks",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600d-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "authorBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gateBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "retireContradicted",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Ac",
+          "GateDecision"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "behavioralRoute",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "commitStage",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "GateDecision"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "deliverBranch",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "request",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "startRun",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage",
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "triage",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage",
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "technicalRoute",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-1-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "coveredRoute",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Ac",
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "deliverBranch",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "embeddedRun",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "embeddedRun",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600e-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "embeddedRun",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600g-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "authorPo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage",
+          "Request"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gatePo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "treeSplit",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600g-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "treeSplit",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600g-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "authorBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "designTests",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gateBa",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACD-2600g-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "unitReplyLost",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
     "ACD-300": [
       {
         "flow": "leafcutter/deliver-a-feature",
@@ -4301,6 +5107,260 @@
         "asof": "2026-07-20"
       }
     ],
+    "ACS-1900a-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900a-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-1-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-4": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-4-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-5": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900b-5-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900c-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "commitStage",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "Commit",
+          "GateDecision"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900c-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900c-2-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "ACS-1900c-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "publishProposals",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
     "ACS-400a": [
       {
         "flow": "leafcutter/ac-lifecycle",
@@ -4558,6 +5618,461 @@
         "entities": [],
         "source": "real",
         "asof": "2026-07-20"
+      }
+    ],
+    "BO-4600a-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "finalGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gatePo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600a-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "finalGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gatePo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600a-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "finalGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gatePo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600a-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600a-4": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "failureGate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600a-5": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600b-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "finalGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "gatePo",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "pauseResume",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600b-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600b-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600b-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600b-3-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "ptGate",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-1": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-1-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-1-ii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-1-iii": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "interruptedAttempt",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-2-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "interruptedAttempt",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-3": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "agentRetry",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-3-i": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "failureGate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
+      }
+    ],
+    "BO-4600e-5": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "failureGate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "plan-feature-gate-review",
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "GateDecision",
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-22"
       }
     ],
     "BO-530-1": [

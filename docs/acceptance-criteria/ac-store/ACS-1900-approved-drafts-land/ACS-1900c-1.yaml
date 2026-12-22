@@ -1,0 +1,95 @@
+id: ACS-1900c-1
+title: "A landing ends with one answer listing every path that landed, as read back from the workspace, and leaves the files uncommitted"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the validated batch of ACS-1900a-2: a declared change to ACD-3150b-2.yaml and the new
+    record ACD-3200a-3.yaml,
+  When the shared apply step lands it,
+  Then the step prints exactly one answer document and nothing else on its standard output,
+    with the status "landed",
+  And the answer lists both repository paths, ACD-3150b-2.yaml marked "replaced" and
+    ACD-3200a-3.yaml marked "created", each with the content hash of the file as read back from
+    the workspace after placing it,
+  And the step ends successfully,
+  And both files are left in the workspace uncommitted: the step stages nothing and makes no
+    commit, so the stage's commit step can be given exactly the listed paths.
+depends_on:
+  - ACS-1900c
+  - ACS-1900a-1
+  - ACS-1900a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow step commitStage (order 9) commits exactly the files a stage produced; the landed path list of this answer is that file list. Also step publishProposals, whose missing binding 'Proposal batch to workspace write' names this answer shape."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: "Section 3.1: graph nodes run step scripts as argv subprocesses and branch on the answer's typed fields."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600
+    contract: "One JSON answer {status: landed, paths: [{path, action: created|replaced, sha256}]} whose path list the plan-feature graph passes to the per-stage commit step (commit_changes.py, BO-4500a)."
+expects_from:
+  - ac_id: ACS-1900a-1
+    contract: "Landed new files."
+  - ac_id: ACS-1900a-2
+    contract: "Landed replacements, marked as changes."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ACS-1900c notes: one JSON object on stdout for every outcome; the exit code agrees with the
+    status (0 for landed); the answer reports what is on disk after the write, read back, never
+    what was intended.
+  - The read-back hash is the hash of the file now in the workspace; if it differs from the
+    proposed hash the batch must not count as landed (it is rolled back and refused as in
+    ACS-1900b-5). The IT-PO decides whether that needs its own L3.
+  - Decision 38 (2026-12-22): the landed files are what the person reviews at the gate; after
+    approval the commit step commits them and guarantees "exactly what was reviewed" (the
+    read-back hashes of this answer are the reference it can compare against). This step
+    guarantees only "exactly what the agent proposed".
+  - Never staging matters because the commit step's own scope check compares the staged set with
+    the stage's file list; a step that staged would hide an extra staged file.
+  - Flow back-link: commitStage.implements and publishProposals.implements list ACS-1900c-1
+    (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: commitStage
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - GateDecision
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

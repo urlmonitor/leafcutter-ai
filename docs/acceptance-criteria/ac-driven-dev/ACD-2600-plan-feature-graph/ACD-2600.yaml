@@ -81,17 +81,27 @@ notes: |
   (decision 17); every technical decision lives in these notes and the L1 notes, and
   moves down to L2/L3 and the IT-PO fields.
 
-  BLUEPRINT. Flow leafcutter/plan-a-feature-langgraph (v2, branch
-  ac/plan-feature-langgraph-flow @ cdc5d2eca): 20 steps, 13 branches, 33 acceptance
-  scenarios, 13 missing_bindings. Steps: request, startRun, ensureWorkspace
-  (worktree.py ensure; every path from its answer), triage (strategic / behavioral /
-  technical / covered; covered-route gate answers cancel / amend / force), classifyPt,
-  draftPt (mock data, mockup, flow, in that fixed order), publishProposals, ptGate,
-  commitStage (commit_changes.py --supervised --run, subject plan-feature(STAGE):
-  component), authorPo, ruleCheck (requirement_rule_check.py --stage), gatePo,
-  authorBa, gateBa, authorItpo, designPrepass, designTests (IT PO hand-back, at most two
-  rounds), finalGate (approve_acs.py --dry-run preview), approveAcs, deliverBranch.
-  The flow's note that ADR-083 is "Proposed" is outdated: it is accepted.
+  BLUEPRINT. Flow leafcutter/plan-a-feature-langgraph (v3, branch
+  ac/plan-feature-langgraph-flow, updated 2026-12-22): 20 steps, 27 branches, 47
+  acceptance scenarios (one per node), 26 missing_bindings. Steps: request, startRun
+  (run folder and checkpoint, then worktree.py ensure; every path from its answer;
+  ensureWorkspace was merged into startRun to stay within the 20-step bound and still
+  runs first and again on every resume), triage (strategic / behavioral / technical /
+  covered; covered-route gate answers cancel / amend / force), lookupFlows (candidate
+  flows before the classifier), classifyPt (product-truth outcome and flow relation
+  none / cite / extend / create), draftPt (mock data, mockup, flow, in that fixed order,
+  one flow draft per flow), publishProposals, ptGate, commitStage (commit_changes.py
+  --supervised --run, subject plan-feature(STAGE): component), authorPo (with the tree
+  plan), ruleCheck (requirement_rule_check.py --stage, before each gate), gatePo,
+  authorBa (once per planned unit), gateBa, authorItpo, designPrepass, designTests
+  (once per planned unit; IT PO hand-back, at most two rounds), finalGate
+  (approve_acs.py --dry-run preview), approveAcs, deliverBranch. Branches cover the
+  routes, the cite gate, screenless flows, flow back-links, tree split, lost unit
+  replies, contradicted criteria, edits and the edit budget, cancel, pause and resume,
+  late answers, resume edge cases, the ADR-084 §9 failure modes and the embedded run.
+  Every behavioural L2/L3 of this tree is linked from its node through the flow's
+  implements lists (2026-12-22), except the cutover L2s under f, which describe the
+  switch-over from the JS route and have no node in this flow.
 
   FIRST-DELIVERY SLICE (decisions 2 and 18). The walking skeleton is NOT an AC; it is
   a delivery order. Build first the L2s that give the whole path end to end: every

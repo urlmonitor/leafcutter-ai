@@ -1,0 +1,63 @@
+id: ACD-2600f-2
+title: "Until the switch-over, the old planning stays the default and the new planning runs only when asked for by name"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The old planning answers the usual request
+    Given the new planning is installed beside the old one and the switch-over has not happened
+    When the person types "/plan-feature add CSV export to the parts list" in Claude Code
+    Then the old planning runs the request, exactly as before the new planning was installed
+    And no run of the new planning is started
+
+  Scenario: The new planning runs only when started by name
+    Given the same install
+    When the person starts the new planning with "leafcutter run plan-feature" and the same request
+    Then a run of the new planning starts and the old planning does not run
+
+  Scenario: The installed /plan-feature instructions are unchanged
+    Given the install before and after the new planning was added
+    When the installed /plan-feature instructions are compared
+    Then they are byte-for-byte identical
+depends_on:
+  - ACD-2600f
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+    relevance: "Coexistence until retirement: the graph route is opt-in, the JS route stays canonical."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  SOURCE: ACD-2600f notes, COEXISTENCE ("Until retirement `leafcutter run plan-feature`
+  is opt-in, the JS route stays canonical, and the /plan-feature skill is untouched");
+  ACD-2600 notes ARCHITECTURE (graph code never calls pause_store.py, ADR-086 section 3).
+
+  NO FLOW NODE: the switch-over is not part of the planning journey, so this AC has no
+  product_truth and no flow doc_link (reported).
+
+  TECHNICAL READING. "installed /plan-feature instructions" = the deployed
+  templates/skills/plan-feature/SKILL.md and the plan-feature workflow script. After
+  retirement the session-side entry is DK-1000b-1 (the installed planning instructions
+  start a graph run), which is out of scope until ACD-2600f-4.

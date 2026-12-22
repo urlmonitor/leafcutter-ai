@@ -1,0 +1,109 @@
+id: BO-4600a-2
+title: "A waiting question carries the repository paths of the requirements, designs and flows it is about, and the run's status shows them unchanged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at gate-ba on a question about the business-analyst
+    output, and the gate names two paths for the question, in this order:
+      docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-1.yaml,
+      docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
+  And planning run pf-20261025-7a52 waits at a gate whose question names no path,
+  When anyone reads the status of each run through the run command,
+  Then the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as
+    the gate named them,
+  And the pending question of pf-20261025-7a52 lists an empty set of paths,
+  And the question text and the offered choices of both questions are the same as the gate
+    recorded them.
+depends_on:
+  - BO-4600a
+  - DK-900e-2
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo and finalGate: 'the gate node pauses with interrupt(), its payload persisted in the run store naming repo paths'; missing binding 'Gate question payload and the extracted interaction core'."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.3: a route graph's gate payload must name the repository paths of the AC records or flow files it asks about."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-3
+    contract: "The pending question in run status carrying artifact_paths: an ordered list of repository-relative paths, empty when the gate names none."
+  - agent: python-coder
+    ac_id: ACD-2600
+    contract: "The question shape with artifact_paths that each plan-feature gate fills."
+expects_from:
+  - ac_id: DK-900f-5
+    contract: "The shared question shape in kernel/interaction/core.py, which this AC extends with artifact_paths without renaming anything."
+  - ac_id: DK-900e-2
+    contract: "Run status naming each pending interaction with its recorded text."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Decision 8: the question type gains artifact_paths (and per-gate options). DK-900 has no
+    artifact_paths field; this AC adds it to the shared question shape in
+    kernel/interaction/core.py, optional with an empty default so existing interaction files
+    still load (DK run-store rule: new fields optional, extra=forbid stays).
+  - Split from BO-4600a-3 because the question shape is Python (python-coder) and the screen is
+    Atlas (frontend-coder).
+  - Which paths each plan-feature gate names is the route's (ACD-2600); this AC carries them
+    unchanged. The terminal answer command's display of the paths is not in this tree
+    (DK-1000d owns the terminal display).
+  - Run id pf-20261025-7a52 is illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

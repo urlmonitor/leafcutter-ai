@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED plan-feature run (PlanningRun) illustrative design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun.fields (v4; v4 adds the optional mode, flow_relation, reference_flow, flow_nodes, flow_ids and failure fields and renames status paused_awaiting_input to waiting_human). One /plan-feature run of the standalone plan-feature LangGraph graph (ADR-078 option C, ADR-084): a plain Python process started by `leafcutter run plan-feature`, checkpointed through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id, its run directory at <operational_log_root>/runs/<run-id>/. No graph, state model or runtime validation exists for it yet; cross-field rules live in the dataset's invariants and are not expressed here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun.fields (v4; v4 adds the optional mode, flow_relation, reference_flow, flow_nodes, flow_ids and failure fields and uses the kernel's existing RunStatus value waiting_human, from kernel/contracts/enums.py, where v3 had the non-kernel name paused_awaiting_input; no new status value is added, ADR-084 §9.7). One /plan-feature run of the standalone plan-feature LangGraph graph (ADR-078 option C, ADR-084): a plain Python process started by `leafcutter run plan-feature`, checkpointed through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id, its run directory at <operational_log_root>/runs/<run-id>/. No graph, state model or runtime validation exists for it yet; cross-field rules live in the dataset's invariants and are not expressed here.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -86,7 +86,7 @@
         "cancelled",
         "failed"
       ],
-      "description": "string — waiting_human (was paused_awaiting_input in v3) while a gate waits for a person. failed is terminal only when failure is null or failure.restartable is false; a restartable stop is failed with failure.restartable true and is continued by leafcutter resume <run-id> (ADR-084 §9.1, §9.7: no new status value is added)"
+      "description": "string — a subset of the kernel's RunStatus values (kernel/contracts/enums.py); waiting_human (RunStatus.WAITING_HUMAN) while a gate waits for a person (dataset v3 used the non-kernel name paused_awaiting_input). failed is terminal only when failure is null or failure.restartable is false; a restartable stop is failed with failure.restartable true and is continued by leafcutter resume <run-id> (ADR-084 §9.1, §9.7: no new status value is added)"
     },
     "mode": {
       "type": "string",

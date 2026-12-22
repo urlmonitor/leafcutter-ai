@@ -1,0 +1,140 @@
+id: ACD-2600d-1
+title: "Before requirements are written, the planning settles how the request relates to existing flows, and the analyst gets exactly that flow"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Candidate flows are collected before classification
+    Given a triaged request whose parent criterion ACD-3200a has a sibling ACD-3200b linked to node finalGate of flow leafcutter/plan-a-feature-langgraph
+    And flow leafcutter/ac-lifecycle shares the entity Request with the request
+    When the run looks up candidate flows before classifying the request
+    Then the candidates are plan-a-feature-langgraph with node finalGate and basis "sibling link", and ac-lifecycle with basis "entity overlap"
+    And no file in the workspace changes
+
+  Scenario: No candidate is an empty list, not an error
+    Given a triaged request whose parent and siblings are linked to no flow and whose entities no flow shares
+    When the run looks up candidate flows
+    Then the candidate list is empty and the run goes on to classification
+
+  Scenario: The classifier answers exactly one flow relation
+    Given the candidates of the first scenario
+    When the classifier runs
+    Then it answers exactly one flow relation of none, cite, extend or create, and the run records it
+    And an answer of cite names a reference flow and at least one of that flow's nodes
+
+  Scenario: The analyst gets the flow the relation calls for
+    Given the classifier answered a flow relation
+    When the business analyst runs
+    Then on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none
+    And on cite the analyst gets the reference flow and the cited nodes
+    And on extend or create the analyst gets the flow drafted and approved in this run
+depends_on:
+  - ACD-2600d
+  - DK-700a
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from steps lookupFlows, classifyPt and authorBa and branch noProductTruth."
+  - path: docs/architecture/adrs/ADR-023-product-truth-flow-first-upstream-layer.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600d-1-i
+  - ACD-2600d-1-ii
+  - ACD-2600d-1-iii
+  - ACD-2600d-1-iv
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step lookupFlows ("it answers every linked flow with the linked node ids and its
+  basis (parent link, sibling link or entity overlap), answers an empty candidate list
+  when nothing matches, and changes no file"); step classifyPt (one flow relation, a
+  cite names a reference flow and at least one node); branch noProductTruth; step
+  authorBa ("gets no flow for relation none, the reference flow and at least one node
+  for cite and the drafted flow for extend or create").
+
+  SOURCE: ACD-2600d notes item 1 (decision 15). The lookup must NOT rely only on
+  index.json by_component (it lacks ac-store and build-orchestration). The classifier's
+  needs_flow definition and its eval set must cover data flows (prompt change).
+
+  DK-700a (another session): the runner and assignment schema make flow fields depend
+  on flow_relation and check mock_data only when the flow declares a mock_data_ref.
+  Closes the flow's authorBa missing binding "Business-analyst assignment on the
+  no-product-truth path".
+
+  JS defect not carried (KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow):
+  plan-feature.js:2141 ignores classifier.decision / extends; the BA gets a flow only
+  when the flow stage ran (:2478-2492).
+
+  EDGE CASES: cite gate ACD-2600d-1-i; screenless flow ACD-2600d-1-ii; draft flows
+  ACD-2600d-1-iii; order of the design artifacts ACD-2600d-1-iv. Example ids
+  ACD-3200a/b are illustrative (mock dataset run pf-20261025-7c1e committed ACD-3200*).
+
+  Flow back-links: lookupFlows, classifyPt, noProductTruth and authorBa list ACD-2600d-1
+  in their implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: classifyPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: lookupFlows
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: noProductTruth
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-21'

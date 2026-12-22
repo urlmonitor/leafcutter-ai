@@ -30,7 +30,11 @@ origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600e-1
+  - ACD-2600e-2
+  - ACD-2600e-3
+  - ACD-2600e-4
 implemented_by: []
 documentation_triggers:
   - sequence-diagram
@@ -54,3 +58,10 @@ notes: |
   parent branches on typed state (ADR-084 §1.4). Closes the flow's startRun missing
   binding "Sub-graph entry and command arguments for a planning run". Nesting depth is
   not capped (ADR-084 §2.6).
+
+  DECISION 41 (2026-12-22): embedded failure is isolated. When one of several planning
+  sub-graphs fails, only it stops (failed, restartable), its siblings keep running, and
+  the parent shows which sub-graph failed, at which step and why; resuming the parent
+  re-enters only the stopped sub-graph (ACD-2600e-3, ACD-2600e-3-i). The sub-graph hands
+  back a typed failed status instead of raising, because a raise fails the whole
+  parallel superstep in LangGraph.

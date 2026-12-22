@@ -1,0 +1,74 @@
+id: ACD-2600c-2
+title: "An approval that does not read back is undone for that requirement, reported, and the planning stops as restartable without committing it"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the person approved ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 with priority high at the final gate of planning run pf-20261025-7c1e
+  And the approval of ACD-3200a-1 does not read back as it was written
+  When the approval step finishes
+  Then ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed
+  And the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1
+  And the approval is not committed and no pull request is opened
+depends_on:
+  - ACD-2600c
+  - ACD-2600a-1
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch approvalFails and its acceptance scenario."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Rule 9.3: an unparseable or error answer of the approve step is M3."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch approvalFails ("that record is restored and listed as failed, the run
+  stops as failed and restartable, and the approval is not committed"). ADR-084 9.3:
+  an error answer of the approve step is M3. The restore must be exact (byte-identical
+  to the pre-approval record).
+
+  DECISION 39 (2026-12-22): this was ACD-2600c-3-i. The restartable stop and resume are
+  BO-4600e-1, which this AC uses and does not restate.
+
+  TECHNICAL READING. approve_acs.py exits 1 with a failed list; the graph branches on
+  the report's failed list, never on error text (9.2).
+
+  OPEN (reported, not resolved): the flow says only the failed record is restored. What
+  happens to the three records whose approval DID read back (left approved but
+  uncommitted, or also restored?) is not stated; the criteria do not assert it. What a
+  resume does next (re-run approval for all four, or only ACD-3200a-1) is also unstated.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: approvalFails
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

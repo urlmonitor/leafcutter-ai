@@ -1,0 +1,115 @@
+id: ACD-2600d-3
+title: "Existing requirements the new work contradicts are named with a proposal each, and only the ones the person approves are changed in the same planning"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Each contradicted requirement is named with one proposal
+    Given existing criteria BO-4300g-1 (work status todo) and BO-4400a-1 (readiness approved) specify behaviour that the new request changes
+    When the business analyst writes the new criteria
+    Then it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it
+    And the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria
+
+  Scenario: Only approved proposals are applied, in the same run
+    Given the proposals are: supersede BO-4300g-1 by the new criterion ACD-3200a-1, and amend BO-4400a-1
+    When the person approves the supersede and rejects the amend at the business-analyst gate
+    Then BO-4300g-1 is marked superseded by ACD-3200a-1
+    And that change is in the same stage commit as the new criteria and their parent records
+    And BO-4400a-1 is byte-for-byte unchanged
+
+  Scenario: No contradiction is stated, not left blank
+    Given the new request changes no behaviour that an existing criterion specifies
+    When the business-analyst gate is shown
+    Then the gate states that no existing criterion is contradicted
+depends_on:
+  - ACD-2600d
+  - ACS-1800
+  - ACS-1900
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step authorBa (contradiction list), step gateBa (proposals at the gate) and branch retireContradicted."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step authorBa ("lists every contradicted existing criterion with a retire,
+  supersede or amend proposal"); step gateBa ("the gate lists ... each contradiction
+  proposal"); branch retireContradicted ("only the approved change is written through
+  the shared writer and committed with the new criteria and their parents in the same
+  run, and the rejected criterion is left unchanged").
+
+  SOURCE: ACD-2600d notes item 2, G6 (decision 25). Live example from the notes: the
+  workspace redesign contradicts BO-4300g(-1..3), BO-4400a-1, -1-i, -3, -3-i and
+  BO-4400g-4.
+
+  TECHNICAL READING. Field changes on existing records (superseded_by, status,
+  req_status, amended_by) go through the ACS-1800 writer; new records land through
+  ACS-1900 apply_proposals. Write-locked fields (criteria, title, depends_on,
+  req_status) may only be changed by an authorized writer identity
+  (check_ac_governance.py): the graph runs the change under the BA / PO identity, not a
+  step-script identity. Parent staged with child (CLAUDE.md "AC-store commits"). The
+  "per AC approve/reject" answer shape at gate-ba is new to the gate payload (decision 8;
+  artifact_paths is BO-4600a's).
+
+  OPEN: a supersede needs its successor to exist in the store (the store refuses a
+  superseded_by naming a missing id; decisions file "Facts learned"), so the supersede
+  must land after or with the successor's record; the commit ordering is IT PO's call.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes
+  retireContradicted, authorBa and gateBa.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateBa
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: retireContradicted
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Ac
+      - GateDecision
+    source: real
+    asof: '2026-12-22'
