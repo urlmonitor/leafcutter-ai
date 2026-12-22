@@ -1,0 +1,86 @@
+id: TQ-500g-1-xxvi
+components:
+  - testing_quality
+  - build_orchestration
+title: "The gate's final answer is kept and can be asked for, so a lost reply loses nothing and the same run is never started twice"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a gate run for the work TQ-9101 has been started, and the caller lost
+    its reply,
+  When the gate is asked about that run, in one of these states —
+      S1: it is still running,
+      S2: it has ended with an answer,
+      S3: its process is gone and it left no answer,
+      S4: no run of that name was ever started,
+  Then S1 answers "running" with the latest progress line and the overall
+      limit,
+    And S2 returns the final answer exactly as the run printed it, passed or
+      not passed,
+    And S3 answers "ended without an answer", which is never a pass,
+    And S4 answers that no such run exists, which is never a pass,
+    And asking runs no test and changes nothing,
+    And an answer from an earlier run of the same work is never returned for
+      this one,
+    And when the finish step is started for TQ-9101 while a run for TQ-9101 is
+      still going, no second run begins, and the answer names the one that is
+      going,
+    And when the earlier run is in state S3, a new start is allowed.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxiv
+  - TQ-500g-1-xxv
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (b): the command went to the background and its verdict was lost."
+  - path: scripts/build_orchestration/gate_verdict_records.py
+    relationship: relates-to
+    status: exists
+    relevance: "The existing per-ticket verdict records on /build-epic; reuse before inventing a second store."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: relates-to
+    status: exists
+    relevance: "The Python part is to be reused by the LangGraph fast-lane route."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxxi
+    contract: >-
+      A question about one named run that returns running (with progress and limit), the final answer as printed, ended without an answer, or no such run.
+expects_from:
+  - ac_id: TQ-500g-1-xxiv
+    contract: >-
+      A final answer always exists once the overall limit has passed, unless the process was killed.
+  - ac_id: TQ-500g-1-xxv
+    contract: >-
+      The latest progress line.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (4), Python part. Any caller can start, wait and read the
+  answer without holding one long shell call open: the fast lane now, the
+  LangGraph route later.
+
+  The clause against a second run matters because of failure (b): the lane
+  halted while the background command went on. An operator who re-runs the step
+  at once would otherwise have two runs on one workspace and one test database.
+
+  REGRESSION PROOF: start the real gate, drop its output, then ask. Kill it for S3.
+  Wrong versions: a dead process read as running for ever; last round's pass
+  returned for this round.

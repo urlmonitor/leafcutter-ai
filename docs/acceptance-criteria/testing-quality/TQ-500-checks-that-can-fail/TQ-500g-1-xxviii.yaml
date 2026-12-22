@@ -1,0 +1,76 @@
+id: TQ-500g-1-xxviii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The step says openly that it runs deliberately weakened versions of the code to test the tests, and keeps the prepared versions for review"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the work BO-9200 changes open_pr.py, and 16 wrong versions of it are
+    prepared, one of them "skip the account check",
+  When the gate's finish step is run on the reply file for that work, and ends
+    in one of these ways: it passes, a wrong version survives, it times out, or
+    the reply is refused,
+  Then the command line itself can carry the statement "runs deliberately
+      weakened copies of the code, to test the tests", and the gate accepts
+      that wording and no other in that place,
+    And the first line on its error stream and its result make the same
+      statement,
+    And the result names each wrong version, the file it alters, and where the
+      prepared versions can be read,
+    And after each of the four endings the reply as it was received and every
+      prepared version are still there to read, also after a later round of the
+      same work has prepared its own,
+    And none of them appears in the repository's change status, so none can be
+      committed with the work.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-xv
+  - TQ-500g-1-xxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Why the text is flagged, and the warning not to tell the runner to ignore safety checks."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-xv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Already keeps earlier manifests; this adds the reply as received and the refused and timed-out endings."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "Where the prepared versions are documented."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      The fixed statement as a part of the finish command line, and a result that names the wrong versions and where they are kept.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22 (b): with the reply in a file, a safety check that
+  reads the command no longer sees the altered code. The user accepted that only
+  with stated limits. This AC is the openness limit: whoever or whatever reads
+  the command is told what it does and where the content can be inspected.
+
+  The statement must stay true and plain. Do not shorten it to a neutral phrase
+  such as "runs the gate"; that would be wording chosen to avoid a check.
+
+  REGRESSION PROOF: run the real gate for each ending and open the files the result
+  names. Wrong versions: versions removed after a pass; the statement missing
+  from a refused result.

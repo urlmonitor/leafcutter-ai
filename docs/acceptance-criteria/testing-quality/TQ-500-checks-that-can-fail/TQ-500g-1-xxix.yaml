@@ -1,0 +1,109 @@
+id: TQ-500g-1-xxix
+components:
+  - testing_quality
+  - build_orchestration
+title: "The fast lane passes test-breaker's reply to the gate as a file, so the finish command is short and carries no code"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run for BO-9200, whose code and tests are green, and which
+    owes 16 wrong versions that each remove a guard from open_pr.py,
+  When the lane reaches the wrong-version step,
+  Then it passes test-breaker the reply file the list step named, and passes
+      the gate that same path,
+    And the finish command holds none of the 16 replacements, no old or new
+      code text, and the same number of characters whether 1 or 16 versions
+      were prepared,
+    And the finish command carries the statement that it runs deliberately
+      weakened copies of the code, to test the tests,
+    And a line the platform put before test-breaker's receipt, such as
+      "SECURITY WARNING: ...", is in the lane's result word for word, whether
+      the run passes or halts,
+    And no dispatch is added to the lane for carrying the reply,
+    And when test-breaker fails or puts nothing in the file, the gate refuses
+      and the lane opens no pull request,
+    And when no name needs preparing, test-breaker is not asked and the lane
+      goes on as it does today,
+    And a run that caught every wrong version goes on to commit and pull
+      request, and a run with a survivor stops with the runner's report, as
+      TQ-500g-1-v requires.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxiii
+  - TQ-500g-1-xxvii
+  - TQ-500g-1-xxviii
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (c) and the one-command-carries-all-the-data mechanism."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Security code: declined on every run, not now and then."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "The wrong-version block puts the whole reply into the command today."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: relates-to
+    status: exists
+    relevance: "Section 7.2, the exception this change is made under."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxxiii
+    contract: >-
+      The finish command, whose reply file is kept where the command names it.
+expects_from:
+  - ac_id: TQ-500g-1-xxii
+    contract: >-
+      This round's reply file in the list answer; finish accepts it as a path.
+  - ac_id: TQ-500g-1-xxiii
+    contract: >-
+      test-breaker fills the named file and answers with a receipt.
+  - ac_id: TQ-500g-1-xxvii
+    contract: >-
+      Runs in which the workspace is never altered.
+  - ac_id: TQ-500g-1-xxviii
+    contract: >-
+      The fixed statement the command carries.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  WHY IT WAITS FOR -xxvii, -xxviii AND -xxxii. The user agreed to the file only
+  together with its limits: altered code only in a throwaway copy, an open
+  statement with the versions kept, and a decline that is final. The file route
+  does not ship before them.
+
+  /build-feature and the single-ticket route keep sending the reply on standard
+  input. They gain the tolerant reading of -xxi and nothing else.
+
+  REGRESSION PROOF: run the real workflow body in the workflow-engine harness, take the
+  finish command it recorded, and execute that command for real on a fixture
+  repository. A test that only searches the workflow file does not count. Wrong
+  versions: the reply still in the command; the platform line dropped.

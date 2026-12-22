@@ -1,0 +1,65 @@
+id: TQ-500g-1-xxxv
+components:
+  - testing_quality
+  - build_orchestration
+title: "The two wrong-version diagrams show the throwaway copy, the reply file and the ways the finish step can end"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the component diagram and the run-sequence diagram of the wrong-version
+    runs show alterations applied in the workspace and put back,
+  When the throwaway copy, the reply file and the kept answer are in place,
+  Then the sequence diagram shows the alteration applied and run in the copy,
+      the workspace untouched, and the copy removed at the end,
+    And it shows the kept answer being asked for after a lost reply,
+    And it shows the four halt causes as separate endings, and no arrow back to
+      the runner after a decline,
+    And it still shows the recovery of code left altered by an older run, and
+      the put-back of the test database,
+    And the component diagram shows the throwaway copy, the reply file and the
+      kept answer, which routes use the file, and which use standard input,
+    And neither diagram shows a workspace file being altered.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxvii
+  - TQ-500g-1-xxxi
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/architecture/diagrams/c3-036-wrong-version-run-sequence.md
+    relationship: describes
+    status: exists
+    relevance: "The sequence diagram to update."
+  - path: docs/architecture/diagrams/c3-035-wrong-version-runner-components.md
+    relationship: describes
+    status: exists
+    relevance: "The component diagram to update."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "The names the diagrams use."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: "Diagrams only; the behaviour they show is proven by the tests of the ACs this one depends on."
+notes: |
+  DOCUMENTATION TRIGGERS of TQ-500g: component-diagram and sequence-diagram. One
+  AC because the same agent updates both existing diagrams for the same change.
+  Under TQ-500g-1 and not TQ-500g-5 for the reason given in -xxxiv.

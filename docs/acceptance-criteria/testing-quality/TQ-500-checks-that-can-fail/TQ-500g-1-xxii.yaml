@@ -1,0 +1,81 @@
+id: TQ-500g-1-xxii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The gate accepts test-breaker's reply as a file as well as on standard input, and the list step names a fresh place for that file"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the work TQ-9101 owes two wrong versions,
+    and the workspace folder is "C:\Work\My Projects\app",
+  When the list step is run for the work, a reply is put in the file it names,
+    and the gate's finish step is given that file's path,
+  Then the list step's answer names one reply file for this round, outside
+      everything the repository's change status reports,
+    And finish reaches the same verdict, with the same rows, as when the same
+      reply text is given on standard input,
+    And standard input keeps working unchanged for the routes that use it,
+    And a path at which no file exists is refused with a message naming the
+      path; it is never read as "nothing was owed",
+    And an empty file while a name still needs preparing is refused the way an
+      empty reply on standard input is,
+    And a reply left by an earlier round of the same work is never read in this
+      round: when nothing new was put in this round's file, finish refuses,
+    And when no name needs preparing, finish run on this round's file, still
+      empty, goes on exactly as it does today with an empty reply.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-ix
+  - TQ-500g-1-xi
+  - TQ-500g-1-xxi
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction 1: the reply in a file, not in the command."
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    relationship: relates-to
+    status: exists
+    relevance: "Today only a reply on standard input is supported."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "The finish command section states the present rule."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: llm-expert
+    ac_id: TQ-500g-1-xxiii
+    contract: >-
+      The list step's answer gains one key naming the absolute path of this round's reply file. Empty until the preparer fills it.
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      The same key in the list answer, and a finish step whose reply argument is that path or the standard-input mark.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (2), Python part.
+
+  WHY THE LIST STEP NAMES THE FILE. The lane already runs it, so no step is
+  added, and the place is decided in Python where the LangGraph route can use
+  the same answer. The exact location is the IT PO's call. The work's own
+  folder beside the manifest is the natural candidate; check that an agent may
+  write there, since it lies under the git directory.
+
+  REGRESSION PROOF: run list and finish as real commands on a fixture repository in a
+  folder with a space. Wrong versions: missing file read as empty; last round's
+  reply reused.

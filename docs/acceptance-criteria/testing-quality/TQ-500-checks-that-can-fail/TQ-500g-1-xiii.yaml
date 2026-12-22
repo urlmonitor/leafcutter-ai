@@ -306,6 +306,10 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-10-24'
+  - reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: the check that an altered file still loads is then made in the throwaway copy, not by altering the workspace file and putting it back. Every other check is unchanged. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords the still-loads clause."
+    date: '2026-12-22'
+    by: business-analyst
+    directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"
 superseded_by: null
 covered_by:
 - unit_tests/build_orchestration/test_tq_500g_1_xiii.py

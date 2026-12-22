@@ -1,0 +1,88 @@
+id: TQ-500g-1-xxx
+components:
+  - testing_quality
+  - build_orchestration
+title: "In the fast lane a path with spaces or backslashes reaches every command whole, and an id or path with shell characters halts the run before any command"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given fast-lane runs started with —
+      P1: the workspace "C:\Work\My Projects\app" and the id TQ-9101,
+      P2: the id "TQ-9101; echo extra",
+      P3: the id "TQ-9101$(whoami)",
+      P4: the id TQ-9101, whose build set as read from the store contains the
+          id "TQ-9102`date`",
+      P5: a workspace path that contains a double quote, a dollar sign, a
+          backtick or a line break,
+  When each run is driven,
+  Then in P1 the claim, recover, list and finish commands each receive the
+      workspace and the AC store as one argument that names the same folder,
+      and the gate returns its own verdict,
+    And P2 and P3 halt before any command is run and before anything is
+      claimed, with a message that names the refused value,
+    And P4 halts before the first command that would carry the id "TQ-9102`date`"
+      and leaves nothing claimed,
+    And P5 halts before the first command that would carry the path,
+    And no refused value is cleaned up and used instead,
+    And the halt says that the input was refused and that no command carried
+      it; it is not called a gate refusal.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-vi
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261021-unquoted-shell-args.md
+    relationship: describes
+    status: exists
+    relevance: "The defect, its sites in the lane, and the live case of 2026-11-04 (backslashes lost)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (a), run wf_39ec449a-05e."
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    relationship: relates-to
+    status: exists
+    relevance: "The rule the other routes already use for the same values. Not to be adopted here: ADR-086 allows no second consumer."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "The commands that paste paths and ids in unquoted."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (3). THE CLAIM COMMAND IS INCLUDED because it runs earlier on
+  the same runner: with a space in the path the lane stops there and never
+  reaches the gate.
+
+  NOT COVERED, STAYS OPEN IN KI-BO-20261021: the red-baseline commands of
+  /build-feature and the single-ticket route. The request limits the change to
+  the fast lane.
+
+  REGRESSION PROOF: drive the real workflow body for P1 to P5; for P1 execute the recorded
+  commands through a real shell on a repository in a folder with a space.
+  Precedent: test_tq500g1vi_review.py. Wrong versions: only the finish command
+  quoted; the store's ids left unchecked.

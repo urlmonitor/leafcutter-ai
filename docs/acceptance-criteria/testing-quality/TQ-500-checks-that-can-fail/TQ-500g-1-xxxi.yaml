@@ -1,0 +1,94 @@
+id: TQ-500g-1-xxxi
+components:
+  - testing_quality
+  - build_orchestration
+title: "The fast lane waits for a slow gate run to end, and never takes a reply without an exit status for the end of the step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run whose gate has an overall limit of 3600 seconds,
+    and the command runner's first reply is one of —
+      W1: "the command was moved to the background", with no exit status, while
+          the gate goes on for 25 minutes and then passes,
+      W2: the same, and the gate then reports a surviving wrong version,
+      W3: a reply with no output at all, although the gate has ended and
+          passed,
+      W4: no exit status, and the gate's process is gone without an answer,
+      W5: no exit status, and the gate is still said to be running after its
+          own limit has passed,
+  When the lane reads the reply,
+  Then in W1 the lane keeps waiting, and after the gate has ended it goes on to
+      commit and pull request,
+    And in W2 it stops with the runner's report,
+    And in W3 it takes the gate's kept answer and goes on,
+    And W4 halts as a relay failure that says the gate ended without an answer,
+    And W5 halts as timed out no earlier than the gate's own limit and no later
+      than 5 minutes after it,
+    And in none of the five is the gate started a second time,
+    And in none of the five is anything committed before the gate's own answer
+      has been read,
+    And while it waits the lane reports the gate's latest progress line.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxiv
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (b), run wf_c8675472-b9c: 120-second limit, no exit status."
+  - path: templates/agents/command-step-runner.md
+    relationship: relates-to
+    status: exists
+    relevance: "Says nothing about long-running commands today."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "Reads any reply without a JSON line as the end of the step."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: relates-to
+    status: exists
+    relevance: "What may still change in this route."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: TQ-500g-1-xxiv
+    contract: >-
+      The gate's stated overall limit, and an answer of its own when that limit is reached.
+  - ac_id: TQ-500g-1-xxvi
+    contract: >-
+      running / final answer / ended without an answer / no such run, asked without running anything.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (4), lane part. HOW it waits is the IT PO's call: a runner
+  told to use its longest limit and wait, or short questions to -xxvi through
+  the runner the lane already uses. The shell tool allows at most 600 seconds in
+  one call, so one longer call alone cannot cover 3600.
+
+  REGRESSION PROOF: drive the real workflow body with a scripted runner for W1 to W5, with
+  the kept answers produced by the real gate on small limits. Wrong versions: a
+  missing exit status read as failure; the gate dispatched twice.

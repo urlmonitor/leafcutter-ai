@@ -1,0 +1,92 @@
+id: TQ-500g-1-xxxiii
+components:
+  - testing_quality
+  - build_orchestration
+title: "When the gate did not refuse the work, the halted fast lane leaves the finished code in the workspace and gives the one command that re-runs only this step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run in the workspace "C:\Work\My Projects\app" whose code
+    and tests are finished and green,
+    and it halts at the finish step as declined, timed out or relay failure,
+  When the operator reads the halt message,
+  Then every file the run wrote is still in the workspace, unchanged and
+      uncommitted, on the run's branch,
+    And the message says that the code and tests are finished and green, that
+      the gate has not refused them, and names the workspace and the branch,
+    And it gives exactly one command, whole and ready to paste, that re-runs
+      the finish step only,
+    And that command, run from any folder, returns the gate's verdict without
+      building anything again and without asking test-breaker again, because it
+      uses the reply file that was kept,
+    And the command carries the statement that it runs deliberately weakened
+      copies of the code, to test the tests,
+    And after a decline the message also says who declined and why, and that
+      whether to run the command is the operator's decision; the lane does not
+      run it,
+    And when the gate did refuse the work, the message gives the gate's report
+      and no such command,
+    And a halt at the recover or list step gives that step's own command in the
+      same way.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxix
+  - TQ-500g-1-xxx
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Each time the gate passed when run by hand with the same reply; the workaround this makes a supported path."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "The recovery by hand on BO-4500c-2 (PR #1545)."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "The halt message and the release of claims."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: TQ-500g-1-xxix
+    contract: >-
+      The reply file is kept where the finish command names it.
+  - ac_id: TQ-500g-1-xxxii
+    contract: >-
+      The cause of the halt, one of four values.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (7). The claims are released as today; releasing only part of
+  a build set is out of scope. The operator commits and opens the pull request
+  as today once the re-run passes; this AC does not automate that.
+
+  If the gate is still running when the operator pastes the command,
+  TQ-500g-1-xxvi answers that a run is going and starts no second one.
+
+  REGRESSION PROOF: drive the real workflow body to each halt, take the command out of
+  the message and execute it on the fixture workspace. Wrong versions: a command
+  that depends on the current folder; a command offered after a refusal.

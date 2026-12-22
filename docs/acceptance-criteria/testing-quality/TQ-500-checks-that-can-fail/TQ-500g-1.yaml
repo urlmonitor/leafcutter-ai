@@ -142,6 +142,21 @@ covered_by:
   - TQ-500g-1-xviii
   - TQ-500g-1-xix
   - TQ-500g-1-xx
+  - TQ-500g-1-xxi
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxiii
+  - TQ-500g-1-xxiv
+  - TQ-500g-1-xxv
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxvii
+  - TQ-500g-1-xxviii
+  - TQ-500g-1-xxix
+  - TQ-500g-1-xxx
+  - TQ-500g-1-xxxi
+  - TQ-500g-1-xxxii
+  - TQ-500g-1-xxxiii
+  - TQ-500g-1-xxxiv
+  - TQ-500g-1-xxxv
 implemented_by: []
 change_target:
   - pipeline

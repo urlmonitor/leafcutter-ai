@@ -1,0 +1,112 @@
+id: TQ-500g-1-xxvii
+components:
+  - testing_quality
+  - build_orchestration
+title: "Altered code is applied and run only in a throwaway copy outside the workspace, and the workspace never holds a wrong version"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a workspace whose uncommitted work changed refresh_config.py and added
+    the new file retry_rules.py,
+    and test T1, which names "drop the retry_due condition" and fails under it,
+    and test T2, which reads refresh_config.py from the workspace's own folder
+      whatever folder it is started in,
+  When the wrong-version runs are made for that work,
+  Then a copy of the code as written, uncommitted and new files included, is
+      made outside the workspace,
+    And every alteration is applied only in that copy: each named wrong
+      version, "the fix undone", and the check that an altered file still loads,
+    And at every moment of the runs, also while a test is running under a wrong
+      version, each file of the workspace is byte for byte the code as written,
+    And T1's result is the same as it was when the code was altered in place:
+      caught,
+    And T2 is reported as invalid because it ran the workspace's code and not
+      the altered copy; it is reported neither as caught nor as survived, and
+      the work stays unfinished,
+    And when the runs are killed under a wrong version, the workspace needs no
+      putting back, and the next run removes the copy that was left behind,
+    And when the copy cannot be made, no wrong version is run, the work does
+      not pass, and the reason is given; the workspace is never altered
+      instead,
+    And when the runs end in any other way the copy is removed, and a copy that
+      cannot be removed is named in the result,
+    And a wrong version put into the test database is still put back and
+      checked after each run, as TQ-500g-2-i requires,
+    And code left altered by a run made before this change is still put back by
+      the recovery step.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-i
+  - TQ-500g-1-iii
+  - TQ-500g-1-xiii
+  - TQ-500g-2-i
+doc_links:
+  - path: scripts/build_orchestration/_wvr_gate.py
+    relationship: relates-to
+    status: exists
+    relevance: "Today the alteration is written into the workspace file and put back from a journalled copy."
+  - path: scripts/build_orchestration/_wvp_checks.py
+    relationship: relates-to
+    status: exists
+    relevance: "The load check also alters the workspace file in place today."
+  - path: scripts/build_orchestration/_cs_runs.py
+    relationship: relates-to
+    status: exists
+    relevance: "Precedent: the sweep runs its before side in an exported folder outside the workspace."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-iii.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The done put-back AC this one amends."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "The workaround already applied by hand: a copy outside the workspace."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      Runs in which the workspace is never altered. The file route may not ship before this holds.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22 (b): altered code runs only in a throwaway copy
+  outside the workspace.
+
+  CONFLICT CHECKED IN THE CODE: THE RUNNER ALTERS IN PLACE. wrong_version_runner
+  applies each alteration through RunGate, which overwrites the workspace file
+  and puts it back from a journalled copy. The load check of TQ-500g-1-xiii does
+  the same. Three done ACs describe that: TQ-500g-1-i (files identical after
+  each run), TQ-500g-1-iii (put-back when cut short) and TQ-500g-1-xiii (load
+  check through the same apply-and-put-back). Each now carries an amended_by
+  entry naming this AC. Their criteria are left as they are, because they
+  describe the code until this AC is built; whoever builds it rewords them and
+  their tests in the same change. The promise of TQ-500g and TQ-500g-1, that the
+  code is exactly as it was after each run, still holds and is made stronger.
+
+  T2 IS THE TRAP. A test that imports an installed or absolute-path module gets
+  the workspace's correct code, passes, and would be reported as a false
+  survivor. The sweep met the same problem with editable installs.
+
+  FOR THE IT PO: ignored files the tests need (node_modules, a local virtual
+  environment, generated folders) and tests that call git must work from the
+  copy. All routes use this one runner, so all of them change together.
+
+  REGRESSION PROOF: run the real gate with a fixture test that, while it runs, compares
+  the workspace file with the code as written; and a run killed under a wrong
+  version. Wrong versions: the fix undone or the load check still in place;
+  falling back to the workspace when the copy fails.

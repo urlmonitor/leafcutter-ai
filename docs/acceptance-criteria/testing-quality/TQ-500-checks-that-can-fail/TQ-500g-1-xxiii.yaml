@@ -1,0 +1,89 @@
+id: TQ-500g-1-xxiii
+components:
+  - testing_quality
+  - build_orchestration
+title: "When it is given a reply file, test-breaker puts its whole answer there and answers with a short receipt that carries no code"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given test-breaker is asked to prepare "skip the account check" and "push
+    before the account check" for open_pr.py, in one of two ways —
+      A: the request names a reply file,
+      B: the request names no reply file,
+  When it has prepared both,
+  Then in A the named file holds the one complete JSON answer it would have
+      given in B, for every name it was asked for,
+    And in A its reply is a short receipt with the work key, the file and the
+      number of names answered, and holds no replacement text,
+    And the receipt says plainly that the file holds deliberately weakened
+      versions of the code, prepared to test the tests,
+    And in A it changes or adds no file other than the named one,
+    And in B it answers exactly as it does today and changes no file,
+    And when it cannot fill the named file it answers with its failure reply
+      and the reason, never with a receipt,
+    And in both ways it runs no test and does not say whether a test would
+      catch a wrong version.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-iv
+  - TQ-500g-1-xxii
+doc_links:
+  - path: templates/agents/test-breaker.md
+    relationship: relates-to
+    status: exists
+    relevance: "Holds the Read tool only today and is told to write nothing."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-iv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Records the user-approved read-only design (run-92227a2a275f44ff) that this AC would reopen."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Security code: every prepared version removes a guard, so the text cannot travel in a command."
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      A dispatch input naming the reply file, and a short receipt (work key, file, number of names) in place of the inline answer. The failure reply keeps its present shape.
+expects_from:
+  - ac_id: TQ-500g-1-xxii
+    contract: >-
+      The list step's answer names the absolute path of this round's reply file; the route passes it on unchanged.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22, at the BA gate: option (a). Some step has to put the reply in the file,
+  and the workflow script itself cannot write files. This AC lets test-breaker
+  do it. That reopens a user-approved decision: run-92227a2a275f44ff
+  (2026-10-11, TQ-500g-1-iv) made test-breaker read-only, because the registry
+  rules tie Write to the verification flag and that flag to Bash. Giving it
+  Bash would weaken "it runs no test" from a fact to a promise.
+    (a) test-breaker writes the one file; the registry rule gains a stated
+        exception so that it holds Write but no Bash. CHOSEN.
+    (b) Another agent copies the reply into the file. Rejected:
+        an extra step, the code text passes through one more agent, and the
+        exact old texts can be altered in copying.
+  The write permission itself reaches further than the one file. That it is used
+  for nothing else is what the criteria above demand and the evaluation checks.
+
+  The file is also something a safety check may refuse to have written. Such a
+  refusal is respected (user decision b): it is a failure reply, not a reason to
+  choose other words.
+
+  TESTABILITY: agent conduct, so an agent evaluation that inspects the file and
+  the reply of ways A and B and shows the model was really invoked, not a search
+  of the prompt text.

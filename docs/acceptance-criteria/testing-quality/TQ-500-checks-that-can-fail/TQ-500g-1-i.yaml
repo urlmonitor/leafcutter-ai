@@ -210,6 +210,10 @@ amended_by:
   date: '2026-10-23'
   by: it-po
   directed_by: orchestrator (wrong-version pinning IT-PO brief); not yet user-approved
+- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: a wrong version is then applied and run in a throwaway copy outside the workspace, so the workspace files are the code as written at every moment and not only after each run. The verdict rules are unchanged. Criteria are left as they are because they describe the code until then; the change that builds TQ-500g-1-xxvii rewords the put-back clause."
+  date: '2026-12-22'
+  by: business-analyst
+  directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -1,0 +1,75 @@
+id: TQ-500g-1-xxxiv
+components:
+  - testing_quality
+  - build_orchestration
+title: "The wrong-version reference page explains the reply file, the time limits, the four halt causes and how to re-run only this step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an operator whose fast-lane run halted at the wrong-version step with
+    the cause "declined",
+  When they open the wrong-version runs reference page,
+  Then the page lists the four causes (declined, timed out, relay failure,
+      refused by the gate) with what each means and what to do next,
+    And it says what a decline is, that the lane does not try again, and that
+      running the command by hand is the operator's own decision,
+    And it states openly that with the reply in a file a safety check reading
+      the command does not see the altered code, and which limits apply in
+      return: the statement in the command, the throwaway copy, the kept
+      versions, the final decline,
+    And it says where the prepared versions are kept and how to read them,
+    And it gives the overall time limit, how to change it, how the inner limits
+      follow from it, and what a progress line shows,
+    And it says how to ask for the answer of a run whose reply was lost,
+    And it no longer says that only standard input is supported or that the
+      code in the workspace is altered and put back,
+    And it says which routes use the file and which use standard input.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-xxi
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxiv
+  - TQ-500g-1-xxv
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxvii
+  - TQ-500g-1-xxviii
+  - TQ-500g-1-xxxi
+  - TQ-500g-1-xxxii
+  - TQ-500g-1-xxxiii
+doc_links:
+  - path: docs/reference/wrong-version-runs.md
+    relationship: describes
+    status: exists
+    relevance: "The page to update; 317 lines with frontmatter, close to the 300-line length limit, so a part may have to move to its own page."
+  - path: docs/how-to/fast-lane-build.md
+    relationship: relates-to
+    status: exists
+    relevance: "Points to the wrong-version runs at its commit step."
+  - path: docs/reference/document-length-standard.md
+    relationship: relates-to
+    status: exists
+    relevance: "The length limit the page must meet."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+test_required: false
+test_rationale: "Documentation only; the behaviour it describes is proven by the tests of the ACs it depends on."
+notes: |
+  DOCUMENTATION TRIGGER of TQ-500g: reference-doc. Placed under TQ-500g-1 and
+  not under TQ-500g-5, because -5 is done and a new open child would make a done
+  parent unfinished. No behaviour AC may be closed by pointing at this one.

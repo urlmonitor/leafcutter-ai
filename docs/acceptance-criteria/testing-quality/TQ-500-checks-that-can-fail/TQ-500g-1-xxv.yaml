@@ -1,0 +1,78 @@
+id: TQ-500g-1-xxv
+components:
+  - testing_quality
+  - build_orchestration
+title: "While it runs, the gate says which step and which test file it is on, so a slow run can be told from a hung one"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a gate run whose sweep covers test_a.py and test_b.py and whose wrong
+    versions are three, where test_b.py runs for 200 seconds,
+  When the gate's finish step is run and its error stream is read while it is
+    still running,
+  Then a line appears when each step starts and when it ends: the sweep, the
+      preparation, the run on the code as written, each wrong version by name
+      and number ("2 of 3"), and the recording of the proven replacements,
+    And a line appears when a test file starts, naming that file,
+    And while test_b.py runs, a new line appears at least every 60 seconds with
+      the step, the file, the seconds so far, the limit that applies, and the
+      seconds since a test last finished,
+    And each line can be read as soon as it is due, not only when the gate
+      ends,
+    And the standard output still holds exactly one JSON object and nothing
+      else,
+    And no line contains the text of an alteration.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-3-ii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "The slow finish step; TQ-100c-3 sat silent for 25 minutes on 2026-12-22."
+  - path: scripts/build_orchestration/_cs_runs.py
+    relationship: relates-to
+    status: exists
+    relevance: "The sweep runs all its files in one test run, so the current file is not visible from outside today."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "The page that explains the gate's output."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxiv
+    contract: >-
+      The step and test file currently being run.
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxvi
+    contract: >-
+      The latest progress line of a run.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (5). "Seconds since a test last finished" is what separates
+  the two cases: a slow file keeps finishing tests, a hung one does not.
+
+  A command runner hands back the error stream only after the command ends, so
+  in the fast lane these lines become visible during the run through
+  TQ-500g-1-xxvi, which returns the latest one.
+
+  REGRESSION PROOF: start the real gate, read its error stream while it runs, and note
+  when each line arrived. Wrong versions: lines held back until the end; a
+  progress line on standard output.

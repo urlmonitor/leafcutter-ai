@@ -1,0 +1,103 @@
+id: TQ-500g-1-xxiv
+components:
+  - testing_quality
+  - build_orchestration
+title: "The gate has one overall time limit, every inner limit fits inside it, and it stops itself with an answer that names the slow step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the gate's finish step has an overall limit of 3600 seconds unless the
+    caller sets another,
+    and four pieces of work —
+      L1: the sweep re-runs an edited test file that takes 423 seconds on the
+          code before the work and 423 seconds on the code now,
+      L2: the overall limit is reached while the sweep is running
+          test_slow.py,
+      L3: under one wrong version a test never ends; two more wrong versions
+          follow it,
+      L4: the overall limit is reached while the third wrong version is
+          running,
+  When the gate is run for each,
+  Then L1's sweep finishes and is judged on its result; it is not called
+      inconclusive for running longer than 330 seconds,
+    And in L2 and L4 the gate answers within 30 seconds after the limit: it
+      does not pass, it says that it timed out, and it names the step (sweep,
+      or the third wrong version) and the test file it was on,
+    And a timed-out answer is worded and marked differently from a surviving
+      wrong version and from a weakened test, and lists the rows already
+      decided,
+    And after the gate has answered, no test process it started is still
+      running,
+    And in L3 only the hanging run is cut short and reported as not run; the
+      two later wrong versions are run, and the work does not pass,
+    And no inner step may run past the end of the overall limit,
+    And the gate states its overall limit in a form a waiting step can read, so
+      the waiting step takes its own limit from the gate and is always the
+      longer of the two.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxv
+  - TQ-500g-3-ii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
+    relationship: describes
+    status: exists
+    relevance: "Symptom 2: a 423-second test file read as inconclusive against a 330-second limit."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (b): the command outlived the runner's 120-second limit."
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    relationship: relates-to
+    status: exists
+    relevance: "3600 seconds per inner step today, four steps in a row, so up to four hours."
+  - path: scripts/build_orchestration/_cs_runs.py
+    relationship: relates-to
+    status: exists
+    relevance: "The sweep's two runs, on the 330-second budget for one file."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxvi
+    contract: >-
+      The timed-out answer (does not pass, marked as timed out, step, test file, rows so far) and the stated overall limit.
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxxi
+    contract: >-
+      The overall limit the lane's own wait is derived from.
+expects_from:
+  - ac_id: TQ-500g-1-xxv
+    contract: >-
+      The step and test file currently being run, the same facts the progress lines show.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (4), Python part. MEASURED TODAY: 3600 seconds applies to
+  each of the four inner steps separately; one test file gets 330 seconds
+  (30 + 300 per file); the command runner's shell call ends at 120 seconds.
+
+  ASSUMPTIONS TO CONFIRM. 3600 seconds overall is today's per-step number, made
+  the total. For the hanging test in L3 a per-run limit has to remain; proposed
+  rule: never below today's 330 seconds, and never below twice the time the same
+  tests took on the code as written.
+
+  Stopping only the direct child leaves test processes behind on Windows. That
+  is why the leftover-process clause is its own criterion.
+
+  REGRESSION PROOF: run the real gate with a small overall limit and a fixture test that
+  sleeps. Wrong versions: the limit applied per step; a time-out worded as a
+  survivor; the child stopped and the grandchild left.

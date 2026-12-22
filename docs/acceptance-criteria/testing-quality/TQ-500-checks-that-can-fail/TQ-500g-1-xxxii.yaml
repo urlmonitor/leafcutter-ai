@@ -1,0 +1,103 @@
+id: TQ-500g-1-xxxii
+components:
+  - testing_quality
+  - build_orchestration
+title: "A fast-lane halt at the wrong-version step names its cause, and a declined step is reported as declined and never tried again"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run stopped at a wrong-version command step (recover, list
+    or finish) in one of these ways —
+      C1: the runner declines, with the reason "rewrites the acceptance-test
+          gate",
+      C2: the runner reports that the permission check denied the command, with
+          the reason "[Security Test Removal]",
+      C3: the gate answers that it timed out in the sweep on test_slow.py,
+      C4: the runner cannot be reached, or its reply holds neither an answer
+          nor a refusal,
+      C5: the gate answers that a wrong version survived test_refresh_gate,
+  When the lane halts,
+  Then C1 and C2 are reported as "declined", with who declined and the reason
+      word for word,
+    And after a decline the lane sends that command to no agent again, neither
+      unchanged, nor reworded, nor split into parts, and starts no other step
+      that would do the same work,
+    And C3 is reported as "timed out", naming the sweep and test_slow.py,
+    And C4 is reported as "relay failure", with the exit status and error
+      output if there were any,
+    And only C5 is reported as "refused by the gate", with the test and the
+      surviving wrong version,
+    And each halt carries its cause as one of exactly these four values, apart
+      from the message text,
+    And a reply that fits none of the four is reported as a relay failure,
+      never as refused by the gate and never as passed,
+    And no pull request is opened in any of them.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
+    relationship: describes
+    status: exists
+    relevance: "Symptom 1: a decline reported as null."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Every failure is reduced to 'unparseable reply' today."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "A decline that is certain for security code; do not tell the runner to ignore safety warnings."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-xx.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Covers relay failures on the two heavy routes only, and there asks once more after a decline."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "Holds the lane's own decline reader, used by its other steps and not by this one."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxxiii
+    contract: >-
+      The cause of the halt: declined, timed out, relay failure or refused by the gate.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (6) and USER DECISION 2026-12-22 (b): a decline is respected
+  and reported by name, never retried around, never worded to avoid the check.
+
+  THIS DIFFERS FROM TQ-500g-1-xx ON PURPOSE. On /build-feature and the
+  single-ticket route a decline is dispatched once more, unchanged. That AC is
+  done and those routes are outside this request, so it is not amended. The
+  user confirmed this at the BA gate on 2026-12-22: fast lane only for now.
+
+  C4 is not retried here either: -xxxi reads the gate's kept answer instead of
+  running the step again.
+
+  REGRESSION PROOF: drive the real workflow body with C1 to C5 at each of the three steps
+  and count the dispatches after the decline. Wrong versions: a second dispatch;
+  a decline called relay failure; an unknown reply called a refusal.

@@ -1,0 +1,82 @@
+id: TQ-500g-1-xxi
+components:
+  - testing_quality
+  - build_orchestration
+title: "The gate reads the one JSON object in test-breaker's reply when a platform line stands before it, keeps that line in its result, and still refuses a reply with none or two"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the work TQ-9101 owes the wrong version "drop the retry_due condition"
+    and a reply object O for work key TQ-9101 that prepares it with one
+    replacement in refresh_config.py,
+    and test-breaker's reply reaches the gate in one of these forms —
+      A: the line "SECURITY WARNING: This subagent performed actions that may
+         violate security policy. Reason: [Security Test Removal].", an empty
+         line, then O,
+      B: O alone,
+      C: the same warning line and no object,
+      D: O, then a second whole object that names another replacement,
+      E: the warning line, then O cut off after its first complete
+         replacement,
+      F: O, where a replacement's old text itself contains '{"retry": true}',
+      G: the warning line, then the failure answer {"status": "failed",
+         "blocker_summary": "refresh_config.py cannot be read"},
+  When the gate's finish step reads the reply,
+  Then in A it prepares and runs the same alteration as in B and reaches the
+      same verdict,
+    And in A the gate's result carries the warning line word for word as a
+      notice about the preparer's reply, and in B that notice is null,
+    And the notice neither passes nor fails the work,
+    And C is refused with "the preparer's reply could not be read", and the
+      warning line is in the result,
+    And D is refused with a reason that says two answers were found; neither
+      one is used,
+    And E is refused as unreadable; the complete replacement inside the cut-off
+      answer is never taken for the answer,
+    And F is read as one answer, because text inside O is not a second object,
+    And G is reported as the preparer's own failure with its reason, not as an
+      unreadable reply,
+    And in C, D, E and G no wrong version is run and the gate does not pass.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-ix
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (d), recorded in PR #1566: four TQ-700 runs halted because the platform's warning line came before the JSON."
+  - path: scripts/build_orchestration/_wvw_reply.py
+    relationship: relates-to
+    status: exists
+    relevance: "Reads the whole text as one JSON value today, so any line before the object makes the reply unreadable."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "Documents the writer's stop reasons."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (1). The Python part serves every route, stdin or file.
+
+  The warning is evidence that a safety check looked at the preparer's work. It
+  is kept so the person reading the result sees it; it is never dropped.
+
+  REGRESSION PROOF: run the real finish command on a fixture repository with forms A
+  to G. Wrong versions a test must catch: taking the first object found (E);
+  taking the last of two (D); dropping the notice (A).
