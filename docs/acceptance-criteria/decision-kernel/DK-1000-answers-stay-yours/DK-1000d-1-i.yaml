@@ -1,0 +1,126 @@
+id: DK-1000d-1-i
+title: A question longer than the terminal window is shown in full, never cut short, and can be shown
+  again before answering
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-2fbb4ef43b1345f6 waits on its ranked-choice question with four options
+    and six criteria (mock record dec-ef8ddcb79d668a67), whose text is longer than an 80-column,
+    24-line terminal window,
+  When the person selects that question in the terminal answer command in such a window,
+  Then every option id and title, every criterion id and question, and every evidence line appear
+    in full in what the terminal shows, none cut short or replaced by "...",
+  And the terminal asks for the answer only after the whole question has been shown,
+  And from the answer prompt the person can have the whole question shown again without answering.
+depends_on:
+- DK-1000d-1
+doc_links:
+- path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Record dec-ef8ddcb79d668a67: four options, six criteria.'
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: '2.4: the terminal prints the full question.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_render.py
+  state: to_be_created
+it_requirements:
+- Long text is wrapped at the terminal's width and never truncated or elided; ids are never split across lines.
+  When the width cannot be read, a fixed default width is used, never a shorter cut.
+- The answer prompt is printed only after the last line of the question; a re-show command at the prompt prints
+  the same rendering again and records nothing.
+- 'Must not depend on a pager or on the terminal height: everything is written to stdout in one pass so scrollback
+  holds the whole question.'
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000d-1
+  contract: The full-question rendering of a decision's HumanQuestion packet as plain text lines.
+test_intent:
+- clause: every option id and title, every criterion id and question, and every evidence line appear in full in
+    what the terminal shows, none cut short or replaced by "..."
+  needs_test: true
+  reason: Truncating or eliding any id or evidence line in a small window is the exact failure this record forbids.
+- clause: the terminal asks for the answer only after the whole question has been shown
+  needs_test: true
+  reason: A prompt printed before the end of the question lets the person answer what they have not seen.
+- clause: from the answer prompt the person can have the whole question shown again without answering
+  needs_test: true
+  reason: The re-show command must print the question again without sending or recording anything.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  A chat widget forced the skill to collect long questions over several turns
+  (DK-400d-1-ii it_requirements); the terminal has no option limit but has a window height. The
+  person must never answer a question part of which scrolled away unseen.
+test_spec:
+- name: test_long_question_is_shown_in_full_in_an_80_column_window
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Render the ranked-choice packet built from mock record dec-ef8ddcb79d668a67 (four options, six criteria) with width 80: every option id and title, criterion id and question, evidence line is present in full, no "...", ids not split across lines; unreadable width falls back to a fixed default.'
+  proves_clause: every option id and title, every criterion id and question, and every evidence line appear in full in what the terminal shows, none cut short or replaced by "..."
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_answer_prompt_is_printed_only_after_the_whole_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fake terminal records writes: the prompt call comes after the last question line; everything is written in one pass without a pager.'
+  proves_clause: the terminal asks for the answer only after the whole question has been shown
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_reshow_prints_the_same_rendering_again_and_records_nothing
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Type the re-show command at the prompt: output equals the first rendering and no run file changes.'
+  proves_clause: from the answer prompt the person can have the whole question shown again without answering
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_answer_command_shows_the_long_question_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess over a stored ranked-choice interaction, COLUMNS=80; stdout holds every option id and title.
+  proves_clause: every option id and title, every criterion id and question, and every evidence line appear in full in what the terminal shows, none cut short or replaced by "..."
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/interaction/test_host_packets.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

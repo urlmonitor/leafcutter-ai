@@ -1,0 +1,149 @@
+id: DK-900c-2
+title: "A run's per-step breakdown lists every step, and its total is the sum of its live step records"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given live run gr-build-0301 with usage records nu-0301-2 (input 6,200, output
+    3,900, cache-write 14,800, cache-read 0) and nu-0301-4 (input 7,100, output 7,400,
+    cache-write 18,300, cache-read 12,400) and eight code steps,
+  When the run's per-step breakdown is shown,
+  Then it lists all ten steps in run order, each with its four counts, its total and
+    its model, and the eight code steps at 0,
+  And the run total is input 13,300, output 11,300, cache-write 33,100, cache-read
+    12,400 and total 70,100, the per-field sum of the two live records,
+  And for run gr-plan-0201, whose IT PO step paused and was continued, the paused
+    step (34,400) and the continuation (31,400) are listed as two rows and the total
+    is 65,800.
+depends_on:
+  - DK-900c
+  - DK-900c-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: GraphRun.totals == per-field sum of its live NodeTokenUsage records; gr-build-0301 (70,100) and gr-plan-0201 (65,800).
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.1: run-store files are read read-only without opening the checkpoint database.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/observability/run_usage.py
+    state: to_be_created
+it_requirements:
+  - A run's total must always equal the per-field sum of its live usage records; a stored total that disagrees is an error, never shown.
+  - A step without a usage record contributes 0 and shows no model.
+  - The breakdown must work for any graph run, build or planning, with no graph-specific code.
+  - The breakdown is computed from the run-store files alone, without opening the checkpoint database, so the run-control surface can read it read-only (ADR-085 section 2.1); it must not import LangGraph.
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-900e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0
+    needs_test: true
+    reason: Listing every step in run order with its counts is computed from the run and usage records and can drop or misorder steps.
+  - clause: the run total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400 and total 70,100, the per-field sum of the two live records
+    needs_test: true
+    reason: The per-field sum is arithmetic that a wrong filter or field mix-up would silently change.
+  - clause: for run gr-plan-0201, whose IT PO step paused and was continued, the paused step (34,400) and the continuation (31,400) are listed as two rows and the total is 65,800
+    needs_test: true
+    reason: A paused and a continued step must stay two rows, which merging by step name would collapse.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900c-2-i
+    contract: 'Run totals: input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens (int each) summed from live usage records only, plus incomplete (bool) and the run''s usage_kind (live | offline-scripted).'
+  - agent: python-coder
+    ac_id: DK-900c-3
+    contract: 'A run''s per-step breakdown (rows in run order: step id, node_id, the four counts, total_tokens, model_id or null) and its totals, as one JSON document.'
+expects_from:
+  ac_id: DK-900c-1
+  contract: "One usage record per live model step, read through the run store's read_usages(run_id) (DK-900c-1)."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900c-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Code steps show 0 here regardless of whether DK-900b is built: a step with no
+  usage record contributes 0. The breakdown covers planning runs as well as build
+  runs (gr-plan-0201).
+test_spec:
+  - name: test_breakdown_lists_all_ten_steps_in_run_order_with_code_steps_at_zero
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Fixture from the mock: gr-build-0301 with nu-0301-2, nu-0301-4 and eight code steps; breakdown has ten rows in node-run order, each with four counts, total and model (null for code steps, 0 counts)."
+    proves_clause: "it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_run_total_is_the_per_field_sum_of_live_records
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400, total 70,100; a stored total that disagrees raises and is never shown; offline records are excluded from the sum."
+    proves_clause: "the run total is input 13,300, output 11,300, cache-write 33,100, cache-read 12,400 and total 70,100, the per-field sum of the two live records"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_paused_step_and_its_continuation_are_two_rows
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0201: nu-0201-2 (34,400) and nu-0201-3 (31,400) are two rows with distinct step ids, total 65,800."
+    proves_clause: "for run gr-plan-0201, whose IT PO step paused and was continued, the paused step (34,400) and the continuation (31,400) are listed as two rows and the total is 65,800"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_breakdown_reads_run_store_files_only_without_langgraph_or_checkpoint_db
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: in a subprocess, call the breakdown entry on a run directory holding only run-store files and assert exit 0, correct JSON, langgraph absent from sys.modules and checkpoints.sqlite never created."
+    proves_clause: "it lists all ten steps in run order, each with its four counts, its total and its model, and the eight code steps at 0"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - kernel/persistence/run_store.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

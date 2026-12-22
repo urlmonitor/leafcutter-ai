@@ -1,0 +1,103 @@
+id: DK-900a
+title: "Answer a specialist's question and the same run carries on where it stopped"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Your answer to a question or handback continues the paused run, not a new one.
+
+  When a specialist stops to ask you something or hands work back for a decision,
+  your answer picks up that same run: the work it had already done is kept and not
+  repeated, and nothing it read before is read again from scratch. If what the run
+  was working on has changed since it paused, it tells you so and declines to
+  carry on, at no model cost, instead of quietly starting over or continuing on
+  outdated grounds; a question nobody has answered yet simply keeps waiting.
+depends_on:
+  - DK-900
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Entity RunCheckpoint: ckpt-0201 (IT PO handback, answered, continued by
+      inv-graph-itpo-0202 after three completed steps), ckpt-0203 (test-design
+      question, still open and waiting) and ckpt-0205 (handback refused as stale
+      because UXP-920a-1-i was edited after the pause; check node nr-0205-3 cost
+      zero tokens). GraphNodeRun nr-0201-3 shows the continuation reading only the
+      saved steps, the draft and the answer.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The existing pause-and-resume for a mid-run request for more context. This
+      L1 covers the other two pause reasons (question, handback) and should keep
+      the same "waiting with continuation state" result shape.
+  - path: docs/acceptance-criteria/decision-kernel/DK-200-context-enrichment/DK-200a-2.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      The kernel's own resume promise for decision runs (keep the saved context,
+      no second pass). The same promise applied to specialist runs.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - sequence-diagram
+  - state-diagram
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900a-1
+  - DK-900a-2
+  - DK-900a-3
+  - DK-900a-4
+  - DK-900a-5
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  DECISION: NEW L1, NOT AN EXTENSION OF DK-700c. Driven by DK-700c, DK-700c-1,
+  DK-700 and DK-200a-2:
+  - DK-700c / DK-700c-1 scope the pause to one trigger only: the specialist asks
+    for more authorized context, and the result is "waiting" with continuation
+    state. Their whole branch set (denied, not-found, budget-dropped, stale
+    evidence) is about context retrieval. A question to the user or a handback
+    to the caller (IT PO handback, test-design handback) has a different trigger,
+    a different answerer (a person or the calling workflow, not the context
+    gatherer) and a different failure branch (the assignment changed while
+    waiting). Folding it into DK-700c would make that L1 mean two things.
+  - DK-700 already has seven children; DK-700c is a child of a tree about
+    standalone single-specialist runs, while this capability matters most inside
+    multi-step planning and build runs (the four restarts on 2026-12-20/21 were
+    planning-workflow restarts), which is DK-900's outcome.
+  - DK-200a-2 is the kernel decision-run analogue and confirms the promise shape
+    (keep the saved snapshot, never a second pass); it does not cover specialist
+    runs.
+  What is reused rather than redefined: the "waiting" result with continuation
+  state from DK-700c-1, so the BA should state these pauses as additional pause
+  kinds on that same result, not a second result format.
+
+  CHECKABLE BENEFIT (for the BA): after an answer, the continuation shows the
+  steps completed before the pause as done and does not redo them
+  (ckpt-0201.completed_steps); a continuation whose assignment changed is refused
+  with a named reason and no model call (ckpt-0205, nr-0205-3); an unanswered
+  pause stays waiting (ckpt-0203).
+
+  OPEN QUESTIONS FOR THE BA: what happens on a second attempt to continue a pause
+  that was already continued (the dataset records attempts but has no such
+  case); whether a refused-stale pause offers a clean restart path and how the
+  user is told what changed.
+
+  Docs: a sequence diagram (pause -> answer -> continue / refuse-stale) and a
+  state diagram (open -> resumed | refused-stale).

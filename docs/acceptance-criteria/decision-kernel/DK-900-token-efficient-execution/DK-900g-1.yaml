@@ -1,0 +1,287 @@
+id: DK-900g-1
+title: "A fresh install carries the run packages and the pinned run engine and saved-state store, all resolving from where they were installed"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an unrelated project at a path containing a space ("C:/work/plant shop") with no
+    Leafcutter source checkout,
+  When Leafcutter is built into it with the normal build,
+  Then the install carries the run packages the graph runs are built from (the run runtime
+    and route graphs, the saved-state store access, the shared interaction core and the
+    per-step usage measurement), each importable from the install with no developer path,
+  And the install carries the run requirements file, which pins the run engine at 1.2.12 and
+    the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with,
+  And neither the Neo4j client nor the Langfuse client is listed in that run requirements file,
+  And no copied file embeds an absolute path of the build machine or of the Leafcutter source
+    tree,
+  And the run packages are classified in the package boundary and carried by their own build
+    phase placed beside the standalone specialist's phase, which it reuses rather than copies,
+  And a build without the run packages present in the source fails, naming the first missing
+    run package, instead of finishing with an install that lacks it.
+depends_on:
+  - DK-900g
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.1: both pins in the install-relative run requirements file, same versions as the developer requirements. Section 6.2: a build deploy phase carries the graph modules, the shared interaction core and the requirements file. Section 8.2: langfuse not in the required run requirements.'
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A2.4: neo4j is not in the required run requirements file.'
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7: install-relative, classified in the package boundary, carried by a deploy phase added beside the existing phases.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The same install promise for the one standalone specialist; this AC extends it to the run packages and follows its build phase rather than adding a second pattern.
+  - path: templates/bin/requirements-standalone-graph.txt
+    relationship: related
+    status: exists
+    relevance: Today pins the run engine only; gains the saved-state store pin.
+  - path: scripts/build_phases_standalone_agent.py
+    relationship: related
+    status: exists
+    relevance: The existing deploy phase whose shape the run packages' phase reuses.
+  - path: config/package_boundary.json
+    relationship: related
+    status: exists
+    relevance: Where the run packages are classified.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+  - path: scripts/build.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: templates/bin/requirements-standalone-graph.txt
+    state: existing
+it_requirements:
+  - The graph-run deploy phase lives beside the standalone specialist's phase and reuses its copy and install-relative helpers from scripts/build_phases_standalone_agent.py by import; no copied helper (DK-700e-1). A new phase module is used so the standalone phase module stays unchanged.
+  - The carried set is the closure of the graph entry modules (kernel/graphs/, kernel/persistence/checkpointer.py and run_store.py, kernel/interaction/core.py and channel_proof.py, kernel/observability/run_usage.py and tracer.py, and every module and data file they import or read) as computed by the intra-package closure guard; no whole-package copy of kernel/ and nothing from kernel.scheduler, kernel.capabilities or kernel.service (ADR-084 sections 6.2 and 7).
+  - Each carried package is classified in config/package_boundary.json. The phase reads its run-package list from one declaration and fails, naming the first missing package, when a declared run package is absent from the source.
+  - templates/bin/requirements-standalone-graph.txt pins langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to requirements-dev.txt; it lists neither neo4j nor langfuse, and requirements-standalone-agent.txt gains neither graph pin (ADR-084 sections 6.1 and 8.2, Amendment 2 A2.4). Moving the checkpointer to 3.2.0 is a separate change to both files.
+  - No carried file may embed an absolute build-machine or source path (DK-700e-2).
+  - 'The phase must be idempotent: a second build over the same target produces byte-identical carried files.'
+  - Proof only from a clean consumer built with build.py --target-dir outside the package source tree. Tests that only read a deployed layout reuse the shared reference layout; tests that withhold a package before building make their own copy (CLAUDE.md test rules).
+  - 'package_surface is false: the change adds a build phase, package-boundary classifications and a requirements pin, and adds no entry to config/agent_registry.json, config/skill_registry.json, config/paths.json or templates/scripts/commit_guardian/commit_guardian.json.'
+  - 'Carried set (decided): the phase keeps one explicit declared list of every carried file (entry modules and data files such as kernel/graphs/run_states.json) in scripts/build_phases_graph_runs.py; the closure guard proves that list closed (every module and data file a listed file imports or reads is itself listed) and fails the build otherwise. The list is the carried set and the guard is its check. Reason: ''the carried set is the closure'' is circular when the guard is what checks it; the DK-900g-1-i tests mutate this list.'
+  - 'Package boundary (decided): config/package_boundary.json gets a new section for the graph-run packages with file-level items for the partial directories kernel/persistence, kernel/interaction and kernel/observability (kernel/graphs/ may be classified whole); the existing standalone-agent-runtime section is unchanged. Reason: those directories also hold scheduler-side modules that are not carried.'
+  - 'templates/bin/requirements-standalone-graph.txt keeps its ''-r requirements-standalone-agent.txt'' include line and its langgraph==1.2.12 pin (both asserted by unit_tests/standalone_agent/test_standalone_agent_cli.py) and gains langgraph-checkpoint-sqlite==3.1.1.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path
+    needs_test: true
+    reason: A run package missing from the install is the failure this L1 exists to prevent and shows only in a consumer layout.
+  - clause: the install carries the run requirements file, which pins the run engine at 1.2.12 and the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with
+    needs_test: true
+    reason: The shipped pins must equal the tested ones, which a file comparison checks.
+  - clause: neither the Neo4j client nor the Langfuse client is listed in that run requirements file
+    needs_test: true
+    reason: neo4j or langfuse in the required file would make an optional service mandatory for adopters.
+  - clause: no copied file embeds an absolute path of the build machine or of the Leafcutter source tree
+    needs_test: true
+    reason: An embedded build-machine path breaks every install that is not on the build machine.
+  - clause: the run packages are classified in the package boundary and carried by their own build phase placed beside the standalone specialist's phase, which it reuses rather than copies
+    needs_test: true
+    reason: Classification and phase placement decide what ships, and a phase that copies instead of reusing drifts from the standalone phase.
+  - clause: a build without the run packages present in the source fails, naming the first missing run package, instead of finishing with an install that lacks it
+    needs_test: true
+    reason: A green build with a missing package is the silent gap that blocks adopters later.
+package_surface: false
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900g-2
+    contract: An install in an unrelated project carrying the run packages and templates/bin/requirements-standalone-graph.txt deployed install-relative.
+  - agent: python-coder
+    ac_id: DK-900g-3
+    contract: The graph-run deploy phase (scripts/build_phases_graph_runs.py), which an update re-runs in place.
+  - agent: python-coder
+    ac_id: DK-900g-1-i
+    contract: The graph-run deploy phase registered with the intra-package closure guard, its entry modules and data files declared.
+  - agent: python-coder
+    ac_id: DK-900g-1-ii
+    contract: The shipped requirements file with both pins and the phase step that compares them with requirements-dev.txt.
+  - agent: python-coder
+    ac_id: DK-900g-2-iii
+    contract: An install that carries the run packages while the graph pins stay in the optional requirements file.
+  - agent: architecture-diagram-author
+    ac_id: DK-900g-5
+    contract: The graph-run deploy phase beside the standalone phase, its carried set, the closure check and the pin check.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900g-1-i
+  - DK-900g-1-ii
+implemented_by: []
+change_target:
+  - dependency
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). First L2 of DK-900g.
+
+  PACKAGE SURFACE (for the IT PO). This AC adds a build deploy phase and package-boundary
+  entries. The AC schema couples `package_surface: true` to a structured it_requirements object
+  (five fields) that is the IT PO's to write, so the BA did not set the field: setting it
+  without that object fails the schema check. The IT PO sets `package_surface: true` together
+  with the structured spec if the change adds an entry to a watched package registry (agent,
+  skill, paths or commit-guardian registry), and `package_surface: false` otherwise.
+
+  VALUES. 1.2.12 and 3.1.1 are the developer pins at the time of writing (ADR-084 6.1 cites
+  them). If the developer pins move before this is built, the install pins follow them; the
+  rule is "same versions", guarded by DK-900g-1-ii.
+
+  NO SIBLING EDGE. Buildable on its own: it ships whichever run packages DK-900a-d have put in
+  the source at build time (DK-900 notes: no L1 depends on a sibling).
+
+  REUSED, NOT RESTATED. DK-700e-1 (install-relative shipping of the standalone runner and its
+  assets), DK-700e-2 (no developer path embedded; proof from a clean consumer only).
+
+  IT PO (2026-12-21): REASSIGNED workflow-architect -> python-coder for DK-900g-1, -1-i, -1-ii, -2, -2-i, -2-iii, -3 and -3-i. workflow-architect is a supervisor with no ticket phase in config/agent_registry.json; the work is Python build code, run-package code and a consumer check. PACKAGE SURFACE: package_surface is false because no watched registry (agent_registry, skill_registry, paths.json, commit_guardian.json) gains an entry; if the builder finds the phase needs a paths.json entry, the flag must become true with the structured it_requirements object. PIN: langgraph-checkpoint-sqlite stays 3.1.1 to equal requirements-dev.txt, although 3.2.0 exists (2026-12-10); bumping it is a separate change. DOC GAP: kernel/graphs/ has no ADR of its own.
+test_spec:
+  - name: test_install_carries_importable_run_packages_with_no_developer_path
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Using the shared reference layout (reader), in a fresh interpreter with python -I and only the install root on sys.path import kernel.graphs.runtime, kernel.persistence.checkpointer, kernel.persistence.run_store, kernel.interaction.core, kernel.observability.run_usage and assert each __file__ is under the install root."
+    proves_clause: "the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_bp_900g_8_ii.py
+  - name: test_shipped_run_requirements_pin_the_tested_versions
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Read .leafcutter/requirements-standalone-graph.txt: langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to the pins in requirements-dev.txt; keep the existing checks (-r requirements-standalone-agent.txt present, no langgraph in requirements-standalone-agent.txt; unit_tests/standalone_agent/test_standalone_agent_cli.py)."
+    proves_clause: "the install carries the run requirements file, which pins the run engine at 1.2.12 and the saved-state store at 3.1.1, the same versions Leafcutter is developed and tested with"
+    code_file: templates/bin/requirements-standalone-graph.txt
+  - name: test_shipped_requirements_list_neither_neo4j_nor_langfuse
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Parse requirements-standalone-graph.txt and, through its -r include, requirements-standalone-agent.txt by PEP 503 normalised name; neither neo4j nor langfuse appears."
+    proves_clause: "neither the Neo4j client nor the Langfuse client is listed in that run requirements file"
+    code_file: templates/bin/requirements-standalone-graph.txt
+  - name: test_no_carried_file_embeds_a_build_machine_or_source_path
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Build into 'plant shop' under tmp_path outside the source tree and scan every file the graph-run phase carries for str(ROOT), ROOT.as_posix() and the tmp build directory."
+    proves_clause: "no copied file embeds an absolute path of the build machine or of the Leafcutter source tree"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_run_packages_are_classified_and_carried_by_their_own_phase_beside_the_standalone_one
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Assert config/package_boundary.json classifies each carried run package (file-level items; the existing standalone-agent-runtime section lists whole directories only); build.py's phase list holds the new phase directly after 'Standalone agent runtime'; ast-parse scripts/build_phases_graph_runs.py: it imports the copy and install-relative helpers from build_phases_standalone_agent and defines no copy helper of its own; scripts/build_phases_standalone_agent.py is byte-identical to main."
+    proves_clause: "the run packages are classified in the package boundary and carried by their own build phase placed beside the standalone specialist's phase, which it reuses rather than copies"
+    code_file: scripts/build.py
+  - name: test_build_without_a_run_package_fails_naming_the_first_missing_package
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "In a private package copy (shared_layout_mutator; use unit_tests/_standalone_package_sources.py copy helper) delete the first declared run package file, run python scripts/build.py --target-dir <dir> as a subprocess; exit non-zero, stderr names that package, and no success line."
+    proves_clause: "a build without the run packages present in the source fails, naming the first missing run package, instead of finishing with an install that lacks it"
+    code_file: scripts/build.py
+    must_catch:
+      - "drop the declared run package present condition"
+      - "the gate always allows"
+  - name: test_normal_build_into_a_path_with_a_space_ships_the_run_packages
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run python scripts/build.py --target-dir \"<tmp>/plant shop\" as a subprocess from the source tree (real argv, target outside the source tree); exit 0 and every declared run package file exists under .leafcutter/."
+    proves_clause: "the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path"
+    code_file: scripts/build.py
+  - name: test_graph_run_phase_writes_the_carried_files_and_a_second_build_is_byte_identical
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real build into a tmp target twice; read every carried file back from the target and assert the second build produced identical bytes and no file written outside the target."
+    proves_clause: "the install carries the run packages the graph runs are built from (the run runtime and route graphs, the saved-state store access, the shared interaction core and the per-step usage measurement), each importable from the install with no developer path"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_bp_900g_8_ii.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/package_boundary.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - requirements-dev.txt
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - scripts/build_referential_integrity_closure.py
+  - templates/bin/leafcutter
+  - templates/bin/requirements-standalone-graph.txt
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/_standalone_package_sources.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - unit_tests/test_bp_900g_8_ii.py
+file_findings:
+  - file: scripts/build.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The phase list ends with ('Standalone agent runtime', build_standalone_agent_runtime) around line 1387 so the new phase is one added tuple placed after it, and the 2119-line file is under a size ratchet so all logic belongs in scripts/build_phases_graph_runs.py."
+    decision: null
+  - file: config/package_boundary.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The standalone-agent-runtime section classifies whole directories (contracts, standalone_agent) while the run packages are partial directories of kernel/persistence, kernel/interaction and kernel/observability, so a new section with file-level items is needed to avoid classifying uncarried scheduler, capabilities or service modules as portable."
+    decision: null
+  - file: templates/bin/requirements-standalone-graph.txt
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It pins only langgraph==1.2.12 behind '-r requirements-standalone-agent.txt' and lacks langgraph-checkpoint-sqlite==3.1.1, and the existing test in unit_tests/standalone_agent/test_standalone_agent_cli.py asserts both the include line and 'langgraph==' so both must stay."
+    decision: null
+file_findings_opened_files:
+  - scripts/build.py
+  - config/package_boundary.json
+  - templates/bin/requirements-standalone-graph.txt
+  - requirements-dev.txt
+  - scripts/build_phases_standalone_agent.py

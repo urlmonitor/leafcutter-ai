@@ -1,0 +1,159 @@
+id: DK-900d
+title: "Planning a feature carries on by itself between your approvals; only the writing uses the model"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Approve a stage and the same plan carries on; only writing uses the model.
+
+  When you plan a feature, choosing which stages to run, waiting for your approval,
+  picking up again after your answer, saving each approved stage and checking that
+  the results are well formed and within their limits follow fixed rules and cost
+  no model usage. Only the steps that actually write — the example data, screens and
+  flows, the goals, the detailed requirements, the technical additions and the test
+  design — use the model, each starting fresh with just what the plan has recorded so
+  far; your answer at an approval continues that same plan instead of a new session
+  having to rebuild it or drive the rest by hand.
+depends_on:
+  - DK-900
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Entity GraphRun gr-plan-0201 (plan-feature.enrich): 3 steps, of which only the
+      two IT PO authoring steps used a model; context assembly was a code step; 65,800
+      tokens in total against the session-driven baseline gr-baseline-0300. gr-plan-0203
+      (waiting on an open question) and gr-plan-0205 (refused as stale) are the other
+      planning runs. The baseline records the four planning restarts of 2026-12-20/21.
+  - path: .claude/workflows/plan-feature.js
+    relationship: related
+    status: exists
+    relevance: >-
+      What planning does today: triage, the product-truth stages, the PO / BA / IT PO
+      stages, the approval gates, the scoped stage commits and the pause record. Every
+      step, including the routine ones, is driven from an orchestrating model session.
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The stage pipeline (§0 triage, §PT product-truth phase, §1-§3 commit-before-next-
+      stage invariant, §RS resume) whose promises this L1 keeps while moving the routine
+      steps out of the model.
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The existing pause-and-persist contract for approval gates. This L1 keeps its
+      promises (durable record, answer applied at the same gate) and removes the model
+      session that today has to replay the run to reach that gate.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Only a person answers an approval question; a run that cannot reach one waits;
+      work is discarded only by the person's choice. Standing rules this L1 must keep.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Open fix for the pause_persist_failed defect (pause record handed to an agent
+      whose role excludes it). Recording and reading the pause as fixed code steps is
+      one way to satisfy it; this L1 must not restate it.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - sequence-diagram
+  - component-diagram
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900d-1
+  - DK-900d-2
+  - DK-900d-3
+  - DK-900d-4
+  - DK-900d-5
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ORIGIN (2026-12-21, product-owner, /plan-feature run wf_799e0215-411). Added at the
+  BA gate on the user's decision "own L1 DK-900d": planning orchestration gets its own
+  L1 rather than a sixth L2 under DK-900b (which is at the five-L2 limit and covers
+  build runs only).
+
+  EVIDENCE. (1) On 2026-12-20/21 the specialist-cli-roles planning restarted four times
+  as fresh sessions; those restarts are inside the measured baseline gr-baseline-0300
+  (72 million tokens). (2) This run, wf_799e0215-411, stopped at its first gate because
+  the pause record could not be written (pause_persist_failed), so every later stage
+  (PO, BA, IT PO) had to be driven by hand from a model session.
+
+  WHAT CHANGED FROM THE BRIEF. The brief listed the mechanism (planning as a graph,
+  routine steps as code). The title states the benefit a person can check: planning
+  continues on its own between approvals, and only the writing steps show model usage.
+
+  BOUNDARIES TO THE SIBLINGS (do not restate them).
+  - DK-900a: a specialist inside one step pauses with a question or handback and that
+    specialist run continues. DK-900d: the whole planning run pauses at a person's
+    approval gate between stages and the planning run continues. A specialist pause
+    inside a planning step is DK-900a's; the BA should reuse DK-900a's continuation
+    and stale-refusal behaviour, not define a second one.
+  - DK-900b: build runs (test-first through merge watch). DK-900d applies the same rule
+    to planning runs. Reuse DK-900b-2's "fresh from recorded state within an allowance"
+    for each authoring step and DK-900b-3's shared commit step for stage saves, rather
+    than restating them.
+  - DK-900c: per-step usage recording already covers planning runs (DK-900c-2). DK-900d
+    adds no measurement of its own; its checkable benefit is read from DK-900c records.
+
+  BUILDS ON, DOES NOT DUPLICATE (all keep holding; the BA cites, not restates).
+  - ADR-024 / BO-2300a..e: a gate pauses and persists instead of cancelling; the answer
+    is applied at the same gate.
+  - ACD-2100c-1 / -4: only the person answers an approval question; an answer that did
+    not come from the person is refused. ACD-2100c-3 / -3-iv: resume picks up at the
+    gate it waited on and stays on the route it was paused on. ACD-2100c-5: work is
+    thrown away only by the person's choice. ACD-2100a-4: the pause record is found
+    again from inside a worktree.
+  - ACD-1300e-2: a run needing several decisions resumes through each in turn (a
+    planning run has a gate per stage). ACD-1300e-3: pause record write/read never
+    handed to an agent whose role excludes it (the pause_persist_failed fix).
+  - BO-1500b-1: each approved stage is committed before the next stage starts.
+  - UXP-544..549: the product-truth phase order, surgical commits and crash-resume.
+  The new promise is the cost one: none of these routine steps calls a model, and an
+  approval answer continues the same planning run without a model session replaying or
+  re-driving it.
+
+  CHECKABLE BENEFIT (for the BA). In a completed planning run: every routing, gate
+  pause, gate resume, stage save and format/limit check step shows zero model usage;
+  only the authoring steps (product-truth authors, PO, BA, IT PO, test designer) show
+  model usage, each starting from the run's recorded state within an allowance; after a
+  person's approval the next stage runs in the same run (same run id) without a new
+  orchestrating session; a pause that cannot be recorded does not leave the person
+  driving the remaining stages by hand.
+
+  OPEN QUESTIONS FOR THE BA.
+  - Classification: today ac-triage and pt-classifier are model agents. The user named
+    "triage routing" as a code step. Decide whether the classification itself stays a
+    bounded model step (judgement) with only the routing after it as code, or becomes
+    rule-based; state which and why.
+  - Edit at a gate re-dispatches the authoring step with feedback: confirm this is a
+    fresh model step from recorded state plus the feedback, not a growing conversation.
+  - What the person sees when a stage save fails (today: abort before the next stage).
+
+  Docs: a sequence diagram of one planning run (triage, product-truth stages, PO, BA,
+  IT PO, test design, with each approval gate) marking which steps call a model, and a
+  component diagram of the planning run, its code steps and its authoring steps.
+
+  PRIORITY. medium by authoring default; the user sets priority at approval.

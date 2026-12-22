@@ -1,0 +1,230 @@
+id: DK-900e-3
+title: An agent that started a run is told once when the run needs the person or ends, without a model
+  session polling it
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an agent session started gr-plan-0203 and asked the run command to tell it when the run
+    next needs someone or ends,
+  When the run finishes assemble_context, runs design_tests and pauses on question-td-0203
+    addressed to the person,
+  Then the agent session is woken exactly once, at the pause,
+  And the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the
+    question id question-td-0203 and where the person can answer it: always the terminal answer
+    command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can
+    take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer
+    place, DK-1000c-1-i),
+  And the agent session was not woken for the step that finished before the pause,
+  And no model was called on the agent session's behalf between the start and the wake-up,
+  And the agent session tells the person where to answer and neither puts the question to the
+    person itself nor takes an answer from them,
+  And a run that ends completed, failed or cancelled wakes its waiting agent session the same
+    way, exactly once, with the run id and the final state.
+depends_on:
+- DK-900e
+- DK-900e-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: Waking on a background notification costs zero inside the run; this AC removes the polling session outside it.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: Waiting at a gate costs nothing inside the run.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - One blocking wait command (working name leafcutter wait <run-id>) ends only on a change into waiting for a person, waiting for a host node, completed, failed or cancelled; a finished step does not end it.
+  - The wait reads only the run-store files, through the same reader as DK-900e-2, with no model call and no network; it may use a file-change notification or a poll of at most 1 second, and must not busy-loop.
+  - 'No lost wake-up: the wait evaluates the current state after it starts watching, so a change made before or while it starts is reported at once (DK-900e-3-i).'
+  - 'The wake-up is one JSON object: run id, state, pending interaction id(s) with addressee, and for a person question the where-to-answer block taken unchanged from the one function of DK-1000c-1-i: the terminal answer command `leafcutter answer` in every case, Atlas only when the install''s Atlas-can-answer fact is true (absent fact: Atlas not named). It carries no command or field a session could use to answer; a terminal-state wake-up carries no where-to-answer block.'
+  - The wait holds no lock that delays the run's own writes and leaves no process or watcher behind after it returns.
+  - 'Companion constraint (ADR-085 section 5.3): the installed skill or agent text that tells a session to run the wait as one background call and to point the person to the places the wake-up names (the terminal answer command, and Atlas only when the block names it) is a prompt surface for llm-expert, not this AC''s code; see the follow-up recommended in notes.'
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: the agent session is woken exactly once, at the pause
+    needs_test: true
+    reason: Waking more than once, or not at the pause, brings back the per-step wake-up cost the L1 removes.
+  - clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+    needs_test: true
+    reason: The wake-up fields are what the session relays as a pointer, and naming Atlas where it cannot take the answer sends the person to a dead end, so both the Atlas-can and the Atlas-cannot case must be shown.
+  - clause: the agent session was not woken for the step that finished before the pause
+    needs_test: true
+    reason: A wake-up on a finished step is the polling cost this AC removes and is countable.
+  - clause: no model was called on the agent session's behalf between the start and the wake-up
+    needs_test: true
+    reason: Any model call between start and wake-up is a usage record a test can count.
+  - clause: the agent session tells the person where to answer and neither puts the question to the person itself nor takes an answer from them
+    needs_test: false
+    reason: What the session says to the person is prompt behaviour outside this AC's code; the code guarantee (no answer path in the wake-up, a session answer refused) is tested under the other clauses and DK-900f-1-i.
+  - clause: a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state
+    needs_test: true
+    reason: A terminal state must end the wait exactly once, or a session waits forever or is woken twice.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900e-3-i
+    contract: The blocking wait that checks the current state after it starts watching.
+expects_from:
+  - ac_id: DK-900e-2
+    contract: Run state read from the run's own records.
+  - ac_id: DK-1000c-1-i
+    contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function, with atlas null unless the install''s Atlas-can-answer fact is true; carried in the wake-up unchanged.'
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+  - reason: 'User decision 2026-12-22 ("Nur wenn Atlas kann"): the wake-up names Atlas as an answer place only
+      when Atlas in this install can take the answer, otherwise only leafcutter answer; one rule with DK-1000c-1-i
+      and DK-900e-2. Readiness back to draft: it_requirements, test_intent and test_spec still name Atlas
+      unconditionally.'
+    date: '2026-12-22'
+    by: business-analyst
+  - reason: 'IT PO re-review for "Nur wenn Atlas kann": answer places come from the one where-to-answer function
+      of DK-1000c-1-i (terminal answer command always, Atlas only when the install''s Atlas-can-answer fact is true);
+      it_requirements and test_intent cover both cases; expects_from DK-1000c-1-i added. test_spec left for the
+      test designer.'
+    date: '2026-12-22'
+    by: it-po
+  - reason: 'IT PO third pass: the OPEN note marked done; the ADR-085 5.3 note and the llm-expert follow-up brought to the rule Atlas only when the install says Atlas can take the answer (block from DK-1000c-1-i).'
+    date: '2026-12-22'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-900e-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  SETTLES the L1 open question "how an agent learns its run waits on a person without polling a
+  model conversation awake": the run command offers one blocking wait that ends only on a change
+  of state that needs someone (waiting for a person, waiting for a host node) or ends the run.
+  Run as one background call, it produces one notification per such change instead of one per
+  step or per poll; gr-baseline-0300 measured 107 wake-ups at about 635,514 tokens each.
+  ADR-085 5.3: on waiting for a person the session points the person to the terminal answer
+  command, and to Atlas only when the install says Atlas can take the answer (block from
+  DK-1000c-1-i; see the user decision below).
+  NOT REUSED: BO-1000c-1b (a launcher session polls a progress journal and relays it into the
+  chat) is the pattern this AC replaces for graph runs.
+
+  USER DECISION (2026-12-22, "Nur wenn Atlas kann"): the wake-up names Atlas as an answer place
+  only when Atlas in this install can take the answer for the run; otherwise only
+  `leafcutter answer`. The answer place comes from the one function DK-1000c-1-i defines (same
+  rule as DK-900e-2). This narrows the ADR-085 5.3 line above and the recommended follow-up below:
+  the session points the person to Atlas only when Atlas can take the answer.
+  DONE (formerly OPEN FOR THE IT PO / test-designer; closed by the IT PO re-review and the test
+  design of 2026-12-22): the wake-up it_requirement, the companion constraint, test_intent and
+  test_spec take the where-to-answer block from DK-1000c-1-i and cover both cases (Atlas can /
+  cannot take the answer).
+
+  IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to the places the wake-up's where-to-answer block names (always leafcutter answer; Atlas only when the install says Atlas can take the answer, block from DK-1000c-1-i), and lists no answer path (ADR-085 section 5.3). Updated 2026-12-22 (IT PO, third pass) to the "Nur wenn Atlas kann" rule; for the /leafcutter and $leafcutter skills the pointer part is covered by DK-1000a-2/a-3; whether they also cover running the wait in the background is not confirmed here.
+test_spec:
+- name: test_agent_session_is_woken_exactly_once_at_the_pause
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Run gr-plan-0203 as a scripted two-step route (assemble_context, then design_tests pausing on question-td-0203); start the wait command as a subprocess before the first step ends; assert it prints exactly one JSON object and exits once, only after the pause.
+  proves_clause: the agent session is woken exactly once, at the pause
+  code_file: kernel/standalone_agent/cli.py
+- name: test_wake_up_carries_run_id_state_and_question_id_but_no_answer_command
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Wake-up JSON has run id gr-plan-0203, state "waiting for a person", question id question-td-0203 and a where_to_answer block; no field or command a session could answer with.
+  proves_clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_wake_up_for_the_step_that_finished_before_the_pause
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: While assemble_context has a step-run record but the run is still running, the wait process stays alive (poll for 1.5 seconds) and prints nothing.
+  proves_clause: the agent session was not woken for the step that finished before the pause
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_model_call_between_start_and_wake_up
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: With the scripted provider assert the provider call counter and the run's usage records show zero model calls until the wake-up.
+  proves_clause: no model was called on the agent session's behalf between the start and the wake-up
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_completed_failed_and_cancelled_runs_wake_the_waiting_session_exactly_once
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Parametrise over completed, failed and cancelled endings; each wait returns once with run id and final state.
+  proves_clause: a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_wake_up_names_atlas_as_an_answer_place_only_when_the_install_can_take_the_answer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Parametrised install fact (true, false, absent): the wake-up block is the one function of DK-1000c-1-i; terminal command `leafcutter answer` always, Atlas only when the fact is true, otherwise Atlas is not named.'
+  proves_clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the Atlas-can-answer fact condition
+  - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

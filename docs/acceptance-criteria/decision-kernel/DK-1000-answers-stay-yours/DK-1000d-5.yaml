@@ -1,0 +1,100 @@
+id: DK-1000d-5
+title: 'How-to: the decision kernel answer guide is rewritten for answering in the terminal, with every
+  answer kind and what it does'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the how-to guide for answering the decision kernel's questions,
+  When a reader follows it with a decision waiting on them,
+  Then it shows them how to open the question in the terminal answer command and give each answer
+    kind: approve all, approve with a condition, approve some, reword or add a criterion, add an
+    option, pick a choice, pick a choice with a condition, answer in own words, and the split
+    gate's approve, reword a part, leave parts out and reject,
+  And for each it states what the decision does with the answer, as the guide states today,
+  And it no longer says that the /leafcutter skill asks the question or writes the answer file,
+    and states that the assistant only tells the person where to answer,
+  And it no longer describes writing a resume file by hand and running the kernel's resume command;
+    the terminal answer command is the only way it gives to answer a decision's question,
+  And every example shows the output of a real run,
+  And it is the one guide for answering a decision's question: it is rewritten in place, not
+    added next to the old one.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-1000d-2
+- DK-1000d-3
+- DK-1000d-4
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: docs/how-to/drive-a-graph-run.md
+  relationship: related
+  status: planned
+  relevance: DK-900f-3's guide links here for decision answer kinds (DK-1000c-4).
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+  relevance: 2.4 the terminal answer command is always a place to answer.
+assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  state: existing
+it_requirements:
+- Rewrite docs/how-to/answer-the-decision-kernel-questions.md in place (keep path, title slot and INDEX entry);
+  no second answer guide and no redirect page.
+- Every example (terminal screens and the recorded answer) is captured from a real run of the terminal answer command
+  against a real decision run, not typed by hand; the answer kinds and their effects are taken from leafcutter.human_answer.v1,
+  leafcutter.split_answer.v1 and the kernel's behaviour as built.
+- Remove the by-hand path (resume file, python -m kernel resume) and the sentence that the /leafcutter skill asks
+  the question or writes the answer file; state that the assistant only says where to answer (user decision 2026-12-22,
+  'Entfernen').
+- Follow the how-to convention (frontmatter type how-to, last_updated set, related_code updated to the terminal
+  answer command's modules) and link the graph-run how-to of DK-900f-3 / DK-1000c-4 instead of repeating listing
+  and carrying on.
+delivers_to: null
+expects_from: null
+test_required: false
+test_rationale: The deliverable is the rewritten answer guide, a Markdown page whose examples are captured from
+  real terminal runs; no executable test can observe whether its prose explains each answer kind correctly, which
+  the documentation review checks.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+  - reason: ba-gate-decisions-2026-12-22
+    date: '2026-12-22'
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to (DK-1000d). The DK-1000d notes ask for one guide, rewritten in
+  place.
+  USER DECISION at the BA gate (2026-12-22, "Entfernen"): the by-hand path (write a resume file,
+  run `python -m kernel resume`) is removed from the guide; after the switch-over it carries no
+  person-channel proof and is refused (DK-1000e-1), so `leafcutter answer` is the only way to
+  answer. The switch-over note in DK-1000e-5 says so for existing installs.
+file_findings:
+- file: docs/how-to/answer-the-decision-kernel-questions.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It documents the resume-file answers and says the /leafcutter skill asks the questions, the guide the criteria rewrite for the terminal.
+  decision: null
+file_findings_opened_files:
+- docs/how-to/answer-the-decision-kernel-questions.md

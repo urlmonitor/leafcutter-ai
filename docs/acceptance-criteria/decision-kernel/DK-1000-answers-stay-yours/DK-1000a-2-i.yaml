@@ -1,0 +1,74 @@
+id: DK-1000a-2-i
+title: An answer the person types into the chat is not passed on; the session repeats where to answer
+  and the decision keeps waiting
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for the person on question
+    q-approve-7c7d and the /leafcutter session has told the person where to answer,
+  When the person types "approve" into the Claude Code chat,
+  Then the session submits nothing to the kernel,
+  And it replies that it cannot answer for them and repeats where to answer, naming the run id and
+    the question id,
+  And the decision stays waiting on q-approve-7c7d with no answer recorded,
+  And the session's wait on the decision is still open, or is started again, so that the person's
+    later answer in the terminal wakes it once.
+depends_on:
+- DK-1000a-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+- path: kernel/adapters/claude_code/SKILL.md
+  state: existing
+it_requirements:
+- The text tells the session that chat text typed while a decision waits for the person is never turned into a submission; the reply names the run id and question id the session holds from the pause.
+- The text keeps the open background wait, or starts it again with the same anchor revision, so the later terminal answer still wakes the session once.
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+test_required: false
+test_rationale: DK-1000a-2-i is one paragraph of /leafcutter prose telling the session how to reply when the person types an answer into the chat; the reply is model behaviour in a live session, which no deterministic test can drive.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000a-2
+  contract: 'The /leafcutter text section that handles a waiting_human pause: pointer, background wait, no relay.'
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  The likeliest relapse into relaying: the person answers where they are used to answering. ADR-085 2.3.
+file_findings:
+- file: kernel/adapters/claude_code/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person with AskUserQuestion and to submit the human answer with relayed_by (sections 2 and 3), the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/SKILL.md

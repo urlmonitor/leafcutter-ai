@@ -1,0 +1,160 @@
+id: DK-1000
+title: "Every answer recorded as yours is one you gave, in one place, and waiting for it costs nothing"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Answer every question yourself, in one place, with no assistant paid to wait.
+
+  Whenever Leafcutter needs your judgement, whether for a decision it is making for
+  you or for a planning or build run, you answer it yourself in one trusted place
+  and see the whole question there. Your assistant starts the work, steps aside
+  while it waits for you, tells you where to answer, and picks the work back up
+  afterwards, so waiting for you costs no model usage. Because an answer can only
+  come from you, every answer recorded as yours really is yours.
+depends_on:
+  - DK-900
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 2.3 (no session carries a question or an answer), 2.4 (the terminal
+      answer command, every run answerable without Atlas), 3 (an answer is a
+      person's only when it arrives through a verified person channel) and 5.3
+      (the installed kernel skill stops relaying and lists no answer path). This
+      goal delivers 5.3 and extends 2.4 to the kernel's decision runs.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 4.2: one scheduler-independent interaction core shared by kernel
+      runs and route graphs; the same answer check applies to both kinds of run.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Orders the move of routes onto graphs; the agent-facing run instructions in
+      DK-1000b follow whichever routes run as graphs.
+  - path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 2: a record is created only from a human approver. This goal gives
+      that rule a checkable basis for kernel decisions.
+  - path: docs/how-to/answer-the-decision-kernel-questions.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Today says the /leafcutter skill asks you the question and writes the answer
+      file for you; must change with this goal.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000a
+  - DK-1000b
+  - DK-1000c
+  - DK-1000d
+  - DK-1000e
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ORIGIN (2026-12-22, product-owner, PO stage of /plan-feature dispatched directly
+  because the workflow's pause store is defective). Strategic L0/L1 framing only;
+  L2/L3, technical constraints, agent assignment and test design are BA / IT PO work.
+
+  WHY THIS GOAL EXISTS (measured). Baseline gr-baseline-0300 (DK-900): 72 million
+  tokens in one orchestrating session, 68 million of them from 107 wake-ups, each
+  re-reading about 635,514 tokens. Today every kernel question reaches the person
+  through the agent session (kernel/adapters/claude_code/SKILL.md section 2
+  waiting_human, AskUserQuestion; Codex adapter the same in plain text), which costs
+  session turns and cannot be verified as the person's own: the session writes
+  {"kind": "human"} itself (ADR-085 Context).
+
+  DELIVERY CONSTRAINT THIS GOAL DISCHARGES (user decision 2026-12-21, "Zusammen
+  ausliefern", recorded on DK-900f-5). The kernel side of DK-900f-5's parity clause
+  (a kernel decision run refuses a person's answer relayed by an agent session)
+  ships only together with (a) the installed kernel skill pointing the person to
+  Atlas or the terminal answer command and (b) the terminal answer command
+  answering kernel decision runs. (a) is DK-1000a, (b) is DK-1000c, the joint
+  switch-over is DK-1000e. Until DK-1000e lands, DK-900f-5's kernel-side test stays
+  skipped behind its guard (KERNEL_CHANNEL_ENFORCED = False).
+
+  WHY A NEW L0 AND NOT MORE CHILDREN UNDER DK-900. DK-900 already has seven L1s
+  (a..g), the authoring cap. DK-900 promises lower model usage for graph runs;
+  this goal promises that the person, not an agent, answers every question,
+  including the kernel's own decision runs, which are not graph runs. DK-900e/f
+  are reused, not restated: the run command's wait (DK-900e-3), the project-wide
+  run list (DK-900e-2), the terminal answer command and its channel record
+  (DK-900f-1 with -i..-iv), the shared answer check and ledger (DK-900f-5 with
+  -i..-v).
+
+  WHAT I CHANGED FROM THE BRIEF AND WHY.
+  - The brief had two capabilities. I framed five outcomes because each has its
+    own evidence: the kernel skill steps aside (a); the same for agent-facing
+    graph-run instructions, which the brief named in the same breath but which
+    are a different text and a different set of routes (b); one place lists and
+    takes kernel answers too (c); the whole question and every answer shape the
+    kernel accepts are available where you answer (d), because today the skill,
+    not the terminal, renders approval, ranked-choice and split questions and
+    collects structured answers; and the joint switch-over (e), which carries the
+    user's delivery constraint and two gaps the brief did not name: runs already
+    waiting for an answer at the moment of the update, and older installed skill
+    copies that still try to relay.
+  - Atlas: the brief names Atlas as a place to answer. Atlas's run endpoints are a
+    separate tree (coordinator decision 2026-12-21: "Atlas-Lauf-Endpunkte" get their
+    own ACs). Here Atlas is pointed to only where it can actually take the answer;
+    the terminal answer command is always available. See DK-1000a notes.
+
+  CONSUMERS (ADR-064, applied proportionately; agent roles are proxies, not
+  interviews). (1) The person: needs one place listing everything that waits on
+  them, the full question with its consequences, every answer shape the kernel
+  accepts, and a plain pointer to where to answer. (2) The orchestrating agent
+  session (Claude Code via /leafcutter, Codex via $leafcutter, and sessions that
+  start graph runs): needs to start a run, do host work when asked, wait without
+  being woken per step, learn exactly once that the person must answer or that
+  host work is due, and read the result; and needs a clear redirect, not a bare
+  error, if it tries to answer. (3) Atlas: needs kernel decision questions to be
+  answerable through the same entry and check as graph-run questions, so that
+  when its run endpoints land, kernel questions appear there without a second
+  answering path. No usage catalog was built; the persona needs above are a
+  proxy summary from the ADRs, the skill texts and the user's brief.
+
+  OVERLAP FOUND (reuse or amend, do not duplicate).
+  - DK-400d-1-ii (work_status todo): "The /leafcutter and $leafcutter skills show
+    the split gate in full and relay the person's answer unchanged" contradicts
+    this goal. DK-1000d moves "show in full" to where the person answers; the BA
+    should amend DK-400d-1-ii (amended_by DK-1000d) rather than build it as
+    written.
+  - DK-600c-4 / DK-600d-1: the skill shows the publish command and never runs it;
+    unchanged and still valid.
+  - ACD-2100c "Every decision recorded as yours is one you actually made": the
+    same promise for the E2 plan-feature route; this goal extends it to kernel
+    decision runs through ADR-085's verified channel rather than a new mechanism.
+  - docs/how-to/answer-the-decision-kernel-questions.md, run-the-decision-kernel.md,
+    run-the-decision-kernel-from-codex.md describe the relaying skill; they change
+    with DK-1000a/d.
+
+  DONE ONLY WITH EVIDENCE. Composite; done only when every direct child is done.
+
+  ROADMAP. phase_1, "reliable enough to use across multiple repos": daily kernel
+  use keeps working while answers become verifiable. No vision or roadmap change
+  needed.
+
+  IDENTIFIER. DK-1000 pinned by the caller (checked free on main and every remote
+  branch).

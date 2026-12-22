@@ -1,0 +1,165 @@
+id: DK-900e-2-ii
+title: A run whose record cannot be read is listed as unreadable by name, never left out and never reported
+  as no runs
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the project's run location holds gr-build-0301 with a readable record and gr-plan-0207
+    whose run record was cut off mid-write,
+  When any caller asks for the run list,
+  Then gr-build-0301 is listed as completed,
+  And gr-plan-0207 is listed as "unreadable" with a reason naming its run record,
+  And the list as a whole neither fails nor leaves gr-plan-0207 out,
+  And nothing is written to gr-plan-0207's record.
+depends_on:
+- DK-900e-2
+doc_links:
+  - path: kernel/persistence/run_store.py
+    relationship: related
+    status: exists
+    relevance: The existing per-run record layout (run.json, interactions, submissions) every caller reads; no second run record.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-3-ii.yaml
+    relationship: related
+    status: exists
+    relevance: 'Same rule for pause records: unreadable is never reported as absent.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+it_requirements:
+  - A run directory whose run.json is empty, truncated or unparseable is listed with the marker 'unreadable', its run id (the directory name) and a reason naming the file relative to the run root; every other run is listed normally.
+  - Listing must never write, rename, repair, lock for writing or delete anything in an unreadable run's directory.
+  - '''unreadable'' is a list-entry marker, not a seventh run state; the DK-900e-4 reference states it.'
+  - The read failure is logged at WARNING per the project error handling policy and no exception escapes the list.
+  - 'Run directory listing (decided): a new RunStorePort method list_run_dirs() returns every directory name under runs/, with or without a readable run.json, and list_run_ids keeps its meaning for existing callers; run_control lists from list_run_dirs and marks a directory whose run.json is missing or whose get_run raises RunStoreCorrupt as unreadable. Reason: the run-directory layout stays known only to the store.'
+test_intent:
+  - clause: gr-build-0301 is listed as completed
+    needs_test: true
+    reason: The readable run must still show its true state when a neighbour is broken.
+  - clause: gr-plan-0207 is listed as "unreadable" with a reason naming its run record
+    needs_test: true
+    reason: The unreadable marker with the named record is what tells the person which run to inspect.
+  - clause: the list as a whole neither fails nor leaves gr-plan-0207 out
+    needs_test: true
+    reason: Failing the whole list or dropping the run is the silent-absence defect ACD-2100c-3-ii forbids.
+  - clause: nothing is written to gr-plan-0207's record
+    needs_test: true
+    reason: Writing to a damaged record could destroy what is left of it, and a byte comparison catches any write.
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-2
+  contract: Project-wide run list.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Applies ACD-2100c-3-ii's rule (unreadable is never reported as absent) to the run list.
+test_spec:
+  - name: test_readable_run_is_listed_completed_next_to_a_broken_neighbour
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Fixture gr-build-0301 (valid) and gr-plan-0207 whose run.json is cut off mid-write; list shows gr-build-0301 completed."
+    proves_clause: "gr-build-0301 is listed as completed"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_cut_off_run_record_is_listed_unreadable_naming_the_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0207 appears with marker 'unreadable', its run id and a reason naming runs/gr-plan-0207/run.json relative to the run root; also an empty run.json and a run directory without run.json (list_run_ids skips those, so run_control lists through the store's list_run_dirs). A WARNING is logged."
+    proves_clause: "gr-plan-0207 is listed as \"unreadable\" with a reason naming its run record"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_list_neither_fails_nor_leaves_the_unreadable_run_out
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Invoke the list command via the launcher; exit 0, two entries, no traceback on stderr; 'unreadable' is not one of the six states."
+    proves_clause: "the list as a whole neither fails nor leaves gr-plan-0207 out"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_listing_writes_nothing_to_the_unreadable_run_directory
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Hash every byte and list every file in gr-plan-0207 before and after list; equal; no run.lock created."
+    proves_clause: "nothing is written to gr-plan-0207's record"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "get_run raises RunStoreCorrupt for an empty or truncated run.json while list_run_ids silently skips a directory without run.json, so the unreadable marker must come from run_control enumerating run directories itself and catching RunStoreCorrupt, with no write or lock in that directory."
+    decision: null
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "list_run_ids skips a directory without a readable run.json, so list_run_dirs is declared on the port for run control to list unreadable runs."
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "MemoryRunStore must implement list_run_dirs so the contract mixin covers both stores."
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/run_store.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py

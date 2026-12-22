@@ -1,0 +1,93 @@
+id: DK-900c-4
+title: "Reference: the per-step usage record, run totals, the baseline record and how live and offline are kept apart"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the usage record of DK-900c-1, the run totals of DK-900c-2 and the baseline
+    record of DK-900c-3,
+  When the reference page is produced,
+  Then it lists every field of the per-step usage record with its type and meaning,
+    marking which fields share their name and meaning with the existing
+    per-agent-invocation telemetry record and which are new (cache_write_tokens,
+    model_id, provider, usage_kind, source),
+  And it states that a run total is the per-field sum of its live step records, that
+    code steps contribute 0, and that an unknown live count marks the total
+    incomplete instead of counting as 0,
+  And it states that offline scripted usage is always 0, never in live totals and
+    never compared with a baseline, and that a baseline is a fixed record named by
+    id and never recomputed.
+depends_on:
+  - DK-900c
+  - DK-900c-1
+  - DK-900c-2
+  - DK-900c-3
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-4.yaml
+    relationship: related
+    status: exists
+    relevance: "Existing reference for the build telemetry record; the new page links to it for the shared fields."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: related
+    status: exists
+  - path: docs/reference/build-telemetry.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/graph-run-step-usage.md
+    state: to_be_created
+  - path: docs/architecture/components/agent-telemetry.md
+    state: existing
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - The page must link to docs/reference/build-telemetry.md for the shared fields rather than restating that record.
+  - Field names on the page must match the implemented usage record exactly.
+  - The page must be listed in docs/INDEX.md and linked from the agent-telemetry component doc.
+test_required: false
+test_rationale: DK-900c-4 is a Diataxis reference page describing the per-step usage record, run totals and baseline record; it is prose for readers, so there is no behaviour for a test to observe.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-900c documentation_triggers: reference-doc.
+file_findings:
+  - file: docs/architecture/components/agent-telemetry.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the component doc the new reference page must be linked from: add the link under its Cross-links section (line 121 onward, relative paths of the form ../../reference/...) and mention the per-step usage record beside the BO-2400d record, which still uses tokens_in and tokens_out."
+    decision: null
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It already lists the reference pages as rows of | name | [path](relative path) | description | in the Reference table (line 221 onward, sorted by name, e.g. 'build telemetry' at line 238), so the new graph-run-step-usage row must be added there in that form."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/agent-telemetry.md
+  - docs/INDEX.md
