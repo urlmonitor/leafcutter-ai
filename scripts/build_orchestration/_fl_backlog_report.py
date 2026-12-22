@@ -24,6 +24,7 @@ from pathlib import Path
 
 from _fl_common import _load_ac, _walk_ac_yamls
 from _fl_producibility import compute_producibility_verdict
+from _fl_starting_points import compute_starting_points
 
 
 def is_not_yet_done(record: dict) -> bool:
@@ -113,11 +114,18 @@ def build_buildability_report(
     total = len(backlog)
     unbuildable = len(verdict["unproducible"])
     groups = group_unbuildable(verdict["unproducible"])
+    points = compute_starting_points(
+        records, list(backlog), {str(e["ac_id"]) for e in verdict["unproducible"]}
+    )
     return {
         "produced_at": produced_at,
         "backlog_counted": total,
         "buildable": _figure(total - unbuildable, total),
         "unbuildable": _figure(unbuildable, total),
+        "buildable_records": _figure(total - unbuildable, total),
+        "startable": _figure(points["startable"], total),
+        "operator_facing_figure": "startable",
+        "blockers": points["blockers"],
         "duration_seconds": time.monotonic() - started,
         "groups": groups,
     }
@@ -132,5 +140,9 @@ def build_buildability_report(
 # - 2026-12-22 [python-coder]: BO-3500d-2 / d-2-i: groups by (reason_code,
 #   subject) read from the verdict; malformed declarations are classified
 #   `unclassifiable` in the verdict itself.
+#   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
+# - 2026-12-22 [python-coder]: BO-3500d-3: adds startable / buildable_records /
+#   operator_facing_figure / blockers, computed in _fl_starting_points from the
+#   same single store reading (no extra read).
 #   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
 # ====================================================================
