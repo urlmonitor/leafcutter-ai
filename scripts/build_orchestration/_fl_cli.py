@@ -190,6 +190,24 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     )
     ro.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
 
+    # --- buildability-report (BO-3500d-1) ---
+    # allow_abbrev=False: "--ac" must not abbreviate to "--ac-root"; the report
+    # accepts no component / craft / id argument, defaulted or inferred.
+    br = subparsers.add_parser(
+        "buildability-report",
+        allow_abbrev=False,
+        help=(
+            "Print the whole-backlog buildability report as JSON (BO-3500d-1). "
+            "Read-only; takes no component, craft or AC id."
+        ),
+    )
+    br.add_argument(
+        "--ac-root",
+        default="docs/acceptance-criteria",
+        metavar="DIR",
+        help="Root of AC YAML store (default: docs/acceptance-criteria).",
+    )
+
     # --- claim ---
     claim_p = subparsers.add_parser(
         "claim",

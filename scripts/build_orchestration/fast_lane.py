@@ -131,6 +131,7 @@ from _fl_lifecycle import (
 )
 from _fl_dispatch_plan import _roster_ids, compute_dispatch_plan, load_roster
 from _fl_producibility import compute_producibility_verdict
+from _fl_backlog_report import build_buildability_report
 from _fl_red_baseline_support import (
     _RedBaselineGitError,
     _classify_declared_reds,
@@ -498,7 +499,14 @@ def _cmd_roster(args) -> int:
     return 0
 
 
+def _cmd_buildability_report(args) -> int:
+    """``buildability-report`` (BO-3500d-1): print the whole-backlog report; read-only."""
+    print(json.dumps(build_buildability_report(Path(args.ac_root))))
+    return 0
+
+
 _SUBCOMMAND_HANDLERS = {
+    "buildability-report": _cmd_buildability_report,
     "roster": _cmd_roster,
     "check_producibility": _cmd_check_producibility,
     "dispatch_plan": _cmd_dispatch_plan,

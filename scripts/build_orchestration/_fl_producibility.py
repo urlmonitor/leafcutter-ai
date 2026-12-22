@@ -62,6 +62,7 @@ def compute_producibility_verdict(
     ac_root: Path,
     registry_path: Path | None = None,
     roster: dict | None = None,
+    records: dict[str, dict] | None = None,
 ) -> dict:
     """Decide, for each id in *ac_ids*, whether this run's roster can produce it.
 
@@ -96,6 +97,10 @@ def compute_producibility_verdict(
             declaration (``unresolvable_craft`` / ``fix-record``, BO-3500a-2);
             a registered but off-roster one is ``capability_gap`` /
             ``add-capability``.
+        records: Optional ``{ac_id: record}`` already read from the store
+            (BO-3500d-1-i). When given, no store read happens here, so a caller
+            classifying the whole backlog reads it once; ``None`` keeps the
+            index-and-load behaviour.
 
     Returns:
         Dict with keys:
@@ -109,19 +114,22 @@ def compute_producibility_verdict(
             "reason_code", "remedy", "roster"}``,
             in *ac_ids* order. Empty when ``producible`` is True.
     """
-    id_to_path = _build_ac_id_to_path_index(ac_root)
+    id_to_path = _build_ac_id_to_path_index(ac_root) if records is None else {}
     run_crafts = frozenset(_roster_ids(roster if roster is not None else load_roster()))
     unproducible: list[dict] = []
     # Read lazily: a set with no off-roster agent never touches the registry.
     registered: frozenset[str] = frozenset()
 
     for ac_id in ac_ids:
-        yaml_path = id_to_path.get(ac_id)
-        if yaml_path is None:
+        if records is not None:
+            record = records.get(ac_id)
+        else:
+            yaml_path = id_to_path.get(ac_id)
+            record = _load_ac(yaml_path) or {} if yaml_path is not None else None
+        if record is None:
             # Unknown AC — resolution/existence is the resolver's concern,
             # not this guard's; nothing to declare, so treat as producible.
             continue
-        record = _load_ac(yaml_path) or {}
 
         test_required_false = record.get("test_required") is False
         assigned_agent = record.get("assigned_agent")
