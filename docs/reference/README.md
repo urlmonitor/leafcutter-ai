@@ -97,6 +97,7 @@ below by hand.
 | [wrong-version-pins.md](wrong-version-pins.md) | The wrong-version pin store: the checks every pin passes before it is used, what happens to a pin that fails one, and how an operator clears a pin. |
 | [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the four family pages that hold one entry per kind. |
 | [consumer-test-sweep.md](consumer-test-sweep.md) | The sweep of edits to existing tests: the recorded list, the check, its reasons, and the weakened, loosened, removed and inconclusive items. |
+| [test-enforcement-modes.md](test-enforcement-modes.md) | The three test-gate enforcement modes (report-only, exclude-unbuilt, blocking), the environment variable and `commit_guardian.json` key that select one, the default, and what each mode does to a pytest run. |
 
 ## Code Review (Code-Smell Pipeline)
 
