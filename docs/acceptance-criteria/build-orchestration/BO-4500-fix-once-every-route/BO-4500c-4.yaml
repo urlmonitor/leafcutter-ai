@@ -7,7 +7,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -213,20 +213,27 @@ superseded_by: null
 covered_by: [BO-4500c-4-i, BO-4500c-4-ii, BO-4500c-4-iii, BO-4500c-4-iv, BO-4500c-4-v, BO-4500c-4-vi, BO-4500c-4-vii]
 implemented_by: []
 notes: |
-  ORDER OF ONE CALL (also the sequence diagram's content, BO-4500c-4-vii):
-    1. read the contract file and the install configuration; check the inputs (title, body file);
-    2. check gh is present;
-    3. settle the account (BO-4500c-2), every gh call with environment tokens cleared (-2-i);
-    4. read the default branch from the repository and refuse a protected or detached head
-       (BO-4500c-3);
+  ORDER OF ONE CALL (also the sequence diagram's content, BO-4500c-4-vii; aligned with the built
+  step templates/scripts/open_pr.py::_deliver on 2026-12-22):
+    1. read the contract file; check the workspace and the inputs (title, body file); read the
+       install configuration; refuse a detached head (BO-4500c-3);
+    2. resolve the target repository (-4-v);
+    3. settle the account (BO-4500c-2), every gh call with environment tokens cleared (-2-i). gh's
+       presence is shown by this first gh call: a missing gh is failed + step_gh_unavailable here,
+       before step 5, so no separate probe call is made;
+    4. read the default branch from the repository and refuse a protected head or a base equal to
+       the head (BO-4500c-3);
     5. send the branch to the remote (BO-4500c-3, -3-iii);
-    6. look for an open review for the head (this record, -4-i, -4-ii);
-    7. if none: create through the CLI; on the EMU createPullRequest error only, through REST
-       (-4-iv, -4-v);
+    6. look for an open review for the head (this record, -4-i, -4-ii); a review found is reused
+       and confirmed (-4-vi);
+    7. if none: refuse policy_nothing_to_deliver when the head holds nothing the base lacks
+       (BO-4500c-3-iv: only after the look-up, so an existing review is still reused); else create
+       through the CLI; on the EMU createPullRequest error only, through REST (-4-iv, -4-v);
     8. confirm against observable state (-4-vi);
     9. print the one answer (BO-4500c-1).
   Steps 1-4 change nothing outside the workspace, so every refusal they produce leaves the remote
-  and the reviews untouched.
+  and the reviews untouched. Known gap, not required by any record: the nothing-to-deliver refusal
+  comes after step 5, so such a branch is already on the remote when it is refused.
 
   SCOPE BOUNDARIES as criteria, not notes: no merge (third scenario here); no text authored
   (BO-4500c-4-iii); no question asked of a person (BO-4500c-1-iii).

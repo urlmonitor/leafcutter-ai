@@ -60,7 +60,7 @@ it_requirements:
     produce opened or reused.
   - >-
     gh PRESENCE BEFORE ANY SIDE EFFECT. Whether gh can be run is established in the read-only
-    phase (call order step 2, BO-4500c-4 notes), before the branch is sent; a gh that cannot be
+    phase by its first call (call order step 3, BO-4500c-4 notes), before the branch is sent; a gh that cannot be
     started at that point is step_gh_unavailable and nothing leaves the workspace.
   - Errors are handled per the project error handling policy; a gh that cannot be started is a caught OSError logged at WARNING, never an uncaught exception.
 test_intent:
