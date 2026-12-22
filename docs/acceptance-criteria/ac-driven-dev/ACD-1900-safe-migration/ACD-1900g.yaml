@@ -1,16 +1,23 @@
 id: ACD-1900g
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "Proven on our own project first, with clear go/no-go before anyone else cuts over"
 component: ac-driven-dev
 level: L1
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD OR ANY OF ITS CHILDREN. It sits on roadmap
+    phase phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and at the top of the notes. The text below is kept verbatim.
+
   Dogfooded end-to-end on ourselves; an explicit go/no-go gates the final cutover.
 
   The new model is proven on our own project first -- a full feature built end-to-end the new
@@ -26,7 +33,19 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness draft ->
+      reviewed, work_status stays todo, test_spec: null and test_required: false added.
+      superseded_by stays null; roadmap_phase is left as is. Criteria text kept verbatim
+      below a retirement banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on
+      2026-12-21 by the user's decision (ADR-086 open question 3; docs/roadmap.json).
+      There is no ticket left to thin, because the routes move onto LangGraph and the
+      AC-driven build graph builds from ACs with no ticket. The four children
+      ACD-1900g-1 to -4 and the grandchild ACD-1900g-2-i are retired in the same pass.
 superseded_by: null
 covered_by:
   - ACD-1900g-1
@@ -38,7 +57,27 @@ change_target: pipeline
 risk_surface: contract_boundary
 documentation_triggers:
   - how-to
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the dogfood proof and go/no-go for the thin-ticket cutover give way to ADR-086's per-route real-run rule (sections 5.3 and 6.3), so this L1 has no behaviour to test. See the RETIRED banner and amended_by."
 notes: |
+  RETIRED 2026-12-22. This L1 belongs to roadmap phase phase_acbuild_2b_ticket_demotion,
+  which was dropped on 2026-12-21 by the user's decision (ADR-086 open question 3;
+  docs/roadmap.json, the descriptions of phase_acbuild_2a_unit_of_work and
+  phase_langgraph_migration). There is no ticket left to thin: build-ticket,
+  build-feature and build-epic are not ported to LangGraph, and one AC-driven build
+  graph, grown from the fast lane, builds from acceptance criteria with no ticket. The
+  cutover this L1 gated (thin tickets on the self-host project, then removal of the
+  fat-ticket path) will not happen. The proving it asked for now lives in ADR-086: each
+  graph route must pass a real run before its JS route is removed (section 5.3), and
+  build-ticket, build-feature and build-epic retire on the test in section 6.3.
+  Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN AC"):
+  status deprecated, req_status superseded, work_status todo, readiness reviewed,
+  test_spec null with test_required false, superseded_by null. superseded_by stays null
+  because what replaces this record is a mechanism (ADR-086's per-route cutover rules),
+  not a criterion. roadmap_phase is left as is: it records where the record came from.
+  Everything below is the record as it stood before retirement.
+
   ADR-026 "Self-host is a self-consistent build" (rule 6), "Behavioral spot-check on a real
   on-disk ticket in a fresh process" (rule 7), and the "Go / No-Go for the final cutover"
   section. Dogfood-first proving lives in phase_acbuild_2b_ticket_demotion (why this L1's roadmap_phase

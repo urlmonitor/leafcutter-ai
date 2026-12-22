@@ -7,11 +7,18 @@ priority: medium
 title: "A ticket enumerates its grouped requirements and carries no sign-offs of its own"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and at the top of the notes. The text below is kept verbatim.
+
   Given a ticket that groups three requirements into one feature,
   When the ticket is inspected,
   Then the ticket enumerates exactly the set of requirements it groups,
@@ -37,31 +44,53 @@ delivers_to:
   agent: python-coder
   contract: "Thin grouping ticket that enumerates member AC ids by reference and carries NO per-phase/per-deliverable Sign-offs section; consumed by the by-reference edge case (ACD-1800c-2-i) and the ticket-done computation (ACD-1800c-2)."
 expects_from: null
-test_spec:
-  - name: test_ticket_enumerates_grouped_requirements
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "A ticket grouping three requirements enumerates exactly those three AC ids."
-  - name: test_ticket_carries_no_signoffs
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The generated grouping ticket has no per-phase or per-deliverable Sign-offs section of its own."
-  - name: test_signoffs_live_on_requirements_not_ticket
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "Every feature sign-off is found on a grouped requirement, not on the ticket."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): a grouping ticket that lists its requirements and holds no sign-offs of its own will not be generated. Its three former unit tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its three
+      descriptors moved to notes) and test_required: false added. superseded_by stays
+      null; roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1800c.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
 notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket, so no grouping
+  ticket is generated. Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO
+  RETIRE AN AC"). superseded_by stays null because what replaces this record is a
+  mechanism, not a criterion. roadmap_phase is left as is: it records where the record
+  came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  All three were unit tests under unit_tests/ac_store/ (unittest), against
+  scripts/ac_store/generate_ticket_from_ac.py:
+    (1) test_ticket_enumerates_grouped_requirements: a ticket grouping three
+        requirements enumerates exactly those three AC ids.
+    (2) test_ticket_carries_no_signoffs: the generated grouping ticket has no
+        per-phase or per-deliverable Sign-offs section of its own.
+    (3) test_signoffs_live_on_requirements_not_ticket: every feature sign-off is found
+        on a grouped requirement, not on the ticket.
+
+  BELOW THIS LINE: THE NOTES AS THEY STOOD BEFORE RETIREMENT.
+
   CONCEPT B. The ticket is a grouping/scoping container. SUPERSESSION INTENT
   (recorded, not applied here): replaces the premise of ACD-400b (generator produces
   a fully WIRED ticket with a per-ticket agents map + sign-offs). Complements

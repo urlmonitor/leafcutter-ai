@@ -4,13 +4,20 @@ components:
 title: "Green sign-offs alone don't satisfy dogfood; a real-ticket spot-check is required"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given a dogfood run whose per-phase sign-offs are all green but with no recorded
     fresh-process spot-check against a real on-disk ticket,
   When the dogfood done-check is evaluated,
@@ -35,22 +42,48 @@ it_requirements:
   - "The spot-check signal must be a recorded real-ticket, fresh-process artifact, not inferable from sign-off status; the done-check must require it as a distinct input."
   - "Test must EXECUTE the done-check with green sign-offs but no spot-check (expect NOT done) and with the spot-check recorded (expect done) -- never grep-only."
   - "Must follow the project error handling policy (Ruff E722/BLE001/TRY): wrap file I/O in typed try/except and log-or-reraise; no bare except."
-test_spec:
-  - name: test_dogfood_not_done_without_fresh_process_spotcheck
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "With all per-phase sign-offs green but no recorded fresh-process real-ticket spot-check, the dogfood done-check reports NOT done."
-  - name: test_dogfood_done_when_spotcheck_recorded
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "Adding a recorded fresh-process spot-check against a real on-disk ticket makes the dogfood done-check pass."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the dogfood done-check that demands a real-ticket spot-check will not be built; ADR-086 section 5.3's real run carries that principle now. Its two former behavioral tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its two descriptors
+      moved to notes) and test_required: false added. superseded_by stays null;
+      roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1900g.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
+notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket, so there is no
+  thin-ticket dogfood run to check. The principle behind it, that green sign-offs alone
+  do not prove a route works, survives in ADR-086 section 5.3: a graph route must pass a
+  real run, recorded by run id, before its JS route is removed. Retirement shape per
+  cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN AC"). superseded_by stays null
+  because what replaces this record is a mechanism, not a criterion. roadmap_phase is
+  left as is: it records where the record came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  Both were behavioral tests under unit_tests/ac_driven_dev/ (unittest), executing a
+  dogfood done-check:
+    (1) test_dogfood_not_done_without_fresh_process_spotcheck: with all per-phase
+        sign-offs green but no recorded fresh-process real-ticket spot-check, the
+        done-check reports NOT done.
+    (2) test_dogfood_done_when_spotcheck_recorded: adding a recorded fresh-process
+        spot-check against a real on-disk ticket makes the done-check pass.
