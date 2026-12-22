@@ -38,6 +38,7 @@ for _p in (_UNIT_TESTS, _UNIT_TESTS / "build_orchestration"):
         sys.path.insert(0, str(_p))
 
 from _workflow_engine_harness import HarnessResult, finalize_baseline_responses, run_workflow_under_e2, workspace_ensure_reply  # noqa: E402
+from _workflow_engine_workspace import catch_up_continue_responses  # noqa: E402
 
 REPO_ROOT = _UNIT_TESTS.parent
 FINALIZE_JS = REPO_ROOT / "templates" / "workflows-js" / "finalize-feature.js"
@@ -57,7 +58,8 @@ def base_responses(branch: str, worktree_root: str) -> dict:
         "workspace-ensure": workspace_ensure_reply(worktree_root, branch=branch),
         **finalize_baseline_responses(),
         "step-1-pr-probe": {"found": True, "number": 99, "url": "https://github.com/test/test/pull/99"},
-        "step-2-merge-main": {"status": "already_up_to_date", "merge_strategy": "already_up_to_date"},
+        # BO-4500d-6-i: Step 2 is the shared catch-up step plus its answer reader; default: up to date.
+        **catch_up_continue_responses(),
         "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "abc1234", "origin_sha": "abc1234",
                                   "ahead_count": 0, "behind_count": 0},
         # Sub-step A fails closed: only aborted | no_merge continue. A clean tree answers no_merge;

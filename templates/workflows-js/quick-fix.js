@@ -895,6 +895,37 @@ if (changelogCommitBlock) return changelogCommitBlock
 
 log(`Changelog entry committed: ${changelogResult.entry_path}`)
 
+// Phase 6b — Catch up with origin/main through the shared step (BO-4500d-6-iii): one call, one reading, one halt.
+// The step does the git; the answer reader decides; only "continue" goes on to the push.
+
+phase('Catch-up')
+
+const catchUpMaker = await resolveRepoAnchoredMakerPath('Catch-up', '{{config.output_root}}')
+const catchUpHalt = { halt_reason: 'catch_up_stopped', ac_id, commit_sha: commitResult.commit_sha }
+if (!catchUpMaker.ok) return blocked('Catch-up', `The catch-up step's location is unknown: ${catchUpMaker.reason}. Received: ${catchUpMaker.received}.`, catchUpHalt)
+const catchUpScripts = catchUpMaker.path.replace(/\/worktree\.py$/, '')
+const catchUpReply = `${worktreeRoot}/.git/leafcutter-sync-with-main-reply.json`
+const catchUpLog = `${worktreeRoot}/.git/leafcutter-sync-with-main.log`
+const catchUpRun = shellStepReply(await shellStepDispatch(
+  `python3 ${makerQuote(catchUpScripts + '/sync_with_main.py')} --workspace ${makerQuote(worktreeRoot)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`,
+  'catch-up-step', 'Catch-up'), 'the catch-up step')
+if (!catchUpRun.ok) return blocked('Catch-up', `The catch-up step gave no usable result: ${catchUpRun.reason}. Received: ${catchUpRun.received}. Diagnostics: ${catchUpLog}`, catchUpHalt)
+const catchUpRead = shellStepReply(await shellStepDispatch(
+  `python3 ${makerQuote(catchUpScripts + '/sync_with_main_answer.py')} --reply-file ${makerQuote(catchUpReply)}`,
+  'catch-up-reader', 'Catch-up'), 'the catch-up answer reader')
+if (!catchUpRead.ok) return blocked('Catch-up', `The catch-up answer reader gave no usable result: ${catchUpRead.reason}. Received: ${catchUpRead.received}. Diagnostics: ${catchUpLog}`, catchUpHalt)
+const catchUpVerdict = parseStepJson(catchUpRead.stdout) || {}
+const catchUpPayload = catchUpVerdict.payload || {}
+if (catchUpVerdict.decision !== 'continue' || typeof catchUpPayload.judged_against !== 'string') {
+  const conflicted = catchUpPayload.conflicted_files || []
+  const deleted = (catchUpPayload.deleted_shared_content || []).map((d) => `${d.path} (${d.deleted_lines} deleted lines)`)
+  return blocked('Catch-up',
+    `Catch-up with origin/main stopped before the push: ${catchUpVerdict.reason || 'the answer reader gave no decision'}. ` +
+    (conflicted.length ? `Conflicted files: ${conflicted.join(', ')}. ` : '') + (deleted.length ? `Deleted shared content: ${deleted.join(', ')}. ` : '') +
+    `Any merge is left in progress in ${worktreeRoot}. Diagnostics: ${catchUpLog}`,
+    { ...catchUpHalt, reason: catchUpVerdict.reason || null, reason_code: catchUpVerdict.reason_code || null, conflicted_files: conflicted, payload: catchUpPayload })
+}
+
 // Phase 7 — Close: push, then open a PR behind a confirmation gate
 
 phase('Close')

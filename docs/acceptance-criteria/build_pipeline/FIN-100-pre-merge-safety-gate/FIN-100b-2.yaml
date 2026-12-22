@@ -6,7 +6,7 @@ components:
 title: "Merge conflict halts workflow with clear error listing conflicting files"
 level: L2
 component: finalize
-status: active
+status: superseded_by
 parent: FIN-100b
 criteria: |
   Given a feature branch that has conflicting changes with origin/main
@@ -35,8 +35,11 @@ doc_links:
   - path: "templates/workflows/finalize-feature.md"
     relevance: "Halt categories table — merge_conflict row"
 depends_on: []
-superseded_by: null
-amended_by: []
+superseded_by: BO-4500d-6-i
+amended_by:
+  - reason: "superseded-by-shared-catch-up-step"
+    entry: "SUPERSEDED by BO-4500d-6-i (2026-12-22, decided by the user at the BO-4500d-6 IT PO gate). On a conflict finalize-feature Step 2 no longer runs git merge --abort: per the user's decision (a) it halts with merge_conflict naming the conflicted files and the workspace, and leaves the merge in progress for a person. Criteria and it_requirements left intact for lineage."
+    by: python-coder
 covered_by:
   - "unit_tests/workflows/test_finalize_pre_merge_safety_gate.py"
 implemented_by: []

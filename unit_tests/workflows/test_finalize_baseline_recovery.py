@@ -32,7 +32,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
-from _workflow_engine_harness import HarnessResult, finalize_deploy_parity_responses, finalize_targeted_rerun_responses  # noqa: E402
+from _workflow_engine_harness import HarnessResult, catch_up_continue_responses, finalize_deploy_parity_responses, finalize_targeted_rerun_responses  # noqa: E402
 from _workflow_engine_harness import pytest_run_reply, run_workflow_under_e2, scratch_workspace_reply, shell_step_reply, workspace_ensure_reply  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -80,8 +80,8 @@ def _base_label_responses(
             "number": 42,
             "url": "https://github.com/test/pull/42",
         },
-        # Clean merge -> no conflict halt.
-        "step-2-merge-main": {"status": "merged", "merge_strategy": "merged_main"},
+        # Clean catch-up (BO-4500d-6: the shared step; a merge happened) -> no halt.
+        **catch_up_continue_responses(merge_sha="def5678"),
         # Non-empty failing_tests -> enters triage sub-step (and potentially recovery).
         "step-3-test-run": {
             "passed": False,

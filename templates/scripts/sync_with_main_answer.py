@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 MODULE: sync_with_main_answer
-GOAL: Read the catch-up step's one JSON answer (text on stdin) and print ONE decision object
+GOAL: Read the catch-up step's one JSON answer (text on stdin, or the file named by --reply-file
+    PATH, removed once read) and print ONE decision object
     on stdout: {decision, reason, reason_code, payload}, with decision one of continue,
     hand_off_resolver, hand_off_check or stop.
 BUSINESS CONTEXT: FIN-100h: a malformed reply once defaulted to "already up to date". This
@@ -15,11 +16,13 @@ ARCHITECTURE: Stdlib only. The vocabulary (statuses, answer_version, code famili
 
 DECISION HISTORY:
   - 2026-12-21 [python-coder/BO-4500d-1-ii]: Created.
+  - 2026-12-22 08:00 [python-coder]: Added --reply-file PATH (read once, then removed) because a JS route cannot pipe the step's output; a bad file or argument stops with "unrecognised answer". (#BO-4500d/BO-4500d-6)
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 
@@ -150,14 +153,34 @@ def read(text: str) -> dict:
     return decide(config, answer)
 
 
-def main() -> int:
-    """Read stdin, print one decision, exit 0."""
+def _read_source(argv: list[str]) -> tuple[str, str | None]:
+    """(reply text, problem): stdin with no argument, or the file named by --reply-file PATH."""
+    if not argv:
+        try:
+            return sys.stdin.read(), None
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"[sync_with_main_answer] stdin could not be read: {exc}", file=sys.stderr)
+            return "", None
+    if len(argv) != 2 or argv[0] != "--reply-file":
+        return "", f"arguments {argv!r} are not --reply-file PATH"
     try:
-        text = sys.stdin.read()
+        with open(argv[1], encoding="utf-8") as handle:
+            text = handle.read()
     except (OSError, UnicodeDecodeError) as exc:
-        print(f"[sync_with_main_answer] stdin could not be read: {exc}", file=sys.stderr)
-        text = ""
-    sys.stdout.write(json.dumps(read(text)) + "\n")
+        print(f"[sync_with_main_answer] reply file could not be read: {exc}", file=sys.stderr)
+        return "", f"reply file {argv[1]!r} could not be read ({exc})"
+    try:
+        os.remove(argv[1])  # NO STALE ANSWER: a reply is read once, never by a later call
+    except OSError as exc:
+        print(f"[sync_with_main_answer] reply file could not be removed: {exc}", file=sys.stderr)
+    return text, None  # an empty file reads as an empty reply, which read() stops on
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Read stdin (or --reply-file PATH), print one decision, exit 0."""
+    text, problem = _read_source(sys.argv[1:] if argv is None else argv)
+    decision = _stop(problem, "unrecognised_answer") if problem else read(text)
+    sys.stdout.write(json.dumps(decision) + "\n")
     return 0
 
 

@@ -14,7 +14,7 @@
  *   Pre-flight: status-checker reads current branch and worktree root
  *   Step 0: capture baseline test run on main HEAD (test-runner — graceful on failure)
  *   Step 1: probe for open PR (gh pr list); dispatch pull-request if missing
- *   Step 2: merge origin/main into worktree --no-commit --no-ff (HALT on conflict)
+ *   Step 2: catch up with origin/main through the shared step (merge commit; HALT unless it answers continue)
  *   Step 3: run post-merge tests + triage; HALT if regressions detected
  *   Step 4: merge PR to main — only if tests pass (confirmation-gated)
  *   Step 5: sync local main (git checkout main && git pull)
@@ -44,7 +44,7 @@ export const meta = {
     "pre-flight (status-checker reads branch + worktree root)",
     "step-0: capture baseline test run on main HEAD (test-runner — graceful on failure)",
     "step-1: open PR if missing (pull-request agent)",
-    "step-2: merge origin/main into worktree --no-commit --no-ff (HALT on conflict)",
+    "step-2: catch up with origin/main through the shared step (merge commit; HALT unless it answers continue)",
     "step-3: run post-merge tests + triage (test-runner + test-failure-triage — HALT on regressions)",
     "step-3.5: pre-merge AC closure — reset test-merge, set ticket status: done + mark source ACs done, commit on feature branch",
     "step-4: merge PR to main — only if tests pass (prompt gate + pull-request agent)",
@@ -777,109 +777,49 @@ if (prProbe.found) {
     : 'Pull request status could not be determined');
 }
 
-// Step 2 — Merge origin/main into the feature worktree (no commit)
-//
-// Inserts the merged state into the worktree so that tests in step 3 run
-// against the post-merge tree. Uses --no-commit --no-ff so no merge commit
-// is written to the feature branch. On conflict, git merge --abort cleans up
-// and the workflow halts with category merge_conflict.
-//
-// Running this BEFORE the PR merge gate (step 4) ensures the test safety
-// gate (step 3) can catch regressions before the feature lands on main.
-//
-// Resumability: probe git merge-base --is-ancestor to detect already-merged.
-
+// Step 2 — Catch up with origin/main through the shared step (BO-4500d-6-i). The step fetches, merges and
+// audits; the answer reader decides; only "continue" goes on. No git here, no status list, no fallback.
 phase('Step 2')
+narrate("Step 2 of 9", 'Catching up with origin/main through the shared catch-up step...')
 
-narrate("Step 2 of 9", 'Merging origin/main into the feature worktree before running tests...')
-
-const mergeMainResult = await agent(
-  "Run these commands inside the feature worktree to merge origin/main before tests.\n" +
-  `All git commands must use the explicit worktree root: git -C "${WORKTREE_ROOT}"\n` +
-  "\n" +
-  "1. Check if the branch is already up-to-date with origin/main:\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge-base --is-ancestor origin/main HEAD\n` +
-  "   Exit code 0 means HEAD already contains all commits from origin/main.\n" +
-  "   If exit code 0: log 'Already up-to-date with origin/main.' and return\n" +
-  "   { \"status\": \"already_up_to_date\", \"merge_strategy\": \"already_up_to_date\" }\n" +
-  "\n" +
-  "2. If not up-to-date, fetch origin/main to ensure it is current:\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" fetch origin main\n` +
-  "\n" +
-  "3. Attempt the merge (no commit, no fast-forward):\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge origin/main --no-commit --no-ff\n` +
-  "   Capture the exit code.\n" +
-  "\n" +
-  "4. If exit code is 0 (clean merge):\n" +
-  "   Log: 'Merge clean — worktree reflects post-merge state.'\n" +
-  "   Return: { \"status\": \"merged\", \"merge_strategy\": \"merged_main\" }\n" +
-  "\n" +
-  "5. If exit code is non-zero (conflict detected):\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge --abort\n` +
-  "   Return: { \"status\": \"conflict\", \"merge_strategy\": null }",
-  // AC FIN-100h: NOT status-checker. This step runs git fetch / git merge /
-  // git merge --abort against the feature worktree; that agent's contract
-  // restricts it to ticket frontmatter and it refuses repo mutation.
-  { agentType: "general-purpose", label: "step-2-merge-main", phase: "Step 2" }
-)
-
-// AC-4: a malformed reply is not "conflict detected" — a real merge problem surfaces at step 3 instead.
-const mergeMainInfo = parsedOr(() => parseAgentJson(mergeMainResult, { stage: "step-2-merge-main", agent: "status-checker" }),
-  { status: "already_up_to_date", merge_strategy: "already_up_to_date" }, "treating as already_up_to_date (non-halting safe default)");
-
-const mergeStatus = (mergeMainInfo.status || "already_up_to_date").toLowerCase();
-
-if (mergeStatus === "conflict") {
-  await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: 2,
-    reason: "merge_conflict",
-    message:
-      "Feature branch has conflicts with main. Resolve conflicts and re-run.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
-  };
+const catchUpLog = `${WORKTREE_ROOT}/.git/leafcutter-sync-with-main.log`
+const catchUpReply = `${WORKTREE_ROOT}/.git/leafcutter-sync-with-main-reply.json`
+// Every Step 2 halt carries the same fields, so the merge (if one started) is never aborted and the rerun is one path.
+const catchUpHalt = async (reason, code, message, payload) => {
+  await cleanupBaselineWorktree()
+  outcome(`Step 2 of ${STEP_COUNT}`, `halted: ${reason} (${code})`)
+  return { status: "halted", halted_at_step: 2, reason, reason_code: code, message: message, step_payload: payload || null,
+    workspace_path: WORKTREE_ROOT, rerun_args: { worktree_path: WORKTREE_ROOT }, step_log: catchUpLog,
+    ...haltRefs(), step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n') }
 }
-
-// AC FIN-100h: a refused or unrecognised status must NEVER reach the success
-// path below. Integrating origin/main is load-bearing for the merge decision —
-// if it did not happen, everything downstream (tests, PR merge) is judging an
-// unintegrated branch. Halt rather than guess.
-if (isRefusalStatus(mergeStatus) || !["merged", "already_up_to_date"].includes(mergeStatus)) {
-  await cleanupBaselineWorktree();
-  const refused = isRefusalStatus(mergeStatus);
-  outcome(`Step 2 of ${STEP_COUNT}`, `halted: merge step ${refused ? "refused" : "returned unrecognised status"} (${mergeStatus})`);
-  return {
-    status: "halted",
-    halted_at_step: 2,
-    reason: refused ? "step_refused" : "unrecognised_step_status",
-    message:
-      `Step 2 (merge origin/main) reported status '${mergeStatus}' — ` +
-      (refused
-        ? "the agent DECLINED the dispatch, so no merge was performed. "
-        : "this status is not part of the step's contract, so whether a merge happened is unknown. ") +
-      "Refusing to treat this as a successful merge. Re-dispatch step 2 to an agent whose " +
-      "contract covers git merge operations, or perform the merge by hand and re-run.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
-  };
+const catchUpMaker = await resolveRepoAnchoredMakerPath('Step 2', "{{config.output_root}}")
+if (!catchUpMaker.ok) return await catchUpHalt("step_refused", "catch_up_location_unknown", `${catchUpMaker.reason}. Received: ${catchUpMaker.received}. No fallback location was used.`)
+const catchUpScripts = catchUpMaker.path.replace(/\/worktree\.py$/, "")
+const catchUpCall = async (script, args, label, what) => {
+  const r = shellStepReply(await shellStepDispatch(`python3 ${makerQuote(catchUpScripts + "/" + script)} ${args}`, label, "Step 2"), what)
+  return r.ok ? r : { halt: await catchUpHalt("step_refused", "catch_up_no_usable_result", `${what} gave no usable result: ${r.reason}. Received: ${r.received}. Diagnostics: ${catchUpLog}`) }
 }
-
-if (mergeStatus === "already_up_to_date") {
-  log("Step 2 of 9: [skipped] origin/main already integrated into branch — no merge step needed");
-  outcome(`Step 2 of ${STEP_COUNT}`, 'skipped: already up-to-date with origin/main');
-  skippedSteps.push({
-    step: 2,
-    reason: "Already up-to-date with origin/main",
-  });
-} else if (mergeStatus === "merged") {
-  // Success is now reached ONLY on an explicitly-matched status.
-  completedSteps.push(2);
-  outcome('Step 2 of 9', 'Merged origin/main cleanly into feature worktree (--no-commit --no-ff)');
+const catchUpRun = await catchUpCall("sync_with_main.py", `--workspace ${makerQuote(WORKTREE_ROOT)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`, "catch-up-step", "the catch-up step")
+if (catchUpRun.halt) return catchUpRun.halt
+const catchUpRead = await catchUpCall("sync_with_main_answer.py", `--reply-file ${makerQuote(catchUpReply)}`, "catch-up-reader", "the catch-up answer reader")
+if (catchUpRead.halt) return catchUpRead.halt
+const verdict = parseStepJson(catchUpRead.stdout) || {}
+const caught = verdict.payload || {}
+if (verdict.decision !== "continue" || typeof caught.judged_against !== "string") {
+  const code = verdict.reason_code || "unrecognised_answer"
+  const conflicted = caught.conflicted_files || []
+  const deleted = (caught.deleted_shared_content || []).map((d) => `${d.path} (${d.deleted_lines} deleted lines)`)
+  const reason = typeof verdict.decision !== "string" || ["unrecognised_answer", "step_config_unreadable"].includes(code) || verdict.decision === "continue" ? "unrecognised_step_status"
+    : conflicted.length ? "merge_conflict" : deleted.length ? "deletions_found" : code === "check_failed" ? "hook_failed" : "step_refused"
+  return await catchUpHalt(reason, code, `Step 2 (catch-up with origin/main) stopped: ${verdict.reason || "the answer reader gave no decision"} [${code}]. ` +
+    (conflicted.length ? `Conflicted files: ${conflicted.join(", ")}. ` : "") + (deleted.length ? `Deleted shared content: ${deleted.join(", ")}. ` : "") +
+    `The merge, if one was started, is left in progress in ${WORKTREE_ROOT}; resolve it there and re-run with worktree_path set to that path. Diagnostics: ${catchUpLog}`, caught)
 }
+if (caught.merge_sha) completedSteps.push(2)
+else skippedSteps.push({ step: 2, reason: "already up to date with origin/main" })
+outcome('Step 2 of 9', caught.merge_sha ? `Merged origin/main (judged against ${caught.judged_against}) as merge commit ${caught.merge_sha}` : 'skipped: already up to date with origin/main')
 
-const mergeStrategy = mergeMainInfo.merge_strategy || "already_up_to_date";
+const mergeStrategy = { judged_against: caught.judged_against, merge_sha: caught.merge_sha || null };
 
 // Step 3 — Run post-merge tests + triage (always runs)
 //
@@ -1007,7 +947,7 @@ if (testPassed) {
   // triage agent can classify each failure as regression or pre-existing.
 
   // Derive changed_files: files touched by the feature branch relative to
-  // origin/main. Captured at this point (after the --no-commit merge) so
+  // origin/main. Captured at this point (after the Step 2 catch-up) so
   // the diff reflects the full feature delta including the merged state.
   const changedFilesResult = await agent(
     `Run: git -C "${WORKTREE_ROOT}" diff --name-only origin/main HEAD\n` +
