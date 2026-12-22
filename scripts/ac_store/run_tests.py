@@ -393,6 +393,9 @@ def run_request(request: rq.Request) -> dict:
             # the base checkout has no .venv of its own: use the workspace's interpreter
             base_run = execute(dataclasses.replace(plain, test_root=dest, interpreter_root=request.test_root),
                                base_answer(uuid.uuid4().hex))
+            # the exported tree has no .git: name the commit of the ref it was exported from (TQ-700b-4)
+            base_run["commit"] = _git(request.test_root, "rev-parse", "--verify", request.compare_base + "^{commit}")
+            base_run["commit_dirty"] = False
     current_run = execute(plain, base_answer(uuid.uuid4().hex))
     return compare_runs(base_run, current_run)
 
