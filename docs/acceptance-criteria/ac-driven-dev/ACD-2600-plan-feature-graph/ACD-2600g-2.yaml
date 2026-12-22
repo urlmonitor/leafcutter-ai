@@ -53,7 +53,7 @@ it_requirements:
   - "The final approval, every stage commit and the pull request body must take their id lists from the union of the recorded unit ids only; nothing may rediscover ids by scanning the store or git."
   - "The test-design content (what a test plan must contain) is ACD-2500c's; this record adds only the per-unit run and recording."
   - "Companion surface, not in this record's files: the analyst's per-unit reply shape is a DK-700a result-contract change; tested with the scripted provider returning per-unit replies."
-  - "kernel/graphs/plan_feature.py is also declared by DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3; coordinate before building (decision 33)."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
 test_intent:
   - clause: the business analyst runs twice, once per unit
     needs_test: true

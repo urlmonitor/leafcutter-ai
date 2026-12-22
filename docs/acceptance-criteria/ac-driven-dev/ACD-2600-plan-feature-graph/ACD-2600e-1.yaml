@@ -69,7 +69,7 @@ it_requirements:
   - "Every path a later node reads or writes must be taken from the workspace maker's answer; nothing may resolve a path against the process's current directory."
   - "Each stage commit goes through the shared commit step (DK-900b-3) with exactly the stage's recorded files and the subject plan-feature(STAGE): component, where STAGE uses the JS route's stage tokens (parity, ACD-2600f-3); the stage record keeps the commit sha and the branch head after it."
   - "Agents run through the ADR-083 runner via the thin graph node (DK-700f-1); in the first-delivery slice only the business analyst runs live and the other roles use the scripted provider, and such runs never count as switch-over proof (ACD-2600f-1)."
-  - "kernel/graphs/plan_feature.py is also declared by DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3; decision 33 moves those declarations here, which is a DK amendment not yet made. Coordinate before building."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
 test_intent:
   - clause: the request is recorded with its text, its component, who submitted it and when
     needs_test: true

@@ -35,7 +35,7 @@ doc_links:
     relevance: "Flow branch restartableStop: 'a resume after the run's route changed is refused by name with nothing changed'."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.5: route fingerprint recorded at start, compared on resume, refusal by name before worktree ensure and before any node, writes no checkpoint, run record, attempt folder or workspace."
 assigned_agent: python-coder
 estimated_complexity: M

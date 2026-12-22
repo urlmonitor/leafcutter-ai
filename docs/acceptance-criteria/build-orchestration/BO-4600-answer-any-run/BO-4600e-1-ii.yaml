@@ -26,7 +26,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.5: prompts and other node content do not enter the fingerprint; Alternatives: exact graph_version rejected because a prompt-only edit would strand runs."
 assigned_agent: python-coder
 estimated_complexity: S

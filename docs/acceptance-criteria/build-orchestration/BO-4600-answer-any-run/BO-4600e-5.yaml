@@ -57,7 +57,7 @@ doc_links:
     relevance: "Branch failureGate: 'the gate names the failure and its files and offers retry, redraft, accept partial and cancel, accept partial keeps what was written and continues, and a waiting result with no addressee is offered only redraft or cancel'."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Sections 9.1 (M2 answers retry / redraft / accept_partial / cancel; the gate offers only the answers 9.3 allows) and 9.3 (which failure kinds go to M2)."
 assigned_agent: python-coder
 estimated_complexity: M

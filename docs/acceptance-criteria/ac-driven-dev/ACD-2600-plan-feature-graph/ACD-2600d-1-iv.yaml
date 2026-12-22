@@ -44,7 +44,7 @@ it_requirements:
   - "Design authors must run strictly one at a time in the fixed order mock data, mockup, flow, with publishProposals, ptGate and commitStage between them; no parallel fan-out (Send) over design authors."
   - "The next design artifact must be chosen by one routing function from the classifier's recorded needs and the list of artifacts already committed in run state (branch nextPtArtifact), so a resume picks the same next artifact."
   - "Each flow to extend or create gets its own flow-author invocation and its own gate and commit, in the order the classifier listed them; every flow written is appended to the run's flow_ids (ACD-2600d-2)."
-  - "kernel/graphs/plan_feature.py is also declared by DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3; coordinate before building (decision 33)."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
 test_intent:
   - clause: the mock-data author runs first and is the only author running
     needs_test: true

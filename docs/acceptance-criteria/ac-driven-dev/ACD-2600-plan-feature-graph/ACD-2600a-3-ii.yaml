@@ -43,7 +43,7 @@ doc_links:
     relevance: "Derived from branch ruleCheckFails and step ruleCheck."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Rule 9.3: a rule check still failing after its redraft is handled at the failure gate (M2)."
 assigned_agent: python-coder
 estimated_complexity: M
@@ -58,7 +58,7 @@ declared_files:
     state: existing
 it_requirements:
   - "The number of repair rounds must be read from one configuration key, limits.max_rule_check_repairs, placed beside limits.max_retries in config/kernel_config.default.json (default 1) and declared in config/kernel_config.schema.json as an integer with minimum 0 and default 1 (decision 43); graph code never hard-codes the number."
-  - "An absent key must resolve to the schema default of 1, and 0 must be honoured as no repair round at all; the key must not change limits.max_retries or any other existing limit."
+  - "An absent key must resolve to the schema default of 1, and 0 must be honoured as no repair round at all; the key must not change limits.max_node_retries (the M1 retry limit), limits.max_retries or any other existing limit."
   - "If the kernel config loader validates the limits block with a typed model, the new key must be accepted there too, so every place that reads the configuration agrees on it (log a file finding if that loader is not one of the declared files)."
   - "The rule check must run as the requirement_rule_check.py --stage argv step after each authoring stage and before that stage's gate; the graph branches on the report's typed verdict and findings fields, never on its text (ADR-084 section 9.2)."
   - "When the rounds are used up the failure is recorded as a NodeFailure of kind rule_check with handling M2, the drafts' paths in artifact_paths and the findings in step_answer; the failure gate itself and its answers are BO-4600e-5's and are not reimplemented here."
@@ -117,8 +117,9 @@ notes: |
 
   DECISION 40 (2026-12-22): the number of repair rounds is configurable, default 1;
   then the failure gate opens and the drafts are kept. Proposed key:
-  limits.max_rule_check_repairs in config/kernel_config.default.json, next to the
-  existing retry limit limits.max_retries (default 2), with a matching entry in
+  limits.max_rule_check_repairs in config/kernel_config.default.json, in the same limits
+  block as the M1 node retry limit limits.max_node_retries (default 2) and the
+  scheduler's limits.max_retries, with a matching entry in
   config/kernel_config.schema.json (integer, minimum 0, default 1). The IT-PO confirms
   the key. Graph code never hard-codes the number.
 

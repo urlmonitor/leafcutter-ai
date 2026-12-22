@@ -26,7 +26,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: describes
-    status: planned
+    status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
 declared_files:

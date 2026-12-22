@@ -38,7 +38,7 @@ doc_links:
     relevance: "Flow branch restartableStop (from authorBa): its acceptance scenario and its provider-unavailable example run record (status failed, failure.handling M3, restartable true) are this AC."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Sections 9.1 (M3), 9.2 (NodeFailure), 9.3 (provider unavailable is M3 with no retry and no fallback), 9.4 (resume), 9.7 (run record fields, no new RunStatus). Merged on origin/main as 97a304323, not yet on this branch."
   - path: docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json
     relationship: related

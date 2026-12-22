@@ -26,6 +26,8 @@ criteria: |
     the run's folder changes because of them.
 depends_on:
   - BO-4600b
+  - UXP-1000
+  - UXP-1001
 doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: specifies
@@ -77,7 +79,6 @@ amended_by:
     by: it-po
 superseded_by: null
 covered_by:
-  - BO-4600b-3-i
   - BO-4600b-3-ii
 implemented_by: []
 change_target:
@@ -94,6 +95,10 @@ notes: |
   - The pairing link is printed by `leafcutter atlas` (ADR-085 section 3.5). If printing it lives in
     the Python launcher and checking it in Atlas, the IT-PO may split this AC by agent.
   - Port 4319 is the Atlas port in the user's setup; the test uses whatever port it starts on.
+  - Loopback binding (2026-12-22): the draft L3 BO-4600b-3-i ("Atlas listens only on this
+    machine's own loopback address") was deleted because it duplicated the approved UXP-1000
+    (Atlas loopback only). This AC depends on UXP-1000 for the binding and on UXP-1001 for the
+    exact-string Host rule it reuses; it restates neither.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: ptGate

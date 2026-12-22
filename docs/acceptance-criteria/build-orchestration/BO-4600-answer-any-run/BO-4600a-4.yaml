@@ -38,7 +38,7 @@ doc_links:
     relevance: "Branch failureGate (screen plan-feature-gate-review): 'the person sees the named failure and its files and answers ... with only the answers that fit that failure offered'. Its partial-result example is the run here."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: related
-    status: planned
+    status: exists
     relevance: "Sections 9.1 (M2 answers) and 9.3 (which answers each failure kind allows)."
 assigned_agent: frontend-coder
 estimated_complexity: M

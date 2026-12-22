@@ -29,7 +29,7 @@ doc_links:
     relevance: "Derived from the restart clause of branch embeddedRun: resuming the parent re-enters only the stopped sub-graph."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Rule 9.4: leafcutter resume is the only restart verb and continues from the checkpoint; it takes no step choice."
 assigned_agent: python-coder
 estimated_complexity: M

@@ -38,7 +38,7 @@ doc_links:
     relevance: "Flow step publishProposals; branch restartableStop lists an error answer from a step among the M3 causes."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: related
-    status: planned
+    status: exists
     relevance: "Section 9.2: edges branch on typed fields, never on error text. On origin/main (97a304323), not yet on this branch."
 assigned_agent: python-coder
 estimated_complexity: S

@@ -33,7 +33,7 @@ doc_links:
     relevance: "Branch failureGate's condition sends only a waiting result with no one to route it to to the failure gate; a routable question is the gate path beside it."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.3, WAITING with a routable addressee: not a failure; the continuation is not a retry and does not count toward the retry limit (9.9)."
 assigned_agent: python-coder
 estimated_complexity: S

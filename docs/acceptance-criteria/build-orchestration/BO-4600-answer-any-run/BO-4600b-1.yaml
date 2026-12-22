@@ -48,7 +48,7 @@ delivers_to:
     contract: "The install-level fact that Atlas in this install can take answers, true once Atlas's answer endpoint is installed, so the where-to-answer block names Atlas."
 expects_from:
   - ac_id: DK-900f-1
-    contract: "The answer operation of the run command, reached with a fixed argument list and the atlas channel proof computed by kernel/interaction/channel_proof.py; it returns one JSON object as soon as the answer is recorded."
+    contract: "The answer operation of the run command, reached with a fixed argument list and the atlas channel proof computed by kernel/interaction/channel_proof.py (through the helper command kernel/interaction/channel_proof_cli.py); it returns one JSON object as soon as the answer is recorded."
   - ac_id: DK-1000c-2
     contract: "The detached resume after an accepted answer (decision 34)."
   - ac_id: BO-4600a-3
@@ -62,10 +62,13 @@ declared_files:
     state: to_be_created
   - path: leafcutter-web/components/runs/question-card.tsx
     state: to_be_created
+  - path: kernel/interaction/channel_proof_cli.py
+    state: to_be_created
 it_requirements:
   - "The answer endpoint is a POST that passes the run id, interaction id, expected state revision, the chosen answer and the atlas proof to the run command's answer operation (DK-900f-1) as a fixed argument list with no shell; the chosen answer must be one of the question's offered choices before the command is called, and no request value ever becomes a command name or flag."
-  - "IT-PO DECISION (open point reported): the atlas channel proof is computed in Atlas's server-side handler (ADR-085 section 3.4 names that handler as one of the two callers), by the canonical form DK-900f-1 documents in kernel/interaction/channel_proof.py: HMAC-SHA256(key, run_id | interaction_id | expected_state_revision | channel | sha256(canonical response)), key read from <user config dir>/leafcutter/answer.key resolved exactly as the Python module resolves it. The Node computation must reproduce that module's documented test vector byte for byte and must verify with the Python module on the same inputs; there is no second definition of the canonical form."
-  - "The key and the proof never reach the browser, a client bundle, a log or a response body; the proof module is server-only and uses Node's built-in crypto (no npm dependency added)."
+  - "Channel proof (decision 46): Atlas's server-side handler (ADR-085 section 3.4 names it as one of the two callers) obtains the atlas proof by running one fixed Python helper command and never computes the HMAC in Node. DK-900f-1 exposes only the module kernel/interaction/channel_proof.py (no command), so this AC adds a small entry point beside it, kernel/interaction/channel_proof_cli.py, run as the argv list [<the Python interpreter the run command uses>, '-m', 'kernel.interaction.channel_proof_cli', 'sign', '--run-id', <run id>, '--interaction-id', <interaction id>, '--expected-state-revision', <revision>, '--channel', 'atlas'] with no shell, the canonical response passed on stdin, and one JSON object {\"proof\": <hex>} printed on stdout. The entry point calls channel_proof.py's own computation and key lookup; it holds no second definition of the canonical form and adds no other operation (no verify, no key export)."
+  - "leafcutter-web/lib/run-control/channel-proof.ts stays, under that name, only as a thin server-only Node wrapper shared by the answer and cancel endpoints (BO-4600b-2): it spawns the helper command above with its fixed argument list, writes the canonical response to its stdin and returns the parsed proof; it imports no crypto, reads no key file and never re-implements the proof. A non-zero exit or output that is not one JSON object with a proof refuses the request without calling the run command."
+  - "The key and the proof never reach the browser, a client bundle, a log or a response body; the helper's stdout is read only by the wrapper and passed straight to the run command."
   - "The endpoint returns the run command's one JSON object to the browser as soon as the command returns and never waits for the run's next step; the run continues in its own worker process (DK-1000c-2), so closing the browser has no effect on it."
   - "Atlas writes no ledger entry, checkpoint, run file or repository file (ADR-085 sections 2.2 and 4.3); every write in the run folder comes from the run command."
   - "The endpoint is reachable only through the request guard of BO-4600b-3 (pairing cookie, Origin and Host)."
@@ -79,7 +82,7 @@ test_intent:
   - clause: >-
       the run's answer record for gate-ba shows the channel "atlas" and the person as the one who answered
     needs_test: true
-    reason: "The channel is recorded only when the proof Atlas computes verifies in the Python core, so a proof that differs by one byte fails here."
+    reason: "The channel is recorded only when the proof Atlas obtained from the Python helper command verifies in the core, so a missing proof, a proof for other inputs or a wrapper that computes its own fails here."
   - clause: >-
       pf-20261025-b402 continues after gate-ba in its own process, also when the person closes the screen straight after the confirmation
     needs_test: true
@@ -108,11 +111,12 @@ notes: |
     DK's (DK-900f-1, DK-900f-1-iii, DK-900f-5, DK-1000c-2, DK-1000e) and are cited, not restated.
   - "Confirms at once": the endpoint returns the run command's one JSON object as soon as the
     answer is recorded and never waits for the run (BO-4600b notes).
-  - CONFLICT reported to the caller: BO-4600b notes say the handler computes the proof "with the
-    one module DK-900f-1 defines ... it never re-implements the proof"; DK-900f-1 says that module
-    "documents the canonical form so Atlas's server-side handler can produce identical proofs".
-    Atlas's server is Node (Next.js) and cannot import the Python module, so either Atlas calls a
-    Python command to compute it or the proof is implemented twice with a shared test vector.
+  - RESOLVED (decision 46, 2026-12-22): Atlas's server is Node (Next.js) and cannot import the
+    Python proof module, so Atlas calls one fixed Python helper command,
+    kernel/interaction/channel_proof_cli.py, which uses kernel/interaction/channel_proof.py
+    itself; the HMAC is never re-implemented in Node. channel-proof.ts is kept only as the thin
+    wrapper that spawns that command. Caveat: the helper must also be carried into installed
+    projects with the rest of the proof module (DK-900g-1's carried set).
   - The edit-with-feedback and final-gate priority answers go through the same handler; their
     shapes are the route's (ACD-2600).
   - Flow back-link: ptGate, gatePo, finalGate and pauseResume .implements list BO-4600b-1 (written 2026-12-22).

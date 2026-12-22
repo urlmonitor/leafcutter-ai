@@ -72,7 +72,8 @@ declared_files:
 it_requirements:
   - "Not split (BA offered it): start, cancel and continue are three thin endpoints of one agent over three run-command operations, sharing the run-command module and the request guard."
   - "The start choices come from the runner's route registry as the run command lists it; the start endpoint accepts only a route name from that list and passes the request text as one argument value, never as part of a command line (ADR-085 section 1.4)."
-  - "Cancel is a person gate: the cancel endpoint computes the atlas proof as in BO-4600b-1 and passes it; start and continue carry no proof (ADR-085 section 5.1)."
+  - "Cancel is a person gate: the cancel endpoint obtains the atlas proof exactly as in BO-4600b-1, by running the fixed Python helper command kernel/interaction/channel_proof_cli.py through the thin wrapper leafcutter-web/lib/run-control/channel-proof.ts (decision 46; argv list, no shell, no HMAC computed in Node), and passes it; start and continue carry no proof (ADR-085 section 5.1)."
+  - "channel-proof.ts is declared here only because the cancel endpoint calls it; it is BO-4600b-1's thin wrapper around the helper command, not a re-implementation of the proof, and this AC adds nothing to it."
   - "Continue calls the run command's one continue operation (DK-900f-2, the restart verb of ADR-084 section 9.4) for a failed-restartable run and for a run whose process died alike; Atlas offers no choice of step to restart from."
   - "Each endpoint returns the run command's one JSON object as soon as it is printed and never waits for the run to take a step; a refusal is shown with its reason code and reason unchanged."
   - "All three endpoints are reachable only through the request guard of BO-4600b-3; together with the answer endpoint they are Atlas's whole write surface (ADR-085 section 4.2)."
@@ -84,7 +85,7 @@ test_intent:
   - clause: >-
       the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the state cancelled
     needs_test: true
-    reason: "Cancel needs the atlas proof, so a cancel endpoint without it is refused by the core, which only the recorded cancel shows."
+    reason: "Cancel needs the atlas proof obtained from the Python helper command, so a cancel endpoint that skips it or computes its own is refused by the core, which only the recorded cancel shows."
   - clause: >-
       pf-20261222-7e20 continues at author-ba under the same run id
     needs_test: true
@@ -117,7 +118,8 @@ notes: |
     pending question (DK-900f-2), through the same continue endpoint (BO-4600b notes). The
     restartable case is used in the scenario because it is the one this tree adds.
   - Cancel is a person gate and needs the atlas channel proof (DK-900f-1-iv); start and continue
-    carry no decision and need none (ADR-085 section 5.1).
+    carry no decision and need none (ADR-085 section 5.1). Decision 46 (2026-12-22): the proof
+    comes from the fixed Python helper command of BO-4600b-1, never from Node crypto.
   - Naming: ADR-084 section 9.4 calls the restart verb "leafcutter resume"; DK-900f-2 and ADR-085
     call the operation "continue". Reported to the caller.
 product_truth:

@@ -47,7 +47,7 @@ doc_links:
     relevance: "Flow branch agentRetry (from authorBa): 'with a retry limit of two ... the stage runs again as attempt two and three, each in its own attempt folder, and only a failure after the last retry goes to the failure gate'."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.1 M1 (only a FAILED result with retryable true; then M2), section 9.9 (one configuration key, default 2, never hard-coded)."
 assigned_agent: python-coder
 estimated_complexity: M
@@ -64,7 +64,7 @@ declared_files:
   - path: kernel/graphs/attempts.py
     state: to_be_created
 it_requirements:
-  - "IT-PO DECISION (open point reported): the retry limit is read from the existing key limits.max_retries in config/kernel_config.default.json (default 2), the one key of ADR-084 section 9.9; no new key is added and graph code never hard-codes the limit. The rule-check repair rounds use the separate key limits.max_rule_check_repairs (ACD-2600, decision 40)."
+  - "The retry limit is read from the key limits.max_node_retries in config/kernel_config.default.json (default 2), the one key of ADR-084 section 9.9; graph code never hard-codes the limit. It is separate from the scheduler's limits.max_retries, which this AC neither reads nor changes. The key and its config entries are owned by the migration work's typed-runner-status AC, so this AC declares no config file for it. The rule-check repair rounds use the separate key limits.max_rule_check_repairs (ACD-2600, decision 40)."
   - "Only a FAILED result with retryable true is retried automatically. The limit counts retries, not attempts (limit 2 means attempts 1 to 3); when it is used up the failure moves to the failure gate with handling M2 (ADR-084 section 9.1)."
   - "Each retry passes attempt and continuation to the runner (DK-700a-2, ADR-084 section 9.10) and writes its own attempt folder (BO-4600e-2)."
   - "No person is asked anything and no gate is opened while retries remain."
@@ -116,11 +116,12 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22; general M1 rules moved here from ACD-2600c-1 under
   decision 39, 2026-12-22).
   - The limit counts retries, not attempts: limit 2 means attempts 1, 2 and 3 (the flow's
-    agentRetry scenario says so). Graph code never hard-codes 2. The nearest existing key is
-    limits.max_retries in config/kernel_config.default.json (default 2, "how often one work
-    item is retried"); the IT-PO decides whether the graph reads that key or a sibling key in
-    the same limits block. The rule-check repair rounds (ACD-2600a-3-ii, decision 40) are a
-    separate key next to it.
+    agentRetry scenario says so). Graph code never hard-codes 2. Decided 2026-12-22: the key
+    is limits.max_node_retries in config/kernel_config.default.json (default 2), a sibling of
+    the scheduler's limits.max_retries ("how often one work item is retried") in the same
+    limits block and separate from it; the migration work's typed-runner-status AC owns the
+    key and its config entries. The rule-check repair rounds (ACD-2600a-3-ii, decision 40)
+    are another separate key in that block.
   - Each retry is a FAILED-result retry with attempt and continuation passed to build_invocation
     (DK-700 runner prerequisite, section 9.10; not built). DK-700a-2 provides the typed FAILED
     result with retryable.

@@ -451,7 +451,7 @@
           {
             "name": "Command arguments of a stand-alone planning run",
             "direction": "consumes",
-            "reason": "ADR-084 settles the stand-alone entry (leafcutter run plan-feature, with resume <run-id> and status <run-id>), the checkpointer (open_checkpointer, thread_id = run id) and the run folder under the operational log root, and section 9.4 makes resume run worktree ensure again before any node. No decision fixes the arguments leafcutter run plan-feature takes for the request text and component, or the name of the one configuration key that holds the M1 retry limit (section 9.9 fixes only its default, 2).",
+            "reason": "ADR-084 settles the stand-alone entry (leafcutter run plan-feature, with resume <run-id> and status <run-id>), the checkpointer (open_checkpointer, thread_id = run id) and the run folder under the operational log root, and section 9.4 makes resume run worktree ensure again before any node. No decision fixes the arguments leafcutter run plan-feature takes for the request text and component. The M1 retry limit is the configuration key limits.max_node_retries in config/kernel_config.default.json (default 2, section 9.9), separate from the scheduler's limits.max_retries and owned by the typed-runner-status AC of the migration work.",
             "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
           }
         ]
@@ -1752,7 +1752,6 @@
         "BO-4600b-1",
         "BO-4600b-2",
         "BO-4600b-3",
-        "BO-4600b-3-i",
         "BO-4600b-3-ii"
       ]
     },

@@ -103,13 +103,20 @@ notes: |
   implements lists (2026-12-22), except the cutover L2s under f, which describe the
   switch-over from the JS route and have no node in this flow.
 
-  FIRST-DELIVERY SLICE (decisions 2 and 18). The walking skeleton is NOT an AC; it is
-  a delivery order. Build first the L2s that give the whole path end to end: every
-  step and gate above, pause and resume from the checkpoint, per-stage commits and the
-  final approval, with the business analyst running live (DK-700f-1 thin graph node,
-  runner.run_assignment) and the other eight roles stood in by the scripted provider.
-  The BA gives those L2s priority high. Rehearsed runs prove the path but never count
-  toward the switch-over (ACD-2600f-1).
+  FIRST-DELIVERY SLICE (decisions 2, 18 and 45). DK-900d is the walking skeleton:
+  amended to ADR-084 §9, it builds the first runnable plan-feature graph in
+  kernel/graphs/plan_feature.py (a planning run that carries on by itself between
+  approvals, only the writing uses the model). This tree's leaves extend that same
+  file afterwards. Several ACD-2600 leaves declare kernel/graphs/plan_feature.py as
+  DK-900d's leaves do; that is layering on one file, not a conflict or duplicate
+  work: DK-900d lands first, and each ACD-2600 leaf adds its own behaviour on top.
+  Within this tree the delivery order (not an AC) is: build first the L2s that give
+  the whole path end to end on top of the skeleton: every step and gate above, pause
+  and resume from the checkpoint, per-stage commits and the final approval, with the
+  business analyst running live (DK-700f-1 thin graph node, runner.run_assignment)
+  and the other eight roles stood in by the scripted provider. The BA gives those L2s
+  priority high. Rehearsed runs prove the path but never count toward the switch-over
+  (ACD-2600f-1).
 
   ARCHITECTURE (settled, decisions 5-8).
     - Entry `leafcutter run plan-feature` (resume and status through `leafcutter
@@ -174,23 +181,22 @@ notes: |
       until main is merged, decision 22), BO-4500c (open_pr.py), DK-700 (another
       session; reference only): DK-700f-1 thin node, DK-700a-2 typed results, DK-700a
       assignment contract, DK-700a-5-x the nine planning roles.
-    - DK-900 (PR #1538, branch ac/langgraph-token-efficient-execution) and DK-1000
-      (PR #1553, branch ac/kernel-answer-channel) own the shared run machinery
-      (decision 32): DK-900d (a planning run carries on by itself between approvals;
-      only the writing uses the model), DK-900e (start, follow and read any run the
-      same way), DK-900f (only the person answers or cancels; a stopped run picks up
-      where it left off), DK-900g (the same in every installed project). This tree
-      depends on them and does not restate them. depends_on names DK-900d/e/f/g
-      although they are not in this store yet: the store accepts the edge (validator
-      and check-ac-circular-deps pass, 2026-12-22); the ids resolve once #1538 merges.
-      DK-900d overlaps this goal's "carries on between approvals"; this tree adds what
-      DK-900d does not: gate options and budgets (a), resume edge cases (b), the
-      failure modes (c), flow relation (d), embedding (e), cutover (f) and big changes
-      (g).
+    - DK-900 (PR #1538) and DK-1000 (PR #1553), both merged to main on 2026-12-22 as
+      ADR-084 Amendment 2, own the shared run machinery (decision 32): DK-900d (a
+      planning run carries on by itself between approvals; only the writing uses the
+      model), DK-900e (start, follow and read any run the same way), DK-900f (only the
+      person answers or cancels; a stopped run picks up where it left off), DK-900g
+      (the same in every installed project). This tree depends on them and does not
+      restate them; the DK ids resolve in this store since main was merged into this
+      branch. DK-900d is the walking skeleton this tree builds on (decision 45): it
+      makes the first runnable graph in kernel/graphs/plan_feature.py, and this tree
+      adds on top of it what DK-900d does not: gate options and budgets (a), resume
+      edge cases (b), the failure modes (c), flow relation (d), embedding (e), cutover
+      (f) and big changes (g). ACD-2600 keeps depends_on DK-900d.
 
-  ACD-1300d retired 2026-12-22 as superseded by BO-4600 (decision 19); after #1538 and
-  #1553 merge its successor becomes DK-900e-2 + DK-1000c-1 (+ BO-4600a). ACD-1300e
-  now depends on DK-900f instead of BO-4600 (decision 32).
+  ACD-1300d retired 2026-12-22 (decision 19); since #1538 and #1553 merged its
+  successors are DK-900e-2, DK-1000c-1 and BO-4600a (decision 32). ACD-1300e now
+  depends on DK-900f instead of BO-4600 (decision 32).
 
   ROADMAP. phase_langgraph_migration (decision 21). That phase id does NOT exist in
   docs/roadmap.json on this branch or on origin/main as of 2026-12-22; nothing

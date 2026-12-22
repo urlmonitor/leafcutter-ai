@@ -35,7 +35,7 @@ doc_links:
     relevance: "Derived from the unreadable-report clause of step ruleCheck ('an unreadable report stops the run as restartable')."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Rule 9.3: an unparseable or error answer from the rule-check step is M3."
 assigned_agent: python-coder
 estimated_complexity: S

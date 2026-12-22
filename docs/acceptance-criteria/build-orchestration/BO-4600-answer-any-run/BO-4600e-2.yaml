@@ -32,7 +32,7 @@ doc_links:
     relevance: "Flow branch interruptedAttempt (from authorBa): its acceptance scenario is this AC."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.3 crash row (status running while the run lock is free), section 9.6 attempt folders and the result.json completion marker."
 assigned_agent: python-coder
 estimated_complexity: M

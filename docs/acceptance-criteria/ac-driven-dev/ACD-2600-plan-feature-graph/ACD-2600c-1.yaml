@@ -43,7 +43,7 @@ doc_links:
     relevance: "The shared commit step's answers hook_failed and refused."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Rule 9.3: commit hook_failed is M2; commit refused (any step_* or policy_* code) is M3."
 assigned_agent: python-coder
 estimated_complexity: S

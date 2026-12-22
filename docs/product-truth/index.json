@@ -5942,22 +5942,6 @@
         "asof": "2026-12-22"
       }
     ],
-    "BO-4600b-3-i": [
-      {
-        "flow": "leafcutter/plan-a-feature-langgraph",
-        "node": "ptGate",
-        "node_kind": "step",
-        "flow_kind": "user",
-        "screen": "plan-feature-gate-review",
-        "mock_data": "leafcutter/plan-feature-runs",
-        "entities": [
-          "GateDecision",
-          "PlanningStage"
-        ],
-        "source": "real",
-        "asof": "2026-12-22"
-      }
-    ],
     "BO-4600b-3-ii": [
       {
         "flow": "leafcutter/plan-a-feature-langgraph",

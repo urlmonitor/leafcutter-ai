@@ -24,7 +24,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.6: the attempt number must be read from disk."
 assigned_agent: python-coder
 estimated_complexity: S

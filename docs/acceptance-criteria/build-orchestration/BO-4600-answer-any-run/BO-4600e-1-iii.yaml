@@ -37,7 +37,7 @@ doc_links:
     relevance: "Branch restartableStop: its condition lists role unavailable, invalid assignment, limit exceeded and a blocked result."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.3: admission role_unavailable, assignment_invalid or limit_exceeded is M3; a BLOCKED result is M3, naming its prerequisite."
 assigned_agent: python-coder
 estimated_complexity: S
