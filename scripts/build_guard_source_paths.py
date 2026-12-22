@@ -176,6 +176,9 @@ def _guard_source_paths_build_orchestration(package_root: Path) -> set[str]:
         for f in bo_src.glob("*.py"):
             if f.is_file():
                 source_paths.add(f"scripts/build_orchestration/{f.name}")
+    # BO-3500a-1: lockstep with _manifest_build_orchestration_scripts' roster entry.
+    if (package_root / "config" / "fast_lane_roster.json").is_file():
+        source_paths.add("config/fast_lane_roster.json")
     return source_paths
 
 
