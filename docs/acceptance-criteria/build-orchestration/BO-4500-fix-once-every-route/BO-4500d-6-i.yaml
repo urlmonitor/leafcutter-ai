@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 change_target: [code, prompt]
@@ -380,19 +380,28 @@ file_findings:
     line_range: 11-27
     found_in: null
     reason: It is an AC record whose criteria describe the old --no-commit --no-ff merge of Step 2 and implement nothing itself.
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
   - file: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-2.yaml
     verdict: describes, does not implement
     line_range: 11-29
     found_in: null
     reason: It is an AC record whose criteria describe the old merge --abort on conflict and implement nothing itself.
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
   - file: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-3.yaml
     verdict: describes, does not implement
     line_range: 11-28
     found_in: null
     reason: It is an AC record whose criteria describe the old merge-base --is-ancestor skip and implement nothing itself.
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
 file_findings_opened_files:
   - templates/workflows-js/finalize-feature.js
   - docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-1.yaml
@@ -400,7 +409,10 @@ file_findings_opened_files:
   - docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-3.yaml
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
