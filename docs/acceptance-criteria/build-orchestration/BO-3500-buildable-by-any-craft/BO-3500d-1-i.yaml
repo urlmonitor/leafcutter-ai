@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,15 +35,36 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-016 measures the constraint this criterion is written against: one full read of the backlog costs roughly thirty to forty seconds and still scales with total backlog size. The entry's residual is explicit that a single read is now the floor, not that reading is cheap."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The report is a framework-neutral Python step (§4.1). The no-side-effect clause also covers the future graph routes: no graph node may produce or wait on it."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    buildability_report_duration:
+      type: number
+      minimum: 0
+      description: "duration_seconds, measured by the report's own monotonic clock"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration unit_tests/commit_guardian -q"
+  constraints:
+  - "THE PATHS THE THIRD SCENARIO EXECUTES ARE THE ONES THAT EXIST TODAY: the fast_lane.py CLI build steps and the commit-guardian hooks. The JS route is not edited (ADR-086 §7.1), so nothing in it may start to call the report. When graph routes arrive under ADR-086, the same rule binds their nodes; that is noted here, not tested."
   - "ASSERT THE NUMBER OF READS, NEVER A DURATION. KI-BO-016's own fix was tested with a parse-count assertion for exactly this reason; a wall-clock bound is flaky by construction and will be quarantined within a month. Instrument the store-open/parse call and assert the count is 1 regardless of how many records the report classifies."
   - "SELF-TIMING IS MEASURED, NOT ASSERTED. Wrap the report's own work in a monotonic clock and emit duration_seconds as a field. The TEST must not assert the value — it asserts the field is present and is a measured number, with the read-count asserted separately. The clause exists because the cost will drift: KI-BO-016's residual says plainly that the single-read floor scales with backlog size."
   - "THE MEASURED FLOOR, FOR SIZING: one full read cost roughly 90 s before BO-2400c-6 and 27-39 s after, over 3,232 records. Affordable: one report, produced when asked, costing one read. NOT affordable and therefore not to be built: the figure computed on every build run, on every commit, on a routine check, or as anything a gate consults — each multiplies a thirty-second cost by the frequency of the thing it hangs off."
   - "NO SIDE-EFFECT PRODUCTION. No build run, no commit hook and no routine check may produce the report or wait for it. Establish this by EXECUTING those paths and asserting the report entry point was never invoked — not by scanning source for the absence of a reference, which proves nothing about behaviour and is the evidence shape this component rejects."
   - "The one-read property must survive the starting-point figure of BO-3500d-3, which is the expensive one: reachability is computed over the graph already in hand, never by resolving each starting point."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test instruments and counts, or executes a path and checks a call was not made."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500d-1

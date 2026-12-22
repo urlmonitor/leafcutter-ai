@@ -1,0 +1,72 @@
+id: BO-3500a-5
+components:
+  - documentation_system
+  - build_orchestration
+title: "A sequence diagram shows how a build set's members are routed to their declared crafts, and where a run refuses"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given the producibility verdict and the per-member dispatch plan are built,
+  When a reader opens the sequence diagram for routing a build set,
+  Then it shows the caller resolving the connected set, the producibility verdict reading the
+    declared roster and the agent registry, and the dispatch plan handing each member to its
+    declared craft through the dispatcher the caller supplies,
+  And it shows the two refusals, an unresolvable declaration and a capability gap, ending the
+    sequence before any craft is dispatched,
+  And it shows the per-member account returned to the caller,
+  And it states, in its notes, that the caller today is the command-line step and that the
+    graph route which will call the same step is not yet built.
+depends_on: [BO-3500a-1, BO-3500a-2, BO-3500a-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500a.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: sequence-diagram."
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500b.yaml
+    relationship: related
+    status: exists
+    relevance: "BO-3500b also declares a sequence-diagram trigger. Its mixed-group run (phase loop, single pull request) depends on ADR-086 stage A and is drawn when that route exists; this diagram covers the routing it will reuse."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: modifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 stage C (producer by assigned_agent) and §4.1 (framework-neutral step called by a CLI and a graph node)."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - "Allocate the diagram id with scripts/next_diagram_seq.py at publish time, never from this record (repo CLAUDE.md, 'sequential resource paths go stale'). Follow the write-c4-diagram skill's conventions."
+  - "Link the diagram from docs/architecture/components/build-orchestration.md."
+  - "Draw the components as built. If a function, file or reason-code name differs from this record's wording when the diagram is drawn, the built names win and the difference is noted in the diagram's notes."
+  - "Do not draw templates/workflows-js/fast-lane-ship.js as a caller of the dispatch step: it is frozen (ADR-086 §7.1) and does not call it."
+delivers_to: null
+expects_from: null
+test_required: false
+test_rationale: >-
+  A sequence diagram has no executable behaviour. Its structure is checked at commit by the
+  diagram hooks (mermaid parent link, complexity, naming, identifier uniqueness, doc
+  frontmatter), and the routing it draws is proved by the BO-3500a-1, BO-3500a-2 and
+  BO-3500a-3 tests.
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-3500a's sequence-diagram trigger, and by specialist coverage also BO-3500b's.
+  BO-3500b's own mixed-run diagram depends on ADR-086 stage A and should be authored with that
+  route. Authored by the IT PO during the ADR-086 re-enrichment (2026-12-22). Diagram id must
+  be allocated at publish time with the allocator, not taken from this record.

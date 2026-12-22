@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -49,19 +49,50 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 records what happens when a correct refusal is reported in the wrong vocabulary: the reader goes looking for a missing test that was never supposed to exist. The same hazard applies here in reverse — a data defect reported as a capability gap sends the reader to wait for work that will never fix it."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 requires the build graph to refuse by name any AC it cannot produce; this record is the 'fix the record' half of that refusal. Built in the framework-neutral producibility verdict (§4.1) so a graph node and the CLI read the same outcome; the frozen JS route is not edited (§7.1)."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
 it_requirements:
+  config_schema_fragment:
+    unresolvable_craft_refusal:
+      type: object
+      required: [reason_code, ac_id, declared_producer, remedy]
+      properties:
+        reason_code:
+          const: unresolvable_craft
+        ac_id:
+          type: string
+        declared_producer:
+          type: string
+        remedy:
+          const: fix-record
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "FRAMEWORK-NEUTRAL PYTHON STEP (ADR-086 §4.1, §7.1). The refusal is part of the importable producibility verdict in scripts/build_orchestration and is printed as JSON by the fast_lane.py CLI, so a future graph node and the CLI read the same object. templates/workflows-js/fast-lane-ship.js is not edited; surfacing the refusal as a route ending is ADR-086 stage-A wiring."
   - "'EXISTS' RESOLVES AGAINST config/agent_registry.json AND NOTHING ELSE — the `agents[].id` set. This answers the question the record's notes flagged for the IT PO. It is the same source ACD-1800a-1's craft validation reads store-side; naming a second source (a template file listing, a deployed .claude/agents/ scan) is precisely how a record passes one gate and fails the other."
   - "THE TWO ENDINGS MUST DIFFER IN A MACHINE-READABLE FIELD, NOT IN PROSE. Emit a reason code on the run outcome — `unresolvable_craft` here, `capability_gap` on BO-3500a-3 — plus a remedy field (`fix-record` vs `add-capability`). A test that compares message strings does not satisfy the machine-distinguishability clause; the test must show a caller branching on the code."
   - "NAME THE REACHABLE OFFENDING RECORD, NOT THE AIMED-AT ONE. The verdict is computed over every member of resolve_connected_build_set's output and each finding carries its own ac_id. compute_producibility_verdict already returns per-member entries with `ac_id`, `declared_producer` and `reason` — EXTEND that structure with the reason code rather than adding a parallel reporting path."
-  - "The check runs BEFORE any dispatch, inside fast_lane.py's producibility pass — not at the workflow's Phase 3. A defective declaration must cost nothing."
+  - "The check runs BEFORE any dispatch, inside the producibility verdict in scripts/build_orchestration (_fl_producibility.py / fast_lane.py), before the BO-3500a-1 dispatch step is called. Never in a route phase. A defective declaration must cost nothing."
   - "READ-ONLY. Preserve BO-2400f-12-i: a refusing run performs no writes. Assert the whole resolved set's YAML is byte-identical afterwards, not just the offending record's."
   - "The report must quote the unrecognised name verbatim as the record spells it, so the reader can find and fix the typo; do not normalise or suggest a nearest match in the machine-readable field (a suggestion in prose is fine, a silent correction is BO-3500a-1-i's forbidden rewrite)."
   - "NO PRESENCE-ONLY ASSERTIONS: every test below executes the resolution and reads the outcome object."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
-  contract: "Refusal outcome for a defective declaration: {reason_code: 'unresolvable_craft', ac_id: <the reachable offending record, not the aimed-at one>, declared_producer: <the unrecognised name, verbatim>, remedy: 'fix-record'}. Consumed by the run's ending, and by BO-3500d-2, which groups the standing backlog view by the SAME reason codes."
+  contract: "Refusal outcome for a defective declaration, one entry per offending member of the producibility verdict and in the fast_lane.py CLI's JSON: {reason_code: 'unresolvable_craft', ac_id: <the reachable offending record, not the aimed-at one>, declared_producer: <the unrecognised name, verbatim>, remedy: 'fix-record'}. Consumed by the BO-3500a-1 dispatch step (which then dispatches nothing), by BO-3500d-1 and BO-3500d-2, which apply the same verdict over the whole store and group by the SAME reason codes, and later by the ADR-086 graph's ending."
 expects_from:
   ac_id: BO-3500a-1
   contract: "The per-member dispatch plan {ac_id, craft, source} over the fully resolved connected set, so every reachable member's declaration is checked, not only the aimed-at one's."

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,19 +42,68 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 fix direction 1 — give the run a phase for the craft — is exactly the change this criterion must not require re-specifying. The second scenario is written so that adding the phase turns the refusal off with no edit to this criterion."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 stage C: producers chosen by assigned_agent within the closed roster, and the 'add-capability' half of the by-name refusal. Built in the framework-neutral producibility verdict and CLI (§4.1); the frozen JS route is not edited (§7.1)."
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: describes
+    status: exists
+    relevance: "The closed roster this verdict is computed against: data in one place, refusal for anything outside it, no fallback."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_cli.py
+    state: existing
 it_requirements:
-  - "THE HARD-CODED SET IS THE DEFECT THIS RECORD REMOVES, and it exists today in two places: `_ROSTER_BUILD_AGENTS = frozenset({\"python-coder\", \"test-writer\"})` at scripts/build_orchestration/fast_lane.py:802, and the literal phase sequence in templates/workflows-js/fast-lane-ship.js. The verdict must be computed from a run-scoped roster the run reads, so adding a craft to a run flips the verdict with no code edit and no edit to any refused-craft list."
+  config_schema_fragment:
+    capability_gap_refusal:
+      type: object
+      required: [reason_code, ac_id, declared_producer, roster, remedy]
+      properties:
+        reason_code:
+          const: capability_gap
+        ac_id:
+          type: string
+        declared_producer:
+          type: string
+        roster:
+          type: array
+          items:
+            type: string
+        remedy:
+          const: add-capability
+    roster_query_result:
+      type: object
+      required: [crafts]
+      properties:
+        crafts:
+          type: array
+          items:
+            type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "THE HARD-CODED SET IS THE DEFECT THIS RECORD REMOVES: the literal _ROSTER_BUILD_AGENTS frozenset in scripts/build_orchestration. The verdict must be computed from the roster the run reads: by default the declared roster file of BO-3500a-1, replaceable by a run-scoped roster the caller passes in. Adding a craft to a run then flips the verdict with no code edit and no edit to any refused-craft list. The literal phase sequence in templates/workflows-js/fast-lane-ship.js is NOT edited by this record (ADR-086 §7.1); that route is replaced by the stage-A graph rather than retrofitted."
+  - "FRAMEWORK-NEUTRAL PYTHON STEP (ADR-086 §4.1): the verdict is an importable function and the roster query is a fast_lane.py CLI subcommand. A future graph node calls the same function."
   - "DATA-DRIVEN, NEVER BY NAME. There must be no allow-list or deny-list of craft names anywhere on this path. A craft is available iff the run's roster contains it — so a craft nobody has heard of yet inherits the rule automatically. This is the hinge the whole L0 turns on: an implementation that hard-codes a refused-craft list satisfies BO-2400f-12's text and makes this tree unbuildable in the ordinary sense."
   - "Reason code `capability_gap` with remedy `add-capability`, distinct from BO-3500a-2's `unresolvable_craft` / `fix-record`. Machine-readable and branched on; the 'the requirement is correct and the automation is behind' property is carried by the remedy field, not by wording."
-  - "THIRD SCENARIO IS A QUERY MODE, NOT A SECOND ENTRY POINT. fast_lane.py already has _build_cli_parser and main; add a subcommand that reports the run's roster without executing a build. An operator must be able to see the roster before paying for anything."
+  - "THIRD SCENARIO IS A QUERY MODE, NOT A SECOND ENTRY POINT. The fast_lane.py CLI (its parser lives in _fl_cli.py) gains a subcommand that reports the run's roster as JSON without executing a build. An operator must be able to see the roster before paying for anything."
   - "The verdict is computed over the whole resolved set (resolve_connected_build_set), per member, exactly as BO-3500a-2's is — a capability gap on a reachable member must name that member."
   - "READ-ONLY, preserving BO-2400f-12-i. No writes on the refusal path."
   - "NO PRESENCE-ONLY ASSERTIONS. The load-bearing test runs the SAME store twice against two rosters and asserts the outcome changes with nothing else changing; a test that greps for the absence of a literal list proves nothing."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
-  contract: "Capability-gap outcome: {reason_code: 'capability_gap', ac_id, declared_producer: <agent_registry id>, roster: <the run's available crafts>, remedy: 'add-capability'}, plus a roster query result {crafts: [<agent_registry id>, ...]} from the CLI subcommand. Consumed by the run's ending, by the operator-facing pre-flight, and by BO-3500d-2's grouping, which must use these same reason codes."
+  contract: "Capability-gap outcome on the importable producibility verdict and in the fast_lane.py CLI's JSON: {reason_code: 'capability_gap', ac_id, declared_producer: <agent_registry id>, roster: <the run's available crafts>, remedy: 'add-capability'}, plus a roster query result {crafts: [<agent_registry id>, ...]} from the CLI subcommand. Consumed by the BO-3500a-1 dispatch step, by the operator-facing pre-flight, by BO-3500d-1 and BO-3500d-2 (same verdict over the whole store, same reason codes), and later by the ADR-086 graph's ending."
 expects_from:
   ac_id: BO-3500a-1
   contract: "The run-scoped roster set (the crafts this run can dispatch, as data rather than a literal) and the per-member dispatch plan, so the verdict is computed against the run's own crafts."

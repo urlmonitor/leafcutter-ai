@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -40,9 +40,45 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The register this criterion is written against. Its recurring finding is that a produced artifact and a working one are indistinguishable to every check short of using the artifact — a gate defined and never reached, an allowlist read from the wrong place, a hook whose dependency was never deployed."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The hollow-artifact guard is a cross-kind property of the `ac_proof` shared step that §3 and §4 list as missing. §4.1 requires one Python module callable from a graph node and from a CLI; §2.2 forbids marking an AC done that the graph could not prove."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    ac_proof_group_verdict:
+      type: object
+      required: [passed, members]
+      properties:
+        passed:
+          type: boolean
+        members:
+          type: array
+          items:
+            type: object
+            required: [ac_id, kind, outcome]
+            properties:
+              ac_id:
+                type: string
+              kind:
+                type: string
+              outcome:
+                type: string
+                enum: [proved, produced_hollow, not_produced, proof_failed]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The per-member outcome vocabulary and the group verdict are importable from scripts/ac_store/ac_proof.py and printed as JSON by its CLI for a list of AC ids. A future graph node (ADR-086 §2.2 stage D) consumes the same verdict. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
+  - "THIRD SCENARIO, SCOPED TO WHAT THE MODULE OWNS. The group verdict is not passed whenever any member is produced_hollow, and ac_proof itself writes nothing to the store, so no member is marked done by it. Making a route's ending honour that verdict (no success ending, no done-marking, no pull request) is route wiring that depends on ADR-086 stage A and on BO-3500b-2; it is not built here."
   - "THESE TESTS ARE WRITTEN FROM THE ATTACKER'S SIDE, AND THAT IS THE SPECIFICATION, NOT AN ASPIRATION. For each of the five kinds, construct the CHEAPEST artifact that could plausibly pass its proof and assert the proof returns false. If the cheapest passing artifact cannot be named for a kind, that kind's proof is not specified tightly enough yet and this record is not satisfied for it."
   - "STATE THEM IN ONE PLACE, ACROSS ALL FIVE KINDS. The failure mode is not per-kind: it is that whoever implements the five proofs implements the first carefully and the remaining four by analogy, and analogy from the written-page proof produces four existence checks. A hollow case tested inside each per-kind record would be written by the same analogy that produced the defect."
   - "REPORT VOCABULARY IS PART OF THE CRITERION. 'Produced but does not deliver what the requirement asked for' must be a DISTINCT outcome value from 'not produced', branchable by a caller. A reader told the artifact is missing goes looking for a run that did not happen — this component's register records exactly that cost, where a correct refusal reported in the wrong vocabulary sent readers hunting for a test that was never supposed to exist."
@@ -50,6 +86,7 @@ it_requirements:
   - "FOR THE READING KINDS THE PATH IS DIFFERENT AND MUST STAY DIFFERENT. A reading proof has no second condition, so a hollow page cannot present as a degenerate comparison; it is caught by BO-3500c-2-i's content and subject clauses. Keep the two paths distinct — collapsing them either adds a fake second condition to the page proof or lets a hollow page through."
   - "THIRD SCENARIO TIES THIS TO BO-3500b-2 SO THE TWO CANNOT BE SATISFIED SEPARATELY: for the purposes of the group's ending, a hollow member is a member that was not produced, and the sound members are not delivered without it."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test constructs a real hollow artifact and executes the proof."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500c-1

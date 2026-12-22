@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,10 +32,48 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Where the promise this report measures is described to operators. A coverage figure for that promise belongs beside it."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§4.1/§7.1: new work goes into framework-neutral Python steps callable from a CLI and a graph node, not into E2 routes. The report is such a step: a fast_lane.py subcommand over the same producibility verdict the stage-C graph will use."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_fl_cli.py
+    state: existing
 it_requirements:
-  - "A SUBCOMMAND ON THE EXISTING CLI, NOT A SECOND ENTRY POINT. scripts/build_orchestration/fast_lane.py already has _build_cli_parser and main; the report is a subcommand there. A separate script would need its own store-reading path and would immediately be a second definition of 'not yet done'."
+  config_schema_fragment:
+    buildability_report:
+      type: object
+      required: [produced_at, backlog_counted, buildable, unbuildable, duration_seconds, groups]
+      properties:
+        produced_at:
+          type: string
+          format: date-time
+        backlog_counted:
+          type: integer
+        buildable:
+          type: object
+          required: [count, share]
+        unbuildable:
+          type: object
+          required: [count, share]
+        duration_seconds:
+          type: number
+        groups:
+          type: array
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "A SUBCOMMAND ON THE EXISTING fast_lane.py CLI (parser in _fl_cli.py), NOT A SECOND ENTRY POINT, backed by an importable function that returns the report structure. A separate script would need its own store-reading path and would immediately be a second definition of 'not yet done'."
+  - "FRAMEWORK-NEUTRAL (ADR-086 §4.1, §7.1). The report is a Python step a person runs from the CLI. No JS route is edited to produce or show it, and no graph node calls it on a decision path (BO-3500d-4)."
+  - "THE VERDICT IS THE ONE THE RUN USES. Buildability per record is computed by the same producibility verdict function (BO-3500a-2, BO-3500a-3, BO-3500c-4) against the declared roster file of BO-3500a-1, so the standing view and an individual refusal cannot disagree. The report must not keep its own copy of the roster or the rules."
   - "ONE READ OF THE STORE, reusing the existing index/parse pass (_build_ac_id_to_path_index and the resolver's record load). The read-count obligation is BO-3500d-1-i's and is not restated here, but the report must be BUILT so it can hold: classify from records already in hand, never re-open a file per classification."
   - "produced_at AND THE COUNTED BACKLOG SIZE ARE FIELDS ON THE REPORT, not prose in a header. A coverage figure is quoted long after it is produced — in a roadmap, a retrospective, an argument about priorities — and this repository has a documented history of stale evidence surviving because nothing on the artifact said when it was true."
   - "EACH FIGURE AS BOTH A COUNT AND A SHARE, with the denominator stated as the counted backlog, so two reports from different days are comparable rather than merely both true."
@@ -43,12 +81,17 @@ it_requirements:
   - "'NOT YET DONE' IS DEFINED ONCE, IN ONE PREDICATE, SHARED WITH THE REASON GROUPING OF BO-3500d-2 and with the starting-point computation of BO-3500d-3. Three copies of the predicate is three figures that quietly disagree."
   - "READ-ONLY, ENFORCED HERE AND ASSERTED BY BO-3500d-4: the report writes nothing, anywhere."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test invokes the subcommand over a fixture store and reads the returned structure."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "Buildability report structure: {produced_at: ISO-8601, backlog_counted: int, buildable: {count, share}, unbuildable: {count, share}, duration_seconds: float, groups: [...]}. Consumed by BO-3500d-2 (which fills groups), by BO-3500d-3 (which adds the starting-point figures) and by the operator directly. Nothing in the automation may consume it as an instruction (BO-3500d-4)."
 expects_from:
-  ac_id: BO-3500a-3
-  contract: "The per-member producibility verdict and its reason codes (capability_gap, unresolvable_craft from BO-3500a-2, no_proof_defined / proof_unavailable_here from BO-3500c-4), computed against a run's roster. The report applies the same verdict function over the whole store so the standing view and an individual refusal can never disagree."
+  - ac_id: BO-3500a-3
+    contract: "The per-member producibility verdict and its capability_gap reason code, computed against a run's roster. The report applies the same verdict function over the whole store so the standing view and an individual refusal can never disagree."
+  - ac_id: BO-3500a-2
+    contract: "The unresolvable_craft refusal entry {reason_code: 'unresolvable_craft', ac_id, declared_producer, remedy: 'fix-record'} emitted by the same verdict function, which the report counts and groups under that same code."
+  - ac_id: BO-3500c-4
+    contract: "The up-front refusal entry {reason_code: 'no_proof_defined'|'proof_unavailable_here', ac_id, kind, remedy} emitted by the same verdict function, which the report counts and groups under those same codes."
 test_spec:
   - name: test_report_states_buildable_and_unbuildable_counts
     target_dir: unit_tests/build_orchestration/

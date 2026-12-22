@@ -28,15 +28,33 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Where the claim-and-release behaviour of a run is described. A run that fails between claiming and releasing is the mechanism by which a half-state persists."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "NOT BUILDABLE NOW. A failed mixed run exists only once a route runs mixed groups (BO-3500b-1/-2), which §2.2 places on the AC-driven build graph; stage A does not exist yet. The graph's checkpointer also changes how a dead run is observed, so the release guarantee is specified against that route."
 assigned_agent: python-coder
 estimated_complexity: M
 it_requirements:
+  config_schema_fragment:
+    claim_release_guarantee:
+      type: object
+      required: [released_on_every_exit]
+      properties:
+        released_on_every_exit:
+          const: true
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+  - "NOT BUILDABLE NOW: DEPENDS ON ADR-086 §2.2 STAGE A (and on BO-3500b-2). A failed mixed run needs a route that runs mixed groups; the JS route is frozen (ADR-086 §7.1) and the stage-A graph has no acceptance criteria yet. Implement on the stage-A graph once it exists, not by editing templates/workflows-js/fast-lane-ship.js. Readiness stays draft until stage A is authored and this record's depends_on carries it."
   - "THE MECHANISM IS claim_build_set / release_claim IN scripts/build_orchestration/fast_lane.py, and the half-state is a run that dies between the two. Release must be GUARANTEED on every exit path — a try/finally or equivalent around the whole group, not a release call on the happy path plus one in an except block that a later branch can skip past."
   - "A mixed run has more places to die than a code-only run, because it dispatches more crafts, and the crafts producing pages, diagrams and screens have the least exercised failure paths. Test the crash path, not only the clean-failure path: kill the run between two members' phases and assert the claims are still released."
   - "ASSERT ON THE STORE AS BYTES. Snapshot every member's YAML before the run and compare after; that single assertion covers work_status, an in-progress marker and any incidental field the failure path might have written."
   - "THE SECOND SCENARIO IS THE ONLY ONE THAT CANNOT BE FAKED BY TIDYING. The first is satisfied by a run that cleans up and also blocks the group some other way (a stale lock file, a leftover worktree, a cached verdict). Assert the RETRY SUCCEEDS, in the same test, by running twice."
   - "filter_already_claimed must not treat a released claim as still held; if a claim ledger exists outside the AC records, it is part of the state that must be restored."
   - "NO PRESENCE-ONLY ASSERTIONS. Both scenarios execute runs and read the store from disk."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500b-2

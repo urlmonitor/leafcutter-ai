@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -54,19 +54,54 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The endings an operator can expect. A refusal on the grounds that a kind has no proof yet is a new reason for an existing ending and belongs in that list."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2: until stage D lands, an AC needing a deliverable the graph cannot prove is refused by name, never marked done. This record is that refusal, computed in the framework-neutral producibility verdict (§4.1) from the `ac_proof` proof table; the frozen JS route is not edited (§7.1)."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    no_proof_refusal:
+      type: object
+      required: [reason_code, ac_id, kind, remedy]
+      properties:
+        reason_code:
+          type: string
+          enum: [no_proof_defined, proof_unavailable_here]
+        ac_id:
+          type: string
+        kind:
+          type: string
+          description: "The derived kind, never a value read off the record"
+        remedy:
+          type: string
+          enum: [define-proof, provision]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "FRAMEWORK-NEUTRAL PYTHON STEP (ADR-086 §4.1, §7.1). The refusal is part of the importable producibility verdict in scripts/build_orchestration and of the fast_lane.py CLI's JSON. It asks the ac_proof module (scripts/ac_store/ac_proof.py) whether a derived kind has a proof entry and whether that proof's means are available in this run. templates/workflows-js/fast-lane-ship.js is not edited; surfacing the refusal as a route ending is ADR-086 stage-A wiring."
+  - "AVAILABILITY IS ASKED, NOT GUESSED. 'Proof unavailable here' is answered by the ac_proof module for the kind (for example a missing vitest binary, or no model invoker supplied by the caller), before any dispatch. The producibility verdict must not carry its own copy of those conditions."
   - "NO REFUSED-KINDS LIST ANYWHERE. The verdict is 'this kind has an entry in BO-3500c-2's proof table' — data-driven, so DEFINING a proof makes the kind buildable with no edit to any list and no edit to the requirement. A deny-list satisfies the first scenario and fails the second, and a deny-list is the likely implementation. This mirrors BO-3500a-3's roster hinge on the other axis; the two must be built the same way."
   - "TWO DISTINCT REASON CODES, MACHINE-READABLE AND BRANCHED ON: `no_proof_defined` (fixed by defining something) and `proof_unavailable_here` (fixed by provisioning something — a missing vitest binary, an absent model credential). They will be conflated otherwise, and getting it wrong reproduces KI-BO-013 exactly: work is done, and the refusal arrives at the end."
-  - "THE CHECK RUNS BEFORE DISPATCH, EXTENDING compute_producibility_verdict IN scripts/build_orchestration/fast_lane.py — not as a second gate at the end of the run. Extend that function's per-member finding structure rather than adding a parallel path; it is already read-only and already returns {ac_id, declared_producer, declared_proof, reason} per member."
+  - "THE CHECK RUNS BEFORE DISPATCH, EXTENDING compute_producibility_verdict IN scripts/build_orchestration (fast_lane.py / _fl_producibility.py) — not as a second gate at the end of the run. Extend that function's per-member finding structure rather than adding a parallel path; it is already read-only and already returns {ac_id, declared_producer, declared_proof, reason} per member."
   - "FOURTH SCENARIO (user decision D4): the kind is DERIVED per BO-3500c-2's resolution table; a record stating its own kind is reported as a defective declaration, not honoured. Without it, this criterion's refusal converts into an exemption obtainable by typing — the cheapest route to an exemption in the whole tree, cheaper than any already forbidden."
   - "DERIVE IN EXACTLY ONE PLACE. An implementation that derives the kind in the proof selector and reads a field in the refusal path has satisfied neither BO-3500c-1's last scenario, BO-3500c-2's fourth, nor this one. BO-3500c-2 delivers a single derive_proof_kind call site; this record must call it, not re-derive."
   - "PRESERVE BO-2400f-12's PROPERTIES rather than redoing them: the refusal performs no writes (BO-2400f-12-i), and the verdict is computed against the run's own capabilities (BO-2400f-12-ii). What is added is the case it cannot see — a member whose proof obligation is well formed and simply has no instrument behind it."
   - "NO PRESENCE-ONLY ASSERTIONS. The extensibility test must ADD a proof to the table and re-run; a test asserting the absence of a deny-list literal proves nothing."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
-  contract: "Up-front refusal outcome: {reason_code: 'no_proof_defined'|'proof_unavailable_here', ac_id, kind: <derived>, remedy: 'define-proof'|'provision'}. Emitted by the extended compute_producibility_verdict before any dispatch; consumed by the run's ending and by BO-3500d-2, which groups the standing backlog view by these same codes."
+  contract: "Up-front refusal outcome: {reason_code: 'no_proof_defined'|'proof_unavailable_here', ac_id, kind: <derived>, remedy: 'define-proof'|'provision'}. Emitted by the extended compute_producibility_verdict before any dispatch and printed in the fast_lane.py CLI's JSON; consumed by the BO-3500a-1 dispatch step (which dispatches nothing), by BO-3500d-1 and BO-3500d-2, which group the standing backlog view by these same codes, and later by the ADR-086 graph's ending."
 expects_from:
   ac_id: BO-3500c-2
   contract: "The single derive_proof_kind call site and the proof table it keys — including its no-match sentinel for an unclaimed path, and its explicit no-proof-defined entries for vocabulary values (such as `model` and `dependency`) that currently have no instrument."

@@ -1,0 +1,68 @@
+id: BO-3500c-5
+components:
+  - documentation_system
+  - build_orchestration
+title: "A reference page describes the ac_proof module: the kinds, their proof classes, the receipt shape, the refusals and the command line"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given the ac_proof module and its per-kind proofs are built,
+  When a reader opens the ac_proof reference page,
+  Then it lists every artifact kind with the class of proof it is held to, reading or comparing,
+    and names the kinds that have no proof defined,
+  And it states that the kind is derived from where the deliverable sits and which register
+    claims it, and that a record's own statement of its kind is reported as a defect,
+  And it gives the receipt's fields for each class of proof and the two shapes refused when the
+    receipt is written,
+  And it gives the up-front refusal reason codes with the remedy each names,
+  And it shows how to run each proof from the command line and what the command prints.
+depends_on: [BO-3500c-1, BO-3500c-2, BO-3500c-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: reference-doc."
+  - path: docs/reference/ac-proof.md
+    relationship: modifies
+    status: planned
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§3 and §4 name ac_proof as a missing shared step; §4.1 makes it one module callable from a graph node and from a CLI."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/ac-proof.md
+    state: to_be_created
+it_requirements:
+  - "Describe the module as built: the kind table, the receipt fields, the reason codes and the CLI subcommands as named in scripts/ac_store/ac_proof.py. If a name differs from this record's wording, the built name wins."
+  - "Link the page from docs/reference/ac-schema.md where the receipt and the per-deliverable sign-off slot are described, so the store side and the build side point at each other."
+  - "State which callers run ac_proof today (the command line) and that no route runs it yet; running it inside a build is ADR-086 stage A/D work. The page must not describe a build that proves non-code work automatically."
+  - "Follow the reference genre and frontmatter conventions enforced by the doc hooks."
+delivers_to: null
+expects_from: null
+test_required: false
+test_rationale: >-
+  This record adds one reference page for the ac_proof module and adds no executable
+  behaviour. The kinds, receipt shapes, refusals and command line it describes are proved by
+  the BO-3500c-1 to BO-3500c-4 tests. The page's structure and frontmatter are checked at
+  commit by the documentation hooks.
+origin_agent: it-po
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-3500c's reference-doc documentation trigger. Authored by the IT PO during the
+  ADR-086 re-enrichment (2026-12-22). It depends on BO-3500c-1 and BO-3500c-2, which are held
+  for a missing prerequisite on ACD-1800b-1a and ACD-1800a-1 (see the enrichment caveats), so
+  it cannot be written before those are settled.

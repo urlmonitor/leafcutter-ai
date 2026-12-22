@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,15 +35,35 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Where the endings of a run are enumerated. This criterion asserts the report adds none of them, which is a statement that belongs beside the list rather than only in the backlog."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The report is a framework-neutral Python step (§4.1). Its 'nothing consults it' property also binds the graph routes ADR-086 introduces."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    buildability_report_side_effects:
+      const: none
+      description: "The report writes nothing anywhere and no decision path reads it"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "THE DECISION PATHS EXERCISED ARE THE ONES THAT EXIST TODAY: the fast_lane.py CLI build steps (producibility verdict, dispatch plan, gates), the commit-guardian hooks and the CI checks. The JS route is not edited (ADR-086 §7.1), so it cannot gain a consumer. When ADR-086's graph routes arrive, the same rule binds their nodes."
   - "READ-ONLY, ASSERTED AT BYTE LEVEL. Snapshot the whole AC store and the working tree, produce the report twice, and assert both are byte-identical afterwards. That single comparison covers no-write and idempotence together, and it catches the accidental violation this record actually fears: a report that helpfully annotates the records it classified. That is a write, it makes the report a participant rather than an observer, and it would be added with the best of intentions."
   - "THE NO-CONSUMER PROPERTY IS ESTABLISHED BEHAVIOURALLY, NOT BY INSPECTION. Run the automation's decision paths with the report present and with it absent and assert the decisions are identical. Do NOT scan source for the absence of a reference — that proves nothing about behaviour and is precisely the evidence shape this component rejects (CLAUDE.md, 'Gate / Workflow ACs — Verify Behaviorally, Not by Grep'). This is the hardest clause here and the one a future change is most likely to violate."
   - "NO THRESHOLD ANYWHERE. There must be no comparison of the coverage figure against a constant in any gate, hook or CI path. The moment a number can fail a build, the incentive to make the number look good arrives — and the cheapest way to improve this particular number is to delete a declaration, which BO-3500a-1-i already has to forbid on the build side."
   - "The report opens no pull request, writes no changelog and emits nothing any other part of the automation reads as an instruction. Telemetry is not an exception if anything downstream branches on it."
   - "THE PRODUCT OWNER ASKED FOR THIS IN TERMS ('resist making this a live gate; a coverage figure that starts blocking things is a different requirement and needs its own conversation with the user'). It is a criterion rather than a note so the resistance is mechanical rather than a matter of whoever implements it having read the note."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test executes a path and compares observed behaviour or on-disk bytes."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500d-1

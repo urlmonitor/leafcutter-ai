@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,15 +31,45 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Most fields a requirement carries are optional, so a record the report cannot classify is an ordinary state of the backlog rather than a corruption — which is why the report must have a defined answer for it rather than an exception."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The report is a framework-neutral Python step (§4.1); this record adds its fail-closed branch."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    unclassifiable_group:
+      type: object
+      required: [reason_code, subject, count, ac_ids]
+      properties:
+        reason_code:
+          const: unclassifiable
+        subject:
+          type: string
+        count:
+          type: integer
+        ac_ids:
+          type: array
+          items:
+            type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
   - "THE UNMATCHED BRANCH MUST BE AN EXPLICIT `unclassifiable` GROUP, NEVER A FALL-THROUGH TO BUILDABLE. Fail-closed. This is the same shape that has made several of this project's own gates report clean while checking nothing — a validator that matched no files and exited zero, a hook that was never given the file it was meant to check. A report is a gate whose output is a number, and silence is not a pass."
   - "COUNTING THE UNCLASSIFIABLE AS UNBUILDABLE IS THE DELIBERATE CONSERVATIVE CHOICE. If it is wrong the figure is pessimistic and somebody investigates; the other way round the figure is flattering and nobody does. Do not add a 'probably fine' heuristic that reclassifies them."
   - "THE TOTALS INVARIANT IS ASSERTED IN CODE, not only in a test: buildable + unbuildable == backlog_counted. It is what makes the unclassifiable group impossible to quietly omit."
   - "THE UNCLASSIFIABLE GROUP LISTS ITS ac_ids INDIVIDUALLY. Unlike the other reasons this one is fixed by editing records, and it cannot be fixed by anyone who cannot see which records — so `ac_ids` is required on this group, whatever the report does for the others."
   - "An absent declaration is NOT unclassifiable: BO-3500a-1-ii routes it by the standing default and it is buildable. Reserve this group for a declaration that is malformed or names something the report does not recognise, or the group swallows the ~312 undeclared records and the report becomes useless."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test produces a real report over a fixture store containing unclassifiable records."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500d-2

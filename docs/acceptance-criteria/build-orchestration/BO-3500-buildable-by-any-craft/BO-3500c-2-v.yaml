@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -29,9 +29,44 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Configuration is one of the deliverable kinds a requirement may declare, so this proof is the build-side counterpart of a declaration the store already supports."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The configuration proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing. §4.1 requires one Python module callable from a graph node and from a CLI."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_config.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    config_proof_result:
+      type: object
+      required: [ac_id, kind, consumer, passed, receipt]
+      properties:
+        ac_id:
+          type: string
+        kind:
+          const: config
+        consumer:
+          type: [string, "null"]
+          description: "The derived component that reads the key; null means nothing reads it"
+        passed:
+          type: boolean
+        receipt:
+          type: object
+          required: [instrument, invocation, outcome, at, condition_a, condition_b, difference]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The configuration proof is importable Python under scripts/ac_store/, reachable from the ac_proof CLI (JSON result and receipt candidate) and callable unchanged from a future graph node (ADR-086 §2.2 stage D). It runs the derived consuming component itself, in-process or as a subprocess, with each value. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
+  - "Both runs of the consuming component must be isolated from each other and from the real project config: the proof supplies each value in a scratch copy or through the component's own override, and leaves the working tree's config file byte-identical afterwards."
   - "COMPARING CLASS, AND THE DIFFERENTIAL IS THE WHOLE PROOF. Run the reading component twice, with two different values for the setting, and require the observable behaviour to differ. Running once with the value in place proves nothing: a component with the value hard-coded, or one that ignores the setting and happens to do the right thing by default, passes."
   - "THE DIFFERENTIAL MUST BE OBSERVED IN BEHAVIOUR, NEVER IN THE LOADED VALUE. Asserting that the config loader returned the new value proves the loader works, not that the setting is honoured. This project has paid for exactly that distinction three times — a gate defined and never reached, an allowlist read from the wrong root so every entry was ignored, a hook whose dependency was not deployed so it never ran. Each was correct, present, reviewed and had no effect; each would have been caught by a behavioural differential and by nothing weaker."
   - "THE READING COMPONENT IS DERIVED, NOT NAMED BY THE RECORD (user decision D4). Resolve the setting's consumer through BO-3500c-2's table: the hooks_manifest in templates/scripts/commit_guardian/commit_guardian.json for a hook-read key, AC_STORE_DEPLOY_MAP in scripts/build_phases.py or components[].primary_code in docs/components.json for a module-read key. A record may not nominate its own consumer — that is the same by-declaration escape D4 forbids for the proof class."
@@ -39,6 +74,7 @@ it_requirements:
   - "RECEIPT: condition_a is the run with value A, condition_b the run with value B, and difference the observed behavioural delta. Identical conditions are rejected at write time by BO-3500c-1 — which is exactly how a setting that is read and ignored is caught, since it produces the same behaviour for both values."
   - "SMALLEST KIND BY COUNT, MOST DECEPTIVE BY NATURE: a setting that works and a setting nothing reads are byte-for-byte identical as artifacts. No reading of the file, however careful, distinguishes them, so no clause of this proof may be satisfied by reading the file."
   - "NO PRESENCE-ONLY ASSERTIONS. Each test runs the consuming component twice and compares observed behaviour."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500c-2

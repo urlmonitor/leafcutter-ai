@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -54,9 +54,51 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The resolution half of this proof, already implemented and running for ONE family of diagram: it parses the spawn diagram out of the agent cards and compares its edges against the craft register in both directions. Read as evidence that the third scenario extends a working mechanism rather than specifying a new one."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The diagram proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing (stage D lists diagrams by name). §4.1 requires one Python module callable from a graph node and from a CLI."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_references.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_diagram.py
+    state: to_be_created
+  - path: config/diagram_source_schemas.json
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    state: existing
+  - path: scripts/build_phases.py
+    state: existing
 it_requirements:
+  config_schema_fragment:
+    diagram_source_schemas:
+      type: object
+      required: [schemas]
+      properties:
+        schemas:
+          type: array
+          items:
+            type: object
+            required: [id, path]
+            properties:
+              id:
+                type: string
+                description: "The $schema id a structured diagram source declares"
+              path:
+                type: string
+                description: "Repo-relative path of the permitted JSON Schema for that id"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store templates/scripts/commit_guardian"
+    - "python -m pytest unit_tests/build_orchestration unit_tests/commit_guardian -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The diagram proof and the shared reference instrument are importable Python under scripts/ac_store/. The ac_proof CLI prints the result and the receipt candidate as JSON, and a future graph node (ADR-086 §2.2 stage D) calls the same function. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
   - "ONE INSTRUMENT, PARAMETERISED — NOT A SECOND IMPLEMENTATION (finding F6, user judgement). The diagram proof IS the reading-class check of BO-3500c-2-i with a per-file-type reference extractor; the schema validation is that per-type parameter. Building it separately gives the project two reading instruments that must agree about what a resolvable project element is, kept in step by discipline, which is the shape this repo keeps paying for."
   - "NO RENDERER, AT ALL (finding F4). There is no mmdc binary and no root package.json, and this is a portable package installed into arbitrary repositories that cannot assume a JavaScript runtime. Nothing on this path may shell out to a renderer, and no test may require one."
   - "SCHEMA VALIDATION IS THE PER-TYPE PARAMETER (finding F5). The structured source declares its schema with a `$schema` key; validation resolves that id against a registry of permitted diagram-source schemas held under config/ (alongside config/diagram_types.json, which already governs the diagram_type frontmatter enum and is read at startup by check_doc_frontmatter.py). AN UNRESOLVABLE OR FOREIGN `$schema` IS A FAILURE, NEVER A SKIP — a skip makes the schema clause optional by typing, which is D4's failure mode wearing a different hat."
@@ -66,6 +108,7 @@ it_requirements:
   - "RESOLUTION TARGETS ARE THE PROJECT'S OWN REGISTERS: docs/components.json (components[].id), config/agent_registry.json (agents[].id), config/skill_registry.json (skills[].id). Only elements the source CLAIMS are parts of this project must resolve — an external system, a user or an abstraction must not be forced to, or the proof is unsatisfiable."
   - "A CHANGE TO WHAT COUNTS AS A RESOLVABLE PROJECT ELEMENT MUST TAKE EFFECT FOR BOTH PROOFS AT ONCE. One resolver, one registry read, asserted by a test that adds an id to a fixture register and checks both proofs accept it with no second edit."
   - "NO PRESENCE-ONLY ASSERTIONS. Each test builds a real source and executes the proof or the deployed hook."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "The shared reading-class instrument with a per-source-form extractor table: extract_references(path) -> [{element_id, claimed_as_project_part: bool}], plus the two-way registry comparator lifted out of check_agent_spawn_consistency.py. Consumed by BO-3500c-2-i (written page), by this record (diagram), and back by the check_agent_spawn_consistency commit hook, which must call it rather than keep its own copy."

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -63,9 +63,55 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The run's crafts are themselves defined by instructions of this kind, so the automation is both the producer and the largest consumer of the artifact kind this proof governs."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The prompt proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing. §4.1 requires one Python module callable from a graph node and from a CLI; the model-only case's live calls go through the caller's runner, not a route."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_prompt.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    prompt_proof_result:
+      type: object
+      required: [ac_id, kind, bucket, consumer, passed, receipt, cost]
+      properties:
+        ac_id:
+          type: string
+        kind:
+          const: prompt
+        bucket:
+          type: string
+          enum: [deterministic, model_only]
+        consumer:
+          type: [string, "null"]
+          description: "The registry entry claiming the prompt path; null means nothing consumes it"
+        passed:
+          type: boolean
+        receipt:
+          type: object
+          required: [instrument, invocation, outcome, at, condition_a, condition_b, difference]
+        cost:
+          type: object
+          required: [model_calls, currency_amount]
+          properties:
+            model_calls:
+              type: integer
+            currency_amount:
+              type: [number, "null"]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The prompt proof is importable Python under scripts/ac_store/, reachable from the ac_proof CLI (JSON result, receipt candidate and cost record) and callable unchanged from a future graph node (ADR-086 §2.2 stage D). Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
+  - "THE MODEL CALL GOES THROUGH A CALLER-SUPPLIED INVOKER. For the model-only bucket the proof receives the means of calling the model from its caller (a graph node binding the ADR-083 runner, or a CLI binding) and never constructs credentials or a client of its own. With no invoker or no credential it returns the proof_unavailable_here refusal (BO-3500c-4). The proof returns its cost record; adding that record as a named per-member line to a run's cost report (BO-2400d) is the caller's job, and for a graph route it is stage A/D wiring."
   - "SIZING, CASE 1 — DETERMINISTIC CONSUMER. Unit cost: TWO invocations of the consuming surface, once with the instruction present and once with it absent, in-process or as a subprocess. No credential, no model call, repeatable, zero marginal money, seconds of wall clock. WHERE THE COST SURFACES IN A RUN: nowhere special — it sits inside the proof phase's existing wall clock, like any other gate, and needs no separate accounting. This case CAN be a required check."
   - "SIZING, CASE 2 — MODEL-ONLY CONSUMER. Unit cost: 2 x N live model calls per member (N = the repeats needed before the answer is stable enough to be evidence) plus a credential, plus non-determinism. WHERE THE COST SURFACES: it must be a NAMED PER-MEMBER LINE in the run's cost report — the same report BO-2400d already produces — never absorbed into the run total, and the member's outcome bucket must be distinct from case 1's. A run whose price varies by orders of magnitude between two members that look alike from outside is a run nobody can budget for."
   - "SIZING, THE CEILING TODAY. 463 not-yet-done records declare llm-expert, and only 3 of the project's 60 registered agents have an evaluation set to compare against (scripts/evals/agent_eval_config.json: pt-classifier, mock-data-author, flow-author). So most of the model-only bucket has nothing to take a differential against and REFUSES up front under BO-3500c-4 scenario 3 until eval sets exist. That is the honest ending, not a gap in this spec, and it means the model-only path's near-term throughput is bounded by eval-set coverage rather than by budget."
@@ -76,9 +122,9 @@ it_requirements:
   - "DIFFERENTIAL, NOT ABSOLUTE. Asking what an agent PRODUCES from a prompt is not reliably repeatable; asking whether observable behaviour DIFFERS with the instruction present and absent is a comparison, and a comparison can be made stable where an absolute assertion cannot."
   - "COMPARING CLASS. The receipt carries condition_a (instruction absent), condition_b (instruction present) and the observed difference. Identical conditions are rejected at write time by BO-3500c-1 — which is precisely how a model-only member quietly proved by the load check alone is caught after the fact, without re-running anything."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test exercises the consuming surface or asserts a refusal; a test that reads the prompt file's text passes on an instruction nothing loads."
-delivers_to:
-  agent: python-coder
-  contract: "Prompt-proof result and its cost record: {bucket: 'deterministic'|'model_only' (derived, never declared), consumer: <registry entry claiming the prompt path>, receipt: {condition_a, condition_b, difference}, cost: {model_calls: int, currency_amount: number|null}}. The cost element is consumed by the run's cost report (BO-2400d) as a named per-member line; the bucket is consumed by the outcome-reporting split this record's fifth scenario requires."
+  - "RESULT SHAPE. The prompt proof returns {bucket: 'deterministic'|'model_only' (derived, never declared), consumer: <registry entry claiming the prompt path>, receipt: {condition_a, condition_b, difference}, cost: {model_calls: int, currency_amount: number|null}} from the ac_proof module (scripts/ac_store/ac_proof.py) and prints it as JSON through its CLI. No record in this folder consumes it: the caller that runs the proof (the CLI today, the ADR-086 stage-D graph node later) places the cost element in the run's cost report (BO-2400d) as a named per-member line."
+hold_reason: reference file pending
+delivers_to: null
 expects_from:
   ac_id: BO-3500c-2
   contract: "derive_proof_kind(path) resolving templates/agents/*.md and templates/skills/<id>/ paths to kind `prompt`, class `comparing`, claimed by config/agent_registry.json and config/skill_registry.json at positions 1 and 2 of the resolution table — the same lookup that decides which consumer, and therefore which bucket, a prompt is in."

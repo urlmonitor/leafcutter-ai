@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -39,9 +39,50 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 fix direction 2 proposes exactly the first two clauses of the first scenario. The remaining clauses are the difference between that floor and a proof."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The written-page proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing (stage D, non-code deliverables). §4.1 requires it to be one Python module callable from a graph node and from a CLI."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_references.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_page.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    written_page_proof_result:
+      type: object
+      required: [ac_id, kind, passed, receipt]
+      properties:
+        ac_id:
+          type: string
+        kind:
+          const: docs
+        passed:
+          type: boolean
+        failure_reason:
+          type: [string, "null"]
+        receipt:
+          type: object
+          required: [instrument, invocation, outcome, at]
+          not:
+            anyOf:
+              - required: [condition_a]
+              - required: [condition_b]
+              - required: [difference]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The proof is importable Python under scripts/ac_store/ (public entry scripts/ac_store/ac_proof.py, per-kind helpers beside it). A CLI subcommand on that module prints the proof result and the receipt candidate as JSON for one AC id, a base ref and a working tree. A future AC-driven build graph node (ADR-086 §2.2 stage D) calls the same function. It is not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
+  - "THE DIFF IS AN INPUT, NOT AN ASSUMPTION. The proof takes the base ref and the working tree as explicit arguments and computes the change itself. It must not rely on running inside a particular route's workspace layout, so the CLI and a graph node get the same answer for the same inputs."
   - "READING CLASS. This proof compares nothing, so its receipt carries NO condition_a, condition_b or difference (BO-3500c-1). If the implementation ever emits one, the receipt is rejected at write time — that cross-check is intentional, not redundancy."
   - "'EXISTS AND IS PART OF THIS RUN'S CHANGE' MEANS THE RUN'S OWN DIFF against its base ref, not a filesystem stat. A file that was already there passes a stat and proves nothing; the third scenario exists to fail exactly that."
   - "'CONTENT BEYOND HEADING AND SCAFFOLDING' IS MEASURED AGAINST THE DECLARED TEMPLATE for the doc's type (config/doc_types.json), not against a fixed byte count. A byte threshold is either trivially passed by boilerplate or fails a legitimately short reference page."
@@ -50,10 +91,13 @@ it_requirements:
   - "THE GENERATED-INDEX ROUTE MUST BE ACTIVELY REJECTED, not merely not preferred: if the only inbound link comes from a generated file, the proof FAILS with that reason stated. Determine 'generated' from the producing scripts' declared outputs, not from a hard-coded filename list — a filename list is the same by-name exemption D4 forbids elsewhere."
   - "REUSE BO-2200's EXISTING DOCUMENTATION CHECKS WHERE THEY ALREADY DO THIS. This is not a second documentation gate; it is the proof instrument for one kind in a lean run that until now could not produce that kind at all. Reuse is a merit here."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test constructs a real page in a real diff and executes the proof."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
-  ac_id: BO-3500c-2
-  contract: "derive_proof_kind(path) resolving a docs/**/*.md deliverable to kind `docs`, class `reading`, and the shared reference/resolution instrument this proof shares with the diagram proof (BO-3500c-2-ii) — one resolver, one idea of what a resolvable project element is."
+  - ac_id: BO-3500c-2
+    contract: "derive_proof_kind(path) resolving a docs/**/*.md deliverable to kind `docs`, class `reading`."
+  - ac_id: BO-3500c-2-ii
+    contract: "The shared reading-class instrument this proof shares with the diagram proof: extract_references(path) -> [{element_id, claimed_as_project_part: bool}] plus the two-way registry comparator. One resolver, one idea of what a resolvable project element is."
 test_spec:
   - name: test_named_page_absent_from_the_runs_diff_fails_the_proof
     target_dir: unit_tests/build_orchestration/

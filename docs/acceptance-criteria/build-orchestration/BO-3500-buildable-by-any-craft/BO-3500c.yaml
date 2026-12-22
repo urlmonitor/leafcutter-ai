@@ -30,7 +30,7 @@ origin_agent: BrainCandy
 created: 2026-08-31
 amended_by: []
 superseded_by: null
-covered_by: [BO-3500c-1, BO-3500c-2, BO-3500c-3, BO-3500c-4]
+covered_by: [BO-3500c-1, BO-3500c-2, BO-3500c-3, BO-3500c-4, BO-3500c-5]
 implemented_by: []
 documentation_triggers: [reference-doc]
 change_target: pipeline

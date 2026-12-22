@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -43,19 +43,79 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Where the run's fixed phase order is described. Reading the declared craft per member is a change to how that order is populated, not a new ending."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "Stage C of the AC-driven build graph (§2.2) is this record: the producer is chosen by assigned_agent within the closed roster. §7.1 freezes new E2/JS route work, so the plan is built as a framework-neutral Python step (§4.1) that a graph node and a CLI both call; wiring it into a route is stage A."
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: describes
+    status: exists
+    relevance: "Decision 1 fixes the roster's form (data in one place; each entry has a prompt, a canonical self-name and a proof obligation; no fallback to python-coder). Decision 3 fixes that no producer joins the roster until its prerequisites hold, so this record moves the roster into data without growing it."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_cli.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_dispatch_plan.py
+    state: to_be_created
+  - path: config/fast_lane_roster.json
+    state: to_be_created
+  - path: config/fast_lane_roster.schema.json
+    state: to_be_created
 it_requirements:
-  - "THE TWO HARD-CODED SURFACES ARE THE WORK. The run's phase list is a literal sequence in templates/workflows-js/fast-lane-ship.js (Phase 3 test-writer, Phase 4 python-coder, with RELEASE_EXECUTOR_AGENT_TYPE pinned to python-coder), and the roster it is judged against is the literal frozenset `_ROSTER_BUILD_AGENTS = frozenset({\"python-coder\", \"test-writer\"})` at scripts/build_orchestration/fast_lane.py:802. Both must become DATA: one declared roster the run reads, and a phase populated per member from that member's declared craft. Adding a craft must be a data edit, never a code edit."
-  - "The declared craft is the AC record's EXISTING `assigned_agent`, resolved against config/agent_registry.json by `agents[].id`. Do not introduce a second producer field; ACD-1800a-1 validates the same field against the same registry store-side, and a second source is how a record passes one gate and fails the other."
-  - "Hand-off and artifact must be asserted as a PAIR, never separately. A recorded dispatch that wrote no file, and a file that no recorded dispatch produced, must each fail. Either alone can be faked — this component has already shipped a runner whose gates were recorded and never executed (CLAUDE.md, 'Gate / Workflow ACs — Verify Behaviorally, Not by Grep')."
-  - "The run's account is the per-step outcome record the workflow already keeps (stepOutcomes in fast-lane-ship.js): exactly one entry per member per non-halt path, naming the craft that member declared. When adding a per-member outcome call inside a branch, conditionalise the pre-existing unconditional call rather than adding a second — the skip-branch double-recording defect is documented in CLAUDE.md and its structural test was blind to template-literal calls."
-  - "THIRD SCENARIO IS A REGRESSION BUDGET, NOT A COURTESY. An all-code set must reach the same ending with the same phase sequence and the same recorded outcomes as the pre-change run. Capture a baseline of the current run's outcome sequence BEFORE the change and diff against it; asserting 'no error' does not satisfy this and the all-code set is the overwhelmingly common case, so any added step is paid on every run."
-  - "DEPLOY MANIFEST: any new module fast_lane.py, a hook or a CI gate imports MUST be added to the deploy list in scripts/build_phases.py (AC_STORE_DEPLOY_MAP or the matching phase map), or the deployed code raises ModuleNotFoundError at runtime and — once required — blocks every merge. Verify by running the DEPLOYED entry point; the unit tests import from the source tree and mask the gap (the done_proof.py incident verbatim)."
-  - "NO PRESENCE-ONLY ASSERTIONS. check_presence_only_assertions.py is a live ratchet over staged hunks. Every test here must execute the run or assert the result is consumed in control flow; a test that greps fast_lane.py or fast-lane-ship.js for a craft name, a mapping table or a phase ordering passes unchanged when the mapping is built and never consulted."
+  config_schema_fragment:
+    fast_lane_roster:
+      type: object
+      required: [producers, default_producer]
+      additionalProperties: false
+      properties:
+        producers:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, self_name, prompt, proof_obligation]
+            properties:
+              id:
+                type: string
+                description: "An agents[].id in config/agent_registry.json"
+              self_name:
+                type: string
+                description: "Canonical self-name used in the dispatch (ADR-035 Decision 1)"
+              prompt:
+                type: string
+                description: "Repo-relative path of the hand-written prompt template"
+              proof_obligation:
+                type: string
+                description: "The proof this producer's output owes"
+        default_producer:
+          type: string
+          description: "Producer for a member with no assigned_agent; must be one of producers[].id"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+    - "FRAMEWORK-NEUTRAL PYTHON STEP, NOT A ROUTE EDIT (ADR-086 §4.1 and §7.1). The plan and its execution are importable Python in scripts/build_orchestration, reachable through a fast_lane.py CLI subcommand, and callable unchanged from a future AC-driven build graph node (ADR-086 §2.2 stage C). templates/workflows-js/fast-lane-ship.js must not be edited by this record: new E2-only work is frozen, and that route keeps its fixed test-writer/python-coder pair until the stage-A graph replaces it."
+    - "THE ROSTER BECOMES DATA IN ONE PLACE (ADR-035 Decision 1). A declared roster file replaces the literal _ROSTER_BUILD_AGENTS frozenset, and the code reads it; no craft name may stay as a literal on the selection path. Its first content is exactly today's pair (python-coder, test-writer): ADR-035 Decision 3 forbids adding a producer before its prerequisites hold, so this record changes where the roster lives, not who is on it. Adding a craft later must be a data edit and nothing else."
+    - "The declared craft is the record's EXISTING assigned_agent, resolved against config/agent_registry.json agents[].id. Do not introduce a second producer field: ACD-1800a-1 validates the same field against the same registry on the store side, and a second source is how a record passes one gate and fails the other."
+    - "HAND-OFF THROUGH A DISPATCHER THE CALLER SUPPLIES. The step executes the plan by calling a dispatcher handed to it: a graph node binding the ADR-083 runner, a CLI binding, or a test stub. It never chooses an agent outside the plan and never falls back to a constant agent. Real dispatch of crafts other than test-writer and python-coder needs those roles runnable through the ADR-083 runner (DK-700, ADR-086 §2.2 stage C dependency). That is not provided here; until then those crafts stay off the roster and are refused under BO-3500a-3."
+    - "Hand-off and artifact must be asserted as a PAIR, never separately. The per-member account records the craft dispatched and the artifact paths, and the step checks each declared artifact in the working tree after its hand-off. A recorded dispatch that wrote no file, and a file that no recorded dispatch produced, must each fail. Either alone can be faked (CLAUDE.md, 'Gate / Workflow ACs — Verify Behaviorally, Not by Grep')."
+    - "THE RUN'S ACCOUNT IS THE STEP'S RETURNED PER-MEMBER ACCOUNT: exactly one entry per member of the resolved set, naming the craft and whether it was declared or defaulted. Relaying that account into a route's outcome record (the JS stepOutcomes list, or a graph's state) is route wiring that depends on ADR-086 stage A and is out of scope here."
+    - "THIRD SCENARIO IS A REGRESSION BUDGET, NOT A COURTESY. For an all-code set the plan is exactly today's sequence, with no added step, ending or output. Capture today's sequence as a baseline from the current behaviour before the change and diff against it; asserting 'no error' does not satisfy this. Because the JS route is not edited, its behaviour on an all-code set must stay unchanged."
+    - "DEPLOY MANIFEST: the roster file is a data dependency of deployed code, and any new module is a code dependency. Both must be in the build deploy list for their directory, or deployed code raises FileNotFoundError or ModuleNotFoundError, or silently falls back to a narrower default. Verify from a consumer layout that does not contain the package source tree (CLAUDE.md, 'New Hook / Gate Dependencies Must Be in the Build Deploy-Manifest')."
+    - "Must follow the project error handling policy: file and subprocess I/O wrapped with specific exception types, failures logged at WARNING or above or re-raised, no bare except, no try/except on pure functions."
+    - "NO PRESENCE-ONLY ASSERTIONS. check_presence_only_assertions.py is a live ratchet over staged hunks. Every test must execute the step or the CLI and read its output. A test that greps fast_lane.py, the roster file or fast-lane-ship.js for a craft name, a mapping table or a phase ordering passes unchanged when the mapping is built and never consulted."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
-  contract: "Per-member dispatch plan emitted by scripts/build_orchestration/fast_lane.py and consumed by the phase loop in templates/workflows-js/fast-lane-ship.js: an ordered list of {ac_id: str, craft: <config/agent_registry.json agents[].id>, source: 'declared'|'default'} plus the run-scoped roster set the verdict was computed against. Also consumed by the two refusal paths (BO-3500a-2, BO-3500a-3) and by the group accounting of BO-3500b-1."
+  contract: "Per-member dispatch plan returned by an importable function in scripts/build_orchestration and printed as JSON by a fast_lane.py CLI subcommand: {roster: [<agents[].id>, ...], default_producer: <agents[].id>, members: [{ac_id: str, craft: <agents[].id>, source: 'declared'|'default'}]} in the resolved set's dependency order. After execution through the caller's dispatcher, the per-member account is [{ac_id: str, craft: str, source: 'declared'|'default', artifacts: [<repo-relative path>, ...], artifact_present: bool}], one entry per resolved member. Consumed by BO-3500a-1-i, BO-3500a-1-ii, BO-3500a-2 and BO-3500a-3, by BO-3500b-1 through the ADR-086 stage-A graph, and by the future AC-driven build graph node (ADR-086 §2.2 stage C). Not consumed by templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
 expects_from:
   ac_id: ACD-1800a-1
   contract: "The record's declared producer — `assigned_agent`, an id in config/agent_registry.json — and, once the deliverable checklist lands, the per-deliverable {kind, craft} items whose craft is validated store-side against that same registry. The build side must not re-derive the craft from anything else."
@@ -77,7 +137,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: "The run's stepOutcomes contain exactly one entry per member, each naming that member's declared craft — no member missing, none recorded twice."
+    description: "The step's returned per-member account (and the CLI's JSON of it) contains exactly one entry per member, each naming that member's declared craft — no member missing, none recorded twice. Relaying the account into a route's outcome record is stage-A wiring and is not asserted here."
   - name: test_all_code_set_run_is_unchanged_from_baseline
     target_dir: unit_tests/build_orchestration/
     framework: pytest

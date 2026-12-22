@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -45,9 +45,43 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Where a requirement declares that its work produces a durable, observable effect on a user-facing surface — the existing signal that a screen requirement carries a stronger obligation than a file being written."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The screen proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing. §4.1 requires one Python module callable from a graph node and from a CLI; §4.1 also ties ac_proof to run_tests.py for the code kind, which this kind does not need because it reuses done_proof's vitest seam."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_screen.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    screen_proof_result:
+      type: object
+      required: [ac_id, kind, passed, receipt]
+      properties:
+        ac_id:
+          type: string
+        kind:
+          const: ui
+        passed:
+          type: boolean
+        refusal:
+          type: [object, "null"]
+          description: "{reason_code: 'proof_unavailable_here', remedy: 'provision'} when vitest cannot run or a live service is needed"
+        receipt:
+          type: object
+          required: [instrument, invocation, outcome, at, condition_a, condition_b, difference]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The screen proof is importable Python under scripts/ac_store/, reachable from the ac_proof CLI (JSON result and receipt candidate) and callable unchanged from a future graph node (ADR-086 §2.2 stage D). It drives vitest through done_proof's existing seam as a subprocess and adds no second runner. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
   - "THE COMPONENT-TEST SURFACE THAT ESTABLISHES THE SCREEN PROOF (the open question), and it is affordable TODAY with nothing provisioned (finding F1): leafcutter-web/ already carries vitest 4.1.10, jsdom 29.1.1, @testing-library/react 16.3.2 and @testing-library/jest-dom; leafcutter-web/vitest.config.ts sets environment \"jsdom\" and include [\"**/*.test.{ts,tsx}\"]; and a real render-and-drive component test already exists at leafcutter-web/components/flows/__tests__/flow-nodes.decisions.test.tsx. That is the surface. Do not stand up a second one."
   - "REUSE THE EXISTING INVOCATION SEAM; DO NOT BUILD A SECOND RUNNER. scripts/ac_store/done_proof.py already scans .ts/.tsx sources for `// covers:` tags (_scan_single_ts_file) and already invokes vitest scoped to specific files and parses per-file outcomes (run_vitest_and_parse, with JsRunnerUnavailable on a missing binary or launch error). The screen proof is that seam applied to a screen member — the assigned agent is python-coder because the work is the Python-side proof harness, not the screen."
   - "REFUSE, DO NOT DOWNGRADE, WHEN A LIVE SERVICE IS REQUIRED. config/skills_config.default.json sets live_surface_testing.enabled false by default and deliberately: a portable package installed into arbitrary repositories must not require its consumers to start servers. A member whose described result is observable only against a live HTTP surface is refused up front under BO-3500c-4 scenario 3 — a cheaper proof for a screen does not prove less, it proves nothing."
@@ -56,6 +90,7 @@ it_requirements:
   - "THE INSTRUMENT MUST RECORD THAT A RENDER ACTUALLY OCCURRED, NOT INFER IT from the test file existing or from a PASSED outcome on an empty test. The third scenario — source produced, never loaded — is the one an existence check cannot see."
   - "TEST FRAMEWORK NOTE: the AC schema's test_spec framework enum is unittest|pytest, and `vitest` is not a permitted value (records that used it are the store's current schema violations). Model these as pytest tests that drive run_vitest_and_parse as a subprocess — which is also what the lane actually does."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test renders, drives, and reads an observable, or asserts a refusal."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500c-2

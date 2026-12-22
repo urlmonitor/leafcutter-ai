@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -40,9 +40,43 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The report's reasons must use the same vocabulary an operator meets in a refusal, or the standing view and the individual refusal will describe the same situation in two languages."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The grouping reads the reason codes of the framework-neutral producibility verdict (§2.2 stage C refusals, §4.1), so the standing view uses the same vocabulary the future graph's refusals will."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  config_schema_fragment:
+    buildability_report_groups:
+      type: array
+      items:
+        type: object
+        required: [reason_code, subject, count]
+        properties:
+          reason_code:
+            type: string
+            enum: [unresolvable_craft, capability_gap, no_proof_defined, proof_unavailable_here, unclassifiable]
+          subject:
+            type: string
+            description: "The craft id or the kind value, never only the reason category"
+          count:
+            type: integer
+          ac_ids:
+            type: array
+            items:
+              type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "THE REASON CODES ARE READ FROM THE VERDICT, NOT RE-DECLARED. The grouping takes each record's reason code from the producibility verdict function the run uses (BO-3500a-2, BO-3500a-3, BO-3500c-4). It must not keep a second list of codes, so a code added to the verdict reaches the report with no edit here, and the 'same set the refusals emit' test can pass."
   - "ONE REASON VOCABULARY FOR THE STANDING VIEW AND THE INDIVIDUAL REFUSAL. Group by the SAME reason codes the run emits: `unresolvable_craft` (BO-3500a-2), `capability_gap` (BO-3500a-3), `no_proof_defined` and `proof_unavailable_here` (BO-3500c-4), `unclassifiable` (BO-3500d-2-i). Two vocabularies means the report and the refusal describe the same situation in two languages, and an operator cannot connect them."
   - "NAME THE SPECIFIC CRAFT OR KIND, NOT THE CATEGORY. '440 requirements need a craft you do not have' is a fact; '463 need the prompt craft' is a decision. The group key carries the craft id or the kind value, not just the reason code."
   - "EXACTLY ONE GROUP PER REQUIREMENT, chosen DETERMINISTICALLY by a stated precedence when a record has two reasons. Never double-counted (which overstates the problem and discredits the report) and never dropped (which hides work). The precedence must be data, stated once, so the same store yields the same grouping on any day."
@@ -50,6 +84,7 @@ it_requirements:
   - "ORDER LARGEST FIRST WITH A DETERMINISTIC TIE-BREAK, so the report is diffable across days and 'the single change that would unblock the most work' is stable rather than shuffling between equal groups."
   - "THIRD SCENARIO IS THE POINT OF THE WHOLE L1 and is testable in exactly the shape BO-3500a-3's second scenario is: run the same store against two different rosters and assert the report changes with nothing else changing. It is the only assertion here that proves the figure tracks reality rather than being computed once and cached."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test produces a real report over a fixture store and reads the returned groups."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "groups: [{reason_code, subject: <craft id or kind value>, count, ac_ids?}], ordered by count descending with a deterministic tie-break, summing to the unbuildable total. Consumed by the report structure of BO-3500d-1 and read by the operator as a work list."
