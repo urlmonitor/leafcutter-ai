@@ -232,6 +232,15 @@ def _block_insert(text: str, node: yaml.SequenceNode, item: Any) -> str:
     return text[:end] + prefix + "".join(ln + ending for ln in lines) + text[end:]
 
 
+def same(left: Any, right: Any) -> bool:
+    """Loaded-value equality that does not equate 1, 1.0 and True."""
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(same(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(same(left[k], right[k]) for k in left)
+    return type(left) is type(right) and left == right
+
+
 def append_item(text: str, mapping: yaml.MappingNode, field: str, item: Any) -> str | None:
     """Return *text* with *item* added to list *field*; None when it is already there."""
     idx = _find_pair(mapping, field)
@@ -242,7 +251,7 @@ def append_item(text: str, mapping: yaml.MappingNode, field: str, item: Any) -> 
         return replace_field(text, mapping, field, [item])
     if not isinstance(current, list):
         raise Refusal("refused_not_a_list", f"the field {field} is not a list", field=field)
-    if item in current:
+    if any(same(item, existing) for existing in current):
         return None
     node = mapping.value[idx][1]
     if not isinstance(node, yaml.SequenceNode):
@@ -257,14 +266,17 @@ def check_candidate(old_text: str, new_text: str, field: str, expected: Any) -> 
     try:
         new = yaml.load(new_text, Loader=yaml.SafeLoader)
     except yaml.YAMLError as exc:
-        raise Refusal("refused_candidate_check", f"the changed record no longer loads: {exc}",
+        raise Refusal("refused_candidate_check",
+                      f"the change to {field} did not read back as a valid record: {exc}",
                       differing_fields=[field]) from exc
     if not isinstance(new, dict):
-        raise Refusal("refused_candidate_check", "the changed record is not a mapping", differing_fields=[field])
+        raise Refusal("refused_candidate_check", f"the change to {field} did not read back as a valid record: "
+                      "not a mapping", differing_fields=[field])
     differing = sorted(k for k in {*old, *new} if k != field and old.get(k) != new.get(k))
     if differing:
         raise Refusal("refused_candidate_check",
-                      "the change would also alter: " + ", ".join(differing), differing_fields=differing)
+                      f"the change to {field} would also alter: " + ", ".join(differing),
+                      differing_fields=differing)
     if new.get(field) != expected:
         raise Refusal("refused_candidate_check", f"the value of {field} does not read back as given",
                       differing_fields=[field])
