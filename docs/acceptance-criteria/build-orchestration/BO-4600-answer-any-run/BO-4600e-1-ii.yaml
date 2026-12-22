@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -34,9 +34,31 @@ delivers_to: null
 expects_from:
   ac_id: DK-900a-3
   contract: "The route fingerprint function."
+declared_files:
+  - path: kernel/graphs/restart.py
+    state: to_be_created
+it_requirements:
+  - "Instruction text, agent templates, prompts and other node content are never inputs of the resume check; it compares only the recorded and the installed route fingerprint (ADR-084 section 9.5)."
+  - "The resumed step reads its instructions from the installed template when it runs, never from a copy saved at run start."
+test_intent:
+  - clause: >-
+      the installed planning route still has the fingerprint sha256:4be1d07a
+    needs_test: true
+    reason: "A fingerprint that hashes node content would change on a prompt edit, which only an edit to a real template shows."
+  - clause: >-
+      the run continues at author-ba, which runs with the edited instructions
+    needs_test: true
+    reason: "A resume that reuses saved instructions would ignore the edit, which the prompt the step actually received reveals."
+  - clause: >-
+      no refusal is given
+    needs_test: true
+    reason: "An exact-version comparison passes BO-4600e-1-i and fails only here, so this case is what rules it out."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

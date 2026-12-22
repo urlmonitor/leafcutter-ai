@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -25,6 +25,16 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-plan-feature-units-sequence.md
+    state: to_be_created
+it_requirements:
+  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
+  - "Show the per-unit fan-out with each unit's own attempt folder and the per-unit recording of written ids, using the unit field names the run state carries."
+  - "Show the tree-limit check before each gate and again before the proposal batch lands, never after approval."
+test_required: false
+test_rationale: "This record produces a Mermaid sequence diagram of a large request planned to fit and then written and test-designed unit by unit; being a diagram it has no behaviour a test could run, so it is reviewed against ACD-2600g-1 to ACD-2600g-3 for order and alternatives."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

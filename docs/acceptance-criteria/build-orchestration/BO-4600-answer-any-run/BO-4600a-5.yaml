@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,9 +45,34 @@ delivers_to:
 expects_from:
   ac_id: BO-4600e-1
   contract: "Run status with state failed and the open NodeFailure (restartable, node, kind, provider, remedy)."
+declared_files:
+  - path: leafcutter-web/components/runs/failure-panel.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-actions.tsx
+    state: to_be_created
+it_requirements:
+  - "The restart action is offered when run status says the run can be continued: a failed run whose open failure has restartable true, or a run the status reports as can_continue (DK-900f-2); the decision reads those typed fields only, never the state text or the remedy text."
+  - "The state shown is the run list's state (failed); restartable is shown as a mark on the failure, never as a seventh state (ADR-085 section 1.1, ADR-084 section 9.7)."
+  - "A failed run without a restartable failure, including one shown as failed with a refusal code such as stale_route, offers no restart action."
+test_intent:
+  - clause: >-
+      pf-20261222-7e20 shows the state failed, marked restartable, the step author-ba, the cause provider unavailable with the provider codex, and the remedy in full
+    needs_test: true
+    reason: "The restartable mark and the provider come from the failure record, not the state, so a state-only renderer drops them."
+  - clause: >-
+      pf-20261222-7e20 offers a restart action
+    needs_test: true
+    reason: "The restart action depends on a typed flag, and a missing action leaves a fixable run stuck."
+  - clause: >-
+      gr-build-0311 shows the state failed and offers no restart action
+    needs_test: true
+    reason: "Offering restart for every failed run is the obvious wrong implementation, and only a non-restartable failed run catches it."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

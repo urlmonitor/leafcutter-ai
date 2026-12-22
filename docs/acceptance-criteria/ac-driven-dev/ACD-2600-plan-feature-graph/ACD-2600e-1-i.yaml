@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,6 +29,24 @@ doc_links:
     status: exists
     relevance: "Derived from branch technicalRoute and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "The IT product owner's scope on the technical route must be exactly the ids triage named, passed in its assignment; no store-wide selection."
+  - "The 'unless a flow was approved earlier in the run' condition must be read from run state (a flow approved at its gate in this run), never from the flow files' readiness or the store."
+  - "How a technical-route run comes to approve a flow is not stated in the flow (see notes); the edge implements the condition as written and must not add design stages to the technical route on its own."
+test_intent:
+  - clause: the product owner and the business analyst do not run
+    needs_test: true
+    reason: The technical edge skips two authors, and wrong routing would spend two model calls and write unwanted records.
+  - clause: the IT product owner enriches ACD-2600a-1 and ACD-2600a-2 and no other criterion
+    needs_test: true
+    reason: The scope passed to the IT product owner is computed from triage's answer and could widen to a whole folder.
+  - clause: the business analyst runs before the IT product owner
+    needs_test: true
+    reason: The flow-approved condition reverses the skip, which is the branch most likely to be wired wrongly.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

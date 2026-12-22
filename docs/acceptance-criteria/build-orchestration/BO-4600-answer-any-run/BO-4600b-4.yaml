@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -44,9 +44,22 @@ delivers_to: null
 expects_from:
   ac_id: DK-900f-3
   contract: "The how-to for starting, following, answering and reading a run (docs/how-to/drive-a-graph-run.md), which this AC extends with the Atlas section."
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+it_requirements:
+  - "SHARED FILE (flagged): docs/how-to/drive-a-graph-run.md is created by DK-900f-3 and also extended by DK-1000b-3 and DK-1000c-4. This AC adds one Atlas section to it after those land and restates none of their steps (link to them)."
+  - "Written per docs/how-to/documentation/write-how-to.md; the Atlas section covers only what DK does not: pairing, the linked artifacts, the failure displays and restarting from Atlas."
+  - "Every screenshot and answer shown is captured from a real run against the built Atlas and run command, with run ids and paths left as captured."
+  - "Examples use http://127.0.0.1:4319 as the Atlas address (the UXP-1002 wording rule)."
+test_required: false
+test_rationale: "BO-4600b-4 adds an Atlas walk-through section to the graph-run how-to guide; its value is that a first-time reader can follow pairing, answering and restarting in order, which is prose judged by the documentation review against a real run and not behaviour any executable test can observe."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

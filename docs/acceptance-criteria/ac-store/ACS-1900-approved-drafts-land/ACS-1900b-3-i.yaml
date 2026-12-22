@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -34,9 +34,32 @@ delivers_to: null
 expects_from:
   ac_id: ACS-1900b-3
   contract: "The containment check on resolved target paths."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "Every existing directory on the way to the target is resolved before placement; a symbolic link anywhere on that path that leads outside the workspace refuses the batch with code path_outside_allowed_trees."
+  - "The containment check is repeated on the directory the temporary file is created in, immediately before that file is placed, so a link swapped in after the first check cannot redirect the write."
+  - "The behaviour is required on every platform; the step never follows or rewrites the link itself."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that its target lies outside the workspace, naming that target path
+    needs_test: true
+    reason: "A textual '..' check passes this path because its text never leaves the tree, so only a real symbolic link exposes it."
+  - clause: >-
+      /tmp/outside-workspace holds no new or changed file
+    needs_test: true
+    reason: "The escape target is where damage would land, so it must be checked directly."
+  - clause: >-
+      the symbolic link itself is left as it was
+    needs_test: true
+    reason: "A step that removes or replaces the link to make the write safe changes the workspace it was told to refuse."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

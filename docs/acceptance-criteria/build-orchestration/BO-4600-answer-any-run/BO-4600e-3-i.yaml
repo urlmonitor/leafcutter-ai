@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -43,9 +43,36 @@ expects_from:
     contract: "The retry counter and attempt folders the question must not touch."
   - ac_id: DK-900a-2
     contract: "The answer continues the same specialist run."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+it_requirements:
+  - "A WAITING result whose requests the graph can all deliver (a person through a gate, or a role in the installed role catalog) records no NodeFailure, uses no retry and makes no new attempt folder; the answer continues the same specialist run through a Continuation with resume_reason interaction_answered (ADR-084 section 9.3)."
+  - "Whether an addressee is routable is decided from the typed requests and the installed role catalog, never from the question text."
+  - "The gate is raised through the shared interaction core (DK-900f-5), so the answer goes through the same submission check as every other gate."
+test_intent:
+  - clause: >-
+      a gate opens showing that question to the person
+    needs_test: true
+    reason: "A routable question must reach a person and not the failure gate, which only the opened interaction shows."
+  - clause: >-
+      the run records no open failure for the step
+    needs_test: true
+    reason: "Recording every non-completed result as a failure is the obvious wrong rule, visible in run.json."
+  - clause: >-
+      design-tests is still on attempt 1 and none of the retry limit is used
+    needs_test: true
+    reason: "Counting the question as an attempt would shrink the retry budget, which the attempt counter shows."
+  - clause: >-
+      when the person answers "offline test", the same design-tests run continues with that answer, still as attempt 1, and no attempt 2 folder is made
+    needs_test: true
+    reason: "A continuation implemented as a retry makes an attempt 2 folder and loses the specialist's state."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

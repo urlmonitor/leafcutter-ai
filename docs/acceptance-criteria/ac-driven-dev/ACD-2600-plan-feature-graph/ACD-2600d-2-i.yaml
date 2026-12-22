@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -30,6 +30,24 @@ doc_links:
     status: exists
     relevance: "Derived from the trigger clause of branch reconcileFlowLinks."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+it_requirements:
+  - "The reconciliation trigger must be 'flow_ids is non-empty', where flow_ids gains a flow whenever any stage writes a .flow.json or the relation is cite; it must never key on which design stage ran (the JS ptFlowProduced defect)."
+  - "A flow file written by a stage other than the flow stage must be detected from that stage's applied proposal batch (the paths ACS-1900's apply step reports), not by scanning the workspace."
+  - "The analyst's assignment must include every flow in flow_ids, so a flow written by the mock-data stage reaches the analyst."
+test_intent:
+  - clause: the business analyst was given leafcutter/standalone-build-pair
+    needs_test: true
+    reason: A flow written by the mock-data stage never reached the analyst in the DK-700a-5 run, which is the first symptom of the KI.
+  - clause: each committed criterion derived from it is linked to the node it came from
+    needs_test: true
+    reason: Links must be written although the flow stage never ran, which a trigger keyed on the flow stage would skip.
+  - clause: each committed criterion derived from it is linked to the cited node it came from
+    needs_test: true
+    reason: A cited flow that no stage wrote lost its back-links in the UXP-590 run, the second symptom of the KI.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

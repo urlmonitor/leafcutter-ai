@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -73,9 +73,61 @@ expects_from:
     contract: "The hand-over to the failure gate once retries run out, with an open NodeFailure (handling M2)."
   - ac_id: DK-900f-5
     contract: "The shared interaction core that raises the gate and refuses an answer it does not offer."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+it_requirements:
+  - "The failure gate's offered answers are derived from the failure kind by the one map in kernel/graphs/node_failure.py (ADR-084 sections 9.1 and 9.3): a PARTIAL result adds accept_partial, a WAITING result with no routable addressee offers only redraft and cancel, and prerequisite_missing never offers accept_partial. No gate hard-codes its own list."
+  - "IT-PO ASSUMPTION (reported, for the user to confirm): for the M2 kinds whose answers section 9.3 does not fix (FAILED after its retries, FAILED not retryable, prerequisite_missing, output rejected after its redraft), the gate offers retry, redraft and cancel."
+  - "The gate is raised through the shared interaction core (DK-900f-5) with the open NodeFailure and the offered answers in the question; an answer that is not offered is refused by the core (DK-900f-5-iv) and is not checked a second time here."
+  - "accept_partial keeps exactly the files the partial result wrote and records the step as finished with that output; nothing is redrafted or deleted."
+  - "Output rejected for its content gets exactly one automatic redraft, without asking the person, before the gate opens; the redraft runs as a new attempt (BO-4600e-2) and is independent of the M1 retry limit."
+  - "All decisions read typed result and failure fields only, never output or error text."
+test_intent:
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the step author-ba, the cause partial result and the path of ACD-3200a-1
+    needs_test: true
+    reason: "A partial result must reach M2 with the written files named, which a mapping that treats it as failed or completed loses."
+  - clause: >-
+      the gate offers exactly retry, redraft, accept partial and cancel
+    needs_test: true
+    reason: "The offer list is derived from the kind, and a fixed list would omit accept partial or offer it everywhere."
+  - clause: >-
+      when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the gate after author-ba with it
+    needs_test: true
+    reason: "Accepting a partial result must keep the written record and move on, which a redraft-like path would undo."
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the step author-ba and the cause waiting with no addressee
+    needs_test: true
+    reason: "An unroutable waiting result must be told apart from a routable one, which only an unknown addressee shows."
+  - clause: >-
+      the gate offers exactly redraft and cancel
+    needs_test: true
+    reason: "Retry and accept partial make no sense for an unroutable question, so the narrower list proves the kind-based derivation."
+  - clause: >-
+      author-ba drafts once more without asking the person
+    needs_test: true
+    reason: "The automatic redraft is a separate rule from M1 retry and is lost if rejection goes straight to the gate."
+  - clause: >-
+      when that redraft is rejected for its content too, the run waits at the failure gate with an open failure naming the rejection
+    needs_test: true
+    reason: "Exactly one redraft must happen, and a loop or a second redraft shows in the attempt folders."
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the missing prerequisite DK-700a-2
+    needs_test: true
+    reason: "prerequisite_missing is M2 while the other admission codes are M3, and a single admission mapping gets one of them wrong."
+  - clause: >-
+      accept partial is not offered
+    needs_test: true
+    reason: "Offering accept partial without a partial result would let the run continue with nothing written."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

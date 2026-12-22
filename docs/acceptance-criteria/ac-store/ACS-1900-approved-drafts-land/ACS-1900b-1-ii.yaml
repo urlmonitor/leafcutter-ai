@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,9 +35,26 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900b-1
   contract: "The proposed-set check run before any file is placed."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "The check iterates the manifest as well as the folder: a manifest entry with no file in the batch folder refuses the batch with code missing_from_batch, naming every missing path."
+test_intent:
+  - clause: >-
+      it refuses the whole batch with the reason that a proposed file is missing, naming ACD-3210a-3.yaml
+    needs_test: true
+    reason: "A check that walks only the folder never notices a missing proposed file, which only a short batch shows."
+  - clause: >-
+      neither ACD-3210a-1.yaml nor ACD-3210a-2.yaml appears in the workspace
+    needs_test: true
+    reason: "Landing the files that are present would put an incomplete batch in front of the reviewer."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

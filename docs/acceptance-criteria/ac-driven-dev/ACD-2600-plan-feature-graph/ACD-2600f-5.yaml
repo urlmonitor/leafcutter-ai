@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -27,6 +27,17 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/try-the-plan-feature-graph-before-the-switch-over.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Written in two passes: the opt-in part once ACD-2600f-2 is built, the paused-plan message once ACD-2600f-4's update exists; every command and message is copied from a real run or from the update, never invented."
+  - "State the proof rules by linking ACD-2600f-1 and ADR-086 section 5.3, and the paused-run rule by linking ADR-086 section 8, rather than restating them in new words."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page on trying the graph planning beside the old one and on what the switch-over means for paused plans; it is instructional prose with copied commands, so no test can run it, and it is checked against a real opt-in run and the update's actual message."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

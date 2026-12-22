@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,9 +38,32 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900a-1
   contract: "The landing step."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "The step reads the validation result and never validates content itself. It lands a batch only when the result says passed and lists exactly the manifest's paths with the same hashes, so a passing result for another batch or another version of it is refused."
+  - "VALIDATION RESULT CONTRACT (IT-PO, pending a producer AC, see caveat): JSON {result_version: 1, status: 'passed' or 'failed', files: [{path: string, sha256: string}], findings: [{path: string, message: string}]}, as written by the record-schema and link check that runs when the agent writes the batch."
+  - "The refusal code is not_validated; when a failed result exists, its findings (path and message) are carried into the refusal unchanged."
+test_intent:
+  - clause: >-
+      each batch is refused with the reason that it has no passing validation, and the refusal of batch B names ACD-3210a-2.yaml and the missing title
+    needs_test: true
+    reason: "A missing result and a failed result are two different inputs, and a step that treats an absent result as passing lands unvalidated records."
+  - clause: >-
+      no file of either batch appears in the workspace
+    needs_test: true
+    reason: "The refusal must come before placement, which only the workspace shows."
+  - clause: >-
+      the workspace is byte-for-byte as it was before the step ran
+    needs_test: true
+    reason: "The refusal must leave no partial or temporary file, which a whole-tree snapshot detects."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

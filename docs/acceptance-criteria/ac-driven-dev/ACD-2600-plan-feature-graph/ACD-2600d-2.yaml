@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,8 +45,42 @@ doc_links:
     status: planned
     relevance: "The JS defect this fixes in the graph (merged on main as 40efa4876; not on this branch)."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+it_requirements:
+  - "Back-links must be keyed by the pair (flow id, node id) end to end; no map in this code path may be keyed by node id alone, because node ids repeat across flows."
+  - "Links must be written by running docs/product-truth/scripts/apply_flow_backlinks.py once per flow in the run's flow_ids, each with only that flow's links, followed by generate_product_truth.py to regenerate the records' product_truth; both as argv steps whose typed answers the graph reads."
+  - "Before writing, every (flow, node) pair must be checked against that flow's nodes; a missing node is reported with criterion id, flow, node and reason and counted in the run's result, never skipped with only a warning. If apply_flow_backlinks.py's skip-with-warning must change too, that is a file finding for the code-aware step."
+  - "The link changes must be staged in a stage commit of the same run through the shared commit step, with the affected records' parents staged alongside (CLAUDE.md AC-store commits)."
+  - "The run's flow_ids list is the only source of which flows to reconcile; it is never recovered from the newest flow commit (the JS recoverFlowRefFromCommit defect)."
+test_intent:
+  - clause: finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and does not list ACD-3200a-2
+    needs_test: true
+    reason: A map keyed by node id alone would put both criteria on both flows' finalGate, which only the written flow files show.
+  - clause: finalGate of ac-lifecycle lists ACD-3200a-2 and does not list ACD-3200a-1
+    needs_test: true
+    reason: The second flow must get only its own criterion, which is the mirror of the same keying defect.
+  - clause: the record of ACD-3200a-1 names flow plan-a-feature-langgraph and node finalGate, and the record of ACD-3200a-2 names flow ac-lifecycle and node finalGate
+    needs_test: true
+    reason: The regenerated product_truth on each record must match its own flow, which a missed regeneration step would leave stale.
+  - clause: the links are part of a commit of the same run
+    needs_test: true
+    reason: Links left uncommitted would be lost with the workspace, which the run's stage commits reveal.
+  - clause: the run lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node "gateQa" and the reason that the flow has no such node
+    needs_test: true
+    reason: The existing back-link script skips unknown nodes with a warning, so reporting them is new behaviour to prove.
+  - clause: the run's result states that 1 link was not made
+    needs_test: true
+    reason: The count is computed and a skipped node that is not counted would make the result claim full success.
+  - clause: both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes
+    needs_test: true
+    reason: Reconciling only the first flow is the JS defect, so every drafted flow must be in flow_ids and linked.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: ACD-2600d-1
+  contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null, cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run)}; this AC reconciles exactly the flows in flow_ids."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

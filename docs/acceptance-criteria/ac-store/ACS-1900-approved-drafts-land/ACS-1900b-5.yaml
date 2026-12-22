@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,9 +40,37 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900a-1
   contract: "The landing step."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+it_requirements:
+  - "Placement is all or nothing per batch: when any write or rename fails, every file already placed is removed (create) or restored (replace) and every temporary file is deleted before the step answers."
+  - "Temporary files can never be read as records: their names start with a dot, carry a random part and never end in .yaml or .json (the ACS-1800 naming rule)."
+  - "The refusal code is write_failed; it names the path and the OS error cause."
+  - "A failure during the rollback itself is reported in the refusal with every path that could not be put back, never hidden."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that a file could not be placed, naming plan-feature-failure-gate.mockup.json and the cause
+    needs_test: true
+    reason: "An I/O failure mid-batch must become a named refusal, not a crash, which only a real failure on the third file shows."
+  - clause: >-
+      ACD-3200a-1.yaml and ACD-3200a-2.yaml, which had been placed, are gone from the workspace again, and the third and fourth files never appear
+    needs_test: true
+    reason: "A writer that is atomic per file but not per batch leaves the first two files behind."
+  - clause: >-
+      no partially written file and no temporary file remains anywhere in the workspace
+    needs_test: true
+    reason: "Leftover temporary files are a known way for a reader to mistake debris for records."
+  - clause: >-
+      the workspace is byte-for-byte as it was before the step ran
+    needs_test: true
+    reason: "Only a whole-tree comparison proves the rollback restored everything."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - ACS-1900b-5-i

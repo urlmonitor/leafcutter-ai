@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,6 +39,41 @@ doc_links:
     status: exists
     relevance: "Derived from branch gateEdit and step ruleCheck, with the budget rule of branch ruleCheckFails."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The person's edit count and the rule-check repair rounds must be two separate counters on the stage's run state; no code path may increment one when the other's event happens."
+  - "The edit budget must be read from configuration, never from a constant in graph code; the repair-round limit is limits.max_rule_check_repairs (ACD-2600a-3-ii)."
+  - "Each repair round must be recorded with the rule-check finding it answered and what was changed, and that list must be part of the gate payload the person sees."
+  - "An edit must re-run the authoring step fresh from the recorded state plus the feedback (DK-900d-3); this AC adds only the two counters and must not change how the redraft is produced."
+  - "Counters must survive a pause and resume because they live in the checkpointed run state, never in process memory."
+test_intent:
+  - clause: the business analyst drafts the stage again with that feedback
+    needs_test: true
+    reason: The feedback must reach the redraft invocation, which a dropped field in the assignment would lose.
+  - clause: the stage shows 1 edit used of 1
+    needs_test: true
+    reason: The edit counter is computed state that a missing increment would leave at zero.
+  - clause: the business-analyst gate asks the person again
+    needs_test: true
+    reason: The edge after a redraft must return to the same gate, which wrong routing would skip.
+  - clause: the gate lists 1 repair round, naming the finding and what was changed
+    needs_test: true
+    reason: The repair list is built from the rule-check report and the redraft, and a missing mapping would show an empty list.
+  - clause: the stage shows 0 edits used of 1
+    needs_test: true
+    reason: A repair that bumps the edit counter is the JS defect (approve converted into edit) this clause guards against.
+  - clause: edit is still offered at the gate
+    needs_test: true
+    reason: The gate's offered options depend on the edit counter and would drop edit if a repair were miscounted.
+  - clause: a repair round still runs for those findings
+    needs_test: true
+    reason: A used-up edit must not block the repair loop, which a shared counter would do.
+  - clause: the gate lists that repair round separately from the person's edit
+    needs_test: true
+    reason: The payload must keep the two lists apart, which a merged list would break.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

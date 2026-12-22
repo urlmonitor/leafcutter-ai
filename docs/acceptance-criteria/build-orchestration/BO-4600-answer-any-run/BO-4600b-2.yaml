@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -56,9 +56,49 @@ expects_from:
     contract: "The continue operation for a stopped run."
   - ac_id: BO-4600a-5
     contract: "The restart action, shown only for a restartable run."
+declared_files:
+  - path: leafcutter-web/app/api/runs/start/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/cancel/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/continue/route.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-actions.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/channel-proof.ts
+    state: to_be_created
+it_requirements:
+  - "Not split (BA offered it): start, cancel and continue are three thin endpoints of one agent over three run-command operations, sharing the run-command module and the request guard."
+  - "The start choices come from the runner's route registry as the run command lists it; the start endpoint accepts only a route name from that list and passes the request text as one argument value, never as part of a command line (ADR-085 section 1.4)."
+  - "Cancel is a person gate: the cancel endpoint computes the atlas proof as in BO-4600b-1 and passes it; start and continue carry no proof (ADR-085 section 5.1)."
+  - "Continue calls the run command's one continue operation (DK-900f-2, the restart verb of ADR-084 section 9.4) for a failed-restartable run and for a run whose process died alike; Atlas offers no choice of step to restart from."
+  - "Each endpoint returns the run command's one JSON object as soon as it is printed and never waits for the run to take a step; a refusal is shown with its reason code and reason unchanged."
+  - "All three endpoints are reachable only through the request guard of BO-4600b-3; together with the answer endpoint they are Atlas's whole write surface (ADR-085 section 4.2)."
+test_intent:
+  - clause: >-
+      the start offers only plan_feature and the build route to choose from, and the screen shows the new run's id at once, before any step of that run has finished
+    needs_test: true
+    reason: "A free-text or hard-coded route list would let Atlas start a route the registry does not hold, and a start that waits would block the screen."
+  - clause: >-
+      the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the state cancelled
+    needs_test: true
+    reason: "Cancel needs the atlas proof, so a cancel endpoint without it is refused by the core, which only the recorded cancel shows."
+  - clause: >-
+      pf-20261222-7e20 continues at author-ba under the same run id
+    needs_test: true
+    reason: "A restart that starts a new run would lose the finished steps, which the run id and the resumed step reveal."
+  - clause: >-
+      each of the three actions is confirmed on the screen with the run command's answer before the run it concerns takes a further step
+    needs_test: true
+    reason: "Each endpoint can wait on the run by mistake, and only a check against a run still working shows the confirmation came first."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

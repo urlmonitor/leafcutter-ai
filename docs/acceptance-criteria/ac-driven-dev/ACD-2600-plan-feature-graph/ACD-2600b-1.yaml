@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -48,6 +48,45 @@ doc_links:
     status: exists
     relevance: "Section 5.3: resume continues from the checkpoint and never rebuilds state by scanning git or the AC store."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "Every gate must pause with interrupt() so the checkpoint (thread_id = run id, opened through the existing open_checkpointer) holds the run's whole place; the checkpointer is used where it is and not moved (decision 33, ADR-084 Amendment A1)."
+  - "Route, classifier outcome, approved stages and each stage's draft paths must live in checkpointed run state; resume must read them from there and must never rebuild them by scanning git history or the AC store (ADR-084 section 5.3)."
+  - "Graph code must never call pause_store.py (ADR-086 section 3)."
+  - "The continue operation, the run lock against a second resumer and the use of an answer recorded just before the process stopped are DK-900f-2, DK-900f-2-i and DK-900f-5-v; this AC must use them, not reimplement them."
+  - "The gate's draft list must be built from the run's own recorded draft paths, so a run's uncommitted drafts are never classified as orphans or as another run's leftovers."
+  - "A waiting run's status is the kernel's existing RunStatus.WAITING_HUMAN; no new RunStatus value is added."
+  - "kernel/graphs/plan_feature.py is also declared by DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 (branch ac/langgraph-token-efficient-execution); decision 33 moves those declarations to ACD-2600, which is a DK amendment not yet made. Coordinate before building so the two trees do not write the file twice."
+test_intent:
+  - clause: it reports waiting for a person at the business-analyst gate
+    needs_test: true
+    reason: The status read after the process exits comes from the checkpoint and run record, which a missing save would report wrongly.
+  - clause: when the person approves at that gate and the run is resumed with its run id, the run continues from the business-analyst gate
+    needs_test: true
+    reason: Continuing from the saved gate is the core resume behaviour and fails if the checkpoint thread is not the run id.
+  - clause: triage is not run again and the run still records route behavioral
+    needs_test: true
+    reason: KI-ACD-20261009-resume-reclassifies is exactly a resume that re-ran triage, so this is the regression to guard.
+  - clause: the product-truth classifier is not run again and the run still records outcome none
+    needs_test: true
+    reason: A resume that re-asks the classifier costs a model call and can change the outcome, which a call counter on the scripted provider detects.
+  - clause: no stage approved before the gate runs again
+    needs_test: true
+    reason: Re-running an approved stage would redraft and recommit work, which the step log of the resumed run shows.
+  - clause: the run does not rebuild its place from the branch history or from the requirements on disk
+    needs_test: true
+    reason: A resume that still works after the branch and store are made misleading proves the state comes from the checkpoint and not from a rescan.
+  - clause: the 3 drafts are shown at the gate as this run's drafts
+    needs_test: true
+    reason: The gate's draft list is computed from run state and would be empty if it relied on a workspace scan.
+  - clause: none of them is reported as an orphan or as a leftover of another run
+    needs_test: true
+    reason: KI-ACD-20261009-resume-reads-own-drafts-as-orphans is this exact misclassification.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

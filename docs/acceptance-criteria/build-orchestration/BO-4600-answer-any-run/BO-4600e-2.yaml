@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -43,9 +43,37 @@ delivers_to:
 expects_from:
   - ac_id: DK-900f-2
     contract: "Status reports process not alive and can continue for a run whose record says running and whose run lock is free; continue resumes from the last saved step."
+declared_files:
+  - path: kernel/graphs/attempts.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_node.py
+    state: existing
+it_requirements:
+  - "Each agent-node attempt writes into <run dir>/<stage>/attempt-<n>/ and ends by writing result.json atomically (a temporary file in the same folder, then one rename), so a result.json is never seen half-written (ADR-084 section 9.6)."
+  - "On resume the marker on disk decides: an attempt whose result.json holds a COMPLETED result is adopted without calling the agent, also when the checkpoint after that step was never saved; any other attempt runs again as the next attempt."
+  - "Earlier attempt folders are never modified, moved or deleted."
+  - "The runner's output folder is the attempt folder under the run directory, passed with attempt and continuation through the one-node wrapper (graph_node.py run_via_graph_node); the runner-side support is DK-700's (ADR-084 section 9.10) and no second output location is added."
+  - "Crash detection (record says running, run lock free) stays DK-900f-2's; this AC adds only what resume does inside the interrupted agent step."
+  - "Must be provable offline with the scripted provider; no test may need live credentials, a running provider, Atlas, Langfuse or Neo4j."
+test_intent:
+  - clause: >-
+      in case A the completed attempt 1 is taken as author-ba's result, the business-analyst agent is not called again, and the run moves on to gate-ba
+    needs_test: true
+    reason: "Re-running a finished agent call costs a model call and can change the result, which only a completed marker with no checkpoint shows."
+  - clause: >-
+      in case B the business-analyst agent is called once more, its output goes into a new attempt 2 folder, and the files in the attempt 1 folder are left as they were
+    needs_test: true
+    reason: "Writing the retry into the old folder mixes two attempts' output, which only the folder contents reveal."
+  - clause: >-
+      in both cases no step before author-ba runs again
+    needs_test: true
+    reason: "Crash recovery that restarts the route from the top repeats paid work, visible in the step records."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4600e-2-i

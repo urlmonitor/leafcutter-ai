@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -48,7 +48,43 @@ doc_links:
     status: exists
     relevance: "The known-issue register the parity list is drawn from."
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_cutover.py
+    state: to_be_created
+  - path: config/plan_feature_ki_parity.json
+    state: to_be_created
+it_requirements:
+  - "The known-problem inventory must be one data file (config/plan_feature_ki_parity.json) listing, per KI id, its register path, its check (test node id), the check's kind (runs the graph, inspects JS text only, or replaced by a named check) and, for a replaced check, the replacing check; the readiness check reads this file and never a list kept in code."
+  - "Inventory to carry (notes' starting set plus candidates found by name in docs/known-issues on this branch, each to be confirmed by reading its register entry): KI-ACD-20261009-resume-reclassifies, KI-ACD-20261009-resume-reads-own-drafts-as-orphans, KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages, KI-ACD-20261022-rule-check-resolves-the-store-root-against-the-session-cwd, KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow (on main), resolved KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back, resolved KI-BO-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace, KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged, ACD-1300e-1 and -2, ACD-1300e-3-i to -vi if PR #1509 merged, and candidates KI-ACD-20260927-po-origin-agent-defeats-partial-run-recovery, KI-ACD-20260927-repo-anchor-picks-the-in-repo-install-copy and resolved KI-ACD-20261022-plan-feature-entry-omits-the-permission-verdict. KIs that concern only the JS route's shell-step dispatch (KI-BO-20260927-status-checker-runs-workflow-shell-commands, KI-BO-20261101-plan-feature-script-steps-declined-by-worktree-agent) are listed as not applicable to the graph with that reason (decision 27), never silently dropped."
+  - "A check counts only if it runs a graph node (CLAUDE.md Verify Behaviorally, Not by Grep); a check that only searches plan-feature.js marks its KI as needing a behavioural check and refuses the switch-over."
+  - "The JS edit-cap abort check is listed as replaced by the ACD-2600a-3-i check and is not counted as a failure (ADR-084 section 9.8)."
+  - "The readiness result must be typed and name every KI with its check and outcome; ACD-2600f-4 reads it. If the readiness check reads the inventory from a deployed layout, the data file must be in the build deploy list (CLAUDE.md deploy-manifest rule)."
+test_intent:
+  - clause: each check that exercises behaviour runs against the new planning
+    needs_test: true
+    reason: The check must actually execute each inventoried test against the graph, which a check that only reads the inventory would skip.
+  - clause: the result names every known problem with its check and that check's outcome against the new planning
+    needs_test: true
+    reason: The result is assembled from the inventory and the test outcomes, and a missing entry would hide an unchecked KI.
+  - clause: the switch-over is refused, naming KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged and its check
+    needs_test: true
+    reason: A failing parity check must block the switch-over, which a check that only counts passes would not do.
+  - clause: the old planning stays installed and remains the default
+    needs_test: true
+    reason: A refused readiness check must leave the install untouched, which the install state after the check proves.
+  - clause: that known problem is listed as needing a check that runs the new planning
+    needs_test: true
+    reason: Classifying a grep-only check is the rule that stops phantom parity, and a check that accepts any test would miss it.
+  - clause: the switch-over is refused until it has one
+    needs_test: true
+    reason: The refusal must persist while a KI lacks a behavioural check, which a warning-only implementation would not do.
+  - clause: that check is listed as replaced by the check that the gate stays open, and is not counted as a failure
+    needs_test: true
+    reason: The deliberate edit-cap change must not block the switch-over, which a check that runs the old abort test would.
+delivers_to:
+  agent: python-coder
+  contract: "Switch-over readiness result (parity part): {parity: [{ki_id: str, check: str (test node id), kind: 'graph'|'js_text_only'|'replaced'|'not_applicable', outcome: 'passed'|'failed'|'needs_behavioural_check'|'replaced'|'not_applicable', replaced_by: str|null}], parity_ok: bool}; ACD-2600f-4 refuses retirement while parity_ok is false."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

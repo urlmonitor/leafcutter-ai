@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -36,9 +36,31 @@ delivers_to: null
 expects_from:
   ac_id: ACS-1900b-5
   contract: "Batch rollback after a late placement failure."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+it_requirements:
+  - "Before a replace entry is placed, the target's previous bytes are kept until the whole batch has been placed; the rollback writes exactly those bytes back atomically."
+  - "After a rollback no copy of the previous or the proposed version remains beside the record."
+test_intent:
+  - clause: >-
+      the batch is refused naming plan-feature-failure-gate.mockup.json
+    needs_test: true
+    reason: "The failure must be reported against the file that failed, not the replaced record."
+  - clause: >-
+      ACD-3150b-2.yaml is byte-identical to the version that was in the workspace before the step ran, with status active and CRLF line endings
+    needs_test: true
+    reason: "A rollback that only deletes what it placed would delete the replaced record instead of restoring it."
+  - clause: >-
+      no copy of either version of ACD-3150b-2.yaml is left beside it
+    needs_test: true
+    reason: "Keeping the previous bytes in a sibling file is a natural implementation that leaves debris behind."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

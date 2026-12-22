@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,6 +29,28 @@ doc_links:
     status: planned
     relevance: "Rule 9.8: a used-up edit budget keeps the gate open with approve, redraft and cancel. On origin/main, not yet on this branch."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The offered options must be computed from the stage's edit counter and the configured edit budget; when the budget is used up the gate's option set is exactly approve, redraft and cancel (ADR-084 section 9.8), carried in the gate payload so the interaction core refuses any other answer (DK-900f-5-iv)."
+  - "No code path may end, fail or cancel a run because the edit budget is used up; the JS abort is a deliberate change and its old parity test is rewritten under ACD-2600f-3, not carried."
+  - "The run must stay in the kernel's existing RunStatus.WAITING_HUMAN while the gate is open; no new RunStatus value is added."
+  - "What redraft does once the edit budget is used up is not decided (see notes); the implementation must not invent a rule for it beyond offering the option, and must log a caveat if one is needed to make the option work."
+test_intent:
+  - clause: the gate offers exactly approve, redraft and cancel
+    needs_test: true
+    reason: The option set is computed from the counter and a wrong comparison would still offer edit or drop redraft.
+  - clause: the run's state is waiting for a person at the business-analyst gate
+    needs_test: true
+    reason: The run status after the budget runs out is the state the JS route got wrong by aborting.
+  - clause: the run is not ended, failed or cancelled for running out of edits
+    needs_test: true
+    reason: An abort on budget exhaustion is the deliberate JS behaviour this graph must not carry, and only the run's state after the gate shows it.
+  - clause: when the person answers approve, the business-analyst stage goes on to its commit as on any approval
+    needs_test: true
+    reason: Approval from a budget-exhausted gate must follow the normal commit edge, which a special-cased path could skip.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

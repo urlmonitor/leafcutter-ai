@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -28,6 +28,17 @@ doc_links:
     status: exists
     relevance: "Gate nodes finalGate, gateCancel, gateEdit, editBudgetUsed, ruleCheckFails."
 assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-plan-feature-gate-states.md
+    state: to_be_created
+it_requirements:
+  - "Load the write-c4-diagram skill before writing; the file name carries no sequence number so it cannot collide with a diagram id allocated on another branch (re-check the diagrams folder before publishing)."
+  - "State names and transition labels must use the run's real vocabulary: waiting_human for a waiting gate (RunStatus.WAITING_HUMAN), failed with restartable for a stop, and the gate answer names approve, edit, redraft, defer and cancel exactly as the gate payload spells them."
+  - "The diagram must draw the edit counter and the repair-round counter as separate state variables and name the configuration key limits.max_rule_check_repairs as the repair limit."
+  - "Generic pause and continue states owned by DK-900a-5 and DK-900f-4 are linked, not redrawn."
+test_required: false
+test_rationale: "This record produces a Mermaid state diagram of the planning gate's states inside a markdown page; it changes no executable code, so no test can run it, and its correctness is checked by review against the gate behaviour of ACD-2600a-1 to ACD-2600a-3-ii."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

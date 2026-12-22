@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -49,9 +49,39 @@ delivers_to:
 expects_from:
   - ac_id: ACS-1900b-1
     contract: "Refusal kinds and offending paths from every check of ACS-1900b."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_answer.py
+    state: to_be_created
+  - path: config/apply_proposals_step.json
+    state: to_be_created
+it_requirements:
+  - "REFUSAL CONTRACT: {answer_version: 1, status: 'refused', workspace: string or null, paths: [], code: string, offending_paths: [string], reason: string}; the exit code for refused is one fixed non-zero value, declared with the codes in config/apply_proposals_step.json."
+  - "The closed code set is declared once as data in config/apply_proposals_step.json: not_in_manifest, changed_since_written, missing_from_batch, not_validated, path_outside_allowed_trees, undeclared_overwrite, changed_record_missing, write_failed, batch_unreadable and workspace_missing; no other code is emitted."
+  - "Refusals are deterministic: the same batch and workspace give the same code and the same offending_paths in the same order; when several checks fail, the first in one fixed check order decides the code."
+  - "Callers branch on status and code only, never on the reason text (ADR-084 section 9.2); a refusal is a step error answer, which the graph handles as an M3 restartable stop (BO-4600e-1)."
+test_intent:
+  - clause: >-
+      each run prints exactly one answer document and nothing else on its standard output, with the status "refused", an empty list of landed paths, a reason code, the offending paths and a reason in plain words
+    needs_test: true
+    reason: "Every refusal path must produce the same answer shape, and a path that raises or prints a trace breaks the graph's parsing."
+  - clause: >-
+      the eight reason codes are eight different codes
+    needs_test: true
+    reason: "Callers branch on the code, so two refusals sharing one code cannot be told apart."
+  - clause: >-
+      running the step a second time on the same refused batch gives the same reason code and the same offending paths
+    needs_test: true
+    reason: "Set-ordered enumeration gives a different first failure or path order between runs, which only a repeat run shows."
+  - clause: >-
+      the step ends unsuccessfully each time
+    needs_test: true
+    reason: "An exit code of 0 on refusal makes a caller that checks only the exit code treat it as landed."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - ACS-1900c-2-i

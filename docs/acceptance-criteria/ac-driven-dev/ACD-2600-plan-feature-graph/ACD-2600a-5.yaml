@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -28,6 +28,17 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/answer-plan-feature-graph-gates.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing, as the project requires for documentation-expert."
+  - "Written only after the gate behaviour of ACD-2600a-1 to ACD-2600a-3-ii is built: every example answer and message is copied from a recorded run of the graph route, never paraphrased or invented."
+  - "General answering at the terminal and in Atlas is DK-900f-3's guide (docs/how-to/drive-a-graph-run.md); link to it and cover only what is particular to planning gates."
+  - "The page must carry the project's how-to frontmatter so the document-frontmatter check passes, and be registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page for answering the planning gates and giving the final approval; it is prose with copied run output and no code, so there is nothing a test can execute, and it is verified by checking each quoted message against a recorded graph run."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

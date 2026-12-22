@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -58,9 +58,52 @@ delivers_to:
 expects_from:
   - ac_id: BO-4600e-2
     contract: "Attempt folders numbered from disk."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/attempts.py
+    state: to_be_created
+it_requirements:
+  - "IT-PO DECISION (open point reported): the retry limit is read from the existing key limits.max_retries in config/kernel_config.default.json (default 2), the one key of ADR-084 section 9.9; no new key is added and graph code never hard-codes the limit. The rule-check repair rounds use the separate key limits.max_rule_check_repairs (ACD-2600, decision 40)."
+  - "Only a FAILED result with retryable true is retried automatically. The limit counts retries, not attempts (limit 2 means attempts 1 to 3); when it is used up the failure moves to the failure gate with handling M2 (ADR-084 section 9.1)."
+  - "Each retry passes attempt and continuation to the runner (DK-700a-2, ADR-084 section 9.10) and writes its own attempt folder (BO-4600e-2)."
+  - "No person is asked anything and no gate is opened while retries remain."
+  - "Retry decisions read the typed result fields only, never output or error text."
+test_intent:
+  - clause: >-
+      author-ba runs as attempts 1, 2 and 3, each with its output in its own attempt folder
+    needs_test: true
+    reason: "An off-by-one between retries and attempts gives two or four attempts, which only counting the folders shows."
+  - clause: >-
+      nobody is asked anything while retries remain
+    needs_test: true
+    reason: "Opening the gate after the first failure skips the automatic retry, which the absence of any interaction file shows."
+  - clause: >-
+      only after attempt 3 fails does the run wait for a person at the failure gate, with its open failure naming the step author-ba, attempt 3, the failure code and a remedy
+    needs_test: true
+    reason: "The hand-over to M2 must carry the typed failure of the last attempt, which an untyped hand-over loses."
+  - clause: >-
+      the first failed attempt goes to the failure gate with no retry
+    needs_test: true
+    reason: "A limit of 0 is the case that proves the value is read from configuration rather than hard-coded."
+  - clause: >-
+      when the setting is absent from the configuration, the limit is 2
+    needs_test: true
+    reason: "A missing default would mean no retry or endless retries, which only an absent key shows."
+  - clause: >-
+      no attempt 2 starts
+    needs_test: true
+    reason: "Retrying a non-retryable failure is the obvious wrong rule and costs a model call."
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the step author-ba and attempt 1
+    needs_test: true
+    reason: "A non-retryable failure must reach M2 at once with its first attempt named."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4600e-3-i

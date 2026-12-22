@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -27,6 +27,17 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/plan-a-large-request-in-units.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Link the ac-tree-split skill for the split patterns and docs/reference/ac-schema.md for child_limit_override instead of restating them; state the limits by pointing to the check that enforces them."
+  - "Every message shown is copied from a recorded graph run of a large request, including the lost-unit failure gate."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page on planning a large request, approving its split and handling a lost unit; it explains behaviour in prose and copied messages without adding code, so a test has nothing to execute, and it is verified against a recorded multi-unit graph run."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

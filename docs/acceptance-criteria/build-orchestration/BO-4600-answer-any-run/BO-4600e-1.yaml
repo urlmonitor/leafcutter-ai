@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -64,9 +64,60 @@ expects_from:
     contract: "The continue operation (same run id and thread, resume from the last saved step, run lock taken first)."
   - ac_id: DK-900e-2
     contract: "Run status read from the run's own records, with the six run states."
+declared_files:
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/restart.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - "SHARED FILES (flagged): kernel/persistence/base.py is also declared by DK-900a-1, DK-900b-1, DK-900c-1, DK-900e-1, DK-900e-2 and DK-900f-1-iv; kernel/graphs/run_control.py is created by DK-900e-1 and extended by DK-900e-2, DK-900f-1 and DK-900f-2. This AC adds the RunRecord fields and passes the open failure through status and continue; it renames or removes nothing DK defines and lands after DK-900e/f."
+  - "NodeFailure is one typed record with exactly the fields of ADR-084 section 9.2 (node, kind, code, attempt, input_fingerprint, handling, restartable, remedy, artifact_paths, step_answer, provider); handling is one of M1, M2 and M3; edges branch on its typed fields only, never on error, message or remedy text."
+  - "The map from failure kind to handling (ADR-084 section 9.3) is declared once as data in kernel/graphs/node_failure.py and read by every route; no route restates it (decision 39)."
+  - "RunRecord gains route, route_fingerprint and failure (the open NodeFailure or none) as optional fields with defaults, so run.json files written before the change still load; no RunStatus value is added, and a failed run whose open failure is restartable is not terminal (ADR-084 section 9.7)."
+  - "Run status reports the open failure from run.json only, never from the checkpoint."
+  - "Provider unavailable is recognised from the runner's stable error code (DK-700a-2), never from message text, and is never retried and never sent to another provider (ADR-084 section 2.2)."
+  - "Resume of a failed-restartable run is the one continue operation of DK-900f-2: same run id and thread, worktree ensure again before any node, no choice of step; configuration changes made since the stop (provider, model tier, limits, environment) take effect, and graph state is never changed by the resume (ADR-084 section 9.4)."
+  - "Steps already completed in the checkpoint are not run again and add no usage record."
+  - "The open failure is cleared in run.json in the same write that records the step's completion, so status never shows running together with an open failure."
+  - "Every new module ships through the graph-run deploy phase of DK-900g-1 and is covered by the intra-package closure guard; no absolute or source-checkout path."
+  - "Must be provable offline with the scripted provider; no test may need live credentials, a running provider, Atlas, Langfuse or Neo4j."
+test_intent:
+  - clause: >-
+      the run stops in the state failed, marked restartable
+    needs_test: true
+    reason: "Provider unavailable must map to M3 and not to a terminal failure, which only the recorded status and flag show."
+  - clause: >-
+      the run's status names the step author-ba, the cause "provider unavailable", the provider codex, attempt 1 and the remedy "The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume."
+    needs_test: true
+    reason: "Each field is written into the run record by the failure path and read back by status, and any can be lost on the way."
+  - clause: >-
+      no automatic retry runs and no other provider is tried
+    needs_test: true
+    reason: "Treating provider unavailable as retryable or falling back to another provider is the easy wrong mapping and costs model calls."
+  - clause: >-
+      after the person switches the business-analyst provider to claude in configuration and resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba
+    needs_test: true
+    reason: "Resume must pick up the changed configuration and the same run, which a new run or a cached provider would break."
+  - clause: >-
+      ensure-workspace, triage-request and author-po do not run again and none of their model usage is counted again
+    needs_test: true
+    reason: "Re-running finished steps is the cost this restart exists to avoid and shows in step and usage records."
+  - clause: >-
+      once author-ba completes, the run's status shows the state running and names no open failure
+    needs_test: true
+    reason: "A failure left open after the step succeeds would show a healthy run as failed."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4600e-1-i

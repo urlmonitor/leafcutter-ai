@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -31,6 +31,24 @@ doc_links:
     status: exists
     relevance: "Draft-flow rule applied at branch citeGate and step authorBa."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+it_requirements:
+  - "A flow's approval state must be computed in one place from two facts only: the flow file's readiness field and whether the person approved that flow at a gate in this run (recorded in run state); the cite gate payload and the analyst's assignment must both read that one value."
+  - "The marking must be a typed field in the gate payload and in the assignment (for example flow_approval: draft or approved_in_run), not wording inside free text."
+  - "Companion surface, not in this record's files: business-analyst.md (templates/agents/business-analyst.md:277-283) calls flows approved; that prompt wording, and what 'cite it as draft' changes in the analyst's output (open, see notes), belong to an llm-expert-owned record."
+test_intent:
+  - clause: the cite gate marks leafcutter/standalone-build-pair as a draft
+    needs_test: true
+    reason: The marking is computed from readiness and run state, and a missing check would show a draft flow as approved.
+  - clause: the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
+    needs_test: true
+    reason: The assignment field is what the analyst acts on, so the wrong value would let it derive criteria from an unapproved flow.
+  - clause: the business analyst's assignment marks that flow as approved in this run
+    needs_test: true
+    reason: A flow approved at its gate in this run must flip to approved even though its file still says draft, which a readiness-only check would miss.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

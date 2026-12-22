@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -46,6 +46,33 @@ doc_links:
     status: planned
     relevance: "Rule 9.3: commit hook_failed is M2; commit refused (any step_* or policy_* code) is M3."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+it_requirements:
+  - "The stage commit must go through the one shared commit step (DK-900b-3, templates/scripts/commit_changes.py --supervised --run) and its JSON answer must be kept unchanged in the NodeFailure's step_answer; the graph never runs git commit itself."
+  - "The mapping must branch on the answer's typed status and code fields only (ADR-084 section 9.2): hook_failed maps to M2 (failure gate, BO-4600e-5), refused with any step_* or policy_* code maps to M3 (restartable stop, BO-4600e-1); neither mode's mechanics are reimplemented here."
+  - "The failing check's name, output and remedy shown to the person must be the ones the commit step answered with, not reworded."
+  - "nothing_to_commit has no mapping in ADR-084 section 9.3 or the flow; the implementation must not invent one silently and must raise it as a caveat if it is reached."
+  - "Conflict to keep visible: approved DK-900d-2-iii sends hook_failed, refused and nothing_to_commit back to the authoring gate; this AC follows the flow and ADR-084 section 9.3. The implementation must not try to satisfy both."
+  - "A resume after a refused commit must re-run only the commit node for the same recorded stage files (checkpoint saved before the commit node), never the author or the gate."
+test_intent:
+  - clause: no commit is made and the IT product owner step does not start
+    needs_test: true
+    reason: A failed or refused commit must stop the stage sequence, which a wrong edge would let continue to the next author.
+  - clause: the run waits at the failure gate showing the check's name "check-glossary-coverage", its output and its remedy
+    needs_test: true
+    reason: The M2 mapping and the payload fields are built from the commit answer, and a wrong mapping would open a stop instead of a gate.
+  - clause: the business analyst's drafted criteria are still in the workspace
+    needs_test: true
+    reason: A failed commit must not clean the workspace, which only the files after the failure show.
+  - clause: the run stops as failed and restartable, showing the refusal code and its remedy
+    needs_test: true
+    reason: A refused commit maps to M3, and confusing it with hook_failed would put the person at a gate where retrying cannot help.
+  - clause: after the cause is fixed and the person resumes the run, the same stage files are committed
+    needs_test: true
+    reason: Resume must re-run the commit with the recorded file set, which a fresh scan of the workspace would change.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

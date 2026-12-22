@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,6 +29,17 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/plan-feature-flow-relations.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "The reference must state each rule once and use the field names the run state and the gate payload really carry (flow_relation, reference_flow, cited nodes, flow list, the draft-or-approved marking, the contradiction proposal kinds)."
+  - "Link ADR-023 for the product-truth layer and the flow schema reference rather than restating them."
+  - "The page carries the project's reference frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a lookup reference for flow relations, link keying and contradiction proposals; it is static documentation that no program executes, so there is nothing to test, and accuracy is checked by comparing each stated rule with ACD-2600d-1 to ACD-2600d-3 and the built graph."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

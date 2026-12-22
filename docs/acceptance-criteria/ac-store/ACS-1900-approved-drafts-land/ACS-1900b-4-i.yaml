@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,9 +35,26 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900b-4
   contract: "The new-or-change check against the workspace at landing time."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "A replace entry whose target is absent at landing time refuses the batch with code changed_record_missing; the step never creates a file for a replace entry."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that the record it changes does not exist, naming ACD-3150b-2.yaml
+    needs_test: true
+    reason: "Writing a replace as a plain write would re-create a deleted record as if it were new, which only a missing target shows."
+  - clause: >-
+      ACD-3150b-2.yaml does not reappear in the workspace and no other file of the batch lands
+    needs_test: true
+    reason: "Both the re-creation and a partial landing must be ruled out by inspecting the workspace."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

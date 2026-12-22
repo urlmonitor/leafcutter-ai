@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -42,9 +42,21 @@ assigned_agent: documentation-expert
 estimated_complexity: S
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: docs/reference/apply-proposals-step.md
+    state: to_be_created
+it_requirements:
+  - "Written per docs/how-to/documentation/write-reference.md, from the shipped step and config/apply_proposals_step.json, never from intent; the refusal-code table and exit codes are quoted from that config file."
+  - "The manifest, validation-result and answer shapes on the page match the contracts recorded on ACS-1900a-1, ACS-1900b-2, ACS-1900c-1 and ACS-1900c-2 field for field."
+  - "The commit step is linked (docs/reference/shared-commit-step.md), not described a second time."
+test_required: false
+test_rationale: "ACS-1900c-4 is the reference page for the apply_proposals step (inputs, answer fields, refusal codes and the place of the step in the flow); it is documentation checked by the documentation review against the shipped step and its config, and no executable test can observe whether reference prose is correct."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

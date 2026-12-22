@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,9 +45,34 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900a-1
   contract: "The byte-for-byte landing of a batch's new files."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+  - path: scripts/ac_store/_apply_proposals_batch.py
+    state: to_be_created
+it_requirements:
+  - "A manifest entry with action replace replaces the whole file with the proposed bytes; the step never merges, re-serialises or edits single fields of the existing record."
+  - "Whether an entry is new or a change is read from the manifest's action field only, never guessed from the workspace."
+  - "A parent's covered_by update after new children land is not done here; ACS-1800's record writer owns it."
+test_intent:
+  - clause: >-
+      the record file is written with the proposed version, so ACD-3150b-2.yaml in the workspace is byte-identical to the proposed version in the batch, including the comment and the CRLF line ending
+    needs_test: true
+    reason: "A replace done by loading and dumping YAML drops the comment and normalises the line ending, which only a byte comparison shows."
+  - clause: >-
+      ACD-3200a-3.yaml lands as a new file, byte-identical to its copy in the batch
+    needs_test: true
+    reason: "A mixed batch must handle create and replace in one call, which a create-only or replace-only path breaks."
+  - clause: >-
+      no other file in the workspace is created, changed or deleted
+    needs_test: true
+    reason: "A backup copy of the replaced record left beside it changes the workspace, which a whole-tree snapshot detects."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

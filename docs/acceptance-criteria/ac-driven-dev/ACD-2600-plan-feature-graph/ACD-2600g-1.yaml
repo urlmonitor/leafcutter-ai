@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -43,7 +43,47 @@ doc_links:
     status: exists
     relevance: "child_limit_override is a temporary escape hatch and must not be used to make a run fit."
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The tree limits (more than 7 L1 per L0 and more than 5 L2 per L1 refused) must be read from the same source check_ac_limits.py enforces, never restated as constants in graph code, so the plan and the commit-time check cannot disagree."
+  - "The tree plan must be validated deterministically by the graph before the product-owner gate: every planned unit within the limits counting existing children in the store, and no child_limit_override in the plan; a plan that does not fit is an output rejected for its content (ADR-084 section 9.3), never committed."
+  - "Each later stage's drafted records must be checked against the same limits before that stage's gate is shown (and again on the proposal batch before ACS-1900 lands it), so no commit after approval is refused for a tree-limit reason."
+  - "The gate payload must list every planned unit with its parent, its existing count and its planned count; approving commits exactly the product owner's records."
+  - "Companion surface, not in this record's files: the product owner's answer needs a tree-plan section (templates/agents/product-owner.md and the DK-700a result shape); whether the plan comes from the agent or from a deterministic split of its answer is an open flow binding (authorPo). Tested with the scripted provider returning a plan."
+  - "Conflict to keep visible: what the gate offers when the pre-gate limit check fails is DK-900d-1-i's (edit and cancel, no approve), which conflicts with ACD-2600a-3-ii's repair path; do not implement both."
+test_intent:
+  - clause: the plan places at most 5 behaviour criteria under ACD-3200a and the remaining 3 under an added feature-level criterion ACD-3200b
+    needs_test: true
+    reason: The split is computed against the limits and an off-by-one in the comparison would put six under one parent.
+  - clause: no planned feature-level criterion holds more than 5 behaviour criteria and no top-level criterion more than 7 feature-level criteria
+    needs_test: true
+    reason: The plan validation must apply both limits, and checking only one would let the other fail at commit.
+  - clause: no limit override is part of the plan
+    needs_test: true
+    reason: An override would make the run fit by suspending the rule, which the validation must reject.
+  - clause: no behaviour criterion is written before the product-owner gate is answered
+    needs_test: true
+    reason: Writing before approval is the ordering defect that let JS runs commit unapproved shapes.
+  - clause: 'it lists every planned unit with its parent and its planned count: ACD-3200a with 5 and ACD-3200b with 3'
+    needs_test: true
+    reason: The payload is built from the plan and a missing field would hide the split from the person.
+  - clause: when the person approves, exactly the product owner's criteria are committed
+    needs_test: true
+    reason: The commit's file list must be the product owner's records only, which a broader add would exceed.
+  - clause: no commit is refused by the tree-limit check
+    needs_test: true
+    reason: A refused commit after approval is the JS defect (plan-feature.js:2602-2608) this record prevents.
+  - clause: each stage's drafted criteria are checked against the tree limits before that stage's gate is shown
+    needs_test: true
+    reason: The pre-gate check is ordering logic that the step log of each stage shows.
+delivers_to:
+  agent: python-coder
+  contract: "Approved tree plan in run state: {units: [{unit_id: str, parent_id: str (feature-level AC id, existing or added), existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]}; ACD-2600g-2 runs one analyst and one test-design invocation per unit from this list."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

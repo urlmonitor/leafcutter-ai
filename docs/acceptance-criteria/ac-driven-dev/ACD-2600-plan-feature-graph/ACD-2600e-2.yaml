@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,7 +40,43 @@ doc_links:
     status: exists
     relevance: "Section 1.4: parents branch on typed state; section 2.6: nesting depth is not capped."
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_embedded.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "One graph definition serves both modes: the standalone route and the embedded sub-graph must be compiled from the same node and edge set and differ only in who supplies run id, checkpoint, workspace and run folder, and in the delivery node (open PR versus hand-back). The route fingerprint must therefore be the same for both."
+  - "In embedded mode the sub-graph must read run id, workspace path and branch from the parent's state and must not create a run folder, call the workspace maker or open a pull request."
+  - "Embedded gates must use the same interrupt() and shared interaction core as standalone gates, so they surface as the parent run's pending questions with no extra relay."
+  - "The hand-back must be a typed object {status: completed|cancelled|failed, branch: str, ac_ids: [str], priority: str|null}, written to one parent state key; the parent branches on status, never on text (ADR-084 section 1.4). The parent state key names are an open flow binding (embeddedRun) and must be agreed with the first parent graph's owner."
+  - "kernel/graphs/plan_feature.py is also declared by DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3; coordinate before building (decision 33)."
+test_intent:
+  - clause: the planning part uses the parent's run id bf-20261222-01a4, the parent's saved place and the parent's workspace
+    needs_test: true
+    reason: Mode selection decides whose identifiers are used, and a standalone default leaking into embedded mode would fork the run.
+  - clause: it makes no run folder of its own and does not ask the workspace maker for a workspace
+    needs_test: true
+    reason: A second run folder or ensure call is a side effect a test can detect on disk and in the step log.
+  - clause: each planning gate appears among bf-20261222-01a4's waiting questions while it waits
+    needs_test: true
+    reason: The gates must surface through the parent's run, which a separate thread would hide.
+  - clause: no pull request is opened by the planning part
+    needs_test: true
+    reason: The delivery node differs by mode, and a stubbed open_pr step shows whether it was called.
+  - clause: 'the planning part hands back to the parent: status completed, branch ac/csv-export, the ids of the criteria it committed and the priority set at the final gate'
+    needs_test: true
+    reason: The hand-back fields are assembled from run state and the parent branches on them, so a missing field breaks the parent.
+  - clause: both runs pass through the same steps in the same order, up to the final approval
+    needs_test: true
+    reason: Two compiled graphs that drift apart are the risk of having two modes, and comparing the two step logs catches it.
+  - clause: they differ only in whose run, saved place and workspace they use, and in the standalone run opening a pull request where the embedded run hands back
+    needs_test: true
+    reason: Any other difference between the modes is a defect only a side-by-side comparison reveals.
+delivers_to:
+  agent: python-coder
+  contract: "Hand-back written to the parent's state for each planning part: {part_id: str, status: 'completed'|'cancelled'|'failed', branch: str, ac_ids: [str], priority: str|null, failure: NodeFailure|null (present only when status is failed)}; ACD-2600e-3 reads status and failure."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

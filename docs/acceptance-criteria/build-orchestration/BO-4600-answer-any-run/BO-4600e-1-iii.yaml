@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -47,9 +47,34 @@ expects_from:
     contract: "The restartable stop and the open NodeFailure on the run record."
   - ac_id: DK-700a-2
     contract: "Typed BLOCKED results and stable admission codes on AdmissionError."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+it_requirements:
+  - "BLOCKED results and admission refusals are classified from the runner's typed result status and the stable admission codes role_unavailable, assignment_invalid and limit_exceeded (DK-700a-2), never from message text."
+  - "The blocked result's prerequisite is copied into the failure unchanged, and an admission refusal keeps its stable code as the failure code."
+  - "Neither case uses a retry or opens the failure gate; both go through the same restartable stop and the same resume as BO-4600e-1."
+test_intent:
+  - clause: >-
+      the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite "DK-700a-2"
+    needs_test: true
+    reason: "A mapping that sends every non-completed result to the failure gate passes BO-4600e-5 and fails here."
+  - clause: >-
+      no automatic retry runs and the failure gate is not opened
+    needs_test: true
+    reason: "The same clause closes both scenarios; a retry or gate on a blocked result or an admission refusal wastes calls and asks a question no answer can fix."
+  - clause: >-
+      in each case the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the reason
+    needs_test: true
+    reason: "Each of the three admission codes must reach M3, and a mapping that misses one is caught only by running all three."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

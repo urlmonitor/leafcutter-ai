@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -28,6 +28,30 @@ doc_links:
     status: exists
     relevance: "Derived from branch citeGate and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The cite gate must exist only on relation cite and must use the same gate machinery as every other gate: interrupt(), the shared interaction core (DK-900f-5) and the person channels of DK-900f-1; no separate answer path."
+  - "The gate payload must carry the reference flow's repo-relative path and the cited node ids in artifact_paths and the question body, so Atlas can link them (BO-4600a)."
+  - "No authoring node may be reachable before the cite gate is answered; the classifier re-run on edit must receive the person's note as feedback and replace the recorded relation only with its new answer."
+  - "The offered options are approve and edit as the flow states; whether cancel is also offered is open (see notes) and must follow the shared cancel handler of ACD-2600a-2 if the user decides yes."
+test_intent:
+  - clause: the gate shows the reference flow's path and the nodes finalGate and approveAcs
+    needs_test: true
+    reason: The payload is built from the recorded relation and a wrong field would show the person the wrong flow.
+  - clause: no criterion has been written yet
+    needs_test: true
+    reason: Writing criteria before the person confirms the cite is the ordering defect the gate prevents.
+  - clause: when the person answers approve, the relation stays cite and the business analyst later gets that flow with exactly the nodes finalGate and approveAcs
+    needs_test: true
+    reason: The approved relation must flow into the analyst's assignment unchanged, which a re-lookup could alter.
+  - clause: when the person answers edit with the note "cite gateBa instead of finalGate", the classifier runs again with that note and the cite gate asks again with the classifier's new answer
+    needs_test: true
+    reason: The edit loop must pass the note and show the new answer, and a dropped note or stale relation would show at the second gate.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -32,8 +32,32 @@ doc_links:
     status: planned
     relevance: "Rule 9.4: leafcutter resume is the only restart verb and continues from the checkpoint; it takes no step choice."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_embedded.py
+    state: to_be_created
+it_requirements:
+  - "Re-entry decision (IT PO, answering the open point in the notes): each planning part runs as its own sub-graph invocation on its own checkpoint namespace inside the parent's thread. On the parent's `leafcutter resume <parent-run-id>`, the parent's routing dispatches again only the parts whose recorded hand-back is failed and restartable; each re-dispatched part continues from its own namespace's checkpoint, so it starts at its failed step. Completed parts are never dispatched again and their hand-backs stay as recorded."
+  - "The restart verb is the parent's resume only; there is no per-part restart command and no step choice (ADR-084 section 9.4). The parent's resume runs worktree ensure for the parent's workspace before any node."
+  - "Changes the person may make before resuming are limited to provider, tier, limits and environment; graph state is never edited (ADR-084 section 9.4)."
+  - "After the re-entered part completes, its hand-back replaces the failed one and the parent's run record no longer lists it as a failed part."
+test_intent:
+  - clause: only the "PDF export" part runs again, starting at its business-analyst step
+    needs_test: true
+    reason: Re-dispatching the whole parallel step would also pass this check for the failed part, so the start step must be asserted too.
+  - clause: no step of the "PDF export" part that finished before its business-analyst step runs again
+    needs_test: true
+    reason: A part restarted from its beginning instead of its namespace checkpoint would redo its product-owner stage.
+  - clause: the "CSV export" and "print view" parts do not run again and their handed-back results are unchanged
+    needs_test: true
+    reason: Re-running finished siblings is the implementation shortcut this record exists to rule out.
+  - clause: once the "PDF export" part finishes, the parent run's status no longer shows a failed planning part
+    needs_test: true
+    reason: A stale failure left on the parent record would keep showing an issue that is solved.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: ACD-2600e-3
+  contract: "Parent state {parts: {<part_id>: hand-back}}; a part to re-enter has status 'failed' and failure.restartable true; its sub-graph checkpoint namespace holds its progress up to the failed step."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

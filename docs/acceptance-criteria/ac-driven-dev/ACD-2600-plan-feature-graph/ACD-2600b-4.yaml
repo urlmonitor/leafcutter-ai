@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -27,6 +27,17 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/leave-and-resume-a-plan-feature-graph-run.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Topic overlap to settle before writing: DK-900f-3 declares docs/how-to/resume-a-paused-plan-feature-run.md. If that page exists when this record is built, add the planning-specific resume cases (deleted workspace, moved branch, no re-triage) as a section of it only after its owner agrees, and otherwise write this page and link to it; never write two pages that both explain the generic resume steps."
+  - "Every command and message is copied from a recorded run of the graph route; the commands are leafcutter status, answer and resume as installed, not the JS route's."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page on leaving a planning run at a gate and resuming it after its workspace or branch changed; it holds instructions and copied output only, so no executable test applies, and review against a recorded resume of the graph route verifies it."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

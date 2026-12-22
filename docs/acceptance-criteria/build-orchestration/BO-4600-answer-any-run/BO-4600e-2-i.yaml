@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -32,9 +32,27 @@ delivers_to: null
 expects_from:
   ac_id: BO-4600e-2
   contract: "Attempt folders and resume adoption."
+declared_files:
+  - path: kernel/graphs/attempts.py
+    state: to_be_created
+it_requirements:
+  - "The next attempt number is one more than the highest attempt-<n> folder on disk for that stage, never taken from the checkpoint or an in-memory counter (ADR-084 section 9.6)."
+  - "Creating the new attempt folder fails rather than reuses a folder that already exists with that number."
+test_intent:
+  - clause: >-
+      the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder
+    needs_test: true
+    reason: "Taking the number from the checkpoint gives attempt 2 here and writes into an existing folder, which only disagreeing disk and state show."
+  - clause: >-
+      the files in the attempt 1 and attempt 2 folders are left as they were
+    needs_test: true
+    reason: "Reusing a folder overwrites an earlier attempt's partial output, which a before-and-after snapshot detects."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

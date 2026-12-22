@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,9 +38,43 @@ assigned_agent: frontend-coder
 estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: leafcutter-web/lib/run-control/request-guard.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/pairing.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/pair/route.ts
+    state: to_be_created
+  - path: leafcutter-web/instrumentation.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/answer/route.ts
+    state: to_be_created
+it_requirements:
+  - "One guard function is applied to every write endpoint (start, answer, cancel, continue) and runs first in each handler: before the body is parsed, before any proof is computed and before any run command starts; every GET route stays read-only (ADR-085 sections 3.5 and 4.2)."
+  - "The guard accepts only a request that carries the pairing cookie issued by this Atlas process, an Origin of exactly http://127.0.0.1:<port> or http://localhost:<port> and a Host of exactly 127.0.0.1:<port> or localhost:<port>, where <port> is the port Atlas was started on. The Host comparison is the same exact-string rule as the site-wide check in leafcutter-web/middleware.ts that UXP-1001 owns (one rule, reused, not a second definition); this AC does not edit middleware.ts."
+  - "The pairing cookie is HttpOnly and SameSite=Strict, its value is a random token of at least 128 bits held only in the Atlas server process, and it is compared in constant time."
+  - "IT-PO DECISION (open point reported): the single-use pairing link is generated when the Atlas server process starts and printed only to the terminal that started it; it is never written to a file, a log readable by the browser or any response. A later `leafcutter atlas` launcher only starts Atlas and needs no pairing code of its own, so no Python split is needed."
+  - "Each refusal is a 4xx response naming what was missing or wrong (no cookie, foreign Origin, foreign Host) with a stable reason code, decided before any run command is started."
+  - "No npm dependency is added."
+test_intent:
+  - clause: >-
+      request A is accepted
+    needs_test: true
+    reason: "The positive control shows the guard does not refuse a correctly paired loopback request."
+  - clause: >-
+      requests B, C and D are each refused with a reason naming what was missing or wrong
+    needs_test: true
+    reason: "Each request lacks a different element, so a guard that checks only one of cookie, Origin and Host lets the others through."
+  - clause: >-
+      none of B, C or D reaches the run command: the run gains no answer from them and no file in the run's folder changes because of them
+    needs_test: true
+    reason: "A guard placed after the run-command call would record the answer and then refuse, which only the run folder shows."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4600b-3-i

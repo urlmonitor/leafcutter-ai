@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -25,6 +25,21 @@ doc_links:
     status: exists
     relevance: "Derived from branch treeSplit (the plan counts the existing parent's children)."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+it_requirements:
+  - "Existing children must be counted from the AC store in the run's workspace (derived from the parent's covered_by and the records' derived parent ids, excluding superseded records only if check_ac_limits.py excludes them), with the same counting rule check_ac_limits.py uses."
+  - "The count is read once when the tree is planned and kept in the plan's existing_count, so the gate and later checks use the same number."
+  - "Who plans the split on the behavioral route, where the product owner does not run, is open (see notes); the counting function must not depend on which role produced the planned records."
+test_intent:
+  - clause: the plan places 1 behaviour criterion under ACD-2500a and the other 2 under an added feature-level criterion
+    needs_test: true
+    reason: A plan that counts only the run's own records passes single-run tests and fails at the first commit under a populated parent.
+  - clause: the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned
+    needs_test: true
+    reason: The existing count is read from the store and shown to the person, and a wrong source would show zero.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

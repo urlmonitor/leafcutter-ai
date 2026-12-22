@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -50,9 +50,39 @@ expects_from:
     contract: "The shared question shape in kernel/interaction/core.py, which this AC extends with artifact_paths without renaming anything."
   - ac_id: DK-900e-2
     contract: "Run status naming each pending interaction with its recorded text."
+declared_files:
+  - path: kernel/contracts/interaction.py
+    state: existing
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - "SHARED FILES (flagged): kernel/contracts/interaction.py is also declared by DK-900a-1 and DK-900f-5; kernel/interaction/core.py is created by DK-900f-5; kernel/graphs/run_control.py is created by DK-900e-1/DK-900e-2. This AC edits them only to add artifact_paths; it renames or removes nothing DK defines and lands after them."
+  - "artifact_paths is an optional ordered list of repository-relative path strings on the shared question shape, empty by default, so interaction files written before the field still load and the forbid-extra rule of the run-store models stays on (decision 8)."
+  - "The paths are stored and returned exactly as the gate named them: order kept, no de-duplication, no normalisation and no existence check (how a path is shown is Atlas's, BO-4600a-3-i)."
+  - "A path that is absolute or climbs out of the repository is refused when the gate raises the question, with a stable reason code, so no reader of the run store ever receives a path outside the repository."
+  - "Run status reads artifact_paths from the interaction file, never from the checkpoint, and carries them unchanged; the only change to run_control.py is passing the field through its question projection."
+  - "The recorded question text and offered choices are byte-identical before and after this change."
+test_intent:
+  - clause: >-
+      the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them
+    needs_test: true
+    reason: "The paths cross three layers (gate payload, interaction file, status), and any of them can drop, sort or rewrite them."
+  - clause: >-
+      the pending question of pf-20261025-7a52 lists an empty set of paths
+    needs_test: true
+    reason: "A question without paths, including one written before the field existed, must load and report an empty list rather than fail or omit the key."
+  - clause: >-
+      the question text and the offered choices of both questions are the same as the gate recorded them
+    needs_test: true
+    reason: "Extending the question shape must not alter the fields the person decides on, which only a before-and-after comparison shows."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
