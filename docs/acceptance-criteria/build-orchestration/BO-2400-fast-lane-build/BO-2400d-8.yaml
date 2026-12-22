@@ -1,0 +1,53 @@
+id: BO-2400d-8
+title: "The telemetry docs show the new token names and explain how older entries are counted"
+component: build-orchestration
+components:
+  - build_orchestration
+  - documentation_system
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given telemetry entries are written with input_tokens and output_tokens, and the lane
+    comparison report returns total_input_tokens and total_output_tokens,
+  When a contributor reads the build telemetry reference, the lane comparison how-to and
+    the agent telemetry component page,
+  Then every field table, example and formula on those pages uses the new names
+  And tokens_in and tokens_out appear only where the reference explains older entries:
+    they are still counted, the new name wins when an entry holds both, and no entry is
+    counted twice.
+depends_on:
+  - BO-2400d
+  - BO-2400d-6
+  - BO-2400d-7
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: specifies
+    status: exists
+  - path: docs/how-to/compare-build-lanes.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from:
+  - ac_id: BO-2400d-6
+    contract: "Report fields total_input_tokens and total_output_tokens, and the rule for entries with old, new or both names."
+  - ac_id: BO-2400d-7
+    contract: "Written telemetry entry whose token fields are input_tokens, output_tokens and cache_read_tokens."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Separate from BO-2400d-6 and BO-2400d-7 because another agent writes it. One record
+  covers both documentation triggers of BO-2400d (reference-doc, how-to), since the pages
+  already exist from BO-2400d-4 and BO-2400d-5 and only the names and the rule change.

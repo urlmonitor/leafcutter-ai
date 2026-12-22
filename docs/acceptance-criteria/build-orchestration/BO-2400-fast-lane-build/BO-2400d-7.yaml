@@ -1,0 +1,72 @@
+id: BO-2400d-7
+title: "Every newly written telemetry entry names its token counts input_tokens and output_tokens"
+component: build-orchestration
+components:
+  - build_orchestration
+  - agent_telemetry
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane invocation of python-coder used 500 input, 300 output and 100
+    cache-read tokens,
+  When its telemetry is recorded with the counts given as input_tokens 500,
+    output_tokens 300 and cache_read_tokens 100,
+  Then the appended entry carries input_tokens 500, output_tokens 300 and
+    cache_read_tokens 100
+  And it has no field named tokens_in or tokens_out.
+
+  Given a caller still gives the same counts as tokens_in 500 and tokens_out 300,
+  When the telemetry is recorded,
+  Then the appended entry carries input_tokens 500 and output_tokens 300
+  And it has no field named tokens_in or tokens_out.
+
+  Given a caller gives both input_tokens 700 and tokens_in 650,
+  When the telemetry is recorded,
+  Then the appended entry carries input_tokens 700 and no field named tokens_in.
+depends_on:
+  - BO-2400d
+  - BO-2400d-1
+  - BO-2400d-6
+doc_links:
+  - path: docs/reference/build-telemetry.md
+    relationship: describes
+    status: exists
+    relevance: "Current record fields, still named tokens_in / tokens_out."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Its usage record shares these field names; its notes hold the user decision of 2026-12-22."
+assigned_agent: python-coder
+delivers_to:
+  - agent: documentation-expert
+    ac_id: BO-2400d-8
+    contract: "Written telemetry entry whose token fields are input_tokens, output_tokens and cache_read_tokens."
+expects_from:
+  ac_id: BO-2400d-6
+  contract: "A lane comparison that already counts entries named input_tokens / output_tokens."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  DECIDED by the user 2026-12-22 (recorded in the notes of DK-900c-1): the shipped
+  per-invocation entry is renamed to input_tokens / output_tokens in this follow-up.
+  BO-2400d-1 fixes which counts an entry carries, not their names in its criteria; its
+  it_requirements already list the new names while the shipped entry used the old ones.
+
+  BA decision, to be confirmed at the final gate: counts handed over under the old names
+  are written under the new names. The entry is otherwise passed through as given, so
+  without this a caller that was missed would keep producing old-name entries.
+
+  Out of scope: that no production caller records these entries today (KI-BO-012), and
+  usage.tokens_in / tokens_out in docs/product-truth (standalone runner).
