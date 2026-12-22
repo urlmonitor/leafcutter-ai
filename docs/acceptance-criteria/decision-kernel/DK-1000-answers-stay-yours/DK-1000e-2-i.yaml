@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -18,6 +18,12 @@ criteria: |
     revision 2, with an earlier recorded answer "approve" to q-scope-9a8b,
   And decision run run-1b2c3d4e5f6a7b8c stored there ended with state "completed" before the
     update,
+  And both runs' records name this project,
+  And decision run run-5e6f7a8b9c0d1e2f stored there paused on question q-other-5e6f, and its
+    record names another project, other-shop, that used the same custom location,
+  And the gap list stored there holds the open gaps gap-kr-01 and gap-kr-02, while the project's
+    own gap list already holds gap-proj-01,
+  And a telemetry spool is stored there,
   When the update is installed and the person runs `leafcutter answer` in the main checkout,
   Then q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and
     its question text exactly as recorded before the update,
@@ -26,8 +32,19 @@ criteria: |
   And the earlier answer to q-scope-9a8b stays as it was recorded,
   And the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the
     project's durable run location,
-  And no run under D:/kernel-runs is lost: each run id stored there before the update is in the
-    run list afterwards, with its records unchanged.
+  And no run of this project under D:/kernel-runs is lost: each run id stored there before the
+    update whose record names this project is in the run list afterwards, with its records unchanged,
+  And run-5e6f7a8b9c0d1e2f is not taken over: it is not in the run list, q-other-5e6f is not
+    listed, and the take-over output names run-5e6f7a8b9c0d1e2f as left in D:/kernel-runs because
+    its record names another project,
+  And the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its
+    recorded content unchanged,
+  And the telemetry spool stored in D:/kernel-runs is not taken over into the project's store,
+  And every file under D:/kernel-runs is still there with its content unchanged, and one marker
+    added there names the project's run location the runs were taken over to and the time of the
+    take-over,
+  And a run written to D:/kernel-runs after the take-over is not listed by a later
+    `leafcutter answer`: once the marker exists the kernel no longer reads D:/kernel-runs.
 depends_on:
 - DK-1000e-2
 - DK-1000c-1-iii
@@ -89,7 +106,13 @@ test_intent:
     catches.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: 'User decisions 2026-12-22 written into the criteria: only runs whose record names this project
+    are taken over, runs of other projects stay and are reported ("Nur eigene Läufe"); the old gap list is taken
+    over with no entry lost, the telemetry spool is not ("Mit übernehmen"); the old folder stays unchanged with
+    a marker and is not read again ("Liegen lassen").'
+  date: '2026-12-22'
+  by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -109,3 +132,25 @@ notes: |
   CAVEAT: a custom location shared by several projects would be taken over whole into this
   project's store, because the criteria require every run id there to appear; if run records do
   not name their project, the test designer should confirm whether that is acceptable.
+  USER DECISIONS (2026-12-22), now in the criteria; they resolve the CAVEAT above and the
+  "recommended for the user" point of the IT PO decision:
+  (1) "Nur eigene Läufe": only runs whose record names this project are taken over; runs of
+  other projects stay in the custom location and are named in the take-over output.
+  (2) "Mit übernehmen": the gap list (gap store) in the custom location is taken over the same
+  way and merged with the project's gap list, no recorded entry lost; the telemetry spool is not
+  taken over. This closes the gap flagged on DK-1000c-1 (take-over covered runs only).
+  (3) "Liegen lassen": the custom location stays unchanged apart from the marker (destination
+  and time); the kernel deletes nothing there and does not read it after the marker exists.
+  This matches the IT PO copy-verify-mark decision on DK-1000e-2.
+  OPEN FOR THE IT PO (re-review needed, readiness set back to draft):
+  (a) How a run record names its project. No architecture doc lists a project field on the run
+  record (run.json); if the record does not carry one, decide the identifying value (e.g. the
+  project root path or git remote recorded at run start) and how a pre-update run without it is
+  treated: taken over, left in place and reported, or asked about. The criteria assume the
+  record names its project.
+  (b) What "this project" is compared against at take-over (same value, same normalisation as
+  (a)), so a run started from a worktree of this project counts as this project's.
+  (c) The current it_requirements and test_intent still say "every run id under the custom
+  location is taken over" and do not cover the gap list, the telemetry spool, the foreign-run
+  report or the no-read-after-marker clause; they need updating to the new criteria.
+  (d) How the gap list is merged (same gap id present in both lists with different content).

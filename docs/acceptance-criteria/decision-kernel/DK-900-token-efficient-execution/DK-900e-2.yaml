@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: draft
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -25,7 +25,9 @@ criteria: |
   And the status of gr-plan-0203 names, identically for all three, the finished step
     assemble_context with outcome passed, the waiting step design_tests, the pending question
     question-td-0203 addressed to the person with its recorded text, and where it can be
-    answered: Atlas or the terminal answer command,
+    answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place
+    only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not
+    named (the one rule for the answer place, DK-1000c-1-i),
   And these answers are read from the runs' own records: no run step starts and no model is
     called to produce them,
   And the runs waiting for a person in this list are the one place to see what agents wait on
@@ -134,6 +136,11 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision 2026-12-22 ("Nur wenn Atlas kann"): the status names Atlas as an answer place only
+      when Atlas in this install can take the answer, otherwise only leafcutter answer; one rule with DK-1000c-1-i.
+      Readiness back to draft: it_requirements, test_intent and test_spec still name Atlas unconditionally.'
+    date: '2026-12-22'
+    by: business-analyst
 superseded_by: null
 covered_by:
 - DK-900e-2-i
@@ -153,6 +160,13 @@ notes: |
   status running / paused_awaiting_input / completed / cancelled / failed) are route state held
   inside that run, not a second run record; paused_awaiting_input is shown as "waiting for a
   person". DK-900e-4 records this mapping.
+
+  USER DECISION (2026-12-22, "Nur wenn Atlas kann"): Atlas is named as an answer place only when
+  Atlas in this install can take the answer for the run; otherwise only `leafcutter answer`.
+  The answer place comes from the one function DK-1000c-1-i defines, not a second rule here.
+  OPEN FOR THE IT PO / test-designer: it_requirement "answer places atlas and the terminal answer
+  command", the test_intent clause and test_spec test_status_of_a_waiting_run_... still name
+  Atlas unconditionally and quote the old clause; they need the two cases (Atlas can / cannot).
 
   IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.
 test_spec:

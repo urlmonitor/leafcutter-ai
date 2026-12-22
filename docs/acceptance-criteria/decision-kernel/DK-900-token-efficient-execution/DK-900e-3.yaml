@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: draft
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -19,8 +19,10 @@ criteria: |
     addressed to the person,
   Then the agent session is woken exactly once, at the pause,
   And the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the
-    question id question-td-0203 and where the person can answer it: Atlas or the terminal
-    answer command,
+    question id question-td-0203 and where the person can answer it: always the terminal answer
+    command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can
+    take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer
+    place, DK-1000c-1-i),
   And the agent session was not woken for the step that finished before the pause,
   And no model was called on the agent session's behalf between the start and the wake-up,
   And the agent session tells the person where to answer and neither puts the question to the
@@ -98,6 +100,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision 2026-12-22 ("Nur wenn Atlas kann"): the wake-up names Atlas as an answer place only
+      when Atlas in this install can take the answer, otherwise only leafcutter answer; one rule with DK-1000c-1-i
+      and DK-900e-2. Readiness back to draft: it_requirements, test_intent and test_spec still name Atlas
+      unconditionally.'
+    date: '2026-12-22'
+    by: business-analyst
 superseded_by: null
 covered_by:
 - DK-900e-3-i
@@ -113,6 +121,16 @@ notes: |
   ADR-085 5.3: on waiting for a person the session points the person to Atlas or the terminal.
   NOT REUSED: BO-1000c-1b (a launcher session polls a progress journal and relays it into the
   chat) is the pattern this AC replaces for graph runs.
+
+  USER DECISION (2026-12-22, "Nur wenn Atlas kann"): the wake-up names Atlas as an answer place
+  only when Atlas in this install can take the answer for the run; otherwise only
+  `leafcutter answer`. The answer place comes from the one function DK-1000c-1-i defines (same
+  rule as DK-900e-2). This narrows the ADR-085 5.3 line above and the recommended follow-up below:
+  the session points the person to Atlas only when Atlas can take the answer.
+  OPEN FOR THE IT PO / test-designer: it_requirements (wake-up object "names Atlas and the
+  terminal answer command"; companion constraint), the test_intent clause and the test_spec
+  wake-up test still name Atlas unconditionally and quote the old clause; they need the two cases
+  (Atlas can / cannot take the answer).
 
   IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to Atlas or leafcutter answer, and lists no answer path (ADR-085 section 5.3).
 test_spec:
