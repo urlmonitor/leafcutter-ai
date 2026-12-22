@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,8 +34,31 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The injected-specialist run-ba step the hooks wrap."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph_hooks.py
+  state: to_be_created
+it_requirements:
+- Hooks must be resolved only through the trusted callable registry the caller supplies in code; template data may name hooks only by dotted registry identifier.
+- 'Hook execution order must be deterministic: an identical configuration yields an identical event sequence across runs and platforms.'
+- A test-only injected role must never be added to the installed role catalog or to the CLI's admitted role set.
+- Each hook invocation must be recorded in the run's event trace with its hook id and phase.
+test_intent:
+- clause: the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —
+  needs_test: true
+  reason: Phase ordering around the single provider call is computed by the factory and a wrong ordering would run validators before the output exists.
+- clause: the same declared order holds whether the role is the real catalog role or the injected fake role, so hook ordering is role-independent
+  needs_test: true
+  reason: Role independence of the order is behaviour a role-specific branch would silently break.
+- clause: the injected fake role is never admitted as a CLI-invocable role
+  needs_test: true
+  reason: Admitting an injected test role as a CLI role would widen the installed command surface, which a test can check directly.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,8 +34,30 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Decision 5 — trusted installed source; mandatory guards cannot be bypassed."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph_hooks.py
+  state: to_be_created
+it_requirements:
+- Hook identifiers from templates or configuration must be validated against a strict dotted-identifier form and resolved only by lookup in the trusted registry; no import, evaluation, shell or filesystem-path resolution may be performed from configuration data.
+- Mandatory guards declared by the trusted installed template must not be removable, disableable or movable out of their declared phase by caller configuration.
+- The shared runner's existing tool and caller restrictions must apply unchanged on the graph path.
+test_intent:
+- clause: the configuration is refused before any provider call
+  needs_test: true
+  reason: Refusing an unsafe or guard-stripping configuration before any call is validation logic a gap would let through.
+- clause: the template-declared mandatory preparation and post-validators remain in the run and cannot be stripped by the caller
+  needs_test: true
+  reason: That mandatory preparation and post-validators stay in the run is observable in the event trace and a caller override would remove them.
+- clause: no code is executed or imported outside the trusted callable registry
+  needs_test: true
+  reason: No execution or import outside the registry is a security property a test can probe with shell, path and import-target hooks.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

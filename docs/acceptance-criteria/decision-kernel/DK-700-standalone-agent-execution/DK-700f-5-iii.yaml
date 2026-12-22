@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,8 +37,31 @@ doc_links:
       LintSubgraphRun run-fail-twice (rejected-with-evidence after 2 calls) and
       run-failed-checker (stopped-checker-failure; bundled-asset fail-open is a
       checker error, never a pass).
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- 'Checker soundness must be asserted for every check: records_checked above zero, scope equal to the proposal scope, every expected check result present and no fallback or fail-open evaluation; any breach is a checker error.'
+- Checker, renderer and infrastructure failures must never be routed to the specialist as BA-fixable.
+- Round evidence must be written atomically per round, with no placeholder record for a round that never ran.
+test_intent:
+- clause: it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction
+  needs_test: true
+  reason: The disposition chosen for a spent budget versus an unsound check is control logic a wrong branch would turn into a publish or a pointless correction.
+- clause: the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran
+  needs_test: true
+  reason: Evidence that covers exactly the rounds run is computed and a test can count it for both stop paths.
+- clause: a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction
+  needs_test: true
+  reason: Refusing to count a records_checked-zero check as a pass is the guard against fabricated success that a regression would silently remove.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

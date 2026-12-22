@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -52,12 +52,45 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Decision 5 — offline authoring-stage validation kept separate from any live run."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- Must invoke the real BA-stage requirement_rule_check and the six named pre-commit AC hooks as an installed consumer runs them, against the actual staged diff; no re-implementation or subset of their rules is allowed.
+- A completed validation must hold a result for each of the six hooks and for the BA-stage check; an incomplete check set must be treated as a checker error, never as success.
+- Specialist calls must be hard-capped at two per run, independent of any caller configuration.
+- Corrective input must be a typed, machine-readable payload (original approved facts, rejected draft, diagnostic list), kept distinct from the replay path, and the correction must carry a new invocation identity.
+- 'Each round must persist machine-readable evidence: round index, kind, invocation id, input fingerprint, every check verdict, usage and cost where known, and the final disposition.'
+- Lint results must never be reported as behavioural or semantic correctness; semantic judgments stay with a separate evaluation.
+- Renderer omissions (for example a missing declares_side_effect) must not be classified as BA-fixable or retried, and the specialist must not be able to suppress a declared effect.
+- The baseline must run offline with the scripted provider and pinned fixtures.
+- The correction round must target the same specialist role, installed catalog entry and provider selection as the draft round.
+- The fail-then-pass and fail-twice cases must use the pinned non-auto-repaired stale test-intent violation (a bare "." as the entire Then response) and record the BA-stage diagnostic (exit code, verdict, rule_family) verbatim as data; held-out evaluation cases must stay out of these fixtures.
+test_intent:
+- clause: a correctable, business-analyst-fixable violation produces precise, actionable diagnostics, each naming the offending record id, the checker or hook that reported it, the field or rule broken and the change that would satisfy it
+  needs_test: true
+  reason: Each diagnostic's record id, checker, rule and remedy are computed from checker output and a lossy mapping would hand the specialist an unusable correction.
+- clause: that violation drives exactly one corrective re-invocation — a new invocation carrying the diagnostic plus the original approved facts — whose output is re-staged on a clean snapshot and re-checked as the whole batch, never only the previously failing records
+  needs_test: true
+  reason: Exactly one new corrective invocation followed by a whole-batch recheck on a clean snapshot is the loop's control logic, which a test can drive with the stale test-intent fixture.
+- clause: a passing verdict with records_checked greater than zero over exactly the proposal scope publishes the validated batch and its repair manifest once
+  needs_test: true
+  reason: Publishing only on a passing verdict with positive records_checked over the exact scope is the acceptance gate a wrong condition would turn into fabricated success.
+- clause: the loop makes at most two specialist calls per run (one draft and at most one correction)
+  needs_test: true
+  reason: The two-call cap is a count a runaway loop would exceed.
 delivers_to: null
 expects_from:
   ac_id: DK-700f-4
-  contract: "The configured graph that runs the injected specialist the loop drives."
+  contract: "The DK-700f-4 graph factory: role + ordered hook ids (list[str], dotted registry identifiers) + trusted hook registry + invocation grant in; runnable graph out whose run yields the shared runner's validated result, an ordered event trace (list of {phase: str, hook_id: str | null}) and a disposition (str), with at most one atomic publish. The loop attaches its pre-node and post-validator lint hooks through this factory only."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

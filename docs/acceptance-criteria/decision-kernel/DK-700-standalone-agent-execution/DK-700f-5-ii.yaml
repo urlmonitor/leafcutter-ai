@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -33,8 +33,28 @@ doc_links:
       LintSubgraphRun run-scope-guard (stopped-scope-breach) and run-empty-diff
       (stopped-empty-diff): each one BA call, never retried; verdict v-sg-guard
       and v-ed1 report the breach / empty without failing open to a pass.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- Scope and empty-diff checks must run before lint and before any correction decision.
+- 'Stop evidence must be machine-readable: the offending ids, the scope rule each one breaks and the staged diff file count.'
+- Scope breaches and empty diffs must never be classified as BA-fixable.
+test_intent:
+- clause: it stops with evidence after exactly one specialist call without publishing, recording a stopped-scope-breach disposition for the scope case and a stopped-empty-diff disposition for the empty case
+  needs_test: true
+  reason: The stop after one call with the distinct disposition per case is control logic a test can drive with the scope and empty-diff fixtures.
+- clause: neither case consumes the correction budget and neither is retried
+  needs_test: true
+  reason: Not consuming the correction budget and never retrying are counts a misrouted stop would change.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

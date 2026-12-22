@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -36,8 +36,31 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Role and policy are enforced at the invocation boundary and never widened."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph_hooks.py
+  state: to_be_created
+it_requirements:
+- All configuration checks (resolution, duplicates, required presence and rights) must complete before any provider call and before any write.
+- Hook admission must be the intersection of the effective caller rights and the invocation grant; neither side may widen the other (ADR-083 role and policy enforcement).
+- Rejection diagnostics must be machine-readable, naming each offending hook id with a cause, and must report every rejected hook in one pass.
+- Rejection diagnostics must not contain secret or credential values.
+test_intent:
+- clause: it is rejected before any provider call with a reason naming the offending hook id and the cause
+  needs_test: true
+  reason: Pre-call rejection with a reason naming the hook and cause is the computed validation result a missing check would let through.
+- clause: a known hook is admitted only when both the effective caller's rights and the invocation's rights permit it — the right held by only one of them is refused
+  needs_test: true
+  reason: The both-rights admission rule is a policy decision that a one-sided check would silently widen.
+- clause: the provider-call count is zero and the publish count is zero for the rejected configuration
+  needs_test: true
+  reason: Zero provider calls and zero publishes on rejection are counts a test can observe and a late check would change.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

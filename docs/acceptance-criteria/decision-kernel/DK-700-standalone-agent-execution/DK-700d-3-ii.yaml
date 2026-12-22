@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -41,8 +41,30 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Decision 5 — the live adapter launches the specialist via the Claude Code CLI; DK-700a-2-ii owns live provider execution."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/providers.py
+  state: existing
+it_requirements:
+- 'Must run fully offline with the recorded transport: no network access, no credentials and no live host process are required or used.'
+- The production Claude adapter code path above the subprocess boundary must run unchanged; only the transport is substituted.
+- Recorded fixtures must contain no secrets or personal data and must be pinned so that a changed recording is detectable.
+- Results must be labelled as recorded-boundary evidence and must never be reported as live-provider or model-quality proof.
+- Must reuse the existing DK-700a-2-ii Claude adapter contract; no new provider or second adapter may be introduced.
+test_intent:
+- clause: the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence
+  needs_test: true
+  reason: Marker propagation from installed prompt to host request and from recorded response to proposal is the seam under test, and a wrong prompt source or a bypassed response would silently break it.
+- clause: exactly one adapter call and one publish occur with zero external calls, no credentials used and no live model-quality claim
+  needs_test: true
+  reason: Call, publish and external-call counts are computed behaviour that a stray retry or a live call would change.
+- clause: this seam is proven with the claude provider and recorded transport, never with the scripted provider
+  needs_test: true
+  reason: Proving the seam with the scripted provider would bypass the installed instructions, so the provider used is a checkable property a test must pin.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -10,7 +10,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -40,12 +40,41 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Decision 5 — the catalog is produced only by the build; no second author-maintained list."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: scripts/build_phases_agents_skills.py
+  state: existing
+- path: scripts/build_phases_agent_validation.py
+  state: existing
+- path: kernel/standalone_agent/catalog.py
+  state: existing
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+it_requirements:
+- Graph-configuration fields must be compiled only by the existing build from canonical template frontmatter; no second author-maintained configuration list may exist.
+- Canonical templates are the edit surface; build outputs must never be edited directly (ADR-001).
+- Build-time validation must fail the build with a message naming the role, the hook id and the defect, and must never silently drop or reorder entries.
+- 'The catalog extension must be additive and backward-compatible: existing DK-700a-5-i catalog consumers keep working, and a role without graph-configuration frontmatter compiles to empty or default values.'
+- Bounded retry options must have a hard upper bound enforced at build time, so no unbounded retry value can be compiled.
+- Must not regress the existing Claude, Gemini or agent-card build outputs.
+test_intent:
+- clause: each active role's installed role-catalog entry carries that role's ordered optional hook ids, declared prerequisites and bounded retry options compiled from the same frontmatter the build already reads
+  needs_test: true
+  reason: The compiled catalog fields are computed from frontmatter and a missing or reordered field would misconfigure every role's graph.
+- clause: the generic graph factory configures a role's graph from those catalog fields with no per-role generated graph code
+  needs_test: true
+  reason: Configuring from catalog fields with no per-role code is a structural property a test can check across roles.
+- clause: an unknown or ill-ordered hook id in a role's frontmatter is reported at build time rather than compiled into the catalog
+  needs_test: true
+  reason: Build-time rejection of an unknown or ill-ordered hook id is validation logic a gap would compile into the installed catalog.
 delivers_to: null
 expects_from:
   ac_id: DK-700a-5-i
-  contract: "The build-generated role catalog this extends with per-role graph-configuration fields."
+  contract: "The build-generated, versioned, install-relative role-catalog manifest (one entry per active role) emitted by the build phase in scripts/build_phases_agents_skills.py from canonical template frontmatter; this record extends each entry additively with ordered optional hook ids (list[str]), declared prerequisites (list[str]) and bounded retry options (object with an integer upper bound)."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by: []

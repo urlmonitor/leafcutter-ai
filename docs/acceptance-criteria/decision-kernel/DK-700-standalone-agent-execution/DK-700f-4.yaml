@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -49,12 +49,43 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Decision 5 — one shared library entry across surfaces; the generic graph adds no private contract."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph.py
+  state: to_be_created
+it_requirements:
+- The direct run_assignment path and the installed CLI must stay free of any LangGraph or graph-module dependency (DK-700f-1-i remains true).
+- Must reuse the existing shared runner entry, provider selection and validated result type; no second runner, provider-selection or validation path may be introduced (ADR-083 Decision 5).
+- Graph configuration must be fully validated before the first provider call; a configuration error must never consume provider budget or write any file.
+- 'Publication of a proposal batch must be all-or-nothing: a failure during publish must leave the externally visible location byte-identical to its prior state.'
+- 'A zero-hook run must add no side effect beyond the direct path: same files written, same result fields and same provider selection.'
+- Must log each graph phase transition (configure, provider call, validate, publish) with the invocation id at an appropriate severity per the project logging policy.
+- Context preparation and retrieval must stay optional hooks; a graph that declares neither must run without invoking them.
+- Composition evidence produced with an injected runner must be kept and labelled separately from end-to-end evidence through the installed catalog and a provider adapter; neither may stand in for the other.
+test_intent:
+- clause: it produces the ordered events configure(hooks=[]), one provider call, validate, publish-once — byte-for-byte the direct run_assignment path for the same curated input
+  needs_test: true
+  reason: The zero-hook event sequence and its equality with the direct path is the parity the factory must preserve, and an extra or missing phase would silently break it.
+- clause: the run's disposition and published proposal batch match the direct run on that input, so a zero-hook graph preserves the DK-700f-1 direct-versus-thin parity
+  needs_test: true
+  reason: Disposition and published batch equality with the direct run is computed behaviour that a divergent wrapper would change.
+- clause: the factory reuses the existing shared runner, which yields a private candidate result that is not yet externally visible, so every mandatory guard and every post-validation check inspects that candidate before any externally visible publication
+  needs_test: true
+  reason: Guards inspecting the private candidate before publication is the ordering that protects consumers, and a publish-first regression would expose unchecked output.
+- clause: a rejected candidate publishes zero times, an accepted candidate publishes exactly once, and publication is atomic — a failure during publish leaves no partial externally visible output
+  needs_test: true
+  reason: Zero or one publish and atomicity under a publish failure are executable outcomes a test can force and observe.
+- clause: the factory is the only graph builder — there is no per-role generated graph code path
+  needs_test: true
+  reason: A per-role graph code path is a structural regression a test can detect by building several roles through the one factory.
 delivers_to:
   - agent: python-coder
     ac_id: DK-700f-5
-    contract: "The configured graph the BA draft-lint-correct loop is assembled on top of."
+    contract: "A graph factory callable that takes a role, a graph configuration of ordered hook ids (list[str], dotted registry identifiers, may be empty), a trusted hook registry and an invocation grant, and returns a runnable graph; each run yields the shared runner's validated result (unchanged type), an ordered event trace (list of {phase: str, hook_id: str | null}), a disposition (str) and publishes the proposal batch at most once, atomically, only through the graph's publish step."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21

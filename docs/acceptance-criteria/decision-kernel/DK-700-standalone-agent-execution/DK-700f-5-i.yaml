@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,8 +32,34 @@ doc_links:
     relationship: related
     status: exists
     relevance: "AcStoreSnapshot records: disposable true, complete true, touches_original_store false; occupied_ids and scope protected."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ac_snapshot.py
+  state: to_be_created
+it_requirements:
+- 'The snapshot must live in an isolated temporary location and be removed on every exit path: accept, reject, stop and exception.'
+- The original AC store, its index, the git index and the publish location must stay byte-identical during and after the run, verifiable by before and after hashing.
+- The snapshot must be a complete copy of the store at the pinned base revision so cross-record checks see every occupied id.
+- Bundled installed assets must be resolved into the snapshot from the installed package only where the consumer path is absent, never overwriting an existing consumer file; an unresolvable asset is a checker error.
+- Only the authorized deterministic repairs (parent back-link and covered_by) may be applied, and each applied repair must be recorded in the repair manifest.
+- Must behave identically on Windows and POSIX hosts, including path separators and line endings.
+test_intent:
+- clause: the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair
+  needs_test: true
+  reason: Protecting occupied ids and scope and applying exactly the deterministic repairs yields the three-path staged diff, which is computed and a test can compare.
+- clause: the original index, store and publish path are never touched
+  needs_test: true
+  reason: Leaving the original index, store and publish path untouched is a side-effect property a test can prove by before and after hashing.
+- clause: the required bundled installed assets are resolved into the snapshot without overwriting any consumer file
+  needs_test: true
+  reason: Resolving bundled assets without overwriting consumer files is behaviour a careless copy would break in a clean consumer.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
