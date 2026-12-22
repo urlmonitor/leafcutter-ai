@@ -1,0 +1,64 @@
+id: BO-3500a-1-iii
+components:
+  - build_orchestration
+title: "The dispatch plan's refusal names the right fix: a registered off-roster craft is a capability gap, an unknown name is a record to fix"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a build set with a member whose declared craft is not on the run's roster,
+    and that craft IS an agent in the project's agent registry,
+  When the dispatch plan is computed for that set,
+  Then the plan refuses with reason_code "capability_gap" and remedy "add-capability",
+  And no member is dispatched and no other craft is handed that member.
+
+  Given a build set with a member whose declared craft is not on the run's roster,
+    and no agent in the project's agent registry has that name,
+  When the dispatch plan is computed for that set,
+  Then the plan refuses with reason_code "unresolvable_craft" and remedy "fix-record",
+  And the bug symptom ("dispatch_plan reports unresolvable_craft for a registered craft,
+    telling the operator to fix a correct record") must not occur.
+depends_on: [BO-3500a-1]
+doc_links:
+  - path: scripts/build_orchestration/_fl_dispatch_plan.py
+    relationship: modifies
+    status: exists
+  - path: scripts/build_orchestration/_fl_producibility.py
+    relationship: related
+    status: exists
+    relevance: "check_producibility already classifies the two refusals this way (BO-3500a-2 / a-3); the dispatch plan must agree with it."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/build_orchestration/test_bo3500a_1_iii_refusal_label.py
+implemented_by:
+  - scripts/build_orchestration/_fl_dispatch_plan.py
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_dispatch_plan_refusal_capability_gap_for_registered_offroster_craft
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    description: "compute_dispatch_plan over a member declaring a craft present in a tmp agent registry but absent from the roster refuses with reason_code capability_gap and remedy add-capability; execute_dispatch_plan calls the dispatcher for no member."
+  - name: test_dispatch_plan_refusal_unresolvable_for_unregistered_craft
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    description: "compute_dispatch_plan over a member declaring a name absent from both the registry and the roster refuses with reason_code unresolvable_craft and remedy fix-record."
+  - name: test_dispatch_plan_cli_labels_registered_offroster_craft_capability_gap
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    description: "fast_lane.py dispatch_plan run as a subprocess over a store whose member declares documentation-expert (registered in the shipped config/agent_registry.json, not on the shipped roster) exits non-zero with reason_code capability_gap."

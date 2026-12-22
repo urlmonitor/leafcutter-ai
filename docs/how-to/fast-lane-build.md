@@ -5,10 +5,11 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-08-17
+last_updated: 2026-12-22
 components:
   - build_orchestration
 related_docs:
+  - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/how-to/choose-build-path.md
   - docs/how-to/prove-ac-done.md
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
@@ -35,7 +36,7 @@ then auto-commits and opens a pull request. This is the `fast-lane-ship`
 workflow, shimmed by [templates/commands/fast-lane-build.md](../../templates/commands/fast-lane-build.md).
 The lean loop is **inlined inside `fast-lane-ship.js`**, not a separate file it
 calls out to. A second runner, `fast-lane-build.js`, once existed and was never
-dispatched by anything; it was deleted under `BO-2400c-1-v`. There is exactly one fast-lane runner.
+dispatched by anything; it was deleted under `BO-2400c-1-v`. There is exactly one fast-lane runner. To see how much of the backlog this promise covers, see [How to see how much of the backlog can be built](see-how-much-of-the-backlog-can-be-built.md). To see which craft (agent) builds each requirement, how to ask which crafts a run can produce, and the two refusals (`unresolvable_craft`, `capability_gap`), see [How to see which craft builds each requirement](see-which-craft-builds-each-requirement.md).
 
 To see everything that still needs building first, export the build backlog as a JSON dataflow:
 

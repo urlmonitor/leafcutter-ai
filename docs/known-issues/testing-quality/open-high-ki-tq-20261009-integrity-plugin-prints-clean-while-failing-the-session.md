@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-09'
-last_updated: '2026-10-09'
+last_updated: '2026-12-22'
 components:
   - testing_quality
 related_docs:
@@ -27,8 +27,10 @@ related_docs:
   exists for.
 - **Status:** open, no AC. TQ-600a-3 ("Read-only is proved, not promised...", `work_status: done`)
   owns the plugin.
-- **Occurrences:** 1 live (2026-10-08, see below) and 1 deliberate reproduction (2026-10-09).
-- **First seen:** 2026-10-08 · **Last seen:** 2026-10-09
+- **Occurrences:** 2 live (2026-10-08; 2026-12-22, a second trigger, see
+  [Occurrence 2026-12-22](#occurrence-2026-12-22-a-marked-test-that-never-asks-for-the-layout))
+  and 1 deliberate reproduction (2026-10-09).
+- **First seen:** 2026-10-08 · **Last seen:** 2026-12-22
 - **Where:** `scripts/suite_performance/shared_layout_integrity.py`. `pytest_runtest_setup`
   `:139-166`, `pytest_runtest_teardown` `:169-196`, `_final_report` `:199-243` (defensive branch
   `:224-237`), `pytest_sessionfinish` `:246-276` (`:275-276` sets the exit status), and
@@ -101,6 +103,24 @@ plugin's own three suites (`unit_tests/suite_performance/test_tq_600a_1.py`,
 into scratch files. No real reader on main was found in the trap. The first real one was
 GE-118f, and the trap will catch the next unittest-style reader that follows the documented
 guidance.
+
+## Occurrence 2026-12-22: a marked test that never asks for the layout
+
+A second way into the no-baseline branch, with no `unittest.TestCase` involved. On
+`ac/tq-700-run-tests` (TQ-700f-1), `unit_tests/build_orchestration/test_tq_700f_1_i.py` and
+its two siblings set a module-level `pytestmark = pytest.mark.shared_layout_reader`. Only
+some of their tests request `shared_reference_layout`. A marked test that requests nothing
+and calls nothing still counts as a reader, but no layout is ever produced for it, so the
+baseline is never captured. Run on its own, it passes, prints `clean (1 consumer(s)
+checked)`, and exits 1.
+
+The cost showed up one level higher. The wrong-version runner runs single tests and reads the
+exit status, so two named wrong versions came back as "the run was cut short (unreadable)"
+instead of caught or survived. That held the gate for a fault in neither the code nor the
+tests. Fixed on the branch by moving the marker onto the tests that request the fixture.
+
+This adds a third fix direction: a marked test that never requests the layout should be
+named as a misdeclared reader, not counted as a consumer with no baseline.
 
 ## Detection
 

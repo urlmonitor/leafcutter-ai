@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-09'
-last_updated: '2026-10-14'
+last_updated: '2026-12-22'
 components:
   - build_orchestration
   - changelog
@@ -27,8 +27,8 @@ related_docs:
 - **Status:** open, no AC.
 - **Occurrences:** 12 entries on main, from 2026-08-31 to 2026-10-08 (list below). 15 on main
   as of 2026-10-14, plus the GE-127g lanes caught before commit (see "Recurrence 2026-10-14").
-- **First seen:** 2026-08-31 (oldest affected entry) · **Last seen:** 2026-10-14 (GE-127g-2-i
-  lane, rewritten before commit)
+  Plus 7 TQ-700 entries on branch `ac/tq-700-run-tests` (see "Recurrence 2026-12-21/22").
+- **First seen:** 2026-08-31 (oldest affected entry) · **Last seen:** 2026-12-22 (TQ-700 lanes)
 - **Where:** the description is composed at `scripts/build_orchestration/_fl_changelog.py:145-151`:
 
   ```python
@@ -126,3 +126,11 @@ Still happening, unfixed. Measured on origin/main `95961b718`.
   exempt-prefix filter starts at `:1823`, `--files-modified` is passed at `:1833`, and
   `CHANGELOG_EXEMPT_PREFIXES` is at `:414`. In `scripts/build_orchestration/_fl_changelog.py` the
   join is at `:146` and the `Files modified:` text at `:150`.
+
+## Recurrence 2026-12-21/22 (TQ-700)
+
+Still unfixed at `origin/main` `5a3a0429c` (the description is still composed at
+`_fl_changelog.py:145-151`). On branch `ac/tq-700-run-tests` (PR #1528), 7 of the 19 lane
+entries added since `f79d1dc4c` have `Files modified: /home/...` absolute worktree paths in
+`description`, for example `changelogs/2026-12-21-2218-each-of-the-three-scopes-...md`. All 7
+are committed on the branch and will reach `main` with the PR unless they are rewritten first.

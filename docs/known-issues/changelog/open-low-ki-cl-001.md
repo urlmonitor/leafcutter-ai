@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-26'
-last_updated: '2026-10-06'
+last_updated: '2026-12-22'
 components:
   - changelog
 related_docs:
@@ -22,9 +22,9 @@ related_docs:
 
 - **Severity:** medium
 - **Status:** open
-- **Occurrences:** 2 (see Occurrence 2 below)
-- **First seen:** 2026-08-26 · **Last seen:** 2026-10-06
-- **Where:** `scripts/changelog/emit_entry.py:361` (the emitted body);
+- **Occurrences:** 3 (see Occurrences 2 and 3 below)
+- **First seen:** 2026-08-26 · **Last seen:** 2026-12-22
+- **Where:** `scripts/changelog/emit_entry.py:361` (the emitted body; `:421` at `5a3a0429c`);
   `.github/workflows/ci.yml:268-295` (the `changelog-presence` job);
   `scripts/release/check_changelog_presence.py` (`_has_added_changelog`);
   `.pre-commit-config.yaml` (no changelog hook of any kind)
@@ -125,3 +125,28 @@ Handled under `TICKET-20261006-KnowledgeRealCorpusTestsDeriveCensus`:
 This does not close this issue. The presence gate and pre-commit still do not check an entry's
 shape. The fix direction above stands, and its first assertion (the frontmatter parses) would
 have caught this occurrence.
+
+---
+
+## Occurrence 3 — 2026-12-21/22, the fast lane writes empty bodies in a row (TQ-700)
+
+The fast lane built the TQ-700 ACs on branch `ac/tq-700-run-tests` (PR #1528). Its changelog step
+added 19 entries under `changelogs/` between `f79d1dc4c` and the branch head. **10 of them end at
+the bare `## Entry` heading**, with nothing below it. These are the first ten, from
+`2026-12-21-1941-every-run-prints-exactly-one-complete-answer-...md` to
+`2026-12-22-0337-a-prepared-copy-older-than-its-source-...md`. The file's last line is the
+heading. The 9 later entries have a body. The record does not show whether the lane or the
+operator wrote those bodies.
+
+This is the emitter's default output, and the fast lane cannot do otherwise. At `origin/main`
+`5a3a0429c`, the lane's changelog prompt (`templates/workflows-js/fast-lane-ship.js:1631-1636`)
+says to write the entry only through `emit_entry.py`, never by hand. `emit_entry.py` still
+writes `content = frontmatter + "\n## Entry\n"` (now at `scripts/changelog/emit_entry.py:421`;
+the `:361` above is the line at filing time). Its payload has no body field (`REQUIRED_FIELDS`,
+`:46-54`). The whole narrative goes into the one-line `description`. In 7 of these entries
+`description` also contains absolute `/home/...` paths, which is
+[KI-BO-20261009](../build-orchestration/open-low-ki-bo-20261009-fast-lane-changelog-publishes-absolute-local-paths.md).
+
+Every gate passed every one of these commits. The fix direction above stands. The emitter part
+("require body text in the payload") is the one that would stop this, because the lane is told
+to use only the emitter.

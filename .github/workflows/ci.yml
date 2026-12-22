@@ -10,7 +10,9 @@
 #                scripts/ci/data_only_changes.json. DATA-ONLY means every
 #                changed file is a .yaml/.yml/.json/.md/.html file under
 #                docs/acceptance-criteria/, docs/product-truth/{flows,mock-data,
-#                mockups}/, docs/known-issues/, changelogs/ or tickets/.
+#                mockups}/, docs/known-issues/, docs/architecture/adrs/,
+#                changelogs/ or tickets/, or is docs/INDEX.md or
+#                docs/product-truth/index.json (derived files that ride along).
 #                Anything else is code (templates/**/*.md included: shipped agent
 #                text). Fails CLOSED: an empty or uncomputable diff is code, and
 #                every non-PR event (push to main) is code, so main always runs
