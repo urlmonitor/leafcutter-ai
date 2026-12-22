@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 has completed and gr-plan-0203 is waiting for a person on question-td-0203,
   When an agent session asks the run command to tell it when each run next needs someone or

@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-plan-0203 was started from a worktree that has since been removed, and it is
     waiting for a person on question-td-0203,
@@ -44,6 +44,7 @@ it_requirements:
   - 'Listing, reading and answering must not need the starting worktree: no stored absolute worktree path is dereferenced, and the run root is resolved through the ADR-069 location query from whichever checkout the command runs in.'
   - Per-step usage is read through kernel/observability/run_usage.py's breakdown (DK-900c-2), never recomputed here.
   - Answering goes through DK-900f-1's answer operation; this AC adds no answering code.
+  - 'The continuation after the answer is a resume in the sense of ADR-084 Amendment 1 §9.4: after the §9.5 route-fingerprint check it runs worktree ensure before any node, which recreates the removed workspace through the workspace maker, and only then runs the continuing node.'
 test_intent:
   - clause: gr-plan-0203 is listed as waiting for a person with question-td-0203
     needs_test: true
@@ -68,6 +69,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): added that the continuation after the answer runs worktree ensure before any node, recreating the removed workspace (§9.4), after the route-fingerprint check (§9.5); roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

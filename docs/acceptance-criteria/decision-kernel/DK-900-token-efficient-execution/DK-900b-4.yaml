@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the build run of DK-900b-1, DK-900b-2 and DK-900b-3,
   When the sequence diagram is produced,
@@ -20,7 +20,8 @@ criteria: |
     each starting from recorded run state within its allowance,
   And it shows the merge-watch steps started by background notifications without a
     model call, the commit and push steps calling the shared commit and delivery
-    steps, and the stop after a failed red gate.
+    steps, and the failure path after a failed red gate (one automatic redraft of
+    the tests, then a failure gate).
 depends_on:
   - DK-900b
   - DK-900b-1
@@ -48,7 +49,7 @@ declared_files:
     state: existing
 it_requirements:
   - The diagram must be linked from the build-orchestration component doc.
-  - Model steps and code steps must be visually distinct, and the failed-red-gate stop must be its own path.
+  - 'Model steps and code steps must be visually distinct, and the failed-red-gate path (one automatic redraft, then the M2 failure gate; ADR-084 Amendment 1 §9.3) must be its own path; no path in the diagram ends the run on a failure (§9.1).'
   - The checkpointer and run directory, and the shared step scripts the code steps call, must appear as named participants (ADR-084 sections 3 and 5).
   - 'docs/architecture/components/build-orchestration.md lists its diagrams twice, in the front-matter children list and in the body''s diagram bullets; the new diagram is added to both.'
 test_required: false
@@ -69,6 +70,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the diagram shows the failure path after a failed red gate (one automatic redraft, then the failure gate) instead of a stop that ends the run (§9.1, §9.3); criteria clause and it_requirement updated; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

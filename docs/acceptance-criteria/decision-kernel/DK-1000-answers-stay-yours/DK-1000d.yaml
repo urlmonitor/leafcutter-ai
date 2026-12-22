@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Nothing is lost when questions come to you directly, not via your assistant.
 

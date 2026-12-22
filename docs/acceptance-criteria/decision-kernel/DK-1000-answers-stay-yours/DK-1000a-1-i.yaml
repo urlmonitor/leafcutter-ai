@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3,
   And the person answered "approve" in the terminal and the answer command carried the decision on

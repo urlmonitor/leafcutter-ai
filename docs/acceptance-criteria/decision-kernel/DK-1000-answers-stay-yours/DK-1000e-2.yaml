@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3
     before the update was installed, started by a session using the old relaying skill,

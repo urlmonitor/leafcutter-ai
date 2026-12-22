@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0301 whose model steps each have an allowance of 40,000
     tokens of starting context,
@@ -96,6 +96,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): roadmap_phase set to phase_langgraph_migration and test file renamed test_dk_900b_2_*; content already consistent with Amendment 1 (the over-allowance stop is defined in DK-900b-2-i as a §9.3 limit_exceeded restartable stop).'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900b-2-i
@@ -111,7 +114,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800b_2_model_step_context.py: the implement step's starting context contains only the criterion text, failing tests, red-gate report and target files read from named checkpoint keys, the step record lists those keys and no text of the test writer's conversation appears."
+    description: "In test_dk_900b_2_model_step_context.py: the implement step's starting context contains only the criterion text, failing tests, red-gate report and target files read from named checkpoint keys, the step record lists those keys and no text of the test writer's conversation appears."
     proves_clause: "its starting context is built only from the run's recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer's conversation"
     code_file: kernel/graphs/model_step.py
     to_be_created: true

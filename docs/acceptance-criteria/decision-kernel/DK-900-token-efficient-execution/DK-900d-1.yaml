@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a strategic-route planning run whose product-truth classification outcome is
     "mock-data-only", so that its authoring steps are, in order, the mock-data author,

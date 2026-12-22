@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a workspace with /leafcutter (Claude Code) and $leafcutter (Codex) copies from before the
     update,

@@ -4,7 +4,7 @@ description: "Full text of Amendment 2 (2026-12-21) to ADR-084. It is part of AD
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 deciders:
   - BrainCandy
 components:
@@ -68,7 +68,7 @@ The DK-900 work needs two things ADR-084 §5 does not yet say:
 | LangGraph pins | `requirements-dev.txt:61-62` | `langgraph==1.2.12`, `langgraph-checkpoint-sqlite==3.1.1` (PyPI latest: 3.2.0, 2026-12-10). |
 | Neo4j already in use | `requirements-dev.txt:70-71`; `.github/workflows/ci.yml:679-715` | `neo4j==6.0.3` driver; three `neo4j:5.26-community` service containers for the knowledge gates. |
 | Neo4j's role so far | [ADR-062](../../ADR-062-standalone-knowledge-retrieval.md); [ADR-065](../../ADR-065-colony-learned-statistics-neo4j-aggregates.md) §2 | Git is canonical; direct Neo4j writes do not become canonical memory; backend-off operation needs no Neo4j (ADR-062). Aggregates are derived, rebuildable, never canonical and never workflow state; "the kernel MUST NOT checkpoint to the store or resume from it" (ADR-065 §2). |
-| Offline rule | [ADR-083](../../ADR-083-standalone-agent-execution-and-context.md) §7 | "The explicit-input baseline must work without JEV, Neo4j or an active LangGraph service." (ADR-083 is still Proposed.) |
+| Offline rule | [ADR-083](../../ADR-083-standalone-agent-execution-and-context.md) §7 | "The explicit-input baseline must work without JEV, Neo4j or an active LangGraph service." (ADR-083 was accepted on 2026-12-21.) |
 
 **Research pass (2026-12-21) on a graph-database run store:**
 
@@ -171,7 +171,7 @@ adopted. It MUST be recorded in its own amendment or ADR before any graph uses i
   Network filesystems are not supported for the run root.
 - The retention rule ADR-084 Operational asks for also covers the index: pruning a run directory MUST
   be followed by a projection rebuild or a matching delete.
-- ADR-083 is still Proposed. A2.4 relies on its §7 offline rule.
+- A2.4 relies on ADR-083 §7's offline rule. ADR-083 was accepted on 2026-12-21.
 
 ## Alternatives
 

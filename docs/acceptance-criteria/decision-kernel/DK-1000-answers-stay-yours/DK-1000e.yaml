@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Answers from an assistant are refused from the day you can answer for yourself.
 

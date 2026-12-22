@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Pay the model only for real thinking, never for waiting or starting over.
 
@@ -50,6 +50,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 alignment (2026-12-22): notes summarise how the tree follows §9.1-§9.10 and ADR-086 §5.1/§7.3; the IDENTIFIER note corrected (confirmed free as DK-800 on 2026-12-21, renumbered to DK-900 on 2026-12-22). Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900a
@@ -136,8 +139,15 @@ notes: |
   repos"). No vision or roadmap change proposed: lower and visible cost is part
   of being reliable enough to use across repos.
 
-  IDENTIFIER. DK-900, confirmed free on origin/main and all remote branches by
-  the caller (2026-12-21); no DK-900 folder or reference existed in this
-  workspace before this record.
+  IDENTIFIER. Authored as DK-800, which the caller confirmed free on origin/main
+  and all remote branches on 2026-12-21; renumbered to DK-900 on 2026-12-22 (see
+  RENUMBERED above).
+
+  ADR-084 AMENDMENT 1 (2026-12-22). The children follow rules 9.1-9.10: no node
+  failure ends a run for good (failure gate or restartable stop), one typed
+  NodeFailure on the run record, `leafcutter resume <run-id>` as the only restart
+  verb, a route-fingerprint refusal that changes nothing, and per-attempt result
+  folders. ADR-086 §5.1 (start from the hardened copy) and §7.3 (the commit set
+  moves to the commit node) are recorded on DK-900b and its children.
 
   PRIORITY. medium by authoring default; the user sets priority at approval.

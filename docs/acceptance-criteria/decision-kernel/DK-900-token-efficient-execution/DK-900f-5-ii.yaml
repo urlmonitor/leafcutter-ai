@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-plan-0203 is waiting for a person at gate "test-design" on question-td-0203,
   When the answer "offline stub test" for question-td-0203 arrives through the channel

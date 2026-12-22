@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the project's run location holds gr-build-0301 completed and gr-plan-0203 waiting for a
     person on question question-td-0203,

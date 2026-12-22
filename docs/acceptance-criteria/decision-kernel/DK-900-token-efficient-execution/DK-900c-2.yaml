@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given live run gr-build-0301 with usage records nu-0301-2 (input 6,200, output
     3,900, cache-write 14,800, cache-read 0) and nu-0301-4 (input 7,100, output 7,400,

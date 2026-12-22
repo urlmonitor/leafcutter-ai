@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Checks, test runs, saving, delivering and merge-watching cost no model usage.
 
@@ -63,6 +63,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 / ADR-086 alignment (2026-12-22): notes record that no failure ends a build run for good (§9.1, §9.3), the ADR-086 §5.1 stage A roles conflict with the "only writing tests and writing code use the model" promise (needs PO/BA), and the §7.3 commit set; roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900b-1
@@ -99,3 +102,16 @@ notes: |
 
   Docs: a sequence diagram of one build run showing which steps call a model,
   and a component diagram of the run, its code steps and its model steps.
+
+  ADR-084 AMENDMENT 1 / ADR-086 ALIGNMENT (2026-12-22):
+  - No failure ends a run for good (§9.1): a failed first check holds the
+    delivery steps back, redrafts the tests once and then opens a failure gate
+    (§9.3, DK-900b-1-ii); over-allowance and a refused commit are restartable
+    stops (DK-900b-2-i, DK-900b-3-i); a hook_failed commit opens a failure gate.
+  - ADR-086 §5.1 (start from the hardened copy): the hardened fast-lane-ship
+    route also runs pr-reviewer and test-breaker (model roles) and a changelog
+    step. NEEDS PO/BA: this L1's promise "only writing tests and writing code use
+    the model" conflicts with carrying those roles into stage A; the PO must
+    decide whether review and wrong-version preparation are model steps here.
+  - ADR-086 §7.3: the commit node takes over BO-4500a-5-i's commit set (coder
+    files_modified, changelog entry, claimed AC records; DK-900b-3).
