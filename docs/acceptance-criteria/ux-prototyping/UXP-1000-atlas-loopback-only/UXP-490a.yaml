@@ -1,7 +1,7 @@
 id: UXP-490a
 components:
   - atlas_frontend
-readiness: draft
+readiness: approved
 priority: medium
 title: "Atlas can only be reached from your own machine"
 component: ux-prototyping

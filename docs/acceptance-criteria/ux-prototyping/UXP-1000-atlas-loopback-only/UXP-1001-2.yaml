@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: active
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |

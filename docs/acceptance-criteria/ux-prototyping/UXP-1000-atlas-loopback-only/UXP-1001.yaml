@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: active
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,6 +42,7 @@ declared_files:
 it_requirements:
   - "The Host check is enforced in leafcutter-web/middleware.ts, the one request seam that runs before every route (ADR-085 §4.1), ahead of the existing mock-cookie logic. The middleware's path matcher must cover every request path: no path (/_next/*, /api/*, static files, favicon) may bypass the check."
   - "The accepted host:port is derived from server-side state fixed when Atlas starts (the port it was started on), never from the request itself: not from the Host header, the parsed request URL, X-Forwarded-Host, Forwarded or any other client-supplied header."
+  - "SEAM (BrainCandy's decision, 2026-12-22): middleware.ts exports a pure function that takes the raw Host header value and the started port and returns whether the request is accepted (for example isAcceptedHost(host, port)); middleware() calls it. Unit tests call it, and middleware() via real NextRequest objects, with the port passed explicitly, so they can be written red-first without knowing where the port comes from. Where the started port is read from at runtime is the coder's choice, documented in middleware.ts; it is proven only by the running-server reachability tests (npm run dev -- -p <port>). When the port cannot be determined at runtime, every request is refused (fail closed)."
   - "The comparison is exact string equality against a set of exactly two values, \"127.0.0.1:<port>\" and \"localhost:<port>\" (ADR-085 §4.1, amended 2026-12-22): no case folding, trailing-dot stripping, default-port inference, leading-zero tolerance or DNS resolution. No other loopback spelling ([::1], 127.0.0.2, 127.1) is added to the set."
   - "Fail closed: when the accepted port cannot be determined, every request is refused; the check never degrades to allowing all hosts."
   - "Every refusal uses one fixed 4xx status and one fixed short plain-text body that reflects nothing from the request and contains no repository data."
@@ -218,5 +219,19 @@ file_findings:
     found_in: null
     reason: It is the one request seam that runs before every route and holds the mock-cookie logic the Host check must precede, so it is the right surface
     decision: null
+  - file: leafcutter-web/__tests__/route-gating.test.ts
+    verdict: consistent
+    line_range: "69-73"
+    found_in: null
+    reason: Its runMiddleware builds new NextRequest(url, { headers }) from URLs such as http://localhost/roadmap with no Host header, so every existing case is refused once the Host check lands; the helper must send an accepted Host (127.0.0.1:<port> or localhost:<port>) with no change to what the cases assert
+    decision: null
+  - file: leafcutter-web/__tests__/helpers/flow-routes.ts
+    verdict: consistent
+    line_range: "27-29"
+    found_in: null
+    reason: Its shared runMiddleware calls middleware(new NextRequest(url)) with no Host header, used by the uxp-591-1 tests, so it must send an accepted Host after the change; the redirect reading below it is unaffected
+    decision: null
 file_findings_opened_files:
   - leafcutter-web/middleware.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/helpers/flow-routes.ts
