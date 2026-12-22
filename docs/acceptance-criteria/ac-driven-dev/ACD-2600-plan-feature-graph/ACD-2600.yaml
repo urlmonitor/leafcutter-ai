@@ -61,6 +61,7 @@ covered_by:
   - ACD-2600d
   - ACD-2600e
   - ACD-2600f
+  - ACD-2600g
 implemented_by: []
 change_target:
   - code
@@ -119,14 +120,33 @@ notes: |
   restate this tree, and its slot (a) points to BO-4600, ACS-1900, ACS-1800 and
   BO-4500c.
 
-  L1 MAP (decision 17).
-    a  decide at your own pace (final-gate parity, edit cap, separate budgets)
-    b  stop and pick up where you left off (resume, missing workspace, moved branch)
+  L1 MAP (decisions 17, 24, 25).
+    a  decide at your own pace (final-gate parity, edit cap, separate budgets;
+       G5 rule-check repair budget as a BA input)
+    b  stop and pick up where you left off (resume, missing workspace, moved branch;
+       also covers resume re-asking pt-classifier, decision 27)
     c  know why it failed and carry on (node-failure model, decision 13)
-    d  linked to the right flow or deliberately none (decision 15)
+    d  new requirements fit what's already there (flow link, decision 15; G6
+       contradicted ACs retired / superseded / amended in the run, decision 25; G1,
+       G2 and "draft flows are not approved" as BA inputs, decisions 26-27)
     e  plan as one step of a bigger job (decision 3)
     f  today's planning keeps working until the new one is proven (cutover;
        ADR-086 §5, §6, §8), with L2 f-1 "stand-in runs never count as proof"
+    g  plan big changes as reliably as small ones (G3 tree limits planned before
+       writing + G4 bounded authoring units, decision 24)
+
+  CHILD CAP REACHED. With g, ACD-2600 has 7 L1s, which is the L0 -> L1 cap
+  (check_ac_limits: blocked at child_count > 7). Do NOT add an eighth L1 and do not
+  author a child_limit_override. The next new capability must be placed by the
+  ac-tree-split skill: a sibling L0 (pattern A) or an intermediate split of an
+  existing L1 (pattern C).
+
+  GAP SOURCE. G1-G6 come from a sizing audit of /plan-feature on origin/main
+  2a908f231 (could one run derive ACs from three screenless flows, ~110 scenarios?
+  No: each gap blocks it alone). Durable copy with file:line evidence:
+  ~/backups/plan-feature-graph/plan-feature-graph-gaps-1-6.md. Out of this tree
+  (decision 27): the 20 shell/git steps still dispatched to status-checker
+  (KI-BO-20260927) and the stale workspace-root skill copy belong to the JS route.
 
   CROSS-TREE PREREQUISITES.
     - ACD-300 (plan-feature behaviour to reproduce), ACD-2500 (per-role stage

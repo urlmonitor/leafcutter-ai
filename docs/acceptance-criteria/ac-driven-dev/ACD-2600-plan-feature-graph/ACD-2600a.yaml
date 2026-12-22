@@ -60,5 +60,15 @@ notes: |
   and per-gate options). An answer that arrives after its question has moved on is
   BO-4600d's shared refusal. The "cite" confirmation gate is ACD-2600d's.
 
+  BA INPUT, G5 (decision 26: an L2 under this L1). Rule-check repairs have their own
+  budget, separate from the person's edit budget. The repair loop is bounded (N,
+  configured) and every repair is listed to the person at the gate (finding, what was
+  changed). A failed rule check after approve must not consume the person's edit, and
+  when repairs run out the drafts are committed or kept, never left uncommitted.
+  Evidence (origin/main plan-feature.js, gap file G5): MAX_EDIT_RETRIES = 1 (:54); a
+  failed rule check converts approve into edit (:2570); a second failure aborts with
+  drafts uncommitted (:2589-2599, :2692). Where repairs run out, the handling is
+  ACD-2600c's M2 failure gate ("the rule check failing after its redraft").
+
   FIRST-DELIVERY SLICE: the gate L2s are part of the walking-skeleton order (priority
   high, see ACD-2600 notes).
