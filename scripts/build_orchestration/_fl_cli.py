@@ -169,6 +169,7 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         help="Comma-separated AC ids to check.",
     )
     cp2.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
+    cp2.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
 
     # --- dispatch_plan (BO-3500a-1) ---
     dp = subparsers.add_parser(
@@ -181,6 +182,13 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     dp.add_argument("--ac-ids", required=True, metavar="IDS", help="Comma-separated AC ids.")
     dp.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
     dp.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
+
+    # --- roster (BO-3500a-3) ---
+    ro = subparsers.add_parser(
+        "roster",
+        help="Print the crafts this run can dispatch as JSON {crafts}; builds nothing (BO-3500a-3).",
+    )
+    ro.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
 
     # --- claim ---
     claim_p = subparsers.add_parser(
