@@ -29,6 +29,10 @@ depends_on:
   - ACS-1800
   - BO-4500c
   - DK-700f-1
+  - DK-900d
+  - DK-900e
+  - DK-900f
+  - DK-900g
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: specifies
@@ -99,11 +103,15 @@ notes: |
 
   ARCHITECTURE (settled, decisions 5-8).
     - Entry `leafcutter run plan-feature` (resume and status through `leafcutter
-      resume|status <run-id>`); the graph lives in kernel/routes/plan_feature/ and adds
-      its own package-boundary entry. The shared runtime is kernel/graph_runtime/
-      (BO-4600e).
-    - Gates pause with interrupt(); answers pass check_submission and the ledger;
-      only Atlas and the terminal count as a person (BO-4600a-d).
+      resume|status <run-id>`); the verbs and the launcher are DK-900e/f. Code home
+      (decision 33, revises decision 5): the graph lives in kernel/graphs/ beside
+      DK-900's graph code, and gates use the shared interaction core in
+      kernel/interaction/core.py (DK-900f-5). The checkpointer stays where it is
+      (ADR-084 Amendment A1); nothing moves it. Packaging is DK-900g.
+    - Gates pause with interrupt(); answers pass check_submission and the ledger
+      through that core; only Atlas and the terminal count as a person (DK-900f-1,
+      DK-1000e). The Atlas screen and endpoints are BO-4600a/b; the restart mechanics
+      are BO-4600e.
     - Deterministic steps run as argv subprocesses; no Jev step; no shell-runner.
     - Agents write proposal batches only to their output folder; the apply_proposals
       step (ACS-1900) lands them in the workspace. Field changes to existing records
@@ -150,14 +158,29 @@ notes: |
 
   CROSS-TREE PREREQUISITES.
     - ACD-300 (plan-feature behaviour to reproduce), ACD-2500 (per-role stage
-      contracts), BO-4600 (answering and run control), ACS-1900 (approved drafts land
+      contracts), BO-4600 (Atlas run screen and the ADR-084 §9 restart mechanics),
+      ACS-1900 (approved drafts land
       exactly as reviewed), ACS-1800 (record writer; on origin/main, NOT on this branch
       until main is merged, decision 22), BO-4500c (open_pr.py), DK-700 (another
       session; reference only): DK-700f-1 thin node, DK-700a-2 typed results, DK-700a
       assignment contract, DK-700a-5-x the nine planning roles.
+    - DK-900 (PR #1538, branch ac/langgraph-token-efficient-execution) and DK-1000
+      (PR #1553, branch ac/kernel-answer-channel) own the shared run machinery
+      (decision 32): DK-900d (a planning run carries on by itself between approvals;
+      only the writing uses the model), DK-900e (start, follow and read any run the
+      same way), DK-900f (only the person answers or cancels; a stopped run picks up
+      where it left off), DK-900g (the same in every installed project). This tree
+      depends on them and does not restate them. depends_on names DK-900d/e/f/g
+      although they are not in this store yet: the store accepts the edge (validator
+      and check-ac-circular-deps pass, 2026-12-22); the ids resolve once #1538 merges.
+      DK-900d overlaps this goal's "carries on between approvals"; this tree adds what
+      DK-900d does not: gate options and budgets (a), resume edge cases (b), the
+      failure modes (c), flow relation (d), embedding (e), cutover (f) and big changes
+      (g).
 
-  ACD-1300d retired 2026-12-22 as superseded by BO-4600 (decision 19); ACD-1300e now
-  depends on BO-4600.
+  ACD-1300d retired 2026-12-22 as superseded by BO-4600 (decision 19); after #1538 and
+  #1553 merge its successor becomes DK-900e-2 + DK-1000c-1 (+ BO-4600a). ACD-1300e
+  now depends on DK-900f instead of BO-4600 (decision 32).
 
   ROADMAP. phase_langgraph_migration (decision 21). That phase id does NOT exist in
   docs/roadmap.json on this branch or on origin/main as of 2026-12-22; nothing

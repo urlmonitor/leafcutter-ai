@@ -1,5 +1,5 @@
 id: BO-4600e
-title: "Start, check and continue any piece of work the same way"
+title: "A failed step restarts safely, without redoing finished work"
 component: build-orchestration
 components:
   - build_orchestration
@@ -12,73 +12,100 @@ readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Every kind of work starts, reports how it is doing, and continues the same way.
+  Restart after a failure and only the unfinished step runs again.
 
-  Whether it is planning, finishing or a quick fix, you use the same few commands,
-  and work that stopped after a pause, a crash or a fix you made carries on from its
-  last finished step. This works in every project Leafcutter is installed into.
+  Every failure is recorded with the step, its cause and what to do about it. When
+  you restart, steps that already finished are kept exactly as they were, and a
+  change only to the wording of instructions does not block the restart. Work whose
+  steps have changed since it began is refused by name and left untouched, instead of
+  carrying on under a different plan.
 depends_on:
   - BO-4600
+  - DK-900f-2
 doc_links:
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: specifies
     status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-22
-amended_by: []
+amended_by:
+- reason: 'narrowed to the ADR-084 section 9 restart mechanics (decision 32): NodeFailure,
+    attempt folders and the route fingerprint, which replaces graph_version (decision
+    34). The verbs, run folder, packaging and checkpointer move belong to DK-900e/f/g
+    or are dropped (decision 33); depends_on DK-900f-2 added.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 documentation_triggers:
-  - how-to
-  - component-diagram
   - state-diagram
+  - reference-doc
 change_target:
   - code
-  - infrastructure
-  - dependency
+  - schema
 risk_surface: contract_boundary
 notes: |
   FOR BA/IT-PO
 
-  SOURCE: decision 5 (code home) and ADR-084 §1.2, §5, §6, §8; the route-neutral half
-  of decision 13.
+  SOURCE: decision 13 (route-neutral half), decision 32 (narrowed to the §9 restart
+  mechanics), decision 34 (§9.5 route fingerprint, not graph_version), ADR-084 §9
+  rules 9.2, 9.4-9.7 and 9.9 (Amendment 1, PR #1554, branch
+  ac/adr-084-node-failure-restart, not merged yet; full text in
+  docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md on
+  that branch).
+
+  SCOPE AFTER DECISION 32. Only the route-neutral restart mechanics. NOT here (owned
+  by DK, cite, do not restate): the run / resume / status / answer verbs and the
+  launcher (DK-900e-1, DK-900f-1, DK-900f-2), the run folder and run list (DK-900e-2),
+  packaging, pins and install (DK-900g), the interaction core (DK-900f-5), refusing a
+  second process on a running run (DK-900f-2-i), optional tracing (DK-900g-2-i). Which
+  failure gets which mode is per route (plan-feature: ACD-2600c).
 
   WHAT IT MEANS TECHNICALLY.
-    - New shipped package kernel/graph_runtime/: the run folder; the verbs
-      `leafcutter run <route>`, `leafcutter resume <run-id>`, `leafcutter status
-      <run-id>` and `leafcutter answer` (behaviour in BO-4600a/b); the gate node; the
-      agent-node adapter; the step-script node; the extracted answer core (BO-4600d).
-      The verbs extend the one launcher templates/bin/leafcutter; no second entry point
-      (ADR-084 §1.2).
-    - The checkpointer moves into kernel/graph_runtime/; the old path
-      kernel.persistence.checkpointer re-exports it, so there is still exactly ONE
-      factory (open_checkpointer, thread_id = run id; ADR-084 §5.1).
-    - Run folder <operational_log_root>/runs/<run-id>/ with checkpoints.sqlite and the
-      kernel run-store layout; root read through sink_resolution.py --print-location
-      root (§5.2). Resume loads the checkpoint, never rescans git or the AC store
-      (§5.3).
-    - RunRecord gains route, graph_version and failure (decision 13; no new enum
-      value).
-    - Package boundary gains two entries (decision 5): kernel/graph_runtime here,
-      kernel/routes/plan_feature with ACD-2600. langgraph and
-      langgraph-checkpoint-sqlite ship in an install-relative requirements file pinned
-      to requirements-dev.txt (start: PR #1513's
-      templates/bin/requirements-standalone-graph.txt), covered by the intra-package
-      closure guard (§6.1-6.2). E2 routes keep working without them (§6.3).
-    - Tracing through the kernel Tracer; Langfuse only when installed and configured,
-      never blocking (§8).
+    - NodeFailure (§9.2): one typed record per failure with node, kind, code, attempt,
+      input_fingerprint, handling, restartable, remedy, artifact_paths, step_answer and
+      provider; edges branch on its typed fields, never on error text.
+    - Run record (§9.7): RunRecord (kernel/persistence/base.py) gains route,
+      route_fingerprint and failure (the open NodeFailure or none). No new RunStatus
+      value: a restartable stop is status failed with failure.restartable=true, and it
+      is not terminal. DK-900e-2 maps it onto its run states.
+    - Route fingerprint (§9.5): a hash over the graph's nodes, each node's kind (agent,
+      step or gate node) and the edges. Prompts and other node content never enter
+      it, so a prompt-only edit does not change it. The run records it at start;
+      resume continues only when the installed graph's fingerprint equals it. When it
+      differs, resume refuses by name with both fingerprints, before worktree ensure
+      and before any node, and writes nothing (no checkpoint, run record, attempt
+      folder or workspace). One function computes it for both record and check. This
+      replaces the "exact graph_version" of the first draft (rejected 2026-12-22).
+    - Attempt folders (§9.6): each agent-node attempt writes into
+      <stage>/attempt-<n>/ under the run directory and ends by writing result.json
+      atomically as its completion marker; the attempt number is read from disk. On
+      resume an attempt whose result.json holds COMPLETED is adopted without running
+      the agent again; an attempt without a marker runs again as the next attempt.
+    - Crash during a call (§9.3 last row): status running while the run lock is free;
+      resume re-runs the node per §9.6.
+    - Resume (§9.4): the only restart verb, no --from <step>; it runs worktree ensure
+      again before any node. Before resuming the person may change provider, model
+      tier, limits or environment, never graph state.
+    - Retry limit (§9.9): one configuration key, default 2; graph code never hard-codes
+      it.
+    - Runner prerequisites (§9.10) stay with DK-700.
 
-  ROUTE-NEUTRAL RESTART (decision 13, accepted; to be written into ADR-084 as §9
-  "Node failure and restart", not yet written):
-    - `leafcutter resume` is the only restart verb; no --from <step>.
-    - Each node attempt in <stage>/attempt-<n>/ with an atomic result.json marker;
-      attempt number read from disk.
-    - Crash mid-call: status running but run lock free; resume re-runs the node; a
-      COMPLETED attempt is adopted without re-running the agent.
-    - Resume requires the exact graph_version the run started with.
-    - Before a restart the person may change provider, tier, limits or environment,
-      never graph state.
-  Which failure gets which handling is per route (plan-feature: ACD-2600c).
+  CODE HOME (decision 33). The mechanics live with the graph code in kernel/graphs/;
+  the run record stays in kernel/persistence/. The checkpointer stays where it is
+  (ADR-084 Amendment A1); nothing moves it.
+
+  BOUNDARY WITH DK-900g-3-i ("a run waiting in a route that an update changed is
+  refused as stale"): that is the install-update case of the §9.5 refusal above.
+  Decision 34: DK-900 adapts to §9, so DK-900g-3-i should use this route fingerprint,
+  not a version of its own.
+
+  DEPENDS ON DK-900f-2 (PR #1538, not in this store yet; the store accepts the edge):
+  the continue operation these mechanics run inside.

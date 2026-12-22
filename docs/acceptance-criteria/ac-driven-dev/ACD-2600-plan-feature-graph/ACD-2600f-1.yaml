@@ -33,6 +33,8 @@ criteria: |
     Then that run is accepted as proof and is identified by its run id
 depends_on:
   - ACD-2600f
+  - DK-900c-1
+  - DK-900c-2-i
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: specifies
@@ -68,3 +70,10 @@ notes: |
   set by the runner. This is a gate AC: cover it with a test that executes the check
   against a recorded scripted run and a recorded live run (CLAUDE.md "Verify
   Behaviorally, Not by Grep").
+
+  DK MACHINERY (decision 32; PR #1538, not in this store yet; the store accepts the
+  edges). DK-900c-1: each live model step gets one usage record with the model that
+  served it, which is where the check reads the provider per agent node. DK-900c-2-i:
+  an offline practice run is marked not live and kept out of live figures; this check
+  reuses that marking instead of a second one. The answer channel per gate is recorded
+  by DK-900f-1.

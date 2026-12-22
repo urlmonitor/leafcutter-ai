@@ -66,7 +66,7 @@ notes: |
     - pt-classifier then sets flow_relation (none / cite / extend / create) with
       reference_flow and nodes.
     - A "cite" is confirmed by the person at a light gate (same answer path as every
-      gate, BO-4600).
+      gate, DK-900f-1 and DK-900f-5).
     - What the BA receives: none -> no flow; cite -> the flow plus at least one node;
       extend or create -> flow-author runs first.
     - Reconciliation runs whenever a flow is in the assignment. Trigger: "any stage
@@ -83,7 +83,7 @@ notes: |
     - When the new work changes behaviour existing ACs specify, the BA names each
       contradicted AC and proposes retire, supersede or amend per AC.
     - The person approves per AC at the BA gate (the proposals are part of the gate
-      payload with their repo paths, BO-4600 decision 8).
+      payload with their repo paths, decision 8; artifact_paths is BO-4600a's).
     - Approved changes are applied in the same run and committed with the new ACs,
       parent staged with child (CLAUDE.md "AC-store commits"). Field changes on
       existing records (superseded_by, status, req_status, amended_by) go through the

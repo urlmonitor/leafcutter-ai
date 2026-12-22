@@ -27,8 +27,9 @@ depends_on:
   - ACD-2600e
   - ACD-1300e
   - BO-4600a
-  - BO-4600c
   - DK-700a-5-x
+  - DK-1000b-1
+  - DK-1000e
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: specifies
@@ -76,8 +77,16 @@ notes: |
     - The deliberate change in ACD-2600a (edit cap keeps the gate open) is not a
       parity failure; its old-abort test is rewritten.
     - Real run (§5.3): one end-to-end run on a real request in a maker workspace, gates
-      answered by a person through Atlas (BO-4600a/c), producing a real commit and PR,
-      recorded by run id. What does not count is ACD-2600f-1.
+      answered by a person through Atlas (screen BO-4600a/b; person channel and
+      channel record DK-900f-1, DK-1000e), producing a real commit and PR, recorded by
+      run id. What does not count is ACD-2600f-1.
+
+  DK MACHINERY (decision 32; PR #1553, not in this store yet; the store accepts the
+  edges). DK-1000b-1: the installed planning instructions start a planning graph run,
+  follow it without being woken per step, and send the person to answer each gate;
+  that is the session-side entry the switch-over relies on. DK-1000e: only the
+  person's own answers count, switched on in one step; it replaces the deleted
+  BO-4600c as the guarantee that the real run's answers are the person's.
 
   RETIREMENT (§6). After the real run passes, plan-feature.js is removed in its OWN
   change containing only the .js file, tests that exercise only the JS body, _shared/

@@ -40,3 +40,11 @@ documentation_triggers:
   - sequence-diagram
 change_target: ui
 risk_surface: contract_boundary
+notes: |
+  SUCCESSOR REPOINT PENDING (decision 32, 2026-12-22). superseded_by stays BO-4600 for
+  now: the real successors are DK-900e-2 (one run list for the whole project) and
+  DK-1000c-1 (kernel decision runs listed next to planning and build runs), plus
+  BO-4600a for the Atlas screen, and the DK ids are not in this store until PR #1538
+  (DK-900) and PR #1553 (DK-1000) merge; the superseded check refuses a successor id
+  that is not in the store. After both merge, set superseded_by to DK-900e-2 and name
+  DK-1000c-1 and BO-4600a in the amended_by reason.

@@ -22,6 +22,9 @@ depends_on:
   - ACD-2600
   - BO-4600b
   - BO-4600e
+  - DK-900f-2
+  - DK-900f-5-v
+  - DK-900d-2
 doc_links:
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: specifies
@@ -60,8 +63,18 @@ notes: |
       (decision 12).
     - Per-stage commits happen only after each approving gate, so an approved stage is
       never redone on return.
-    - Closes the flow's pauseResume missing binding together with BO-4600 (submission
-      shape).
+    - Closes the flow's pauseResume missing binding together with DK-900f-5 (the
+      shared interaction core and its submission shape).
+
+  DK MACHINERY (decision 32; PR #1538, not in this store yet; the store accepts the
+  edges). Cite, do not restate: DK-900f-2 (a run whose process stopped with no
+  question pending continues from its last saved step), DK-900f-5-v (an answer
+  recorded just before the process stops is kept, and the restarted run continues
+  with it instead of asking again), DK-900d-2 (approving a stage continues the same
+  planning run: the stage is saved and the next authoring step starts without a new
+  session). This L1 adds the plan-feature cases DK does not cover: the missing
+  workspace re-requested through worktree.py ensure, the moved branch failing by name
+  with nothing committed, and the KI regressions above.
 
   FIRST-DELIVERY SLICE: pause and resume from the checkpoint is part of the walking
   skeleton (priority high).

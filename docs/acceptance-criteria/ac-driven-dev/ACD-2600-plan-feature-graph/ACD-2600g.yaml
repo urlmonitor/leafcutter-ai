@@ -60,7 +60,7 @@ notes: |
       L1s (and, when needed, a new sibling L0) as the limits require, using the
       ac-tree-split skill's patterns (A: horizontal sibling L0; C: intermediate L1
       split). The plan counts existing children in the store, not only the run's own.
-    - The split is part of the gate payload (BO-4600 decision 8: artifact_paths and
+    - The split is part of the gate payload (decision 8: artifact_paths, BO-4600a, and
       per-gate options), so the person approves the shape, not only the content.
     - A commit refused after approval must not happen for a tree-limit reason: the
       limits are checked on the planned tree before the gate, and again on the

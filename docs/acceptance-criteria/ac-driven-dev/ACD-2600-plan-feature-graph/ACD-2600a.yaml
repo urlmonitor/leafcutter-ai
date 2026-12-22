@@ -19,7 +19,8 @@ criteria: |
 depends_on:
   - ACD-2600
   - BO-4600b
-  - BO-4600d
+  - DK-900f-5
+  - DK-900f-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: specifies
@@ -56,9 +57,14 @@ notes: |
 
   ALSO HERE: the covered-route gate (cancel / amend / force) and every other gate in
   the flow (ptGate, gatePo, gateBa, finalGate) use the same per-gate options from the
-  shared question shape (BO-4600, decision 8: the question type gains artifact_paths
-  and per-gate options). An answer that arrives after its question has moved on is
-  BO-4600d's shared refusal. The "cite" confirmation gate is ACD-2600d's.
+  shared question shape (decision 8; artifact_paths is BO-4600a's addition). An
+  answer to a gate the run is not waiting at, or naming a choice the gate does not
+  offer, is refused by the shared interaction core (DK-900f-5, -iii, -iv); two answers
+  give one (DK-900f-1-iii). The person answers through DK-900f-1. The "cite"
+  confirmation gate is ACD-2600d's.
+
+  DEPENDS ON DK-900f-5 and DK-900f-1 (PR #1538, not in this store yet; the store
+  accepts the edges). They replace the deleted BO-4600d (decision 32).
 
   BA INPUT, G5 (decision 26: an L2 under this L1). Rule-check repairs have their own
   budget, separate from the person's edit budget. The repair loop is bounded (N,

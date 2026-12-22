@@ -19,7 +19,7 @@ criteria: |
   You do not need to re-explain the task or restart the feature from scratch.
 depends_on:
   - ACD-1300c
-  - BO-4600
+  - DK-900f
 doc_links: []
 delivers_to: null
 expects_from: null
@@ -28,6 +28,11 @@ created: 2026-06-06
 amended_by:
 - reason: 'depends_on repointed from ACD-1300d to BO-4600, because ACD-1300d is retired as
     superseded by BO-4600. Intent unchanged.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+- reason: 'depends_on repointed from BO-4600 to DK-900f (decision 32: DK-900 owns answering
+    and continuing a run). Intent unchanged.'
   date: '2026-12-22'
   by: product-owner
   directed_by: user
@@ -44,3 +49,9 @@ documentation_triggers:
   - sequence-diagram
 change_target: pipeline
 risk_surface: contract_boundary
+notes: |
+  DEPENDENCY REPOINTED (decision 32, 2026-12-22): BO-4600 -> DK-900f (only the person
+  answers or cancels a run; a stopped run picks up where it left off). DK-900f is on
+  PR #1538 and not in this store yet; the store accepts a depends_on edge to an id it
+  does not hold (validator and check-ac-circular-deps pass), so the edge is written
+  now and resolves once #1538 merges.
