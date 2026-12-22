@@ -177,6 +177,7 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     # TQ-700e-1 / TQ-700g-1: the shared test-run step and its four siblings.
     ("scripts/ac_store/run_tests.py", "run_tests.py"),
     ("scripts/ac_store/_rt_environment.py", "_rt_environment.py"),  # TQ-700d-1: interpreter + rootdir
+    ("scripts/ac_store/_rt_layout.py", "_rt_layout.py"),  # TQ-700d-3: stale prepared copy refused/refreshed
     ("scripts/ac_store/_rt_outcomes.py", "_rt_outcomes.py"),
     ("scripts/ac_store/_rt_plugin.py", "_rt_plugin.py"),
     ("scripts/ac_store/_rt_request.py", "_rt_request.py"),

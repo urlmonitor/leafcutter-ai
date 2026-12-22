@@ -9,7 +9,7 @@ BUSINESS CONTEXT: Every route, gate and helper that runs tests must read one
     short is incomplete, and a step that cannot do its job still answers with a
     named reason instead of a traceback or silence.
 ARCHITECTURE: Command line ``run_tests.py --test-root DIR [--ac-root DIR]
-    [--ac-ids ID ...] [--paths PATH ...] [--budget-seconds N]``; also
+    [--ac-ids ID ...] [--paths PATH ...] [--budget-seconds N] [--refresh-layout]``; also
     importable (``main``). pytest starts as a subprocess with an argument list
     and no shell, under the project interpreter (project_python), with
     AC_ENFORCE_STRICT=1 and its working directory at the test root. Results come
@@ -49,6 +49,7 @@ from _rt_outcomes import (  # noqa: E402
     replay_exc_types,
 )
 import _rt_environment as env  # noqa: E402
+from _rt_layout import check_layout  # noqa: E402
 
 logger = logging.getLogger("run_tests")
 _PLUGIN_FILES = ("_rt_plugin.py", "_rt_outcomes.py")
@@ -205,6 +206,12 @@ def _prepare_plugin(workdir: Path) -> None:
 
 def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[int | None, bool, dict | None]:
     """Start the pytest session for *request*; fill command, interpreter and rootdir facts."""
+    verdict = check_layout(request.test_root, request.refresh_layout)  # before any session (TQ-700d-3)
+    answer["layout"], answer["prepared_copy"] = verdict.layout, verdict.prepared_copy
+    if verdict.reason is not None:
+        answer["stale_sources"] = verdict.stale_sources
+        answer["refusal"] = (verdict.reason, verdict.cause)
+        return None, True, None
     judge, warnings = env.resolve_interpreter(request.test_root)
     answer["interpreter"] = {"path": judge.display, "version": env.version_of(judge.argv)}
     answer["interpreter_source"] = judge.source
