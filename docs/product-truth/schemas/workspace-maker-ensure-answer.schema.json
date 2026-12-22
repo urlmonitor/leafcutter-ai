@@ -49,7 +49,16 @@
       ]
     },
     "kind": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "ticket",
+        "feature",
+        "ac",
+        "fastlane",
+        "epic",
+        "scratch"
+      ],
+      "description": "worktree_git.VALID_KINDS; scratch is finalize's throwaway copy for baseline and trial merge"
     },
     "slug": {
       "type": "string"
@@ -141,8 +150,17 @@
     "checks": {
       "type": "object",
       "additionalProperties": {
-        "type": "boolean"
-      }
+        "type": [
+          "boolean",
+          "string"
+        ],
+        "enum": [
+          true,
+          false,
+          "n/a"
+        ]
+      },
+      "description": "true or false per proof; 'n/a' for a proof that does not apply, which for kind scratch is every hooks_* proof (worktree_readiness.hook_checks)"
     },
     "ticket_path_in_worktree": {
       "type": "string"

@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Closable-set derive answer (finalize_closable_set.py derive)",
+  "description": "Source-reviewed transcription of the one JSON object scripts/build_orchestration/finalize_closable_set.py derive prints on stdout, built by _fcs_derive.py (_skeleton, _settle, _undetermined) and _fcs_records.py (set_digest, listing_text). Manual review only: no automatic parity with the Python code. An unexpected failure prints {\"error\": ...} with exit 2 instead, which is not this shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "reason_code",
+    "branch",
+    "branch_kind",
+    "base_ref",
+    "merge_base",
+    "built_for_ticket",
+    "records",
+    "already_done",
+    "changed_not_closable",
+    "set_digest",
+    "set_file",
+    "listing_text"
+  ],
+  "properties": {
+    "outcome": {"type": "string", "enum": ["closable", "nothing_to_close", "undeterminable"]},
+    "reason_code": {"type": ["string", "null"]},
+    "branch": {"type": "string"},
+    "branch_kind": {"type": "string", "enum": ["epic", "single_ticket"]},
+    "base_ref": {"type": "string"},
+    "merge_base": {"type": ["string", "null"]},
+    "built_for_ticket": {"type": ["string", "null"]},
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "id", "path", "status"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["ticket", "ac"]},
+          "id": {"type": "string"},
+          "path": {"type": "string"},
+          "status": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "already_done": {"type": "array", "items": {"type": "string"}},
+    "changed_not_closable": {"type": "array", "items": {"type": "string"}},
+    "set_digest": {"type": "string"},
+    "set_file": {"type": ["string", "null"]},
+    "listing_text": {"type": "string"},
+    "detail": {"type": "string"}
+  }
+}

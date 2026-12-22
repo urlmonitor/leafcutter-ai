@@ -36,11 +36,12 @@ change_target: pipeline
 risk_surface: safety
 product_truth:
   - flow: leafcutter/finalize-feature
-    node: postmerge
-    node_kind: step
-    flow_kind: data
+    node: regression-found
+    node_kind: branch
+    flow_kind: user
     screen: null
-    mock_data: null
-    entities: []
+    mock_data: leafcutter/workspaces
+    entities:
+      - FinalizeRun
     source: real
-    asof: '2026-07-20'
+    asof: '2026-12-22'

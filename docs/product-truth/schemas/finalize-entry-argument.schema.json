@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED finalize entry argument illustrative design",
+  "description": "PROPOSED, not implemented (decision D3 of 2026-12-21): the one structured argument /finalize-feature hands the finalize workflow. A first run names only the target. A resume names the run id the pause answer gave and carries the person's answer to the waiting question. Today the command passes a plain string, so no answer can arrive (KI-BO-20261221-finalize-person-gates-cannot-be-answered). Design-only shape for review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target"],
+  "properties": {
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the epic, ticket or criterion id the work is known by"
+    },
+    "run_id": {
+      "type": ["string", "null"],
+      "pattern": "^fz-[0-9]{8}-[0-9a-f]{4}$",
+      "default": null,
+      "description": "null on a first run; the paused run's id on a resume"
+    },
+    "resume": {
+      "type": ["object", "null"],
+      "default": null,
+      "additionalProperties": false,
+      "required": ["gate_id", "answer", "channel", "answered_by"],
+      "properties": {
+        "gate_id": {
+          "type": "string",
+          "enum": ["merge-to-main", "clear-workspace"]
+        },
+        "answer": {
+          "type": ["string", "null"],
+          "enum": ["approve", "confirmed_clear", "declined", null],
+          "description": "null means still no answer: the run pauses again and changes nothing"
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["person"],
+          "description": "only a person's answer counts; an agent's relayed answer is refused"
+        },
+        "answered_by": {
+          "type": "string",
+          "pattern": "^human(:.+)?$"
+        }
+      }
+    }
+  }
+}

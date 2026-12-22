@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Epic archive-readiness scan answer (set_ticket_status.py --scan-epic)",
+  "description": "Source-reviewed transcription of the JSON that scripts/set_ticket_status.py --scan-epic prints to stdout: the ArchiveReadiness TypedDict returned by scan_epic_archive_readiness (exit 0 all clear, 1 tickets not done; exit 2 prints nothing on stdout because the epic folder does not exist). Each ticket's frontmatter status is the signal, never its folder; done and deferred count as ready. Used by finalize's close-records step (review-gate decision 7) before it archives an epic's folder. Manual review only: no automatic parity with the script.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["all_clear", "ok_count", "missing_count", "missing_tickets"],
+  "properties": {
+    "all_clear": {"type": "boolean", "description": "true iff missing_count is 0; an empty but existing epic folder is all clear"},
+    "ok_count": {"type": "integer", "minimum": 0},
+    "missing_count": {"type": "integer", "minimum": 0},
+    "missing_tickets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "current_status"],
+        "properties": {
+          "path": {"type": "string"},
+          "current_status": {"type": ["string", "null"], "description": "the frontmatter status, null when absent, or the literal (read error) when the file could not be read"}
+        }
+      }
+    }
+  }
+}

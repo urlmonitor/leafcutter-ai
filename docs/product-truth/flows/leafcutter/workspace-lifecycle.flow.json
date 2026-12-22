@@ -11,7 +11,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 1,
+  "version": 2,
   "shape_version": 2,
   "tags": [
     "build-orchestration",
@@ -39,8 +39,8 @@
       "label": "Name the work",
       "order": 1,
       "actor_kind": "deterministic",
-      "agent": "calling workflow (build-feature, fast-lane-ship, plan-feature or quick-fix)",
-      "description": "The workflow that needs a workspace names the work from its request alone: the epic or ticket id, the criterion id, the planning topic, or the quick-fix target file name.",
+      "agent": "calling workflow (build-feature, build-epic, build-ticket, fast-lane-ship, plan-feature or quick-fix)",
+      "description": "The workflow that needs a workspace names the work from its request alone, exactly as given: the epic or ticket id, the criterion id, the planning topic, or the quick-fix target file.",
       "reads": [],
       "writes": [],
       "io_contracts": {
@@ -105,7 +105,7 @@
       "order": 2,
       "actor_kind": "deterministic",
       "agent": "workspace maker (ensure)",
-      "description": "The workspace maker makes a fully ready workspace for the named work from freshly fetched main, records the work's name in it, and answers ready or with a plain refusal.",
+      "description": "The workspace maker turns the work's name into the folder name by its own rules, makes a fully ready workspace from freshly fetched main, and answers ready or with a plain refusal.",
       "reads": [
         "Workspace"
       ],
@@ -280,13 +280,13 @@
             "contract": "workspace",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: quick-fix names its workspace from its target file name (ws-18)",
+            "label": "Output: quick-fix passes only its target file and the maker's quick-fix rule names the workspace, prefix quick-fix-, extension stripped, cut to 40 characters (ws-18)",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
               "pointer": "/entities/Workspace/records/17"
             },
             "value": {
-              "work_id": "quick-fix-refund-totals",
+              "work_id": "src/payments/refund_totals.py",
               "made_by": "quick-fix",
               "marker": {
                 "kind": "feature",
@@ -378,9 +378,94 @@
                 "required": true
               }
             ]
+          },
+          {
+            "contract": "record_answer",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/code",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verb",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/id_action",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/recorded_ids",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/candidates",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
           }
         ],
         "examples": [
+          {
+            "contract": "record_answer",
+            "mode": "full",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no record answer; the maker adds CART-300b to the workspace's own record and answers with the full list",
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "verb": "record",
+              "schema_version": 1,
+              "kind": "ac",
+              "slug": "gift-wrapping-at-checkout",
+              "branch": "ac/gift-wrapping-at-checkout",
+              "workspace_path": "/home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout",
+              "recorded_id": "CART-300b",
+              "id_action": "added",
+              "recorded_ids": [
+                "CART-300",
+                "CART-300a",
+                "CART-300b"
+              ]
+            }
+          },
+          {
+            "contract": "record_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only; an id another workspace already records is refused with the existing AMBIGUOUS_LINE code naming both paths, and nothing is recorded",
+            "value": {
+              "status": "refused",
+              "code": "AMBIGUOUS_LINE",
+              "verb": "record",
+              "candidates": [
+                "/home/dev/projects/shop-worktrees/feature/quick-fix-refund-totals",
+                "/home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout"
+              ]
+            }
+          },
           {
             "contract": "maker_exchange",
             "mode": "full",
@@ -404,13 +489,15 @@
                 "code": "OK",
                 "verb": "record",
                 "schema_version": 1,
+                "recorded_id": "CART-300b",
+                "id_action": "added",
                 "recorded_ids": [
                   "CART-300",
                   "CART-300a",
                   "CART-300b"
                 ]
               },
-              "note": "Illustrative: the proposed record verb appends one id to the workspace's own record and answers with the full list."
+              "note": "Illustrative: the proposed record verb appends one id to the workspace's own record and answers with the full list (schema workspace-maker-record-answer)."
             }
           },
           {
@@ -441,19 +528,11 @@
               "pointer": "/entities/Workspace/records/17"
             },
             "value": {
-              "work_id": "quick-fix-refund-totals",
+              "work_id": "src/payments/refund_totals.py",
               "recorded_ids": [
                 "PAY-118"
               ]
             }
-          }
-        ],
-        "missing_bindings": [
-          {
-            "name": "Answer of the proposed record verb",
-            "direction": "produces",
-            "reason": "Decided 2026-12-22 that each id is recorded with one proposed record request as soon as the run creates it; the request is shown illustratively, but no answer schema for the record verb exists and the dataset does not show the write.",
-            "source": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json"
           }
         ]
       },
@@ -464,7 +543,13 @@
       "produces": [
         "workspace/work_id: string (required)",
         "workspace/recorded_ids: array (required)",
-        "workspace/recorded_ids/*: string (each present item/value)"
+        "workspace/recorded_ids/*: string (each present item/value)",
+        "record_answer/status: string (required)",
+        "record_answer/code: string (required)",
+        "record_answer/verb: string (required)",
+        "record_answer/id_action: string (optional)",
+        "record_answer/recorded_ids: array (optional)",
+        "record_answer/candidates: array (optional)"
       ],
       "impl_asof": "2026-12-22",
       "impl_status": "not_started"
@@ -608,8 +693,8 @@
       "label": "Unattended clean-up pass",
       "order": 5,
       "actor_kind": "deterministic",
-      "agent": "clean-up pass (unattended code)",
-      "description": "At session start and once at the end of every finalize run, the unattended pass lists the project's workspaces and sends each ready or half-made one to the safety check.",
+      "agent": "clean-up pass (unattended code, started in the background by the session-start hook and once by finalize at the end of every run)",
+      "description": "Started in the background by the session-start hook, and once at the end of every finalize run, the pass lists the project's workspaces and sends each ready or half-made one to the check.",
       "reads": [
         "Workspace"
       ],
@@ -732,7 +817,7 @@
       "order": 6,
       "actor_kind": "deterministic",
       "agent": "workspace maker (check, proposed read-only verb)",
-      "description": "The maker reads, without changing anything, what clearing would lose on the current commit and on the workspace's own branch, which programs work inside, and whether GitHub shows it merged.",
+      "description": "The maker reads, without changing anything, what clearing would lose, which programs or paused runs hold the workspace, and whether its work is proven to be on main.",
       "reads": [
         "Workspace",
         "PR"
@@ -858,6 +943,28 @@
                   "array"
                 ],
                 "required": false
+              },
+              {
+                "path": "/merge_proof/head_on_main",
+                "types": [
+                  "boolean"
+                ],
+                "required": false
+              },
+              {
+                "path": "/merge_proof/proven_by",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/paused_runs",
+                "types": [
+                  "array"
+                ],
+                "required": false
               }
             ]
           }
@@ -881,7 +988,7 @@
             "contract": "check_answer",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: merged by fast-forward, head matches, nothing unsent, no programs (target design record)",
+            "label": "Output: merged by fast-forward, head matches, nothing unsent, no programs; both forms of proof hold and the merged pull request is named first (target design record)",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
               "pointer": "/entities/MakerAnswer/records/6/answer"
@@ -903,6 +1010,8 @@
                 "pr_head_oid": "8e840fc4343e28f3403fe8ab91f25503a7b27eef",
                 "workspace_head": "8e840fc4343e28f3403fe8ab91f25503a7b27eef",
                 "head_matches": true,
+                "head_on_main": true,
+                "proven_by": "pr-merged",
                 "proven": true
               },
               "empty": false,
@@ -931,6 +1040,72 @@
                 "proven": true
               }
             }
+          },
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: an empty workspace is never proven by the second form, although its base commit is on main (ws-19, target design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/45/answer"
+            },
+            "value": {
+              "merge_proof": {
+                "head_on_main": false,
+                "proven_by": null,
+                "proven": false
+              },
+              "empty": true
+            }
+          },
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no direct merge; work ship merged straight into main has no pull request, and its head on origin/main proves it by the second form",
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "unsent": {
+                "commits": [],
+                "files": []
+              },
+              "holders": [],
+              "merge_proof": {
+                "source": "github",
+                "reachable": true,
+                "pr": null,
+                "state": null,
+                "landed_by": null,
+                "pr_head_oid": null,
+                "workspace_head": "c2b7e0d94f1a3856e7d0c4b9a2f61e8d3c5b7a90",
+                "head_matches": false,
+                "head_on_main": true,
+                "proven_by": "head-on-main",
+                "proven": true
+              },
+              "paused_runs": [],
+              "would_refuse": []
+            }
+          },
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no check taken during a pause; while run fz-20261221-b52d waits at its clearing question, its pause record holds epic/order-history-export",
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "paused_runs": [
+                {
+                  "workflow": "finalize-feature",
+                  "run_id": "fz-20261221-b52d",
+                  "gate_id": "clear-workspace",
+                  "paused_at": "2026-12-21T11:45:40Z"
+                }
+              ]
+            }
           }
         ]
       },
@@ -951,7 +1126,10 @@
         "check_answer/merge_proof/proven: boolean (required)",
         "check_answer/empty: boolean (optional)",
         "check_answer/idle_days: integer (optional)",
-        "check_answer/would_refuse: array (optional)"
+        "check_answer/would_refuse: array (optional)",
+        "check_answer/merge_proof/head_on_main: boolean (optional)",
+        "check_answer/merge_proof/proven_by: null|string (optional)",
+        "check_answer/paused_runs: array (optional)"
       ],
       "impl_asof": "2026-12-22",
       "impl_status": "not_started"
@@ -962,7 +1140,7 @@
       "order": 7,
       "actor_kind": "deterministic",
       "agent": "clearing decision in the clearer's code (finalize, the /worktree command or the clean-up pass)",
-      "description": "Code, never an AI, decides from the check answer alone whether to clear now, ask a person, keep, or try later, and whether the GitHub branch may go too.",
+      "description": "Code, never an AI, decides from the check answer alone to clear now, ask a person, keep or try later, always keeps a workspace a paused run holds, and decides whether the GitHub branch may go.",
       "reads": [
         "MakerAnswer"
       ],
@@ -1018,6 +1196,13 @@
               },
               {
                 "path": "/would_refuse",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/paused_runs",
                 "types": [
                   "array"
                 ],
@@ -1079,6 +1264,19 @@
         ],
         "examples": [
           {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no verdict taken during a pause; a check that lists a paused run leads to keep, whatever else it shows",
+            "value": {
+              "outcome": "keep",
+              "safe_to_clear": false,
+              "hub_branch_action": "none",
+              "kept_reason": "paused-run",
+              "decided_by": "code"
+            }
+          },
+          {
             "contract": "check_answer",
             "mode": "projection",
             "origin": "observed",
@@ -1132,7 +1330,8 @@
         "check_answer/merge_proof/proven: boolean (required)",
         "check_answer/empty: boolean (optional)",
         "check_answer/idle_days: integer (optional)",
-        "check_answer/would_refuse: array (optional)"
+        "check_answer/would_refuse: array (optional)",
+        "check_answer/paused_runs: array (optional)"
       ],
       "produces": [
         "clearing_verdict/outcome: string (required)",
@@ -2315,7 +2514,7 @@
               "pointer": "/entities/Workspace/records/17"
             },
             "value": {
-              "work_id": "quick-fix-refund-totals",
+              "work_id": "src/payments/refund_totals.py",
               "recorded_ids": [
                 "PAY-118"
               ]
@@ -2653,7 +2852,7 @@
       "outcome_kind": "exit",
       "actor_kind": "deterministic",
       "agent": "clean-up pass (unattended code)",
-      "description": "A half-made workspace is checked like any other, and one changed within the last seven days is kept and named, because the workflow that made it may still finish it.",
+      "description": "A half-made workspace is checked like any other, and one changed within the last seven days is kept and named, because only an empty workspace idle seven days or more is cleared.",
       "reads": [
         "Workspace"
       ],
@@ -2739,15 +2938,17 @@
             "contract": "clearing_verdict",
             "mode": "projection",
             "origin": "observed",
-            "label": "Output: kept as half-made (cv-22, proposed design record); its empty request list predates the 2026-12-22 decision that the pass checks half-made workspaces too",
+            "label": "Output: the check found it empty but idle 0 days, so the idle rule keeps it (cv-22 built on check ma-56, proposed design record)",
             "source": {
               "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
               "pointer": "/entities/ClearingVerdict/records/19"
             },
             "value": {
               "outcome": "keep",
-              "kept_reason": "half-made",
-              "maker_answer_ids": [],
+              "kept_reason": "empty-idle-under-7-days",
+              "maker_answer_ids": [
+                "ma-56"
+              ],
               "decided_by": "code"
             }
           }
@@ -3225,12 +3426,12 @@
     {
       "id": "proof-unavailable",
       "from": "prove-safe",
-      "condition": "GitHub cannot be asked about the pull request, an authentication failure included",
+      "condition": "GitHub cannot be asked about the pull request, an authentication failure included, and the workspace head is not on origin/main",
       "label": "GitHub unreachable: safety unproven",
       "outcome_kind": "failure",
       "actor_kind": "deterministic",
       "agent": "workspace maker (check, proposed)",
-      "description": "When GitHub cannot be asked, an expired or rejected login included, the merge stays unproven and commits on no branch by identity count as unsent.",
+      "description": "When GitHub cannot be asked and the head is not on main either, the merge stays unproven, commits on no branch count as unsent, and only a person may then decide to clear.",
       "reads": [
         "Workspace",
         "PR"
@@ -4036,12 +4237,12 @@
     {
       "id": "pass-keeps",
       "from": "decide-clearing",
-      "condition": "The clean-up pass would need a person: work not merged, merge unproven, or something unsent",
+      "condition": "The clean-up pass would need a person (work not merged, merge unproven, or something unsent), or a paused run holds the workspace",
       "label": "Unattended pass: keep, never ask",
       "outcome_kind": "exit",
       "actor_kind": "deterministic",
       "agent": "clean-up pass (unattended code)",
-      "description": "The unattended pass keeps every workspace a person would have to be asked about, and never clears unmerged work however long it has been idle.",
+      "description": "The unattended pass keeps every workspace a person would have to be asked about or a paused run holds, never clears unmerged work by age, and lists the ones only a person can clear.",
       "reads": [
         "MakerAnswer"
       ],
@@ -5739,21 +5940,21 @@
   "acceptance_scenarios": [
     {
       "for": "name-work",
-      "given": "four runs starting work in project shop: build-feature on ticket TICKET-20261221-CartBadgeCount, fast-lane-ship on criterion CART-214a, plan-feature on the topic gift wrapping at checkout, and quick-fix on the target file refund totals",
+      "given": "four runs starting work in project shop: build-feature on ticket TICKET-20261221-CartBadgeCount, fast-lane-ship on criterion CART-214a, plan-feature on the topic gift wrapping at checkout, and quick-fix on the target file src/payments/refund_totals.py",
       "when": "each run asks for its workspace",
-      "then": "the requests name the work as kind ticket with name TICKET-20261221-CartBadgeCount, kind fastlane with CART-214a, kind ac with gift-wrapping-at-checkout, and kind feature with quick-fix-refund-totals, each taken from the run's own request; no request is named from a folder name, a lower-cased finalize argument or a component name"
+      "then": "the requests name the work as kind ticket with name TICKET-20261221-CartBadgeCount, kind fastlane with CART-214a, kind ac with gift-wrapping-at-checkout, and kind feature with the target file src/payments/refund_totals.py exactly as given, each taken from the run's own request; no workflow builds a folder name itself (quick-fix adds no prefix, strips no extension and cuts no length), and no request is named from a folder name, a lower-cased finalize argument or a component name"
     },
     {
       "for": "create",
       "given": "project shop has no workspace for ticket TICKET-20261221-CartBadgeCount and main on GitHub is at ae892699",
       "when": "build-feature asks the maker to ensure a workspace of kind ticket named TICKET-20261221-CartBadgeCount",
-      "then": "the maker answers status ok, code OK, workspace_action created, branch ticket/ticket-20261221-cart-badge-count at /home/dev/projects/shop-worktrees/ticket/ticket-20261221-cart-badge-count, base commit ae892699; the workspace's record says ready, holds the name TICKET-20261221-CartBadgeCount and lists no recorded ids"
+      "then": "the maker answers status ok, code OK, workspace_action created, branch ticket/ticket-20261221-cart-badge-count at /home/dev/projects/shop-worktrees/ticket/ticket-20261221-cart-badge-count, base commit ae892699; the workspace's record says ready, holds the name TICKET-20261221-CartBadgeCount and lists no recorded ids; when quick-fix asks for kind feature named src/payments/refund_totals.py, the maker's own quick-fix rule names the workspace quick-fix-refund-totals (prefix quick-fix-, the file name without directories or extension, made kebab, cut to 40 characters) and records the target as its name"
     },
     {
       "for": "record-ids",
       "given": "a plan-feature run for the topic gift wrapping at checkout produced criteria CART-300, CART-300a and CART-300b while working in workspace ac/gift-wrapping-at-checkout",
       "when": "the run creates each id",
-      "then": "it sends one record request per id the moment that id is created, so CART-300b is recorded right after it is created and a crash after it loses none of the three; the ids are stored in that workspace's own record beside its name gift-wrapping-at-checkout, in no central list; a build-feature run that produced no new id records none"
+      "then": "it sends one record request per id the moment that id is created, so CART-300b is recorded right after it is created and a crash after it loses none of the three; the ids are stored in that workspace's own record beside its name gift-wrapping-at-checkout, in no central list; each record answer is ok with id_action added and the full recorded_ids list, asking again for the same id answers already_recorded and changes nothing, and an id another workspace already records is refused with AMBIGUOUS_LINE naming both workspace paths with nothing recorded; a build-feature run that produced no new id records none"
     },
     {
       "for": "locate",
@@ -5764,20 +5965,20 @@
     {
       "for": "landed-pass",
       "given": "on 2026-12-21 at 06:00 the landing place of shop holds 16 workspaces of shop, 15 ready and ticket-20261220-invoice-pdf incomplete, and no person is at the machine",
-      "when": "the clean-up pass runs at the start of a session, as it also does once at the end of every finalize run and at no other time",
-      "then": "it gets the list from the maker, read from the workspaces' own records and not from a version-control listing, sends a check for each ready workspace and for the half-made ticket-20261220-invoice-pdf, asks no person anything, and sends no remove for a workspace it did not check in the same pass; no other project, no main checkout and no workspace outside the landing place is touched"
+      "when": "a session starts and the session-start hook starts the clean-up pass in the background, as finalize also does once at the end of every run and nothing does at any other time",
+      "then": "the session goes on at once without waiting for the pass; the pass gets the list from the maker, read from the workspaces' own records and not from a version-control listing, sends a check for each ready workspace and for the half-made ticket-20261220-invoice-pdf, asks no person anything, and sends no remove for a workspace it did not check in the same pass or for a workspace a paused run holds; when it ends it shows the person one short list naming only the workspaces it kept that only a person can clear, such as ticket-20261204-tax-rounding whose pull request was closed unmerged, each with its reason, and not the ones it cleared or will try again; no other project, no main checkout and no workspace outside the landing place is touched"
     },
     {
       "for": "prove-safe",
       "given": "workspace ticket/ticket-20261210-free-shipping-banner whose pull request 466 was merged by fast-forward with head 8e840fc4, which is the workspace's head, with no changed file and no program running inside",
       "when": "finalize asks the maker to check it",
-      "then": "the maker fetches with pruning, walks both the current commit and the workspace's recorded branch for unsent commits, and answers status ok with unsent commits and files both empty, holders empty, merge_proof reachable true, state MERGED, landed_by fast-forward, head_matches true, proven true, empty false, idle_days 0 and would_refuse empty; nothing in the workspace, its record or on GitHub changes"
+      "then": "the maker fetches with pruning, walks both the current commit and the workspace's recorded branch for unsent commits, and answers status ok with unsent commits and files both empty, holders empty, merge_proof reachable true, state MERGED, landed_by fast-forward, head_matches true, head_on_main true, proven_by pr-merged, proven true, empty false, idle_days 0 and would_refuse empty; nothing in the workspace, its record or on GitHub changes. The merge counts as proven in either of two forms: GitHub shows the pull request merged, or the workspace's head, with commits of its own, is reachable from origin/main after the pruned fetch, which proves work ship merged straight into main with no pull request and holds when GitHub cannot be asked; an empty workspace such as ac/saved-searches is never proven by the second form. A run paused in the workspace, such as fz-20261221-b52d waiting at its clearing question, is listed under paused_runs as holding it"
     },
     {
       "for": "decide-clearing",
       "given": "finalize's check of epic/order-history-export shows pull request 474 merged and proven but one untracked file docs/notes/export-perf.md on no branch",
       "when": "the clearing decision runs",
-      "then": "code records the verdict ask_person with safe_to_clear false, merge_confirmed true, hub_branch_action none, kept_reason awaiting-person and decided_by code; no remove is sent and the GitHub branch is not touched while the question waits; the verdict would be clear_automatically only for proven-merged work with nothing unsent and no program inside, or for an empty workspace idle seven days or more"
+      "then": "code records the verdict ask_person with safe_to_clear false, merge_confirmed true, hub_branch_action none, kept_reason awaiting-person and decided_by code; no remove is sent and the GitHub branch is not touched while the question waits; the verdict would be clear_automatically only for proven-merged work with nothing unsent and no program inside, or for an empty workspace idle seven days or more, and in neither case while a paused run holds the workspace: a check that lists a paused run, for any clearer, gives keep with kept_reason paused-run and no question, while a run that has been resumed is no longer paused, so its own earlier pause does not hold its workspace"
     },
     {
       "for": "ask-person",
@@ -5855,7 +6056,7 @@
       "for": "pass-skips-half-made",
       "given": "the record of the workspace for TICKET-20261220-InvoicePdf says creating, it holds nothing, and it last changed on 2026-12-20 at 19:31",
       "when": "the clean-up pass runs on 2026-12-21 at 06:00",
-      "then": "the pass checks it like any other workspace; the check answers empty true with head null and idle_days 0, so code keeps it with kept_reason half-made and names it in the pass's report; no remove is sent and no question is asked"
+      "then": "the pass checks it like any other workspace (ma-56); the check answers empty true with head null and idle_days 0, and because only an empty workspace idle 7 days or more is cleared, code keeps it with kept_reason empty-idle-under-7-days (cv-22) and names it in the pass's report; no remove is sent and no question is asked"
     },
     {
       "for": "half-made-expired",
@@ -5879,7 +6080,7 @@
       "for": "proof-unavailable",
       "given": "feature/quick-fix-refund-totals was rebase-merged through pull request 486, GitHub deleted its branch, and GitHub now answers HTTP 401 because the saved token expired",
       "when": "finalize asks the maker to check it",
-      "then": "merge_proof says reachable false with the 401 error and proven false, the two rewritten commits 918fadf2 and 897a813b are listed unsent with a discard token, and would_refuse holds UNSENT_WORK; an HTTP 503 from GitHub for epic/wishlist-sharing is treated the same way"
+      "then": "merge_proof says reachable false with the 401 error, head_on_main false because the rebase copies on main are other commits, proven_by null and proven false, the two commits 918fadf2 and 897a813b are listed unsent with a discard token, and would_refuse holds UNSENT_WORK; unproven means ask, so finalize or the worktree command asks the person and asks for no GitHub branch deletion, and the clean-up pass keeps the workspace; an HTTP 503 from GitHub for epic/wishlist-sharing is treated the same way, while a workspace whose head with commits of its own is on origin/main is proven by the second form even when GitHub cannot be asked"
     },
     {
       "for": "proven-by-rewritten-copies",
@@ -5909,7 +6110,7 @@
       "for": "pass-keeps",
       "given": "ticket/ticket-20261204-tax-rounding holds commits of closed, unmerged pull request 471 that are only on its GitHub branch and has been idle 14 days, and epic/wishlist-sharing's merge cannot be proven because GitHub answers HTTP 503",
       "when": "the clean-up pass decides on each",
-      "then": "both are kept, with kept_reason holds-work-not-merged and merge-proof-unavailable; no remove is sent, no question is created, and no length of idleness ever clears a workspace that holds work and is not merged"
+      "then": "both are kept, with kept_reason holds-work-not-merged and merge-proof-unavailable, and the tax-rounding workspace, which only a person can clear, is named with its reason in the short list the pass shows the person at its end, while the wishlist one, which a later pass clears once GitHub answers, is not; no remove is sent, no question is created, and no length of idleness ever clears a workspace that holds work and is not merged; a workspace whose check lists a paused run, such as epic/order-history-export while run fz-20261221-b52d waits, is kept with kept_reason paused-run and never cleared by the pass"
     },
     {
       "for": "programs-hold-files",
@@ -5927,7 +6128,7 @@
       "for": "pause-resume",
       "given": "finalize asked about discarding docs/notes/export-perf.md in epic/order-history-export at 11:45:40 and nobody answers",
       "when": "the run waits for the answer",
-      "then": "run fz-20261221-b52d ends paused_awaiting_input at gate clear-workspace with the workspace and branch kept and no maker request after the question; when a person answers, the same run id resumes from that question, and a remove it sends uses the token of the check the person was shown, so a change made meanwhile is refused and asked about again"
+      "then": "run fz-20261221-b52d ends paused_awaiting_input at gate clear-workspace with the workspace and branch kept and no maker request after the question; while it waits its pause record holds the workspace, so any check of epic/order-history-export lists the run under paused_runs and no clearer, the clean-up pass included, clears it; when a person answers, the same run id resumes from that question, and a remove it sends uses the token of the check the person was shown, so a change made meanwhile is refused and asked about again"
     },
     {
       "for": "in-progress",
@@ -5969,7 +6170,7 @@
       "for": "hub-branch-already-gone",
       "given": "epic/wishlist-sharing is proven merged and GitHub deleted its branch at merge time",
       "when": "the clean-up pass sends remove with the branch deletion",
-      "then": "the maker skips the deletion and answers ok with hub_branch already_gone; a workspace whose branch was never pushed, like fastlane/cart-214a, answers already_gone too"
+      "then": "the maker skips the deletion and answers ok with hub_branch already_gone; a workspace whose branch was never pushed, like ac/saved-searches or finalize's scratch copy fz-20261221-4c1a-baseline, answers already_gone too"
     },
     {
       "for": "hub-branch-kept",
@@ -5996,6 +6197,12 @@
       "by": "flow-author, applying the person's approval with additions as relayed by the coordinator",
       "date": "2026-12-22",
       "note": "Additions applied before any commit, so version stays 1. The pass runs at session start and once at the end of every finalize run, nothing else. The check walks the recorded branch as well as HEAD (new branch off-own-branch). A program starting between check and remove is refused by remove's own program check with nothing deleted (new branch programs-started-after-check). The pass checks half-made workspaces too, and with no base commit empty means no commits and no files, with head null (half-made-expired and pass-skips-half-made updated). Each id is recorded with one proposed record request as soon as the run creates it (record-ids). An id recorded on two workspaces reuses the maker's existing AMBIGUOUS_LINE refusal with candidates naming both paths (locate-id-ambiguous). kind set to user as in the precedent."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author (workspace lifecycle redesign, review gate)",
+      "date": "2026-12-22",
+      "note": "Version 1 -> 2, applying the person's decisions at the review gate of 2026-12-22 to existing nodes; no step or branch added or removed, flow id kept. Merge proof gains a second form, the workspace head with commits of its own reachable from origin/main after the pruned fetch, beside the merged pull request (prove-safe, proof-unavailable, check_answer contract). A pause record counts as work in progress: the check lists it under paused_runs, decide-clearing keeps such a workspace and the clean-up pass never clears it (prove-safe, decide-clearing, pass-keeps, pause-resume, landed-pass). The session-start pass is started in the background by the session-start hook, does not delay the session and ends with a short list of the workspaces only a person can clear (landed-pass, pass-keeps). The maker owns the quick-fix naming rule and quick-fix passes only its target file (name-work, create, record-ids, locate-id-ambiguous examples now read work_id src/payments/refund_totals.py). The record verb has an answer schema, workspace-maker-record-answer, which replaces the record-ids missing binding. cv-22 follows the idle rule from check ma-56 (pass-skips-half-made). The counterfactual records ma-13 and ma-37 cited in the first provenance entry were removed from dataset v3 to stay within its record bound; their behaviour stays documented in the known issues. implements left empty for the business-analyst."
     }
   ],
   "contract_definitions": {
@@ -6012,7 +6219,7 @@
     "locate_answer": {
       "schema": "docs/product-truth/schemas/workspace-maker-locate-answer.schema.json",
       "authority": "illustrative_design",
-      "note": "Transcribed from the dataset's locate answers; the --id lookup and matched_id are PROPOSED. The refusal naming two workspaces that record one id has no shape yet."
+      "note": "Transcribed from the dataset's locate answers; the --id lookup and matched_id are PROPOSED. Two workspaces that record one id are refused with the existing AMBIGUOUS_LINE answer and its candidates list."
     },
     "list_answer": {
       "schema": "docs/product-truth/schemas/workspace-maker-list-answer.schema.json",
@@ -6022,7 +6229,12 @@
     "check_answer": {
       "schema": "docs/product-truth/schemas/workspace-maker-check-answer.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED read-only verb check, transcribed from the dataset's target records; no code emits it."
+      "note": "PROPOSED read-only verb check, transcribed from the dataset's target records; no code emits it. merge_proof.head_on_main and proven_by (second form of proof) and paused_runs (pause records holding the workspace) were decided at the review gate of 2026-12-22."
+    },
+    "record_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-record-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED verb record decided 2026-12-22: one id appended to the workspace's own record per request, refused with the existing AMBIGUOUS_LINE code when another workspace records it. Designed for the dataset (v3), which holds no record answer; no code emits it."
     },
     "remove_answer": {
       "schema": "docs/product-truth/schemas/workspace-maker-remove-answer.schema.json",

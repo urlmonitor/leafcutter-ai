@@ -34,13 +34,16 @@
       "type": "string",
       "enum": [
         "build-feature",
+        "build-epic",
+        "build-ticket",
+        "fast-lane-ship",
         "finalize",
         "cleanup-pass",
         "worktree",
         "plan-feature",
         "quick-fix"
       ],
-      "description": "plan-feature and quick-fix are added for the proposed record verb (decided 2026-12-22); the dataset's records use only the first four"
+      "description": "Every workflow that sends the maker a request: the creating workflows (build-feature, build-epic, build-ticket, fast-lane-ship, plan-feature, quick-fix; build-epic, build-ticket and fast-lane-ship added 2026-12-22), finalize (locate, check, remove, and ensure and remove of its kind scratch copy only), the clean-up pass and the worktree command. plan-feature and quick-fix also send the proposed record verb"
     },
     "run_id": {
       "type": [

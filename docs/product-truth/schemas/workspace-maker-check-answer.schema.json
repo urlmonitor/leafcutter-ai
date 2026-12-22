@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED workspace maker check answer illustrative design",
-  "description": "PROPOSED read-only verb check, transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2, records with realization target). Changes nothing and takes no lock, but answers IN_PROGRESS while another request holds the work. The OK answer carries what a clearing would lose (after a pruning fetch and the GitHub merge proof), the programs working inside, emptiness, idle days and the codes a plain remove would refuse with now. Decided 2026-12-22: unsent commits are walked on HEAD and on the recorded branch (walked), and a half-made workspace (marker_state creating) is checked too, with head null and empty meaning no commits and no files. No code emits this verb today.",
+  "description": "PROPOSED read-only verb check, transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2, records with realization target). Changes nothing and takes no lock, but answers IN_PROGRESS while another request holds the work. The OK answer carries what a clearing would lose (after a pruning fetch and the GitHub merge proof), the programs working inside, emptiness, idle days and the codes a plain remove would refuse with now. Decided 2026-12-22: unsent commits are walked on HEAD and on the recorded branch (walked), and a half-made workspace (marker_state creating) is checked too, with head null and empty meaning no commits and no files. Decided at the review gate of 2026-12-22: the merge is proven by either of two forms (merged PR read from GitHub, or the workspace HEAD reachable from origin/main after the pruned fetch, see merge_proof.head_on_main and proven_by), and pause records are reported as holding the workspace (paused_runs). No code emits this verb today.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -209,16 +209,64 @@
           ]
         },
         "workspace_head": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null for a half-made workspace with no commit"
         },
         "head_matches": {
           "type": "boolean"
         },
+        "head_on_main": {
+          "type": "boolean",
+          "description": "PROPOSED second form of proof (decided 2026-12-22): the workspace HEAD is reachable from origin/main after the check's pruned fetch. Read from git, not from GitHub, so it holds also when GitHub cannot be asked and when the work landed with no pull request (a direct merge by ship). Absent in records that predate it"
+        },
+        "proven_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "pr-merged",
+            "head-on-main",
+            null
+          ],
+          "description": "PROPOSED: which form proved the merge; pr-merged (GitHub reachable, PR MERGED; with head_matches the PR head's commits count as sent) is preferred when both hold; null when not proven. Absent in records that predate it"
+        },
         "proven": {
           "type": "boolean",
-          "description": "true iff reachable and the PR state is MERGED"
+          "description": "true iff (reachable and the PR state is MERGED) or head_on_main; unproven means a clearer that can ask a person asks, and the clean-up pass keeps"
         }
       }
+    },
+    "paused_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workflow",
+          "run_id",
+          "gate_id",
+          "paused_at"
+        ],
+        "properties": {
+          "workflow": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "gate_id": {
+            "type": "string"
+          },
+          "paused_at": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "PROPOSED (decided 2026-12-22): pause records found for this workspace, each a run waiting for a person's answer. A pause record counts as work in progress and holds the workspace like a program does: code keeps such a workspace and the clean-up pass never clears it. Empty list when no run is paused; absent in records that predate it"
     },
     "empty": {
       "type": "boolean",

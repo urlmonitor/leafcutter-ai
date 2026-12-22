@@ -46,10 +46,13 @@
       "type": "string",
       "enum": [
         "build-feature",
+        "build-epic",
+        "build-ticket",
         "plan-feature",
         "fast-lane-ship",
         "quick-fix"
-      ]
+      ],
+      "description": "the workflow whose ensure made the workspace; build-epic and build-ticket added 2026-12-22 (they name the work exactly as build-feature does). A finalize scratch copy (kind scratch) is not a Workspace record"
     },
     "observed_at": {
       "type": "string"
@@ -85,7 +88,8 @@
             "fastlane",
             "epic",
             "scratch"
-          ]
+          ],
+          "description": "the maker's kinds (worktree_git.VALID_KINDS); scratch is finalize's throwaway copy for baseline and trial merge, the only kind finalize may ensure and remove without a check"
         },
         "slug": {
           "type": "string"

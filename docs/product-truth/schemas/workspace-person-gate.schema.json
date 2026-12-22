@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED clearing question and answer (PersonGate) illustrative design",
-  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.PersonGate.fields (v2). The one question a person is asked about clearing (gate clear-workspace), built from the maker's check answer, and their answer; also finalize's merge-to-main gate, which belongs to the finalize flow. Only a person answers; no answer means paused. Who asks and how the answer travels back belongs to the calling flow.",
+  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.PersonGate.fields (v2). The one question a person is asked about clearing (gate clear-workspace), built from the maker's check answer, and their answer; also finalize's merge-to-main gate, which belongs to the finalize flow and carries the closure set it would close (closure_set). Only a person answers; no answer means paused. Who asks and how the answer travels back belongs to the calling flow.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -113,6 +113,47 @@
           "type": "string"
         }
       }
+    },
+    "closure_set": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "set_digest",
+        "records"
+      ],
+      "properties": {
+        "set_digest": {
+          "type": "string",
+          "description": "the closable-set script's set_digest of the set shown; close-records closes only when the set derived again has the same digest"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ticket",
+                  "ac"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "description": "PROPOSED (decided 2026-12-22): merge-to-main only, present on every such gate. The tickets and criteria the merge would close, shown inside the one merge question; an empty records list when the merge closes nothing. Absent on clear-workspace gates"
     },
     "shown_from": {
       "type": [
