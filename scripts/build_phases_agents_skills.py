@@ -67,6 +67,7 @@ from build_capability_merge import (
     detect_skill_local_changes,
     propagate_capability_winner,
 )
+from role_graph_fields import compile_graph_fields
 from template_compiler import (
     _load_registry,
     compile_agent_template,
@@ -135,6 +136,7 @@ def _build_role_catalog(
                 "mutates": frontmatter.get("mutates", []),
             },
             "produces": frontmatter.get("produces"),
+            **compile_graph_fields(role_id, frontmatter),
         }
     return {"version": _ROLE_CATALOG_VERSION, "roles": roles}
 
@@ -726,4 +728,8 @@ def build_skills(target_root: Path, config: dict[str, Any],
 #   install-relative references, before the platform-header filter runs.
 #   Never a parallel compile path, never a second hand-authored role list.
 #   (#DK-700a-5-i)
+# - 2026-12-22 [python-coder]: Each role-catalog entry now also carries the role's ordered
+#   optional hook ids, declared prerequisites and bounded retry options, compiled from the same
+#   frontmatter by role_graph_fields (an unknown or ill-ordered hook id fails the build).
+#   (#DK-700f-4-v)
 # ====================================================================
