@@ -78,7 +78,11 @@ def remote_at_head(session: Session) -> None:
     args = ["ls-remote", "--heads", "origin", session.head]
     proc = session.run("git", args)
     local = session.run("git", ["rev-parse", "HEAD"]).stdout.strip()
-    refs = dict(reversed(line.split("\t", 1)) for line in proc.stdout.splitlines() if "\t" in line)
+    refs: dict[str, str] = {}
+    for line in proc.stdout.splitlines():
+        sha, _, ref = line.partition("\t")
+        if ref:
+            refs[ref] = sha
     if proc.returncode != 0 or not local or refs.get(f"refs/heads/{session.head}") != local:
         raise fail("step_unconfirmed", f"{session.head} is not on the remote at the workspace's head commit",
                    "git", args, proc)
