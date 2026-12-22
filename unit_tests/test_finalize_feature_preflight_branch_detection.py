@@ -105,8 +105,8 @@ class TestEpicArgExtraction:
 
 
 class TestWorkspaceComesFromTheMaker:
-    """The pre-flight asks the workspace maker for finalize's workspace (ONE ensure request, before Step 0)
-    and never looks the location up from the folder the session runs in."""
+    """The pre-flight asks the workspace maker for finalize's workspace (ONE read-only locate request, before
+    Step 0; FIN-100g-5) and never looks the location up from the folder the session runs in."""
 
     def test_pre_flight_asks_the_maker_once_before_step_0(self):
         result = _run(workspace_ensure_reply(_ELSEWHERE, branch=_ELSEWHERE_BRANCH))
@@ -114,7 +114,7 @@ class TestWorkspaceComesFromTheMaker:
         # BO-4300a-1-ia: the one maker-path probe precedes the maker request (consumer_drift: one more dispatch).
         assert labels[:2] == ["resolve-maker-path", "workspace-ensure"] and labels.count("workspace-ensure") == 1, labels
         prompt = str(result.agent_calls[1].prompt)
-        assert "worktree.py" in prompt and "ensure" in prompt and "epic-elsewhere" in prompt, prompt
+        assert "worktree.py" in prompt and " locate " in prompt and "epic-elsewhere" in prompt, prompt
         assert not any("worktree list" in str(c.prompt) for c in result.agent_calls), (
             "No step may resolve the workspace by listing the worktrees around the session CWD")
 
