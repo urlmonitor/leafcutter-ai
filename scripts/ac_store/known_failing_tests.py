@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_ALLOWLIST = Path("config") / "known_failing_tests.yaml"
 REQUIRED_FIELDS = ("ticket_ref", "expiry")
+KNOWN_REF_PROPERTY = "known_failing_ticket_ref"
+KNOWN_EXPIRY_PROPERTY = "known_failing_expiry"
 _STATE_KEY = "known_failing_state"
 _STATE_HOLDER: dict = {}
 
@@ -154,6 +156,11 @@ def pytest_runtest_makereport(item, call):
     if entry is not None:
         report.outcome = "skipped"
         report.wasxfail = f"known failing, ticket {entry['ticket_ref']}"
+        # The entry's own facts travel with the report (also across an xdist worker boundary)
+        # so the test-run step can state them beside the verbatim failure (TQ-700c-4).
+        expiry = parse_expiry(entry.get("expiry"))
+        report.user_properties.append((KNOWN_REF_PROPERTY, str(entry["ticket_ref"])))
+        report.user_properties.append((KNOWN_EXPIRY_PROPERTY, expiry.isoformat() if expiry else ""))
 
 
 def pytest_runtest_logreport(report):

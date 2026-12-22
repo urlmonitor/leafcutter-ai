@@ -32,6 +32,7 @@ _ADDRESS_RE = re.compile(r"(\bat )0x[0-9a-fA-F]+")
 _REPORTS: dict[str, list[tuple[str, str, str | None]]] = {}
 _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
+_KNOWN: dict[str, dict] = {}
 _EXC_TYPES: dict[str, str] = {}
 _EXC_PROPERTY = "rt_exc_type"
 _STRICT_SEEN: list[str | None] = []
@@ -159,16 +160,26 @@ def pytest_runtest_makereport(item, call):  # noqa: ARG001 - pytest hook signatu
         report.user_properties.append((_EXC_PROPERTY, call.excinfo.type.__name__))
 
 
+def _note_properties(report) -> None:
+    """Remember the exception class and the known-failing list facts a report carries."""
+    props = dict(getattr(report, "user_properties", None) or [])
+    exc_type = props.get(_EXC_PROPERTY)
+    if exc_type is not None:
+        _EXC_TYPES.setdefault(report.nodeid, exc_type)
+    if "known_failing_ticket_ref" in props:
+        _KNOWN.setdefault(report.nodeid, {"ticket_ref": props["known_failing_ticket_ref"],
+                                          "expiry": props.get("known_failing_expiry") or None})
+
+
 def _record(report) -> None:
     """Store one report (test phase or collection) under its node id."""
     when = getattr(report, "when", None) or "collect"
-    exc_type = dict(getattr(report, "user_properties", None) or []).get(_EXC_PROPERTY)
-    if exc_type is not None:
-        _EXC_TYPES.setdefault(report.nodeid, exc_type)
+    _note_properties(report)
     wasxfail = getattr(report, "wasxfail", None)
     _REPORTS.setdefault(report.nodeid, []).append(
         (when, report.outcome, None if wasxfail is None else str(wasxfail)))
-    if report.outcome == "failed" and report.nodeid not in _MESSAGES:
+    is_known = report.nodeid in _KNOWN and report.outcome == "skipped"
+    if (report.outcome == "failed" or is_known) and report.nodeid not in _MESSAGES:
         crash = getattr(getattr(report, "longrepr", None), "reprcrash", None)
         text = getattr(crash, "message", None) or str(report.longrepr)
         # Object memory addresses differ run to run; fix them so one request repeats exactly (TQ-700d-4).
@@ -180,7 +191,8 @@ def _record(report) -> None:
         _MESSAGES[report.nodeid] = text.removeprefix("Skipped: ")
     _emit({"k": "report", "nodeid": report.nodeid, "when": when, "outcome": report.outcome,
            "wasxfail": None if wasxfail is None else str(wasxfail),
-           "message": _MESSAGES.get(report.nodeid), "exc_type": _EXC_TYPES.get(report.nodeid)})
+           "message": _MESSAGES.get(report.nodeid), "exc_type": _EXC_TYPES.get(report.nodeid),
+           "known": _KNOWN.get(report.nodeid)})
 
 
 def pytest_runtest_logreport(report):
@@ -199,7 +211,7 @@ def pytest_sessionfinish(session, exitstatus):
     path = os.environ.get("RT_RESULTS_FILE")
     if not path or hasattr(session.config, "workerinput"):
         return
-    results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES)
+    results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES, known=_KNOWN)
     results["strict_values"] = list(_STRICT_SEEN)
     try:
         with open(path, "w", encoding="utf-8") as handle:

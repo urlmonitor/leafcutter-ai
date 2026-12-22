@@ -49,6 +49,7 @@ from _rt_outcomes import (  # noqa: E402
     count_outcomes,
     replay_events,
     replay_exc_types,
+    replay_known,
 )
 import _rt_environment as env  # noqa: E402
 from _rt_layout import LayoutVerdict, check_layout  # noqa: E402
@@ -160,7 +161,7 @@ def _read_stream(path: Path) -> dict | None:
     if not events:
         return None
     results = build_results(*replay_events(events), include_unreported=True,
-                            exc_types=replay_exc_types(events))
+                            exc_types=replay_exc_types(events), known=replay_known(events))
     results["strict_values"] = [e.get("value") for e in events if e.get("k") == "strict"]
     return results
 

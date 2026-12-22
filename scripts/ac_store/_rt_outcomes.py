@@ -122,9 +122,16 @@ _META_KEYS = ("file", "function", "case_id", "covers")
 _WORKER_CRASH_RE = re.compile(r"worker '[^']+' crashed")
 
 
+def _known_facts(outcome: str, listed: dict | None) -> dict:
+    """The known-failing list entry's own facts, beside the verbatim failure (TQ-700c-4)."""
+    if outcome == "known_failing" and listed:
+        return {"expiry": listed.get("expiry"), "ticket_ref": listed.get("ticket_ref")}
+    return {}
+
+
 def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
-           exc_type: str | None = None) -> dict:
-    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i, TQ-700e-4)."""
+           exc_type: str | None = None, listed: dict | None = None) -> dict:
+    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i, TQ-700e-4, TQ-700c-4)."""
     known = meta.get(nodeid) or {**_NO_META, "file": nodeid.split("::")[0]}
     outcome = fold_test_outcome(reports)
     # A failed collection report (when == "collect") means no test of the file was reached.
@@ -135,6 +142,7 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
     entry = {"nodeid": nodeid, **known, "outcome": outcome,
              "kind": _kind_of(outcome, never_ran, exc_type),
              "message": message}
+    entry.update(_known_facts(outcome, listed))
     if collect_failed and outcome == "error":
         entry["reason"] = "collection_error"
     # xdist reports a dead worker as a failed report whose phase is "???" (TQ-700e-2-i).
@@ -145,7 +153,8 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
 
 
 def build_results(meta: dict, reports: dict, messages: dict, *,
-                  include_unreported: bool = False, exc_types: dict | None = None) -> dict:
+                  include_unreported: bool = False, exc_types: dict | None = None,
+                  known: dict | None = None) -> dict:
     """Build the structured results from per-test meta, reports and messages.
 
     Args:
@@ -155,6 +164,7 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
         include_unreported: True for a cut-short run, so a collected test that never reported
             is listed as not-run instead of being left out (TQ-700e-2).
         exc_types: node id -> class name of the exception the run observed (TQ-700e-4).
+        known: node id -> ``{ticket_ref, expiry}`` of its known-failing list entry (TQ-700c-4).
 
     Returns:
         ``{"tests": [...], "collected": int, "nodeids": [...]}``.
@@ -163,7 +173,9 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
     if include_unreported:
         order = [*meta, *(n for n in reports if n not in meta)]
     seen = exc_types or {}
-    tests = [_entry(n, meta, reports.get(n, []), messages.get(n), seen.get(n)) for n in order]
+    listed = known or {}
+    tests = [_entry(n, meta, reports.get(n, []), messages.get(n), seen.get(n), listed.get(n))
+             for n in order]
     return {"tests": tests, "collected": max(len(meta), len(reports)), "nodeids": list(meta)}
 
 
@@ -171,6 +183,12 @@ def replay_exc_types(events: list[dict]) -> dict:
     """Fold the streamed events into node id -> observed exception class name (TQ-700e-4)."""
     return {e["nodeid"]: e["exc_type"] for e in events
             if e.get("k") == "report" and e.get("nodeid") and e.get("exc_type")}
+
+
+def replay_known(events: list[dict]) -> dict:
+    """Fold the streamed events into node id -> known-failing list facts (TQ-700c-4)."""
+    return {e["nodeid"]: e["known"] for e in events
+            if e.get("k") == "report" and e.get("nodeid") and e.get("known")}
 
 
 def replay_events(events: list[dict]) -> tuple[dict, dict, dict]:
