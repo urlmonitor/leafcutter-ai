@@ -1,0 +1,75 @@
+id: DK-1000c
+title: "Answer every waiting question, decisions included, from one place"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  One list of everything waiting on you, decisions and runs alike.
+
+  The terminal answer command shows the questions the kernel's decisions are
+  waiting on next to those of planning and build runs, takes your answer for
+  either kind the same way, records that it came from you and where, and lets the
+  decision carry on.
+depends_on:
+  - DK-1000
+  - DK-900e-2
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 2.4: the terminal fallback lists pending interactions, prints the full
+      question, reads the answer interactively and submits through the one entry
+      point; every run answerable while Atlas is not running. Section 3.2: the
+      verified channel is recorded with each accepted answer.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 4.2: one interaction core shared by kernel runs and route graphs.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+documentation_triggers:
+  - how-to
+  - reference-doc
+notes: |
+  Capability 2 of the brief. DK-900f-1 defines the terminal answer command (working
+  name `leafcutter answer`) for graph runs only; this L1 widens it to the kernel's
+  decision runs. Reused unchanged from DK-900f-1 and its L3s: interactive terminal
+  only and not from inside an agent session (DK-900f-1-ii), first recorded answer
+  wins (DK-900f-1-iii), the channel is recorded (terminal). Reused from DK-900f-5:
+  the one answer check and ledger, which the kernel's decision runs already use.
+
+  WHAT IS NEW. (1) The list includes questions waiting in kernel decision runs,
+  which today live in the kernel's own run location rather than in the graph runs'
+  run list (DK-900e-2); the BA decides whether kernel runs join that run list or the
+  answer command reads both. (2) After an accepted answer the decision run carries
+  on until it next needs the session, the person, or ends (open question 1 in the
+  PO hand-off). (3) Cancelling a kernel decision run from the same place, as the
+  person's decision (today `cancel` is a free-text flag, ADR-085 Context), in line
+  with DK-900f-1-iv.
+
+  ATLAS. Answering a kernel question in Atlas follows once Atlas's run endpoints
+  exist (their own tree). The requirement here is that kernel answers go through
+  the same entry and check as graph-run answers, so Atlas needs no second path.
+
+  DOCUMENTATION. Reference: DK-900e-4 (the one way in) gains the kernel run kind and
+  its answer shapes; extend it, do not fork it. How-to: the answer guide (see
+  DK-1000d).

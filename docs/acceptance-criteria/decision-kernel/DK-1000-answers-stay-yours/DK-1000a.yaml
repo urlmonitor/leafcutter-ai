@@ -1,0 +1,76 @@
+id: DK-1000a
+title: "Your assistant starts a decision, steps aside while you answer, and picks the result back up"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Your assistant hands decision questions to you instead of asking them itself.
+
+  When a decision needs you, your assistant no longer puts the question to you or
+  passes your answer on: it tells you which question waits and exactly where to
+  answer it, waits without spending model usage, and carries on with its own part
+  of the work or shows you the result once you have answered.
+depends_on:
+  - DK-1000
+  - DK-900e-3
+  - DK-900f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 5.3: the installed kernel skill stops relaying, lists no answer path,
+      points to Atlas or the terminal answer command, and the installed settings
+      deny the answer key and the answer command to the session.
+  - path: docs/how-to/run-the-decision-kernel.md
+    relationship: related
+    status: exists
+  - path: docs/how-to/run-the-decision-kernel-from-codex.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+notes: |
+  Capability 1 of the brief, for the kernel's own decision runs. Applies to both
+  installed hosts: /leafcutter in Claude Code (kernel/adapters/claude_code/SKILL.md)
+  and $leafcutter in Codex (kernel/adapters/codex/SKILL.md). Today both ask the
+  person on waiting_human and write {"kind": "human"} plus relayed_by themselves.
+
+  WHAT STAYS. Host work (waiting_host) is still the session's job: the kernel asks
+  the session to read, search or draft, and the session submits that work as
+  before. Only the person's questions leave the session. The publish command is
+  still shown and never run (DK-600c-4, DK-600d-1).
+
+  WAITING WITHOUT A MODEL. A kernel decision run alternates host work and person
+  questions, so the session's wait must end on either: the person's question was
+  answered and host work is due, a new question waits, or the run ended. DK-900e-3
+  defines this one-wake-per-change wait for graph runs (it already wakes on
+  "waiting for a host node"); the BA should prove the same for kernel decision runs
+  and count wake-ups per answered question (target: exactly one).
+
+  WHERE TO ANSWER. The pointer names the terminal answer command (working name
+  `leafcutter answer`, ADR-085 2.4) with what to type, and names Atlas only when
+  Atlas can take the answer in that install (ADR-085 Operational: Atlas is not yet
+  shipped to adopters). See open question 2 in the PO hand-off.
+
+  NOT HERE. What the person sees when answering: DK-1000d. Refusing an answer the
+  session tries to give anyway: DK-1000e and DK-900f-5. Graph-run instructions:
+  DK-1000b.
