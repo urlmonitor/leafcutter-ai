@@ -4,13 +4,20 @@ components:
 title: "The final cutover is refused unless every go/no-go criterion holds"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given the go/no-go criteria set (strict store validation = 0; 10 consecutive green
     required-CI self-host merges under enforce: true; a full self-host epic
     spot-checked on a real ticket in a fresh process; render comprehension test
@@ -36,23 +43,49 @@ it_requirements:
   - "Every criterion must be evaluated from a real signal source (strict store validation = 0; >=10 consecutive green required-CI self-host merges under enforce:true; a recorded fresh-process real-ticket spot-check; render comprehension test pass; every gate script present in scripts/build_phases.py deploy_map; >=1 consumer/consumer-sim upgraded green; rollback rehearsed) -- no criterion may be stubbed to a constant pass."
   - "Test must EXECUTE the evaluator with each criterion independently unmet (expect refusal naming it) and with all met (expect permitted) -- never grep-only."
   - "Must follow the project error handling policy (Ruff E722/BLE001/TRY): wrap file/subprocess I/O in typed try/except and log-or-reraise; no bare except."
-test_spec:
-  - name: test_cutover_refused_when_any_criterion_unmet_names_unmet
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "When any single go/no-go criterion is unmet, the cutover is refused and the unmet criteria are named."
-  - name: test_cutover_permitted_when_all_criteria_hold
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "When every go/no-go criterion holds, the cutover is permitted."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the go/no-go evaluator for removing the fat-ticket path will not be built; the ticket routes retire on ADR-086 section 6.3 instead. Its two former behavioral tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its two descriptors
+      moved to notes) and test_required: false added. superseded_by stays null;
+      roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1900g and its
+      child ACD-1900g-2-i.
 superseded_by: null
 covered_by:
   - ACD-1900g-2-i
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
+notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket. The final
+  legacy-removal cutover this evaluator was to gate (removing the fat-ticket path) will
+  not happen in that form; the ticket build routes retire on ADR-086 section 6.3's test
+  instead. Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN
+  AC"). superseded_by stays null because what replaces this record is a mechanism, not
+  a criterion. roadmap_phase is left as is: it records where the record came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  Both were behavioral tests under unit_tests/ac_driven_dev/ (unittest), executing a
+  go/no-go cutover evaluator:
+    (1) test_cutover_refused_when_any_criterion_unmet_names_unmet: when any single
+        go/no-go criterion is unmet, the cutover is refused and the unmet criteria are
+        named.
+    (2) test_cutover_permitted_when_all_criteria_hold: when every go/no-go criterion
+        holds, the cutover is permitted.

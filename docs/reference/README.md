@@ -72,6 +72,7 @@ below by hand.
 | [fast-lane-prompt-caching.md](fast-lane-prompt-caching.md) | Parameter table and ordering contract for `assemble_context_bundle`, the function that builds the fast lane's layered, cache-friendly context bundle. |
 | [shared-commit-step.md](shared-commit-step.md) | Inputs, answer keys, statuses, reason-code families, caller rules and remedy/handoff payload of the shared commit step `commit_changes.py`, with one real answer per status. |
 | [skills-config-fields.md](skills-config-fields.md) | Every key in `skills_config.json` â€” the single file controlling `build.py` output layout and agent runtime behaviour â€” with type, default, and effect. |
+| [sync-with-main-step.md](sync-with-main-step.md) | Inputs, the six statuses, answer keys, reason codes with family and caller action, limits, and the way out when a check fails on the shared line's own content, for the catch-up step `sync_with_main.py`. |
 | [workflow-authoring-contract.md](workflow-authoring-contract.md) | Copy-paste contract for Claude Code workflow scripts: the E2 canonical execution form, the E1-wrap compatibility shim, and the primitive mapping table. |
 | [workflow-constraints.md](workflow-constraints.md) | Runtime constraints on Claude Code workflow scripts â€” minimum version, token cost, the no-mid-run-steering rule, and the crash-resume mechanism. |
 
@@ -97,6 +98,7 @@ below by hand.
 | [wrong-version-pins.md](wrong-version-pins.md) | The wrong-version pin store: the checks every pin passes before it is used, what happens to a pin that fails one, and how an operator clears a pin. |
 | [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the four family pages that hold one entry per kind. |
 | [consumer-test-sweep.md](consumer-test-sweep.md) | The sweep of edits to existing tests: the recorded list, the check, its reasons, and the weakened, loosened, removed and inconclusive items. |
+| [test-enforcement-modes.md](test-enforcement-modes.md) | The three test-gate enforcement modes (report-only, exclude-unbuilt, blocking), the environment variable and `commit_guardian.json` key that select one, the default, and what each mode does to a pytest run. |
 
 ## Code Review (Code-Smell Pipeline)
 

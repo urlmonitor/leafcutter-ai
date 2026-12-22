@@ -1,0 +1,97 @@
+id: BO-1400e
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "Every review asks, without anyone having to remember"
+component: build-orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  The question is part of how every review works, not one reviewer's habit.
+
+  Whichever review looks at a change -- the review before it merges, the independent
+  look once it is built, or a review you ask for yourself -- puts the same question
+  the same way, so the hundredth thing reviewed is asked as surely as the first.
+  Nobody's memory is what stands between a component that never starts and a
+  passing review.
+depends_on:
+  - BO-1400
+doc_links:
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: >-
+      The entry keeps the pattern open because "the review-method half is not fixed
+      by a test: nothing yet forces a reviewer to ask the question". This L1 is that
+      sentence's remedy. The entry also records that per-item is the wrong unit: an
+      obligation that has to be remembered by the author of item nineteen is the
+      defect class.
+  - path: docs/acceptance-criteria/build-orchestration/BO-1300-independent-spot-check/BO-1300.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      ONE OF THE REVIEWS THIS REACHES. The independent spot-check panel judges
+      whether a finished feature works, so it carries the same question.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-11-05
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      covered_by gains BO-1400e-6 (backfill of the works-verdict declaration on the existing review
+      definitions, which BO-1400e-2 must not ship without). Criteria unchanged.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (7 L2 children, max 5): BO-1400e-3b moved under BO-1400e-3a as BO-1400e-3a-i
+      and BO-1400e-5 under BO-1400e-4 as BO-1400e-4-i; both leave covered_by. Criteria, readiness and priority unchanged.
+superseded_by: null
+covered_by:
+  - BO-1400e-1
+  - BO-1400e-2
+  - BO-1400e-3
+  - BO-1400e-3a
+  - BO-1400e-4
+  - BO-1400e-6
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+  - component-diagram
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  THIS IS THE CORE OF THE REQUEST. "Nothing yet makes a reviewer ask." BO-1400b to
+  BO-1400d say what is asked and what an unanswered question means; this record makes
+  the asking independent of who reviews and whether they remember. A decomposition
+  that adds the question to one reviewer, or to individual review requests, has
+  reproduced the per-item unit KI-TQ-007 rejected.
+
+  WHICH REVIEWS. Every review that judges whether a change WORKS: the pre-merge
+  self-review (BO-1400a's surface), the independent spot-check panel (BO-1300), the
+  adversarial review rounds KI-TQ-007 recorded, and reviews run on demand. OUT OF
+  SCOPE: the code-smell review (CR-100), which judges structure rather than whether
+  anything runs and makes no verification claim. The BA takes the population from
+  the review system as it stands at decomposition time (read it, do not recite it)
+  and names any review left out with its reason.
+
+  SCOPE WIDENING OF THE PARENT, FLAGGED. BO-1400's criteria body speaks of the
+  pre-merge review; its title speaks of "a passing review". This L1 relies on the
+  title. A wording amendment to the L0 body was proposed to the user and NOT applied
+  (BO-1400 is approved; only its covered_by was edited).
+
+  documentation_triggers: reference-doc (the one written-down question set every
+  review carries, where the author of the next reviewer will find it) and
+  component-diagram (which reviews carry it, so a review that does not is visible).
+
+  Authored at the PO stage of /plan-feature; L1 only. BA decomposes to L2/L3.

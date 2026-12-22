@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 change_target: code
@@ -57,7 +57,14 @@ it_requirements:
     changelog phase reported, and the claimed AC record paths. add -A and every other sweep are
     deleted, not narrowed. Structural parents come from the step (BO-4500a-1-ii), not from the lane.
   - >-
-    The lane reads the commit agent's reply through the shared COMMIT-ANSWER block (BO-4500a-5):
+    BUILD TARGET (ADR-086 §7.3, amended 2026-12-22): this record MUST NOT be built by inlining the
+    shared JS COMMIT-ANSWER block into fast-lane-ship.js; §7.1 freezes new adoptions of that block.
+    Its criteria move to the commit node of the tier-3 fast-lane graph (ADR-086 tier 3). Readiness
+    was lowered from approved to reviewed so the scanner does not pick it up; it is re-approved once
+    the tier-3 graph's commit node exists and this record's it_requirements and test_spec name it
+    instead of fast-lane-ship.js. The answer-reading rules below still apply, read by that node.
+  - >-
+    The lane reads the commit step's answer (commit_answer, the one-answer contract of BO-4500a-4):
     continue to the pull-request phase only when commit_answer.status is committed; on a policy_
     reason_code halt without retry; on a step_ code up to max_transient_retries fresh calls (config, default 3), then halt; on a
     hook_failed answer carrying handoff, engage the named specialist at most once and re-offer the
@@ -124,3 +131,8 @@ notes: |
   _fl_lifecycle). For commits it is the WEAKEST on staging (add -A) but its halt-on-non-ok reading
   of replies is the hardened reply handling C2 credits it with -- keep that, which is the third
   clause of the first Then. BO-9999a-1 is a placeholder id for the test fixture.
+
+  2026-12-22 (LangGraph consistency review): ADR-086 §7.3 says this record must not be built by
+  inlining COMMIT-ANSWER and that its criteria move to the tier-3 graph's commit node. Until that
+  node exists the record is held at readiness reviewed. Note the fast lane resolves its build set
+  readiness-agnostically, so do not point the fast lane at this id or its BO-4500a-5 parent.

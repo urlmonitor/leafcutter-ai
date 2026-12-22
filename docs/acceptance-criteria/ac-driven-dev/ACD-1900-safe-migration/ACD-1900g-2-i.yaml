@@ -4,13 +4,20 @@ components:
 title: "Edge: any single no-go signal blocks the cutover"
 component: ac-driven-dev
 level: L3
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given every go criterion otherwise passes but exactly one no-go signal is present --
     a required gate is red, OR a deployed-hook import error occurs, OR a shadow check
     shows a gate that verified zero ACs,
@@ -34,27 +41,49 @@ it_requirements:
   - "The zero-ACs shadow check is the phantom-green guard: it must detect a gate that ran but verified zero ACs and treat it as a no-go, never as a pass."
   - "Test must EXECUTE the evaluator three times, injecting exactly one no-go signal each time, and assert the block + the named signal -- never grep-only."
   - "Must follow the project error handling policy (Ruff E722/BLE001/TRY): wrap file/subprocess I/O in typed try/except and log-or-reraise; no bare except."
-test_spec:
-  - name: test_red_required_gate_blocks_named
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "With all go criteria met but a required gate red, the cutover is blocked and the red-gate signal is named."
-  - name: test_deployed_hook_import_error_blocks_named
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "With all go criteria met but a deployed-hook import error present, the cutover is blocked and the import-error signal is named."
-  - name: test_shadow_zero_ac_gate_blocks_named
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "With all go criteria met but a shadow check showing a gate that verified zero ACs, the cutover is blocked and the zero-ACs signal is named."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the evaluator's refusal on each of the three no-go signals will not be built, because the cutover it gated will not happen. Its three former behavioral tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its three
+      descriptors moved to notes) and test_required: false added. superseded_by stays
+      null; roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1900g-2.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
+notes: |
+  RETIRED 2026-12-22. This edge case of the go/no-go evaluator ACD-1900g-2 belongs to
+  roadmap phase phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the
+  user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left
+  to thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and
+  one AC-driven build graph builds from acceptance criteria with no ticket, so the
+  cutover this evaluator gated will not happen. Retirement shape per cce88564561 (see
+  INF-600b-2's notes, "HOW TO RETIRE AN AC"). superseded_by stays null because what
+  replaces this record is a mechanism, not a criterion. roadmap_phase is left as is: it
+  records where the record came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  All three were behavioral tests under unit_tests/ac_driven_dev/ (unittest), each
+  executing the go/no-go evaluator with exactly one no-go signal injected:
+    (1) test_red_required_gate_blocks_named: with all go criteria met but a required
+        gate red, the cutover is blocked and the red-gate signal is named.
+    (2) test_deployed_hook_import_error_blocks_named: with all go criteria met but a
+        deployed-hook import error present, the cutover is blocked and that signal is
+        named.
+    (3) test_shadow_zero_ac_gate_blocks_named: with all go criteria met but a shadow
+        check showing a gate that verified zero ACs, the cutover is blocked and the
+        zero-ACs signal is named.

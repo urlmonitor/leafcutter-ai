@@ -1,0 +1,126 @@
+id: BO-4500d-1-iv
+title: "Reference: the catch-up step's inputs, its six outcomes and the one-answer contract every consumer reads"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1.yaml"
+criteria: |
+  Given a consumer author needs to call the catch-up step and act on its answer,
+  When they open the reference page,
+  Then it lists every input the step accepts (--workspace and each other option) with its
+    meaning and default,
+  And it lists the six statuses, and for each one what the step did to the branch and the
+    working tree, and whether a merge is left in progress,
+  And it lists every answer key with its type and its value when it does not apply,
+  And it lists every reason code with its family and what a caller does on it (stop or hand
+    off),
+  And it states that the step never pushes, never rebases, never squashes, never resolves a
+    conflict and never stashes,
+  And it states the way out when a check fails on the shared line's own content: fixing that
+    content inside the merge ends in deletions_found and a skip request is ignored, so the person
+    aborts the merge, the fix lands on the shared line first, and the catch-up is run again.
+depends_on: [BO-4500d-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling reference page for the commit step; same shape, and the 'tested against the config file, never a hand-typed copy' rule."
+assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+  - path: docs/reference/sync-with-main-step.md
+    state: to_be_created
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+it_requirements:
+  - >-
+    Put the page at docs/reference/sync-with-main-step.md with the repo's doc frontmatter, and
+    register it in docs/INDEX.md through the normal doc-index path. Cross-link it both ways with the
+    commit step's page, docs/reference/shared-commit-step.md. Give every status and every reason
+    code a stable anchor, so the how-to (BO-4500d-1-v) links to them instead of restating them.
+  - >-
+    State the vocabulary in a form a test can match against config/sync_step.json: each reason code
+    listed under its family name with that family's caller action, and each answer key in a table
+    row with its type and its value when it does not apply. The page holds no other copy of
+    configuration values, and each option and default is taken from the built step's --help.
+  - >-
+    documentation-expert writes only the page. The agreement test (page versus
+    config/sync_step.json) and the example answers quoted from running the built step against
+    fixtures belong to BO-4500d-1, which creates that file and the step (moved there 2026-12-21).
+  - >-
+    State on the page, beside the merged status, that merged does not mean every merged file was
+    checked: during a merge pre-commit hands an ordinary check only the conflicted files
+    (KI-CG-20261012), so on a clean merge only checks configured to run regardless of file names
+    (always_run) look at the result. Link the known-issue entry rather than restating it.
+  - >-
+    The caller action for each reason code is the one config/sync_step.json holds (BO-4500d-1 CONFIG
+    PATH): every refused code, step_ included, is stop, conflict_markers_remain is stop, and only
+    conflict_unmerged_paths and check_failed are hand-offs. The page gives retry as the action for
+    no code, because no family has it and the answer reader never decides a retry; for step_ codes
+    it says a person calls again once the cause is gone.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "The one-answer contract and the configuration file it is read from (config/sync_step.json)."
+test_required: false
+test_rationale: >-
+  This record delivers only the reference page. Its content, the inputs, the six statuses, the
+  answer keys, the reason codes with their caller action, the step's limits and the way out when a
+  check fails on the shared line's own content, is lookup prose judged at documentation review. The
+  one mechanical check, that the page's statuses, keys and reason codes match config/sync_step.json
+  exactly, moved to BO-4500d-1 on 2026-12-21, because that record creates the configuration file
+  and the check cannot run before it exists.
+file_findings:
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 1-20
+    found_in: null
+    reason: It is the commit step's own reference page that the new page must cross-link, and it holds none of the catch-up step's vocabulary the criteria cover.
+    decision:
+      choice: assignment stands
+      reason: The file is declared only for the cross-link back to the new page; a reference page is documentation-expert's surface, and it holds none of the catch-up vocabulary.
+      by: it-po
+file_findings_opened_files:
+  - docs/reference/shared-commit-step.md
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-way-out-for-check-on-shared-content
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+  - reason: user-decision-2026-12-21-page-config-agreement-moved-to-BO-4500d-1
+    by: user
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger reference-doc ("the one-answer contract every
+  consumer reads").
+
+  AGREEMENT CLAUSE MOVED (user decision, 2026-12-21). The clause "every status, key and reason code
+  on the page matches the step's configuration file exactly, with none missing and none extra" and
+  its test now live on BO-4500d-1. The page was written before config/sync_step.json existed, so
+  the test could not pass here, and the fast lane, which creates that file, refuses a build set with
+  an unfinished documentation-expert record. The "retry" in the reason-code clause was also dropped:
+  no family's action is retry (review S9).
+
+  WAY OUT WHEN A CHECK FAILS ON THE SHARED LINE'S OWN CONTENT (independent review S6, 2026-12-21).
+  Changing a line of the shared line's content inside the merge is a removal made inside a merge,
+  which D1 never counts as the branch's own (BO-4500d-3), so the next call answers deletions_found;
+  SKIP is ignored (BO-4500d-2-iii) and the step never retries. A fix that only touches branch-own or
+  new paths goes through (BO-4500d-4-iv fourth scenario). Otherwise the page must say: abort the
+  merge yourself, land the fix on the shared line first, then run the catch-up again. The same way
+  out is in the how-to (BO-4500d-1-v) and the state diagram (BO-4500d-4-vi).

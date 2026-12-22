@@ -1,0 +1,84 @@
+id: BO-1400e-4-i
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "Component diagram: which reviews carry the question set, and which declare they do not"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given the question set and the review definitions that load it or declare they do not
+  When the documentation for this feature is written
+  Then a component diagram shows the question set as one component and every review
+    definition as a component, with a "loads" relation from each review that gives a
+    works-or-not verdict to the question set
+  And the reviews that declare no works verdict are shown without that relation, each
+    labelled with its stated reason
+  And the three routes into the pre-merge self-review (ticket build, fast lane, on demand) are
+    shown reaching the same review component
+  And the commit-time check of BO-1400e-2 is shown reading every review definition's declaration
+depends_on:
+  - BO-1400e-4
+  - BO-1400e-1
+  - BO-1400e-2
+  - BO-1400e-3a
+  - BO-1400e-3a-i
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-4.yaml"
+    relationship: parent
+    status: exists
+  - path: docs/architecture/diagrams/bo-1400-review-question-set-components.md
+    relationship: describes
+    status: planned
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/bo-1400-review-question-set-components.md
+  state: to_be_created
+it_requirements:
+- Follows the conventions in docs/architecture/diagrams/README.md; the population shown is read from the review
+  definitions' declarations at authoring time, not recited from this record.
+- 'Shows the three routes, all reaching the same review component: the ticket build (two dispatch sites,
+  build-ticket.js and build-feature.js), the fast lane (fast-lane-ship.js) and on demand (/pr-review). There is no
+  pull-request pre-open route.'
+delivers_to: null
+expects_from:
+  ac_id: BO-1400e-1
+  contract: "The question set and review population this diagram shows."
+test_required: false
+test_rationale: The deliverable is a component diagram at docs/architecture/diagrams/bo-1400-review-question-set-components.md
+  of which reviews load the question set; it is documentation with no executable path.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      User decision at the plan-feature final gate: three routes, not four. The routes clause now names
+      ticket build, fast lane and on demand (no pull-request pre-open); depends_on re-pointed from the
+      superseded BO-1400e-3 to its successors BO-1400e-3a and BO-1400e-3b (now BO-1400e-3a-i).
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (check-ac-tree-limits: BO-1400e had 7 L2 children, max 5): renamed from
+      BO-1400e-5 and demoted from L2 under BO-1400e to L3 under BO-1400e-4: the diagram draws the
+      review population the reference page writes down. depends_on names BO-1400e-4 instead of
+      BO-1400e and BO-1400e-3a-i instead of BO-1400e-3b; the parent doc_link names BO-1400e-4. Criteria, readiness and priority unchanged.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal

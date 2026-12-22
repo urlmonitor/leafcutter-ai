@@ -1,0 +1,139 @@
+id: BO-4500d-3-iv
+title: "A binary file the catch-up changed is never counted as zero deletions"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main changed the binary file assets/logo.png since the merge base,
+  And the catch-up result holds the merge base's version of assets/logo.png, and no ordinary
+    commit of feature/x changed that file,
+  When the catch-up step judges the result,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists assets/logo.png with deleted_lines "binary", never 0.
+
+  Given feature/x's own ordinary commit changed assets/logo.png and origin's main did not change
+    it since the merge base,
+  When the step merges cleanly,
+  Then the answer is merged,
+  And own_deletions lists assets/logo.png with deleted_lines "binary", and
+    deleted_shared_content is empty.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 3: 'Binary files (numstat \"-\") are never read as zero.'"
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A file that git reports without line counts (binary) and that differs from the shared tree is
+    reported with deleted_lines "binary", never 0, and the step never crashes on it. It stops the
+    catch-up unless an ordinary commit of the branch changed it and the shared line did not change
+    it since the merge base. Both sides changing it is a conflict (BO-4500d-4).
+  - >-
+    A binary file the shared line has and the result lacks entirely is reported with deleted_lines
+    "binary" and whole_file true.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deleted_lines takes an integer >= 1 or \"binary\"; whole_file boolean."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: A numstat "-" parsed as 0 makes a lost binary look additive-only, which is the named wrong version.
+  - clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\", never 0"
+    needs_test: true
+    reason: The literal value is what consumers read, and a 0 there would read as "nothing lost".
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: The branch's own binary change must not halt, or every branch that touches an asset would stop.
+  - clause: "own_deletions lists assets/logo.png with deleted_lines \"binary\", and deleted_shared_content is empty"
+    needs_test: true
+    reason: Attribution must work for binaries too, which have no lines to compare.
+test_spec:
+  - name: test_lost_binary_change_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Origin main changed assets/logo.png; an earlier merge on the branch kept the old binary; runs the step as a subprocess; asserts deletions_found and no crash."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - parse numstat dash as zero
+  - name: test_binary_loss_is_listed_as_binary_never_zero
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts the deleted_shared_content entry for assets/logo.png has deleted_lines equal to the string binary and not 0."
+    proves_clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\", never 0"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - revert the fix
+      - parse numstat dash as zero
+  - name: test_branch_own_binary_change_does_not_halt
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "An ordinary commit of feature/x changed assets/logo.png and origin did not; asserts merged."
+    proves_clause: "the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+  - name: test_own_binary_change_is_listed_as_binary_and_shared_loss_is_empty
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts own_deletions has assets/logo.png with deleted_lines binary and deleted_shared_content is an empty list."
+    proves_clause: "own_deletions lists assets/logo.png with deleted_lines \"binary\", and deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A line-count comparison prints "-" for both columns of a binary file. Parsed naively as an
+  integer it becomes 0 (or crashes), and a 0 in the deleted column is exactly what "additive only"
+  looks like. Named wrong version: "numstat '-' parsed as 0".
+
+  Rule for a binary file that differs from the shared line: it stops the catch-up unless the
+  branch's own ordinary commits changed it and the shared line did not change it since the merge
+  base. (Both sides changing it is a conflict, BO-4500d-4.)
+
+  The first scenario's fixture: produce it the same way as BO-4500d-3's second scenario (an earlier
+  merge commit on the branch that kept the old binary), or by a resolution during a continuation.

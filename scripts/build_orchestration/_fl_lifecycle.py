@@ -30,6 +30,22 @@ import yaml
 
 from _fl_common import _LOG, _load_ac, _walk_ac_yamls
 
+# BO-2400f-9-ii: the check-done-proof hook's own composite rule. It lives in
+# scripts/ac_store/ (on sys.path via _fl_common), NOT beside this file, so the
+# import is in a try block: a bare leading-underscore import outside one reads
+# to scripts/ci/check_declaring_files.py as a same-directory sibling. It is
+# still required -- a missing module is logged and re-raised, never skipped.
+try:
+    from _done_proof_composite import (
+        _collect_all_covered_ids,
+        _composite_child_ids,
+        _unproven_composite_children,
+        collect_store_ids,
+    )
+except ImportError as _composite_import_exc:
+    _LOG.warning("_fl_lifecycle: _done_proof_composite unavailable: %s", _composite_import_exc)
+    raise
+
 # ---------------------------------------------------------------------------
 # Lifecycle helpers (BO-2400f-7 through BO-2400f-10)
 # ---------------------------------------------------------------------------
@@ -528,6 +544,59 @@ def mark_done_built_acs(
     return {"marked_done": marked_done, "skipped_uncovered": skipped_uncovered}
 
 
+def mark_done_leaves_then_composites(
+    built_ac_ids: list[str],
+    covered_ac_ids: list[str],
+    *,
+    ac_root: Path,
+    test_root: Path,
+) -> dict:
+    """Mark built ACs done, judging each built composite by the done-proof hook's rule.
+
+    BO-2400f-9-ii: a composite (``covered_by`` names AC-id children) is flipped
+    only when the check-done-proof hook would accept it -- every child done and
+    covered, children flipped earlier in this call included -- so the run never
+    marks a parent done that the commit then refuses. The rule is the hook's
+    own (``_done_proof_composite``), not a copy. Leaves go first through
+    :func:`mark_done_built_acs` unchanged. A composite with an unfinished child
+    is DEFERRED: released to todo and left out of the stale-todo check. One
+    whose children are all retired falls back to its own proof, as in the hook,
+    and stays subject to that check.
+
+    Args:
+        built_ac_ids: All AC ids built in this run.
+        covered_ac_ids: AC ids whose coverage gate passed.
+        ac_root: Root directory of the AC YAML store.
+        test_root: Root scanned for covers tags (the hook's covered-id set).
+
+    Returns:
+        :func:`mark_done_built_acs`'s keys plus ``deferred_composites`` (ids
+        left todo) and ``stale_checked`` (*built_ac_ids* minus the deferred).
+    """
+    id_to_path = _build_ac_id_to_path_index(ac_root)
+    records = {i: _load_ac(id_to_path[i]) for i in built_ac_ids if i in id_to_path}
+    pending = [i for i in built_ac_ids if records.get(i) and _composite_child_ids(records[i].get("covered_by"))]
+    result = mark_done_built_acs([i for i in built_ac_ids if i not in pending], covered_ac_ids, ac_root=ac_root)
+    all_covered = _collect_all_covered_ids(test_root) if pending else set()
+    store_ids = collect_store_ids(ac_root) if pending else frozenset()
+    progressed = True
+    while pending and progressed:  # repeat so a nested composite can unblock its parent
+        progressed = False
+        for ac_id in list(pending):
+            unproven = _unproven_composite_children(records[ac_id], ac_root, all_covered, store_ids=store_ids)
+            if unproven and unproven != [ac_id]:
+                continue  # a child is not done-and-covered (yet)
+            pending.remove(ac_id)
+            progressed = True
+            flipped = mark_done_built_acs([ac_id], covered_ac_ids, ac_root=ac_root)
+            result["marked_done"] += flipped["marked_done"]
+            result["skipped_uncovered"] += flipped["skipped_uncovered"]
+    release_claim(pending, [], ac_root=ac_root)  # a deferred parent stays todo, never in_progress
+    result["deferred_composites"] = pending
+    result["stale_checked"] = [i for i in built_ac_ids if i not in pending]
+    return result
+
+
 def check_no_stale_todo(
     built_ac_ids: list[str],
     *,
@@ -616,4 +685,13 @@ def check_no_stale_todo(
 #   from fast_lane.py (NO behaviour change) as part of the file-size split —
 #   see fast_lane.py's own DECISION HISTORY for the full record.
 #   (#TICKETLESS reason=fast-lane-file-size-split)
+# - 2026-12-22 [python-coder/BO-2400f-9-ii]: Added mark_done_leaves_then_composites.
+#   mark_done's coverage gate (verify_done_eligible) and the check-done-proof
+#   hook disagreed on composites: BO-4500c-1, pulled into the BO-4500c-2 run as
+#   a dependency with four todo children, was flipped done and the commit was
+#   refused. The new function imports the hook's own predicates from
+#   _done_proof_composite rather than copying them, flips leaves first, then
+#   each composite whose children are all done-and-covered; the rest are
+#   released to todo and left out of the stale-todo check. mark_done_built_acs
+#   and check_no_stale_todo are unchanged.
 # ====================================================================

@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "open_pr_step contract",
+  "description": "Published shape of config/open_pr_step.json, the one-answer contract of templates/scripts/open_pr.py. Not read at run time, so not deployed.",
+  "type": "object",
+  "required": ["answer_version", "answer_keys", "status_families", "reason_codes", "cleared_environment_variables", "install_config", "emu_block_marker", "confirmation_attempts", "step_time_limit_seconds"],
+  "properties": {
+    "answer_version": {"type": "integer", "minimum": 1},
+    "answer_keys": {"type": "object", "minProperties": 1},
+    "status_families": {
+      "type": "object",
+      "description": "Which reason_code families each status may carry; an empty list means reason_code must be null.",
+      "additionalProperties": {"type": "array", "items": {"type": "string"}}
+    },
+    "reason_codes": {
+      "type": "object",
+      "description": "Families of reason codes; each code starts with its family name and an underscore.",
+      "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}}
+    },
+    "cleared_environment_variables": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "install_config": {
+      "type": "object",
+      "description": "Where the install configuration is looked for, in the workspace maker's order: the derived file, then <dir>/<file> in the workspace, then in the enclosing install.",
+      "required": ["derived", "directories", "file"],
+      "properties": {
+        "derived": {"type": "string", "minLength": 1},
+        "directories": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "file": {"type": "string", "minLength": 1}
+      }
+    },
+    "emu_block_marker": {"type": "string", "minLength": 1},
+    "confirmation_attempts": {"type": "integer", "minimum": 1},
+    "step_time_limit_seconds": {"type": "number", "exclusiveMinimum": 0}
+  }
+}

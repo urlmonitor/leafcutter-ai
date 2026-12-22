@@ -1,0 +1,184 @@
+id: BO-1400b-1
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "For each changed part that is meant to run, the review names the committed place that switches it on and shows the search that found it"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+criteria: |
+  Given a change under pre-merge review adds a commit check named "check-widget-names"
+    whose script is new in the package source
+  And the version-controlled list of commit checks gains an entry for "check-widget-names"
+    at one named line in the same change
+  When the review verifies the change
+  Then the review output carries one switch-on record for "check-widget-names" that names
+    the version-controlled file and the line number of the entry that causes it to run
+  And the record shows the search the review ran to find that entry (the text searched for
+    and the locations it searched) and the matching line it returned
+  And a switch-on record that names a file and line without a search shown beside it is
+    reported by the review as not established, never as found
+  And every changed part of the diff that is meant to run (a check, a guard, a hook, a
+    runner, a workflow step, a generator) has its own switch-on record, so a diff that
+    changes three such parts carries three records
+depends_on:
+  - BO-1400b
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      The pre-merge self-review as it stands on main (2026-12-21). It has no step that asks
+      what switches a changed part on; its Step 2c durable side-effect lens asks whether a
+      test reads an artifact back, which is a different question.
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: >-
+      Detection question 1, "with a grep and not from memory: name the file and the line".
+      The parent L1 links the pre-2026-11-17 filename (open-blocker-...); this is the live path.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- 'The question and its record format are written once in the shared review question set (templates/skills/review-question-set/SKILL.md,
+  BO-1400e-1) that the reviewer loads; the reviewer''s own definition must not restate it (KI-TQ-007 correction
+  2: per-item is the wrong unit).'
+- 'The question-set wording must resolve in any project the package is installed into: switch-on surfaces are named
+  by their role (commit-check list, session settings, CI job definitions, workflow step definitions, runner definitions)
+  with how to locate each, not by this repository''s paths alone.'
+- A switching location must be a version-controlled file in the change's tree; generated or gitignored configuration
+  (for example the hook configuration produced by a local build) is never accepted as one (KI-TQ-007 correction
+  1).
+- 'The shown search must be reproducible: the exact pattern and every location searched are recorded so a reader
+  re-running them gets the same matching line.'
+- Each record is emitted in the review output as a labelled block with the contract's field names, so a reader or
+  a later check can count records per changed part.
+- Deciding whether a changed part is meant to run is reviewer judgment; an ambiguous part is treated as runnable
+  and gets a record (fail-visible), never silently skipped.
+delivers_to:
+  agent: llm-expert
+  contract: 'One switch-on record per changed runnable part, as a labelled block in the review output: {part: str,
+    switched_on_by: {file: str (repo-relative, version-controlled), line: int} | null, search: {text: str, locations:
+    list[str], result_lines: list[str]}, established: bool} (established is false when no search is shown). Consumed
+    by BO-1400b-1-i, BO-1400b-2, BO-1400b-3, BO-1400c-1, BO-1400d-1 and BO-1400d-3.'
+expects_from: null
+test_intent:
+- clause: the review output carries one switch-on record for "check-widget-names" that names the version-controlled
+    file and the line number of the entry that causes it to run
+  needs_test: true
+  reason: Naming the file and line of the entry is the core outcome, and a reviewer that answers from memory would
+    silently omit it.
+- clause: the record shows the search the review ran to find that entry (the text searched for and the locations
+    it searched) and the matching line it returned
+  needs_test: true
+  reason: The shown search is the evidence that separates found from remembered, so its absence must be caught.
+- clause: a switch-on record that names a file and line without a search shown beside it is reported by the review
+    as not established, never as found
+  needs_test: true
+  reason: Downgrading an unsearched claim to not established is a rule a reviewer could skip without anyone noticing.
+- clause: every changed part of the diff that is meant to run (a check, a guard, a hook, a runner, a workflow step,
+    a generator) has its own switch-on record, so a diff that changes three such parts carries three records
+  needs_test: true
+  reason: One record per runnable part is a countable outcome, and a review that records only the first part would
+    pass unnoticed otherwise.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400b-1-i
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  "Found, not remembered" is carried as a shown search beside every record (the L1 left
+  the evidence form to the BA). An unsearched claim is not established; the verdict that
+  follows from "not established" is owned by BO-1400d-1, not restated here.
+  Boundary: BO-1400a-2 asks whether the FILE is in the package source. This record asks
+  what CAUSES it to run. A file can satisfy BO-1400a-2 and have no switch-on record.
+test_spec:
+  - name: test_bo_1400b_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill defines the switch-on record so that a diff adding check-widget-names yields a record naming the version-controlled file and the line number of the entry. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output carries one switch-on record for \"check-widget-names\" that names the version-controlled file and the line number of the entry that causes it to run"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to carry the shown search: the text searched for, the locations searched and the matching line returned. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record shows the search the review ran to find that entry (the text searched for and the locations it searched) and the matching line it returned"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a record naming a file and line with no search shown beside it is reported as not established and never as found. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "a switch-on record that names a file and line without a search shown beside it is reported by the review as not established, never as found"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires one record per changed runnable part (check, guard, hook, runner, workflow step, generator), so three such parts give three records. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "every changed part of the diff that is meant to run (a check, a guard, a hook, a runner, a workflow step, a generator) has its own switch-on record, so a diff that changes three such parts carries three records"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review output carries one switch-on record for \"check-widget-names\" that names the version-controlled file and the line number of the entry that causes it to run"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition on main has no switch-on step (its Step 2c asks only whether a test reads an artifact back), so it is the right surface to gain the skills grant that loads the question set."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

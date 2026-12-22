@@ -1,0 +1,148 @@
+id: BO-1400b-3
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review searches every way the product switches work on, not only the commit-check list"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+criteria: |
+  Given a change under pre-merge review adds an edit-time guard named "readme-write-guard"
+  And the only thing that switches "readme-write-guard" on is an entry in the
+    version-controlled session settings, while the commit-check list has no entry for it
+  When the review searches for what switches "readme-write-guard" on
+  Then the switch-on record names the session settings file and the line of its entry
+  And the record lists every switch-on surface the review searched: the commit-check list,
+    the session settings, the continuous-integration job definitions, the workflow step
+    definitions and the runner definitions
+  And the review does not report "readme-write-guard" as unregistered because the
+    commit-check list has no entry for it
+  And when none of the listed surfaces switches a changed part on, the record lists all
+    five surfaces as searched with no match, rather than naming only the first one searched
+depends_on:
+  - BO-1400b
+  - BO-1400b-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400b.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f.yaml"
+    relationship: related
+    status: exists
+    relevance: >-
+      GE-120f's notes record that no census covers the settings-wired guard surface, so a
+      reviewer is today the only thing that could ask there. The commit-check inventory test
+      covers commit-guardian scripts only.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- 'The question-set wording must resolve in any project the package is installed into: switch-on surfaces are named
+  by their role (commit-check list, session settings, CI job definitions, workflow step definitions, runner definitions)
+  with how to locate each, not by this repository''s paths alone.'
+- The list of switch-on surfaces is held once in the question set; every record lists all surfaces searched, not
+  only the first match, so an empty result is visibly exhaustive.
+- Session settings are read from the version-controlled settings source, never a user-local or generated settings
+  file, consistent with BO-1400b-1-i.
+delivers_to: null
+expects_from:
+  ac_id: BO-1400b-1
+  contract: "The switch-on record; this behavior fixes the set of surfaces its search covers."
+test_intent:
+- clause: the switch-on record names the session settings file and the line of its entry
+  needs_test: true
+  reason: Finding a settings-wired guard is the case no existing census covers, so the reviewer is the only catch.
+- clause: 'the record lists every switch-on surface the review searched: the commit-check list, the session settings,
+    the continuous-integration job definitions, the workflow step definitions and the runner definitions'
+  needs_test: true
+  reason: Listing every searched surface is what makes the search auditable, and a short list would go unnoticed.
+- clause: the review does not report "readme-write-guard" as unregistered because the commit-check list has no entry
+    for it
+  needs_test: true
+  reason: Reporting the guard as unregistered from the commit-check list alone is the false finding this behaviour
+    removes.
+- clause: when none of the listed surfaces switches a changed part on, the record lists all five surfaces as searched
+    with no match, rather than naming only the first one searched
+  needs_test: true
+  reason: Listing all five surfaces on a no-match result proves the search was exhaustive rather than stopped early.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400b_3_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to name the session settings file and the line of its entry when that is what switches a part on. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the switch-on record names the session settings file and the line of its entry"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_3_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill lists the five surfaces to search (commit-check list, session settings, CI job definitions, workflow step definitions, runner definitions) and requires the record to list every one searched. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record lists every switch-on surface the review searched: the commit-check list, the session settings, the continuous-integration job definitions, the workflow step definitions and the runner definitions"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_3_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a part missing from the commit-check list is not reported as unregistered while other surfaces were unsearched (readme-write-guard case). Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review does not report \"readme-write-guard\" as unregistered because the commit-check list has no entry for it"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_3_c4
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires all five surfaces to be listed as searched with no match when none switches the part on. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when none of the listed surfaces switches a changed part on, the record lists all five surfaces as searched with no match, rather than naming only the first one searched"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400b_3_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the switch-on record names the session settings file and the line of its entry"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

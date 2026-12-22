@@ -1,0 +1,160 @@
+id: BO-4500d-3-i
+title: "The fetch updates the very ref the comparison reads, even where a plain 'fetch origin main' would leave it hours old"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a workspace whose configured fetch rule for origin does not cover main, so that its local
+    origin/main ref still points at M0 after a plain "git fetch origin main",
+  And origin's main is at M1, which grew docs/cards/c.md from 1 to 43 lines,
+  And feature/x's tree holds docs/cards/c.md at its 1 line from M0, which no commit of feature/x
+    has changed,
+  When the catch-up step is called,
+  Then after the call the workspace's origin/main ref points at M1,
+  And judged_against and audit.compared_against equal M1, never M0,
+  And the answer is merged, and after the call docs/cards/c.md in feature/x's tree has 43 lines.
+
+  Given the workspace's local origin/main ref already points at M1 and origin's main is still M1,
+  When the step is called,
+  Then it still fetches before judging, and judged_against equals M1.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Finding: 'git fetch origin main updates FETCH_HEAD, not refs/remotes/origin/main', so an audit right after it can read an hours-old ref and report clean. Recurred twice on 2026-09-09 after the 2026-09-07 incident."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "2026-09-07 incident: the post-merge audit agreed with a broken tree because the local origin/main ref was stale. The recipe's own fix ('git fetch origin main immediately before the audit') is exactly the command the KI shows can leave that ref stale."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The fetch must update the exact ref, or yield the exact commit id, that the audit reads,
+    whatever the workspace's configured fetch rule for origin says. The audit compares against the
+    commit id this fetch produced, and after the call the workspace's remote-tracking ref for the
+    shared line points at that commit. Nothing may depend on remote.origin.fetch mapping the
+    default branch. The named wrong version is "fetch origin main, then compare against
+    origin/main" (KI-BO-20260909).
+  - >-
+    Every call fetches before it judges, including a call whose local ref already matches origin
+    and a continuation (BO-4500d-4). No judgement, up_to_date included, is ever made from a ref that
+    was not updated in this call.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "judged_against, audit.compared_against."
+test_intent:
+  - clause: "after the call the workspace's origin/main ref points at M1"
+    needs_test: true
+    reason: A plain fetch of a named branch updates only FETCH_HEAD under a narrowed fetch rule, which is exactly the KI-BO-20260909 finding.
+  - clause: "judged_against and audit.compared_against equal M1, never M0"
+    needs_test: true
+    reason: Judging against the stale M0 would bless a tree that lacks M1's 42 lines.
+  - clause: "the answer is merged, and after the call docs/cards/c.md in feature/x's tree has 43 lines"
+    needs_test: true
+    reason: An outcome computed from the stale M0 answers up_to_date and leaves the card at 1 line, so only merged with 43 lines proves the fresh tip was used.
+  - clause: "it still fetches before judging, and judged_against equals M1"
+    needs_test: true
+    reason: A shortcut that skips the fetch when the local ref looks current would bring back the stale-ref risk.
+test_spec:
+  - name: test_remote_tracking_ref_is_updated_under_a_narrowed_fetch_rule
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Workspace is a single-branch clone whose remote.origin.fetch does not map main, so a plain git fetch origin main leaves origin/main at M0; origin main is advanced to M1; runs the step as a subprocess and reads the workspace ref afterwards."
+    proves_clause: "after the call the workspace's origin/main ref points at M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fetch origin main then compare against origin/main
+      - depend on remote.origin.fetch mapping the default branch
+  - name: test_judged_against_is_m1_never_m0
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same fixture; asserts judged_against and audit.compared_against equal M1 and differ from M0."
+    proves_clause: "judged_against and audit.compared_against equal M1, never M0"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fetch origin main then compare against origin/main
+      - compare against the pre-fetch ref
+  - name: test_outcome_reflects_m1_not_a_stale_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same narrowed-fetch fixture (feature/x never touched the card, so the merge is clean); asserts the answer is merged, and reads docs/cards/c.md back from feature/x's tree after the call: it has 43 lines. An implementation judging against the stale M0 answers up_to_date and leaves the card at 1 line."
+    proves_clause: "the answer is merged, and after the call docs/cards/c.md in feature/x's tree has 43 lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer up_to_date from the stale ref
+      - judge against the pre-fetch ref
+  - name: test_step_fetches_even_when_the_local_ref_already_matches
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Local origin/main already equals M1 and origin is still M1; a recording git wrapper on PATH proves a fetch call was made before judging, and judged_against equals M1."
+    proves_clause: "it still fetches before judging, and judged_against equals M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - skip the fetch when the local ref looks current
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-single-outcome-then
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 1 ("a fetch that updates the very ref the audit reads"). The hardened source is
+  KI-BO-20260909's finding, NOT the CLAUDE.md recipe's literal command: the recipe says
+  "git fetch origin main", which is the command the KI shows can leave refs/remotes/origin/main
+  stale. Whether the fetch names an explicit destination ref or the step compares against the
+  fetched commit id directly is the coder's choice; the test fixes the behaviour, not the command.
+
+  REAL-REPO FIXTURE: narrow the workspace's remote.origin.fetch so it does not map main (e.g. a
+  single-branch clone of another branch), then advance the bare origin's main. A plain
+  "fetch origin main" then leaves origin/main at M0, so an implementation that uses it fails the
+  first scenario. Named wrong version: "fetch origin main, then compare against origin/main".
+
+  INDEPENDENT REVIEW S7 (2026-12-21): the first scenario's last Then used to allow either merged or
+  deletions_found. The fixture fixes the outcome -- the branch never touched the card, so the merge
+  is clean -- and the Then now asserts merged with the card at 43 lines. An implementation that
+  judged against the stale M0 answers up_to_date and leaves the card at 1 line, so it still fails.
+
+  The second scenario is PO challenge 2's freshness half: "already up to date" is never judged from
+  a ref the call did not just fetch (finalize Step 2 :800-807 checks ancestry BEFORE fetching -- the
+  weaker copy).
