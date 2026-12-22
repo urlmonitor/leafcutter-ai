@@ -6,11 +6,18 @@ priority: medium
 title: "Generated ticket omits requirement and contract copies, keeping only the checklist"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and at the top of the notes. The text below is kept verbatim.
+
   Given an AC ACS-100a-1 that carries it_requirements and delivers_to / expects_from contracts,
   When the ticket generator produces the ticket for ACS-100a-1,
   Then the ticket body does NOT restate the it_requirements values,
@@ -37,29 +44,52 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its three
+      descriptors moved to notes) and test_required: false added. superseded_by stays
+      null; roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1600a.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
-test_spec:
-  - name: test_ticket_body_omits_it_requirements
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "A generated ticket for an AC carrying it_requirements contains no ## Implementation Notes / it_requirements values in its body."
-  - name: test_ticket_body_omits_delivers_and_expects_contracts
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The ticket body does not restate delivers_to or expects_from contract values."
-  - name: test_ticket_carries_source_ac_and_checklist_only
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The ticket carries the source_ac pointer plus a workflow checklist and no copied spec field (single-source invariant holds)."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): stripping it_requirements and contract copies from the generated ticket will not be built. Its three former unit tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket, so the
+  generator's spec copies are never stripped. Retirement shape per cce88564561 (see
+  INF-600b-2's notes, "HOW TO RETIRE AN AC"). superseded_by stays null because what
+  replaces this record is a mechanism, not a criterion. roadmap_phase is left as is: it
+  records where the record came from. The ordering hazard described below (thinning
+  before the gate dual-reads) cannot arise, since no thinning will happen.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  All three were unit tests under unit_tests/ac_store/ (unittest), against
+  scripts/ac_store/generate_ticket_from_ac.py:
+    (1) test_ticket_body_omits_it_requirements: a generated ticket for an AC carrying
+        it_requirements contains no ## Implementation Notes / it_requirements values.
+    (2) test_ticket_body_omits_delivers_and_expects_contracts: the ticket body does not
+        restate delivers_to or expects_from contract values.
+    (3) test_ticket_carries_source_ac_and_checklist_only: the ticket carries the
+        source_ac pointer plus a workflow checklist and no copied spec field.
+
+  BELOW THIS LINE: THE NOTES AS THEY STOOD BEFORE RETIREMENT.
+
   Ordering dependency added (2026-08-12, review GAP 1): depends_on ACD-1900b-5 so the
   fulfillment-gate dual-read (accepts source_ac coverage, not just ac_traceability) is in place
   BEFORE this AC drops the ac_traceability-bearing spec copy from the generated ticket. Without

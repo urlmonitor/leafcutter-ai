@@ -4,13 +4,20 @@ components:
 title: "How-to guide covers the dogfood proof and the go/no-go checklist"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    last amended_by entry and the notes. The text below is kept verbatim.
+
   Given the dogfood-first proof and the go/no-go cutover criteria,
   When the how-to guide is published,
   Then it documents running the full self-host epic the new way, the real-ticket
@@ -32,7 +39,9 @@ expects_from:
 it_requirements:
   - "Canonical source: a how-to under docs/how-to/. Must document running the full self-host epic the new way, the real-ticket fresh-process spot-check, the consecutive-green-merge requirement, and the complete go/no-go checklist."
   - "Must give a reproducible procedure by which a reader evaluates cutover readiness against every criterion; the criteria listed must match the go/no-go evaluator (ACD-1900g-2) and ADR-026's Go/No-Go section exactly."
-test_required: true
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the how-to for the thin-ticket dogfood proof and go/no-go checklist will not be written, so the test the 2026-11-01 backfill planned for it is not designed. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-12
 amended_by:
@@ -40,8 +49,24 @@ amended_by:
   agent: it-po
   date: '2026-11-01'
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+- action: retired
+  agent: claude-opus-5-5
+  date: '2026-12-22'
+  reason: "Retired because phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the user's decision (ADR-086 open question 3; docs/roadmap.json): there is no ticket left to thin, because the routes move onto LangGraph and the AC-driven build graph builds from ACs with no ticket. status active -> deprecated, req_status draft -> superseded, readiness stays reviewed, work_status stays todo, test_required true -> false (the record will not be built, so no test is designed for it), test_spec: null added. superseded_by stays null; roadmap_phase is left as is. Criteria text kept verbatim below a retirement banner. Retired together with its parent ACD-1900g."
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
+notes: |
+  RETIRED 2026-12-22. This how-to record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket, so there is no
+  thin-ticket dogfood proof or go/no-go checklist to document. Retirement shape per
+  cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN AC"). The record carried
+  test_required: true with no test_spec (a test was to be designed when built), so there
+  are no test descriptors to preserve. superseded_by stays null because what replaces
+  this record is a mechanism, not a criterion. roadmap_phase is left as is: it records
+  where the record came from.
