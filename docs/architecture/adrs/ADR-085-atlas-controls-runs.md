@@ -4,7 +4,7 @@ description: "Atlas gains a localhost-only run-control surface that reads each L
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 deciders:
   - BrainCandy
 components:
@@ -184,8 +184,8 @@ on a match. Only two callers compute a proof:
 3.5 **Atlas session.** Atlas's start, answer, cancel and continue endpoints MUST require an
 `HttpOnly`, `SameSite=Strict` cookie. The cookie comes from a single-use pairing URL that
 `leafcutter atlas` prints to the terminal of the person who started it. The endpoints MUST
-reject any `Origin` or `Host` that is not Atlas's own loopback address. This blocks cross-site
-requests and DNS rebinding.
+reject any `Origin` or `Host` that is not Atlas's own loopback address (`127.0.0.1:<port>` or
+`localhost:<port>`, §4.1). This blocks cross-site requests and DNS rebinding.
 
 3.6 **Host-CLI nodes are denied the channel.** The node launcher MUST start every Claude Code
 and Codex process with deny rules for reading the key path, for running `leafcutter answer` or
@@ -204,7 +204,10 @@ container or machine for host nodes. That is out of scope here.
 ### 4. Atlas binds localhost, and only the run-control API writes (planned)
 
 4.1 Atlas MUST pass `--hostname 127.0.0.1` in both its dev script and its start script. It MUST
-refuse a request whose `Host` header is not that address and its port.
+refuse a request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`, where
+`<port>` is the port Atlas was started on. *Amended 2026-12-22 (BrainCandy):* `localhost:<port>`
+is also accepted. A DNS-rebinding page always arrives with its own domain in `Host`, never with
+`localhost`, so accepting it keeps the defence and keeps `http://localhost:<port>` working.
 
 4.2 Atlas's write surface MUST be only the run-control API: start, answer, cancel and continue.
 Every other route stays `GET`.
