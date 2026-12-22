@@ -49,10 +49,20 @@ def _setup(root: Path, delete_on_hub: bool) -> tuple[Path, str]:
 
 class TestStaleRemoteRefPruned(unittest.TestCase):
     def setUp(self) -> None:
+        before = set(sys.modules)
         sys.path.insert(0, str(_SCRIPTS))
-        self.addCleanup(sys.path.remove, str(_SCRIPTS))
+        self.addCleanup(self._forget_imports, before)
         import worktree_remove  # noqa: PLC0415
         self.mod = worktree_remove
+
+    @staticmethod
+    def _forget_imports(before: set[str]) -> None:
+        """Drop the source-tree path and every maker module this test imported, so a later test that
+        imports the DEPLOYED ``worktree_remove`` gets that copy, not this cached source copy."""
+        sys.path.remove(str(_SCRIPTS))
+        for name in set(sys.modules) - before:
+            if name.startswith(("worktree", "leafcutter_sweep")):
+                del sys.modules[name]
 
     def test_ac_xv_deleted_hub_branch_does_not_hide_unpushed_commit(self):
         # covers: BO-4300e-2-xv
