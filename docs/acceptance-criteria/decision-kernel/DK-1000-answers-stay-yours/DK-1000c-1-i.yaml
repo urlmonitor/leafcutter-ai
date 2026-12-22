@@ -1,0 +1,161 @@
+id: DK-1000c-1-i
+title: Where to answer names the terminal answer command always and Atlas only when Atlas in that install
+  can take the answer
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And case A: in this install Atlas is not installed, or is installed but cannot take answers for
+    decision runs,
+  And case B: in this install Atlas can take answers for decision runs,
+  When, in each case, an agent session asks the run command for the status of run-7c7d6474612b438b, and the
+    person starts the terminal answer command,
+  Then in case A the only place named for answering q-approve-7c7d is the terminal answer
+    command, with the exact command to type, and Atlas is not mentioned,
+  And in case B the terminal answer command is named with the exact command to type, and Atlas is
+    named as a second place with how to open it,
+  And in neither case is an agent session named as a place to answer.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: '2.4: every run is answerable while Atlas is not running; Operational: Atlas is not yet shipped to adopters.'
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-3.yaml
+  relationship: related
+  status: exists
+  relevance: The wake-up names where the person can answer; same rule.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- 'One function builds the where-to-answer block for any waiting person interaction, graph run or decision run: always the terminal answer command with the exact text to type, Atlas only when the install''s Atlas-can-answer fact is true. Status, the wait''s wake-up, the kernel''s own waiting_human answer and the terminal answer command all take the block from that function; no caller composes its own.'
+- Whether Atlas can take answers is read from one install-level fact that Atlas's run-endpoint tree will provide; an absent fact means it cannot, which is today's state for every install. The value is never hard-coded true; tests set the fact with a fixture.
+- The block names no agent session and carries no field or command a session could use to answer.
+- Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  needs_test: true
+  reason: Naming Atlas where it cannot take answers sends the person to a dead end.
+- clause: in case B the terminal answer command is named with the exact command to type, and Atlas is named as a second place with how to open it
+  needs_test: true
+  reason: Where Atlas can answer, leaving it out or giving no way to open it hides the second place.
+- clause: in neither case is an agent session named as a place to answer
+  needs_test: true
+  reason: An agent session named as a place to answer would invite exactly the relay this goal removes.
+delivers_to:
+- agent: llm-expert
+  ac_id: DK-1000a-2
+  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} carried in the kernel''s waiting_human answer and in status.'
+- agent: python-coder
+  ac_id: DK-1000e-3
+  contract: 'The one where-to-answer text per install: the terminal answer command always, Atlas only where it can take answers.'
+- agent: python-coder
+  ac_id: DK-900e-2
+  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function,
+    with atlas null unless the install''s Atlas-can-answer fact is true; carried in status unchanged.'
+- agent: python-coder
+  ac_id: DK-900e-3
+  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function,
+    with atlas null unless the install''s Atlas-can-answer fact is true; carried in the wake-up unchanged.'
+expects_from:
+- ac_id: DK-1000c-1
+  contract: Decision runs in the run list and status, with pending interactions and their packets.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- reason: 'delivers_to DK-900e-2 and DK-900e-3 added: both now take the where-to-answer block from this record''s
+    one function (amendment of those records after the BA wrote "Nur wenn Atlas kann" into their criteria).'
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the PO gate (2026-12-22, "Nur wenn Atlas kann"): the terminal command is always
+  the named place; Atlas only where Atlas in that install can take the answer. Atlas's run
+  endpoints are their own tree, so case B becomes reachable when those land; case A is today's
+  state for every install. The same rule applies to the pointer the installed skill gives
+  (DK-1000a); this L3 holds the run command's status answer and the answer command to it.
+
+  IT PO (2026-12-22) CONFLICT FOR THE CALLER: DK-900e-2 (criteria: 'where it can be answered: Atlas or the terminal answer command') and DK-900e-3 (it_requirement: the wake-up names Atlas and the terminal answer command) name Atlas unconditionally; the user decision 'Nur wenn Atlas kann' contradicts them. This AC's one function must be used there too, which needs an amendment of those two approved records.
+  IT PO (2026-12-22, re-review): CONFLICT RESOLVED. The BA amended the criteria of DK-900e-2 and
+  DK-900e-3 to the one rule; their it_requirements, test_intent and expects_from now point to this
+  record's function, and this record delivers the block to both.
+test_spec:
+- name: test_case_a_status_names_only_the_terminal_answer_command
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Fixture sets the install fact "Atlas can answer" absent, then False. Status of run-7c7d6474612b438b has where_to_answer = {terminal: {command: the exact text to type}, atlas: null} and the serialized block contains no "Atlas".'
+  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the Atlas-can-answer fact condition
+  - the gate always allows
+- name: test_case_b_names_terminal_command_and_atlas_with_how_to_open
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture sets the fact true: block has the same terminal command and atlas {how_to_open: ...}.'
+  proves_clause: in case B the terminal answer command is named with the exact command to type, and Atlas is named as a second place with how to open it
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_agent_session_is_named_as_a_place_to_answer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Both cases: no key, value or command in the block names an agent session, host or resume; no field a session could answer with.'
+  proves_clause: in neither case is an agent session named as a place to answer
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_through_the_installed_launcher_carries_the_where_to_answer_block
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `status run-7c7d6474612b438b` as a subprocess in case A and case B (fact via the fixture the record defines); one JSON object with the block of each case.
+  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

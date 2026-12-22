@@ -1,0 +1,131 @@
+id: DK-1000c-1-ii
+title: A decision run started from a worktree that has since been removed is still listed and can be answered
+  from the main checkout
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b was started from the worktree ac/kernel-answer-channel, which has
+    since been removed, and is waiting for a person on q-approve-7c7d,
+  When the person starts the terminal answer command in the main checkout of the same project,
+  Then q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision",
+  And the person's answer "approve" for q-approve-7c7d continues run-7c7d6474612b438b as the same run,
+  And the run's question, its recorded answers and, once it ends, its report are read from the
+    same records as before the worktree was removed.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2-i.yaml
+  relationship: extends
+  status: exists
+  relevance: The same guarantee for graph runs; applied to decision runs here.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: Today a decision run's default run location is inside the checkout that started it.
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- Listing, answering and continuing a decision run never dereference a stored worktree path; the run root comes from the one resolver (DK-1000c-1) in whichever checkout the command runs.
+- Continuing from the main checkout uses the same run id and run directory; no new run is created.
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision"
+  needs_test: true
+  reason: A decision run of a removed worktree missing from the list is the loss this AC prevents.
+- clause: the person's answer "approve" for q-approve-7c7d continues run-7c7d6474612b438b as the same run
+  needs_test: true
+  reason: Answering from the main checkout must continue the same run, not start another.
+- clause: the run's question, its recorded answers and, once it ends, its report are read from the same records as before the worktree was removed
+  needs_test: true
+  reason: Records read from a different place after the removal would show a different question or report.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000c-1
+  contract: Decision runs stored under <operational_log_root>/runs/<run-id>/ and found from any checkout of the project.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Makes the "join the run list" choice of DK-1000c-1 observable: with the default run location
+  inside the starting checkout, removing the worktree today loses the waiting decision. ADR-084
+  5.3: a run outlives its workspace.
+  Decided at the BA gate (2026-12-22, "Immer Projekt-Ablage"): there is no install-chosen decision
+  run location any more; the retired setting is DK-1000c-1-iii, runs stored at a custom location
+  before the update are DK-1000e-2-i.
+test_spec:
+- name: test_waiting_decision_of_a_removed_worktree_is_listed_with_run_kind_decision
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Temporary git repo with worktree ac/kernel-answer-channel; run run-7c7d6474612b438b is stored under the durable root while waiting on q-approve-7c7d; remove the worktree; the pending-question listing from the main checkout shows q-approve-7c7d with run id and run_kind "decision".
+  proves_clause: q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision"
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_answer_from_the_main_checkout_continues_the_same_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Answer "approve" from the main checkout through the answer operation; the same run id continues (run directory count unchanged, no new run created).
+  proves_clause: the person's answer "approve" for q-approve-7c7d continues run-7c7d6474612b438b as the same run
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_question_answers_and_report_are_read_from_the_same_records_after_removal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Read question, recorded answers and (after ending) the report before and after removing the worktree; the files under the run directory are byte-equal and the reads equal.
+  proves_clause: the run's question, its recorded answers and, once it ends, its report are read from the same records as before the worktree was removed
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_list_from_the_main_checkout_through_the_installed_launcher_shows_the_decision
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `list` as a subprocess with cwd in the main checkout after the worktree was removed; JSON lists run-7c7d6474612b438b with run_kind "decision".
+  proves_clause: q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision"
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

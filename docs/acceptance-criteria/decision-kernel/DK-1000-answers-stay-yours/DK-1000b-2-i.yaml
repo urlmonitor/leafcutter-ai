@@ -1,0 +1,119 @@
+id: DK-1000b-2-i
+title: A route moved onto a graph whose instruction text still asks the person in the chat fails the check,
+  naming the text and the line
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the finalize route has been moved onto a graph,
+  And its installed instruction text still tells the session to ask the person "merge now?" with a
+    question tool and to submit the person's choice to the run,
+  When the instruction-text check runs,
+  Then it fails, naming the finalize instruction text and the line that asks the person,
+  And it names the missing wait and pointer if they are absent,
+  And after the text is changed to wait and point the person to where to answer, the check passes
+    for that text.
+depends_on:
+- DK-1000b-2
+doc_links:
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: scripts/ci/check_instruction_text_answer_paths.py
+  state: to_be_created
+it_requirements:
+- A question-tool marker inside a text that starts a graph run is reported with its line; a missing wait or pointer is reported as a named missing part, one finding per part.
+- The verdict for one text depends only on that text and the data file, so changing the text alone turns the finding green.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: it fails, naming the finalize instruction text and the line that asks the person
+  needs_test: true
+  reason: The failing finding with the text and line is what a cutover author acts on.
+- clause: it names the missing wait and pointer if they are absent
+  needs_test: true
+  reason: A missing wait or pointer must be named, or the author cannot tell what to add.
+- clause: after the text is changed to wait and point the person to where to answer, the check passes for that text
+  needs_test: true
+  reason: A corrected text that still fails would block every route cutover.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000b-2
+  contract: 'The check''s finding list: text path, line number, marker or missing part.'
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Holds every later cutover (ADR-086 tiers 2-4) to DK-1000b without a new AC per route.
+test_spec:
+- name: test_check_fails_naming_the_finalize_text_and_the_line_that_asks_the_person
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Synthetic install tree (as test_check_skill_refs builds): the finalize text starts a graph run and holds the line asking "merge now?" with a question tool. check returns non-zero and its finding names the finalize text path and that line number.'
+  proves_clause: it fails, naming the finalize instruction text and the line that asks the person
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+  must_catch:
+  - drop the starts-a-run condition
+  - drop the question-tool marker condition
+  - the gate always allows
+- name: test_check_names_each_missing_wait_and_pointer_as_its_own_finding
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Text that starts a run but has neither wait nor where-to-answer pointer yields two findings, one per missing part (names "wait" and "where to answer").
+  proves_clause: it names the missing wait and pointer if they are absent
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_check_passes_for_the_text_once_it_waits_and_points
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Rewrite only the finalize text to wait and point to where to answer, keep the data file unchanged; the finding for that text disappears and exit is 0 for it.
+  proves_clause: after the text is changed to wait and point the person to where to answer, the check passes for that text
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_check_script_runs_as_a_subprocess_and_exits_non_zero_on_the_finalize_text
+  target_dir: unit_tests/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs `python scripts/ci/check_instruction_text_answer_paths.py` as a subprocess on the synthetic tree (the script's own root argument) and asserts exit code and the finding on stdout.
+  proves_clause: it fails, naming the finalize instruction text and the line that asks the person
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- unit_tests/test_check_skill_refs.py
+file_findings: []
+file_findings_opened_files: []

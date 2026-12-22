@@ -1,0 +1,205 @@
+id: DK-1000c-2
+title: After the person answers a decision's question, the terminal answer command itself carries the
+  decision on until it needs host work, asks again or ends, and the waiting session wakes once
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And the agent session that started it is waiting on the run command for the run's next change
+    (DK-900e-3),
+  When the person answers "approve" for q-approve-7c7d in the terminal answer command,
+  Then the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person
+    as the one who answered, as DK-900f-1 records a graph run's answer,
+  And the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session
+    sending a resume,
+  And it continues until the run next waits for host work, waits for the person again, or ends,
+    and then prints which of the three happened, with the run id and, for host work, the host
+    operation the run names,
+  And the waiting agent session is woken exactly once, with that new state,
+  And between the answer and that wake-up no model is called on the agent session's behalf.
+depends_on:
+- DK-1000c
+- DK-1000c-1
+- DK-900f-1
+- DK-900f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: 2.1 questions read from the run records; 2.4 the terminal answer command lists, prints the full question, reads the answer and submits through the one entry point; 3 person channels atlas and terminal; 5.1 a session may start and continue.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-3.yaml
+  relationship: related
+  status: exists
+  relevance: One wake per change for the waiting session; reused, not restated.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5.yaml
+  relationship: related
+  status: exists
+  relevance: The one answer check and ledger the decision run already uses.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+- path: kernel/graphs/decision_runs.py
+  state: to_be_created
+it_requirements:
+- After an accepted terminal answer, the decision run is continued through the kernel's existing resume path (the same service operation 'python -m kernel resume' uses), not a re-implementation, reached through one lazily imported adapter, kernel/graphs/decision_runs.py.
+- The answer is checked and recorded through the interaction core (DK-900f-5) with the verified channel terminal before any continuation step; the continuation reads the answer back from the ledger.
+- The continuation stops at the first waiting_host, waiting_human or ended status; the answer command never does host work and never answers a further question. It then prints one JSON object naming the outcome, the run id and, for host work, the host operation.
+- Continuing calls the provider (research steps). When the provider is unavailable, the answer stays recorded, the command reports provider_unavailable and that the decision waits to be continued, and a later continue carries it on. The Jev key is found by the kernel's existing lookup and is never asked for or printed.
+- 'One writer per run: while the answer command continues a run, a second resume or continue of the same run is refused with a stable reason or waits on the run store''s lock; never two writers.'
+- The waiting session's wake-up comes only from the state changes written to the run files (DK-1000a-1); the answer command sends no signal to any session.
+- The answer text and the key never appear in logs, traces or run events.
+- 'Decision-run support must not enter the graph-run install closure (DK-900g-1): any code path that needs kernel.service, kernel.scheduler or kernel.capabilities is imported lazily, only when a decision run is continued or cancelled; listing, status and wait read run files only.'
+- Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person as the one who answered, as DK-900f-1 records a graph run's answer
+  needs_test: true
+  reason: The recorded channel and answerer are what makes the answer count as the person's.
+- clause: the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session sending a resume
+  needs_test: true
+  reason: A continuation that waits for a session to resume would bring the relay back.
+- clause: it continues until the run next waits for host work, waits for the person again, or ends, and then prints which of the three happened, with the run id and, for host work, the host operation the run names
+  needs_test: true
+  reason: Stopping at the wrong place, or doing host work, would break the split between person and session.
+- clause: the waiting agent session is woken exactly once, with that new state
+  needs_test: true
+  reason: More than one wake-up per answer costs the turns this goal removes.
+- clause: between the answer and that wake-up no model is called on the agent session's behalf
+  needs_test: true
+  reason: A model call on the session's behalf during the continuation is visible as usage on the session's side.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000a-1
+  contract: The terminal answer command records the person's answer and carries the decision on to its next stop, writing each state change to run.json.
+- agent: python-coder
+  ac_id: DK-1000c-2-i
+  contract: The continuation that runs to the next stop with no agent session present.
+- agent: python-coder
+  ac_id: DK-1000c-2-ii
+  contract: The continuation that starts only after the ledger entry is written.
+- agent: python-coder
+  ac_id: DK-1000d-2
+  contract: After an accepted answer the terminal answer command carries the decision on to its next stop.
+- agent: python-coder
+  ac_id: DK-1000d-3
+  contract: After an accepted answer the terminal answer command carries the decision on to its next stop.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: 'A pending decision interaction found through the run list: run id, interaction id, state revision, HumanQuestion packet.'
+- ac_id: DK-900f-1
+  contract: The answer operation with the terminal channel proof.
+- ac_id: DK-900f-5
+  contract: The interaction core recording the answer with the verified channel, answerer and recorded_at.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000c-2-i
+  - DK-1000c-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the PO gate (2026-12-22, "Der Antwort-Befehl"): after the person answers, the
+  answer command itself continues the run until it needs host work, asks again or ends; the
+  waiting session wakes once. Today the session that relayed the answer runs resume and drives
+  the continuation (kernel/adapters/claude_code/SKILL.md section 3).
+  The wake count per answered question (target exactly one) is DK-1000a's proof from the session's
+  side; this AC holds the answer command to doing the continuing. Host work stays the session's
+  job (DK-1000a WHAT STAYS): the answer command never does host work, it stops there.
+test_spec:
+- name: test_answer_is_recorded_once_with_channel_terminal_and_the_person_as_answerer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Read the ledger entry written for q-approve-7c7d: one entry, channel "terminal", actor the person, same shape as a graph run answer of DK-900f-1.'
+  proves_clause: the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person as the one who answered, as DK-900f-1 records a graph run's answer
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_terminal_command_continues_the_run_itself_with_no_session_resume
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No resume call from any session is made (spy on the resume entry); the answer command resumes the run.
+  proves_clause: the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session sending a resume
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_continuation_prints_which_of_the_three_stops_happened
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised scripted decisions: next waits for host work (prints host operation), waits for the person again, ends; one JSON object names the outcome and the run id; also provider unavailable keeps the answer recorded and reports provider_unavailable.'
+  proves_clause: it continues until the run next waits for host work, waits for the person again, or ends, and then prints which of the three happened, with the run id and, for host work, the host operation the run names
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_waiting_session_is_woken_exactly_once_with_the_new_state
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A wait subprocess started before the answer returns once, with the new state and revision, and no signal is sent by the answer command.
+  proves_clause: the waiting agent session is woken exactly once, with that new state
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_no_model_is_called_for_the_session_between_answer_and_wake_up
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Only provider calls of the decision continuation appear; none labelled for the session; the answer text and key are absent from logs and run events.
+  proves_clause: between the answer and that wake-up no model is called on the agent session's behalf
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_answer_command_wakes_a_waiting_session_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Subprocess wait + subprocess answer through bin/leafcutter; the wait prints once.
+  proves_clause: the waiting agent session is woken exactly once, with that new state
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

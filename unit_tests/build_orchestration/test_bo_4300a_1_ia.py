@@ -115,7 +115,8 @@ class TestBO4300a1iaWorkspaceDispatch(unittest.TestCase):
                 failures.append(f"{name}: {len(baseline)} workspace dispatches without args.workspace")
             else:
                 prompt = baseline[0].prompt or ""
-                if "worktree.py" not in prompt or "ensure" not in prompt:
+                # finalize FINDS the work's existing workspace with `locate` (FIN-100g-5); every other route makes it with `ensure`.
+                if "worktree.py" not in prompt or not re.search(r"\b(ensure|locate)\b", prompt):
                     failures.append(f"{name}: dispatch does not carry the maker command: {prompt[:160]!r}")
                 if not re.search(r"verbatim|unchanged", prompt, re.I):
                     failures.append(f"{name}: dispatch lacks a verbatim/unchanged relay instruction")

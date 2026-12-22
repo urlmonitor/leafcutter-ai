@@ -227,7 +227,7 @@ file_findings_opened_files:
 created: 2026-10-23
 amended_by: []
 superseded_by: null
-covered_by: [BO-4300g-3-i]
+covered_by: [BO-4300g-3-i, BO-4300g-3-ii]
 implemented_by: []
 notes: |
   ORIGIN: user request via /plan-feature, 2026-10-23. Finalize's step-7 workspace removal (line

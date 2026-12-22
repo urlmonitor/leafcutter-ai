@@ -1,0 +1,79 @@
+id: DK-1000d
+title: "See the whole question where you answer it, and give any answer the decision accepts"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Nothing is lost when questions come to you directly, not via your assistant.
+
+  Where you answer, a decision's question appears in full, with its choices, what
+  each choice leads to and why research could not settle it, and you can give
+  every kind of answer you could give before: pick a choice, add a condition,
+  write your own answer, approve only some proposals or reword a criterion.
+depends_on:
+  - DK-1000
+  - DK-1000c
+doc_links:
+  - path: docs/how-to/answer-the-decision-kernel-questions.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Lists today's answer shapes (approve all, approve a subset, reword or add a
+      criterion, ranked choice) and says the skill writes the answer for you; the
+      guide is rewritten for answering in the terminal.
+  - path: docs/acceptance-criteria/decision-kernel/DK-400-split-compound-requests/DK-400d-1-ii.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Requires the skills to show the split gate in full and relay the answer; to be
+      amended by this L1 so the split gate is shown in full where the person answers.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000d-1
+  - DK-1000d-2
+  - DK-1000d-3
+  - DK-1000d-4
+  - DK-1000d-5
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - how-to
+notes: |
+  Missing requirement the brief did not name. Today the skill, not the kernel,
+  turns a waiting question into something the person can read and answer: it shows
+  question, choices with consequences and why_research_cannot_settle, offers free
+  text only when allowed, sends a choice plus a condition, and offers structured
+  approve/edit (kernel/adapters/claude_code/SKILL.md section 2 and 3). The split
+  gate (DK-400d-1-ii) and the approval and ranked-choice questions
+  (docs/how-to/answer-the-decision-kernel-questions.md) depend on that rendering.
+  When the skill stops relaying, all of it must be available where the person
+  answers, or the change is a regression.
+
+  AMEND, DO NOT DUPLICATE. DK-400d-1-ii (work_status todo) should be amended by the
+  BA so "shows the split gate in full" applies to where the person answers and
+  "relays the person's answer unchanged" is dropped (amended_by: DK-1000d). Its
+  content (request as submitted, every offered part with its quote, parts it waits
+  for, set-aside proposals) carries over as the expected display.
+
+  The rule for which answers are valid stays with the kernel (human_answer.v1 and
+  the shared answer check, DK-900f-5); this L1 only promises the person can give
+  each of them.
+
+  DOCUMENTATION. Rewrite docs/how-to/answer-the-decision-kernel-questions.md for
+  answering where the person answers; one guide, not a second.

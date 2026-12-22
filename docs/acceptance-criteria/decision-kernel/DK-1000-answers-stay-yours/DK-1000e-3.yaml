@@ -1,0 +1,198 @@
+id: DK-1000e-3
+title: An older skill copy that still tries to answer for you is refused with a message telling you where
+  to answer, which it shows instead of retrying
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a workspace whose installed /leafcutter skill is a copy from before the update and still
+    tells the session to submit the person's answer,
+  And decision run run-7c7d6474612b438b is waiting for the person on question q-approve-7c7d,
+  When that session submits "approve" for q-approve-7c7d marked as the person's answer,
+  Then the kernel refuses it and the decision keeps waiting with no answer recorded,
+  And the refusal's message, which that old skill shows to the person, says that the answer must
+    come from the person, names the run id and the question id, and says where to answer:
+    `leafcutter answer` in a terminal, and Atlas only where that install's Atlas can take answers,
+  And the message says to reinstall the kernel skill for that host and names the install command,
+  And the refusal is marked as one that resubmitting cannot fix, so the old skill does not
+    resubmit it,
+  And the refused attempt is recorded with the channel "session".
+depends_on:
+- DK-1000e
+- DK-1000e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are the relay
+    this goal removes.
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and relays
+    the answer.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/interaction/core.py
+  state: to_be_created
+- path: kernel/service_errors.py
+  state: existing
+it_requirements:
+- 'The refusal keeps the stable code channel_unverified (ADR-085 3.2, never renamed) and adds to its message and
+  details: that the answer must come from the person, the run id, the interaction id, where to answer (exactly as
+  the run status names it, DK-1000c-1-i: leafcutter answer always, Atlas only where that install''s Atlas can take
+  answers) and the install command for the host that sent it.'
+- The host is taken from the host-CLI marker constant of DK-900e-1; with no marker the message names the install
+  command for both hosts. The where-to-answer text comes from the one function DK-1000c-1-i uses, never a second
+  copy.
+- The refusal carries a machine-readable mark that resubmitting cannot fix it (a stable boolean in the error details),
+  placed where today's skill copies read error.code and error.details, so an old copy shows it and does not resubmit.
+- The same refusal, with the same code, message shape and mark, is returned for a graph run and a kernel decision
+  run (one place in the core).
+- The refused attempt is recorded with channel session as a refusal event; no ledger entry is written (DK-900f-1).
+- The answer text, the channel proof and the key must never be written to logs, traces or run events (DK-900f-1).
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000e-3-i
+  agent: python-coder
+  contract: The channel_unverified refusal with message, where-to-answer, install command and the not-resubmittable
+    mark, recorded as a session refusal without a ledger entry.
+expects_from:
+- ac_id: DK-1000e-1
+  contract: The channel_unverified refusal for a session-relayed human answer in a kernel decision run, returned
+    as a stable code before any write.
+- ac_id: DK-1000c-1-i
+  contract: 'The one where-to-answer text per install: the terminal answer command always, Atlas only where it can
+    take answers.'
+test_intent:
+- clause: the kernel refuses it and the decision keeps waiting with no answer recorded
+  needs_test: true
+  reason: A refused relay must leave the decision waiting with no ledger entry, which the run records show.
+- clause: 'the refusal''s message, which that old skill shows to the person, says that the answer must come from
+    the person, names the run id and the question id, and says where to answer: `leafcutter answer` in a terminal,
+    and Atlas only where that install''s Atlas can take answers'
+  needs_test: true
+  reason: The old skill shows only the message, so a message missing the run, question or answer place leaves the
+    person without a way forward.
+- clause: the message says to reinstall the kernel skill for that host and names the install command
+  needs_test: true
+  reason: Without the reinstall hint the old copy keeps relaying on every question.
+- clause: the refusal is marked as one that resubmitting cannot fix, so the old skill does not resubmit it
+  needs_test: true
+  reason: A refusal without the not-resubmittable mark makes old copies retry, which the error details must prevent.
+- clause: the refused attempt is recorded with the channel "session"
+  needs_test: true
+  reason: The refused attempt must be recorded with channel session so a relayed answer is visible afterwards.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-1000e-3-i
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Gap 2 of the L1. Today's skill (section 4) resubmits once only for a host schema or semantic
+  error and otherwise shows error.code and error.details to the person; the refusal therefore has
+  to carry the pointer itself. The stable refusal code (ADR-085 3.2 channel_unverified) is not
+  renamed; the pointer and the reinstall hint are added to the message and details.
+test_spec:
+- name: test_old_skill_submission_is_refused_and_the_decision_keeps_waiting
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Session submission shaped like the old skill: refused with code channel_unverified (never renamed); same refusal for a graph run and a kernel decision run (one place in the core); no ledger file.'
+  proves_clause: the kernel refuses it and the decision keeps waiting with no answer recorded
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_refusal_message_names_run_question_and_where_to_answer_by_the_one_function
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Message says the answer must come from the person, names run-7c7d6474612b438b and q-approve-7c7d, and gives the where-to-answer text from the one function of DK-1000c-1-i: `leafcutter answer` always, Atlas only when the install fact is true (both cases).'
+  proves_clause: 'the refusal''s message, which that old skill shows to the person, says that the answer must come from the person, names the run id and the question id, and says where to answer: `leafcutter answer` in a terminal, and Atlas only where that install''s Atlas can take answers'
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the Atlas-can-answer fact condition
+  - the gate always allows
+- name: test_message_names_the_reinstall_command_for_the_host
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Host from the host-CLI marker constant; with no marker both hosts' install commands are named.
+  proves_clause: the message says to reinstall the kernel skill for that host and names the install command
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_refusal_carries_the_stable_mark_that_resubmitting_cannot_fix_it
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: error.details holds a stable boolean (key pinned in the refusal contract) true, in the place old skills read error.code/details; the error payload through kernel/service_errors.py error_payload carries it.
+  proves_clause: the refusal is marked as one that resubmitting cannot fix, so the old skill does not resubmit it
+  code_file: kernel/service_errors.py
+- name: test_refused_attempt_is_recorded_with_channel_session_as_an_event_only
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: events.jsonl on disk holds a refusal event with channel session; no submissions/ file; answer text and proof absent from events and logs.
+  proves_clause: the refused attempt is recorded with the channel "session"
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_old_skill_resume_through_the_real_cli_prints_the_pointer
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["resume", ...]) in process with the old skill's submission file; exit 3 payload has the message and mark.
+  proves_clause: 'the refusal''s message, which that old skill shows to the person, says that the answer must come from the person, names the run id and the question id, and says where to answer: `leafcutter answer` in a terminal, and Atlas only where that install''s Atlas can take answers'
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- kernel/service_errors.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/interaction/test_submissions.py
+file_findings:
+- file: kernel/service_errors.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: error_payload and ErrorBody (code, message, details) are the refusal payload that must carry the resubmit mark.
+  decision: null
+file_findings_opened_files:
+- kernel/service_errors.py

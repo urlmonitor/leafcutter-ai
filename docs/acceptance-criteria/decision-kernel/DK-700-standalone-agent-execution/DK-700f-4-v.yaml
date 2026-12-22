@@ -9,7 +9,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -52,7 +52,7 @@ declared_files:
   state: existing
 - path: kernel/standalone_agent/catalog.py
   state: existing
-- path: kernel/standalone_agent/graph.py
+- path: kernel/standalone_agent/graph/factory.py
   state: to_be_created
 it_requirements:
 - Graph-configuration fields must be compiled only by the existing build from canonical template frontmatter; no second author-maintained configuration list may exist.
@@ -87,7 +87,7 @@ test_spec:
     angle: criterion
     description: "The factory configures several roles from catalog fields with no per-role generated graph code."
     proves_clause: "the generic graph factory configures a role's graph from those catalog fields with no per-role generated graph code"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_unknown_or_ill_ordered_hook_id_fails_build_naming_role_hook_and_defect

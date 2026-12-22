@@ -1,0 +1,604 @@
+id: DK-1000e-2-i
+title: A decision stored at a custom run location before the update is taken over into the project's run
+  location and can still be answered
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given before the update the install's kernel settings named the custom decision run location
+    D:/kernel-runs outside the project,
+  And decision run run-9a8b7c6d5e4f3a2b stored there paused on question q-approve-9a8b at
+    revision 2, with an earlier recorded answer "approve" to q-scope-9a8b,
+  And decision run run-1b2c3d4e5f6a7b8c stored there ended with state "completed" before the
+    update,
+  And both runs' records name this project,
+  And decision run run-5e6f7a8b9c0d1e2f stored there paused on question q-other-5e6f, and its
+    record names another project, other-shop, that used the same custom location,
+  And decision run run-3c4d5e6f7a8b9c0d stored there paused on question q-unknown-3c4d, and its
+    record names no project,
+  And the gap list stored there holds the open gaps gap-kr-01 and gap-kr-02 found by
+    run-9a8b7c6d5e4f3a2b, the open gap gap-other-01 found by run-5e6f7a8b9c0d1e2f of other-shop,
+    and the open gap gap-unk-01 whose record names no run it was found by, while the project's
+    own gap list already holds gap-proj-01,
+  And a telemetry spool is stored there,
+  When the update is installed and the person runs `leafcutter answer` in the main checkout,
+  Then q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and
+    its question text exactly as recorded before the update,
+  And the person's answer "approve" is accepted, recorded with the channel "terminal", and
+    run-9a8b7c6d5e4f3a2b continues as the same run from revision 2,
+  And the earlier answer to q-scope-9a8b stays as it was recorded,
+  And the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the
+    project's durable run location,
+  And no run of this project under D:/kernel-runs is lost: each run id stored there before the
+    update whose record names this project is in the run list afterwards, with its records unchanged,
+  And run-5e6f7a8b9c0d1e2f is not taken over: it is not in the run list, q-other-5e6f is not
+    listed, and the take-over output names run-5e6f7a8b9c0d1e2f as left in D:/kernel-runs because
+    its record names another project,
+  And run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not
+    listed, and the take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the
+    reason "project unknown"; no command is offered to take it over by hand,
+  And the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its
+    recorded content unchanged,
+  And gap-other-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs,
+    and the take-over output names gap-other-01 as left there because it was found by a run of
+    another project,
+  And gap-unk-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs,
+    and the take-over output names gap-unk-01 with the reason "project unknown",
+  And the telemetry spool stored in D:/kernel-runs is not taken over into the project's store,
+  And every file under D:/kernel-runs is still there with its content unchanged, and one marker
+    added there names the project's run location the runs were taken over to and the time of the
+    take-over,
+  And a run written to D:/kernel-runs after the take-over is not listed by a later
+    `leafcutter answer`: once the marker exists the kernel no longer reads D:/kernel-runs.
+depends_on:
+- DK-1000e-2
+- DK-1000c-1-iii
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-1000-answers-stay-yours/DK-1000c-1.yaml
+  relationship: related
+  status: exists
+  relevance: Decision runs are always stored under the project's durable run location.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: The retired custom run location setting (paths.run_root, LEAFCUTTER_KERNEL_RUN_ROOT).
+- path: docs/architecture/adrs/ADR-066-kernel-resolves-named-terms-and-finds-its-own-root.md
+  relationship: constrains
+  status: exists
+  relevance: 'Section 3: the kernel chooses one repository root per run, and worktrees with the same git common directory
+    are one repository; the take-over compares projects by the root read from run.json or the stored task input.'
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: describes
+  status: exists
+  relevance: The durable log root shared by every worktree of a project, the destination of the take-over.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/persistence/run_takeover.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+- path: kernel/persistence/checkpointer.py
+  state: existing
+- path: kernel/persistence/gap_store.py
+  state: existing
+it_requirements:
+- The retired custom run location (LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root, DK-1000c-1-iii) is read only to
+  find runs and the gap list to take over; it never decides where a run is written.
+- 'Project of a run (decided, open point (a), corrected 2026-12-22 after the test-design file findings): the
+  repository root is read first from run.json (the repository root and its git common directory that DK-1000c-1 makes
+  every new run record at start); when run.json carries none, which is the case for every run written before the
+  update, it is read from scope.repository_root of the run''s stored task input in its checkpoint. Only the take-over
+  may open a run''s checkpoint, and only to read that task input; list and status never open it (DK-900e-2). A run with
+  neither value, or whose checkpoint cannot be read, is never guessed: it is left in the custom location and named in
+  the take-over output as "project unknown" with its run id.'
+- 'Comparison (decided, open point (b)): the recorded root is resolved to its git common directory and compared with
+  the git common directory of the checkout the kernel runs in, so the main checkout and every worktree of this project
+  count as this project. When the recorded root no longer exists, it counts as this project only if its normalised path
+  (absolute, forward slashes, case-folded on Windows) equals the main checkout or a worktree git lists at take-over
+  time; otherwise the run is left in place and reported as "project unknown". A resolvable root with another git common
+  directory is reported as "another project" with that root.'
+- 'Only runs of this project are taken over, ended runs included, with their records byte-equal after the copy; the
+  take-over is the same copy-verify-mark routine as DK-1000e-2, never a second one. Runs of another project or of an
+  unknown project are never copied, never listed and their questions never offered; the take-over output names each
+  with its run id, the reason ("another project" or "project unknown") and the custom location path. No command, flag
+  or option is offered to take over a run of an unknown project by hand; the report is the whole outcome.'
+- 'Origin of a gap (decided, open point (e)): the gap list is the append-only observation file of the gap store
+  (gaps/observations.jsonl, design part 3 and 4); each observation names the runs it was recorded for in
+  example_run_ids, and the aggregated gap is derived from its observations. No new origin field is added, for the same
+  reason as (a). The unit of take-over is the observation, not the aggregated gap: an observation belongs to this project
+  only when every run id it names belongs to this project, judged by that run''s record in the custom location with the
+  rule of (a) and (b), also when that run is itself left in place or ended. An observation that names a run of another
+  project is left and reported as "another project"; one that names no run, or only runs with no record in the custom
+  location or of unknown project, is left and reported as "project unknown". The report names the gap id, the reason
+  and the custom location path, once per gap id and reason.'
+- 'Gap list merge (decided, open point (d), revised for (e)): the origin filter runs before the merge. Own observations
+  are merged into the project''s gap list under <operational_log_root>/kernel/ (DK-1000c-1): an observation byte-equal
+  to one already in the project''s list is skipped, every other one is appended with its content unchanged, so a
+  repeated take-over after an interruption adds nothing twice and no observation already in the project''s list is
+  rewritten or dropped. The merged list is written atomically, so a reader never sees a half-merged list.'
+- 'Old gap list is read only (open point (g)): the custom location''s gap list is never rewritten, truncated or
+  filtered; observations taken over stay in it, and observations left behind (other project, project unknown) stay in
+  it byte-equal.'
+- Gap observations are read and written only through the gap store module, so the observation format has one owner and
+  no second parser of the observation file exists.
+- The telemetry spool in the custom location is not read and not copied; the take-over output does not list it as lost.
+- 'The custom location is never deleted, emptied or changed apart from one added marker file naming the project''s run
+  location and the take-over time (switch-over note, DK-1000e-5). The marker is written only after every run of this
+  project was copied and verified or reported as a conflict and the gap list was merged, so an interrupted take-over is
+  retried in full at the next start.'
+- Once the marker exists, no kernel command reads the custom location again, including runs written there later;
+  only the marker check touches it, so the 1-second list budget of DK-900e-2 holds.
+- A custom location that cannot be read (missing drive, no permission) is reported with its path and the reason and
+  does not stop the list or answer command; take-over is retried at the next start.
+- Take-over logs one line per run taken over, per run left in place, per gap id left in place and per run conflict at
+  INFO / WARNING, and writes nothing outside the project's durable run location, the project's kernel folder and the
+  marker.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host; the
+  worktree comparison is provable with temporary git repositories and worktrees.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to: null
+expects_from:
+- ac_id: DK-1000c-1-iii
+  contract: Decision runs are stored under the project's durable run location; the custom setting is retired.
+- ac_id: DK-1000e-2
+  contract: The run take-over routine (copy, verify, rename into place, marker in the old location, conflict report)
+    for one old run location.
+test_intent:
+- clause: q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and its question
+    text exactly as recorded before the update
+  needs_test: true
+  reason: A run in the custom location missing from the list after the update is the loss this record forbids.
+- clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and run-9a8b7c6d5e4f3a2b
+    continues as the same run from revision 2
+  needs_test: true
+  reason: The taken-over run must continue from revision 2 as the same run, which proves its checkpoint state came
+    along.
+- clause: the earlier answer to q-scope-9a8b stays as it was recorded
+  needs_test: true
+  reason: An earlier answer changed or dropped by the copy would rewrite what the person decided.
+- clause: the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the project's durable
+    run location
+  needs_test: true
+  reason: Both the waiting and the ended run must come from the durable location, not from the old one.
+- clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose
+    record names this project is in the run list afterwards, with its records unchanged'
+  needs_test: true
+  reason: Every run of this project must survive byte-equal, which a before-and-after comparison of the files catches.
+- clause: 'run-5e6f7a8b9c0d1e2f is not taken over: it is not in the run list, q-other-5e6f is not listed, and the
+    take-over output names run-5e6f7a8b9c0d1e2f as left in D:/kernel-runs because its record names another project'
+  needs_test: true
+  reason: The project comparison decides which runs move, and a wrong comparison would pull another project's
+    question into this project's list.
+- clause: 'run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not listed, and the
+    take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is
+    offered to take it over by hand'
+  needs_test: true
+  reason: A run with no root in run.json and none in its stored task input must be left and reported rather than
+    guessed into this project, which such a run and a check of the list and the output catches.
+- clause: the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its recorded content
+    unchanged
+  needs_test: true
+  reason: The merge can drop or overwrite an entry, which a comparison of the merged list with both inputs catches.
+- clause: gap-other-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs, and the take-over
+    output names gap-other-01 as left there because it was found by a run of another project
+  needs_test: true
+  reason: The origin filter decides which gaps move, and a missing filter would pull another project's gap into this
+    project's list or rewrite the old list.
+- clause: gap-unk-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs, and the take-over
+    output names gap-unk-01 with the reason "project unknown"
+  needs_test: true
+  reason: A gap with no origin run must be left and reported rather than taken over, which a gap observation without
+    run ids catches.
+- clause: the telemetry spool stored in D:/kernel-runs is not taken over into the project's store
+  needs_test: true
+  reason: A take-over that copies every file would bring the spool along, which a check of the project's kernel folder
+    catches.
+- clause: every file under D:/kernel-runs is still there with its content unchanged, and one marker added there names
+    the project's run location the runs were taken over to and the time of the take-over
+  needs_test: true
+  reason: A take-over that moves or rewrites old files would lose the person's data, which a before-and-after snapshot
+    of the custom location catches.
+- clause: 'a run written to D:/kernel-runs after the take-over is not listed by a later `leafcutter answer`: once the
+    marker exists the kernel no longer reads D:/kernel-runs'
+  needs_test: true
+  reason: Reading the old location after the marker would revive a second run store, which a run written there after
+    the take-over shows.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: 'User decisions 2026-12-22 written into the criteria: only runs whose record names this project
+    are taken over, runs of other projects stay and are reported ("Nur eigene Läufe"); the old gap list is taken
+    over with no entry lost, the telemetry spool is not ("Mit übernehmen"); the old folder stays unchanged with
+    a marker and is not read again ("Liegen lassen").'
+  date: '2026-12-22'
+  by: business-analyst
+- reason: 'IT PO re-review after the user decisions: open points (a)-(d) decided (project named by the recorded
+    repository root, compared by git common directory, unknown runs left and reported; gap list merged by gap id,
+    project entry kept on conflict); it_requirements and test_intent cover every clause.'
+  date: '2026-12-22'
+  by: it-po
+- reason: 'User decisions 2026-12-22 written into the criteria: only gaps found by runs of this project are
+    taken over from the old gap list, gaps of other projects and gaps with no recorded origin stay and are
+    reported ("Nur eigene Lücken"); runs of an unknown project stay and are reported with run id and folder as
+    "project unknown", with no command to take them over by hand ("Reicht so"). Readiness set back to draft
+    for IT PO re-review.'
+  date: '2026-12-22'
+  by: business-analyst
+- reason: 'IT PO re-review after "Nur eigene Lücken" and "Reicht so": open points (e)-(h) decided (gap origin
+    from example_run_ids of each gap observation, judged by that run''s recorded root; filter by origin before the
+    merge, merge unit is the observation; old gap list only read; gap store module declared); it_requirements and
+    test_intent cover all thirteen outcome clauses.'
+  date: '2026-12-22'
+  by: it-po
+- reason: 'IT PO third pass after the test-design file findings: answer (a) corrected; the take-over reads the root from run.json first, otherwise from the stored task input in the checkpoint (only the take-over may open it); ADR-066 relevance and the unknown-run test_intent reason adjusted.'
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the BA gate (2026-12-22, "Immer Projekt-Ablage"): runs already stored at a
+  custom location are taken over at the switch-over. Same guarantee as DK-1000e-2 (a waiting
+  decision survives the update), for the custom-location case. Runs stored at the default
+  location inside a checkout are DK-1000e-2 itself.
+  OPEN FOR THE IT PO: whether take-over moves the run records or reads the old location once and
+  copies them, and what happens to the emptied custom location; the criteria fix only that no run
+  is lost and every waiting one stays answerable.
+  IT PO DECISION (2026-12-22): take-over copies, verifies and marks; it never moves or deletes
+  the custom location. Full reasoning on DK-1000e-2. Recommended for the user: confirm that the
+  old folder is left in place with a marker and removed by the person, not by the kernel.
+  CAVEAT: a custom location shared by several projects would be taken over whole into this
+  project's store, because the criteria require every run id there to appear; if run records do
+  not name their project, the test designer should confirm whether that is acceptable.
+  USER DECISIONS (2026-12-22), now in the criteria; they resolve the CAVEAT above and the
+  "recommended for the user" point of the IT PO decision:
+  (1) "Nur eigene Läufe": only runs whose record names this project are taken over; runs of
+  other projects stay in the custom location and are named in the take-over output.
+  (2) "Mit übernehmen": the gap list (gap store) in the custom location is taken over the same
+  way and merged with the project's gap list, no recorded entry lost; the telemetry spool is not
+  taken over. This closes the gap flagged on DK-1000c-1 (take-over covered runs only).
+  (3) "Liegen lassen": the custom location stays unchanged apart from the marker (destination
+  and time); the kernel deletes nothing there and does not read it after the marker exists.
+  This matches the IT PO copy-verify-mark decision on DK-1000e-2.
+  OPEN FOR THE IT PO (re-review needed, readiness set back to draft):
+  (a) How a run record names its project. No architecture doc lists a project field on the run
+  record (run.json); if the record does not carry one, decide the identifying value (e.g. the
+  project root path or git remote recorded at run start) and how a pre-update run without it is
+  treated: taken over, left in place and reported, or asked about. The criteria assume the
+  record names its project.
+  (b) What "this project" is compared against at take-over (same value, same normalisation as
+  (a)), so a run started from a worktree of this project counts as this project's.
+  (c) The current it_requirements and test_intent still say "every run id under the custom
+  location is taken over" and do not cover the gap list, the telemetry spool, the foreign-run
+  report or the no-read-after-marker clause; they need updating to the new criteria.
+  (d) How the gap list is merged (same gap id present in both lists with different content).
+  IT PO DECISIONS (2026-12-22, re-review), answering (a)-(d); full text in it_requirements:
+  (a) A run names its project by the repository root it recorded at start (ADR-066 section 3
+  rule 7), or by scope.repository_root of its stored task input. No new field: runs written
+  after the update never land in the custom location, so a new field could not help. A run with
+  neither value is left in place and reported as "project unknown", never guessed.
+  (b) Compared by git common directory against the checkout the kernel runs in, so every
+  worktree counts; a root that no longer exists counts only if its normalised path equals the
+  main checkout or a listed worktree, otherwise "project unknown".
+  (c) it_requirements and test_intent now cover all ten outcome clauses.
+  (d) Gap list merged by gap id: new id added, equal content skipped, different content keeps the
+  project's entry and reports the old one as a conflict with both paths.
+  CAVEAT for the test designer (source not read by the IT PO): confirm in the run-store write
+  path that run.json or the stored task input really carries the chosen repository root
+  (ADR-066 3.7); if only pre-ADR-066 runs lack it, they fall under "project unknown". Also
+  confirm the gap store module to add to declared_files.
+  OPEN FOR THE USER: (1) a shared custom location's gap list may also hold gaps observed by the
+  other project's runs; the criteria take the whole list over. (2) Runs reported as "project
+  unknown" stay behind with no command to take them over by hand.
+  USER DECISIONS (2026-12-22), answering both points above; now in the criteria:
+  (1) "Nur eigene Lücken": from the old gap list only gaps found by runs of this project are
+  taken over; gaps found by runs of another project stay in the old list and are named in the
+  take-over output. A gap whose record names no run it was found by is treated like a run of an
+  unknown project: left in place and reported as "project unknown". Example added to the
+  Given: gap-other-01 (run-5e6f7a8b9c0d1e2f, other-shop) and gap-unk-01 (no origin run).
+  (2) "Reicht so": a run of an unknown project stays in the old location and is reported with
+  its run id and the folder as "project unknown"; no command to take it over by hand. The
+  criteria did not state this yet (only it_requirements did), so an example run
+  run-3c4d5e6f7a8b9c0d with no recorded project was added.
+  OPEN FOR THE IT PO (re-review needed, readiness set back to draft):
+  (e) How a gap record names the run it was found by. The criteria assume a gap in the old
+  list carries its origin run id; if it does not, decide the identifying value (and whether
+  "this project" for a gap is decided via that run's recorded root, even when the run itself
+  is left in place). The gap-list merge in it_requirements (open point (d)) must filter by
+  origin before merging by gap id.
+  (f) test_intent and it_requirements do not yet cover the three new clauses (unknown run
+  run-3c4d5e6f7a8b9c0d, foreign gap gap-other-01, gap with no origin gap-unk-01).
+  (g) The existing clause "every file under D:/kernel-runs is still there with its content
+  unchanged" now also means the old gap list keeps gap-other-01 and gap-unk-01 and is not
+  rewritten to drop the taken-over gaps; confirm it_requirements say the old gap list is only
+  read.
+  (h) Confirm the gap store module for declared_files (still open from the earlier CAVEAT).
+  IT PO DECISIONS (2026-12-22, second re-review), answering (e)-(h); full text in it_requirements:
+  (e) The gap list is the gap store's append-only observation file (gaps/observations.jsonl,
+  design parts 3 and 4); the aggregated gap (gap id, occurrence_count, example_run_ids) is derived
+  from it. An observation names its origin by example_run_ids; no new field. An observation is
+  this project's only when every run id it names is, judged by that run's record in the custom
+  location (rule (a)/(b)), even when the run itself stays behind. Names a run of another project:
+  left, "another project". Names no run, or only runs with no record there or of unknown
+  project: left, "project unknown".
+  (d) revised: the merge unit is the observation, not the aggregated gap; the origin filter runs
+  first; a byte-equal observation is skipped, every other own one is appended unchanged. The
+  earlier "different content keeps the project's entry, conflict" rule is dropped: two
+  observations of the same gap id are two occurrences, not a conflict.
+  (f) it_requirements and test_intent now cover all thirteen outcome clauses, including the
+  unknown run (with no hand take-over command), gap-other-01 and gap-unk-01.
+  (g) The old gap list is only read; it is never rewritten, truncated or filtered.
+  (h) kernel/persistence/gap_store.py is declared (existing; named in ADR-066 and the C3 learning
+  loop diagram): observations are read and written only through it, so the take-over reads a
+  foreign observation file and appends own observations through the gap store.
+  CAVEAT for the test designer (source not read by the IT PO): confirm that each observation line
+  carries example_run_ids with the run that recorded it (design part 4 says record(gap) appends
+  the gap; if a recorded observation can carry run ids of earlier runs, the "every run id" rule
+  still holds but the test should cover a mixed observation). Confirm whether gap_store.py needs a
+  read of an arbitrary root and an atomic append, or already has both; if neither change is
+  needed, report it as a file finding so the declared file can be dropped. The mock gap records
+  for the Given (gap-kr-01, gap-kr-02, gap-other-01, gap-unk-01, gap-proj-01) do not exist yet.
+  IT PO CORRECTION (2026-12-22, third pass, after the test-design file findings), replacing answer
+  (a) above: the test designer found that RunRecord (run.json) and TraceState carry no project or
+  repository root field; scope.repository_root exists only in TaskInput (kernel/contracts/task.py,
+  Scope) and so only in the checkpoint (checkpoints.sqlite). The claims "a run names its project by
+  the repository root it recorded at start" and "No new field" are withdrawn. Now: DK-1000c-1 makes
+  every new decision and graph run write its repository root and git common directory into run.json
+  at start. The take-over reads the root from run.json first, otherwise from the stored task input
+  in the run's checkpoint. Only the take-over may open the checkpoint; list and status never do
+  (DK-900e-2). Pre-update runs in the custom location have no root in run.json, so for them the
+  checkpoint is the source; a run with neither is "project unknown" as before. CAVEAT for the test
+  designer: the checkpoint read path (which module reads the stored task input of one run from
+  checkpoints.sqlite without starting the service) is not declared yet; add it to declared_files
+  through a file finding if run_takeover.py cannot do it alone.
+test_spec:
+- name: test_waiting_decision_of_the_custom_location_is_listed_with_its_recorded_text
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Fixture builds D:/kernel-runs stand-in (temporary folder named by the retired setting): run-9a8b7c6d5e4f3a2b at revision 2 with q-approve-9a8b and ledger entry for q-scope-9a8b, run-1b2c3d4e5f6a7b8c completed, both recording this project''s root. After take-over the listing shows q-approve-9a8b, kind "decision", text exactly as stored. The mock decisions.mock.json holds none of these ids, so the fixture writes them.'
+  proves_clause: q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and its question text exactly as recorded before the update
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_answer_after_takeover_is_recorded_terminal_and_continues_the_same_run_from_revision_2
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Answer "approve" from the main checkout: channel "terminal", same run id, resumes from revision 2.'
+  proves_clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and run-9a8b7c6d5e4f3a2b continues as the same run from revision 2
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_earlier_answer_to_q_scope_9a8b_stays_as_recorded
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Ledger file of q-scope-9a8b byte-equal before and after.
+  proves_clause: the earlier answer to q-scope-9a8b stays as it was recorded
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_run_list_shows_both_taken_over_runs_from_the_durable_location
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: List shows run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read under <log root>/runs/.
+  proves_clause: the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the project's durable run location
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_run_of_this_project_is_lost_and_records_are_unchanged
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Every run id in the custom location whose record names this project (root recorded at start, or scope.repository_root of the stored task input) is listed with byte-equal records, including a root that no longer exists and equals a worktree git lists.
+  proves_clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose record names this project is in the run list afterwards, with its records unchanged'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_run_of_another_project_is_left_not_listed_and_named_in_the_output
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'run-5e6f7a8b9c0d1e2f records the root of another git repo (other-shop): not copied, not listed, q-other-5e6f not offered, output names the run, the custom location path and "another project". Main checkout and each worktree count as this project (same git common directory).'
+  proves_clause: 'run-5e6f7a8b9c0d1e2f is not taken over: it is not in the run list, q-other-5e6f is not listed, and the take-over output names run-5e6f7a8b9c0d1e2f as left in D:/kernel-runs because its record names another project'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the git common directory comparison condition
+  - the gate always allows
+- name: test_run_without_a_project_is_left_with_project_unknown_and_no_hand_take_over_is_offered
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'run-3c4d5e6f7a8b9c0d has no root in run.json and no scope.repository_root in its stored task input (checkpoint present without it): not copied, not listed, output names run id, location and "project unknown"; no command, flag or option for hand take-over exists in the output or CLI help.'
+  proves_clause: 'run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not listed, and the take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is offered to take it over by hand'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the recorded project condition
+  - the gate always allows
+- name: test_own_gap_observations_are_merged_unchanged_with_the_projects_own
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Custom gaps/observations.jsonl holds gap-kr-01, gap-kr-02 (example_run_ids [run-9a8b...]) and gap-other-01, gap-unk-01; the project list already has gap-proj-01. Read <log root>/kernel/gaps/observations.jsonl: kr-01, kr-02 and proj-01 present byte-equal. Mock gaps do not exist yet; the fixture builds them with CapabilityGap.'
+  proves_clause: the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its recorded content unchanged
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_gap_and_artifact_stores.py
+- name: test_observation_naming_runs_of_two_projects_is_left_behind
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A single observation line may carry up to five example_run_ids (field is optional, default empty; nodes_gaps writes exactly one). One line naming run-9a8b... and run-5e6f... is left; the rule is every run id must be this project's; a line with no run ids is "project unknown".
+  proves_clause: gap-other-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs, and the take-over output names gap-other-01 as left there because it was found by a run of another project
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_gap_and_artifact_stores.py
+  must_catch:
+  - drop the every run id condition
+  - the gate always allows
+- name: test_gap_other_01_stays_in_the_old_list_and_is_named_as_another_project
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: gap-other-01 absent from the project list, present byte-equal in the old list, output names it with "another project".
+  proves_clause: gap-other-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs, and the take-over output names gap-other-01 as left there because it was found by a run of another project
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_gap_and_artifact_stores.py
+- name: test_gap_unk_01_stays_in_the_old_list_with_project_unknown
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: gap-unk-01 absent from the project list, still in the old list, output names it "project unknown".
+  proves_clause: gap-unk-01 is not in the project's gap list, it stays in the gap list in D:/kernel-runs, and the take-over output names gap-unk-01 with the reason "project unknown"
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_gap_and_artifact_stores.py
+- name: test_telemetry_spool_is_not_read_or_copied
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'telemetry_spool.jsonl in the custom location: not opened (monkeypatched open guard), nothing in <log root>/kernel/ copy, not listed as lost.'
+  proves_clause: the telemetry spool stored in D:/kernel-runs is not taken over into the project's store
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_old_location_is_unchanged_except_one_marker_written_last
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Hash every file under the custom location before/after: equal except one added marker naming the durable run location and time; marker written only after runs copied and the gap list merged; an interrupted take-over is retried in full and adds no observation twice.'
+  proves_clause: every file under D:/kernel-runs is still there with its content unchanged, and one marker added there names the project's run location the runs were taken over to and the time of the take-over
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_run_written_to_the_custom_location_after_the_marker_is_not_listed
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the marker, a new run directory in the custom location is not listed or answerable; only the marker check touches it; list over 100 run directories stays under 1 second.
+  proves_clause: 'a run written to D:/kernel-runs after the take-over is not listed by a later `leafcutter answer`: once the marker exists the kernel no longer reads D:/kernel-runs'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_gap_store_reads_a_foreign_root_and_appends_the_original_line_atomically
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'FileGapStore bound to another root: public raw read returns each observation line with its parsed run ids; append of the original line keeps bytes (record() re-serialises and dedupes by id, so it alone cannot do this); torn last line tolerated.'
+  proves_clause: the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its recorded content unchanged
+  code_file: kernel/persistence/gap_store.py
+- name: test_kernel_status_after_update_takes_over_the_custom_location_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["status", "--run-id", "run-9a8b7c6d5e4f3a2b"]) in process with the retired setting naming the custom folder; the run is found through the durable root and the marker exists.
+  proves_clause: q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and its question text exactly as recorded before the update
+  code_file: kernel/adapters/cli.py
+- name: test_project_of_a_run_is_read_from_run_json_before_the_checkpoint
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Run in the custom location whose run.json carries this project''s repository root and git common directory while its checkpoint task input names another project''s root: the run is taken over (run.json wins) and the checkpoint is not opened (no sqlite connection to checkpoints.sqlite, patched guard). A run whose run.json names another project is left even when its checkpoint names this one.'
+  proves_clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose record names this project is in the run list afterwards, with its records unchanged'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_project_of_a_pre_update_run_is_read_from_the_stored_task_input_in_the_checkpoint
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Run written before the update (run.json without repository root and git common directory, a run.json of the old shape) whose checkpoints.sqlite holds a task input with scope.repository_root of this project (written with the kernel serializer, thread id = run id): the take-over reads the root without a service, a scheduler or a Jev key and takes the run over. Hash of checkpoints.sqlite and its folder before and after is equal apart from the marker: the read is read-only (no -wal or -shm file, no setup call).'
+  proves_clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose record names this project is in the run list afterwards, with its records unchanged'
+  code_file: kernel/persistence/checkpointer.py
+- name: test_run_with_unreadable_checkpoint_and_no_root_in_run_json_is_project_unknown
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Three pre-update runs without a root in run.json: no checkpoints.sqlite at all, a corrupt checkpoints.sqlite, and a checkpoint with no entry for the run id. Each is left in the custom location, absent from the run list and named in the take-over output with its run id and the reason "project unknown"; none aborts the take-over of the other runs.'
+  proves_clause: 'run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not listed, and the take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is offered to take it over by hand'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/adapters/cli.py
+- kernel/config.py
+- kernel/contracts/task.py
+- kernel/persistence/checkpointer.py
+- kernel/persistence/gap_store.py
+- kernel/service_session.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/integration/test_cancel.py
+- tests/kernel/persistence/test_gap_and_artifact_stores.py
+- tests/kernel/persistence/test_run_store.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It owns repo_root and load_kernel_config (environment and override handling) where the retired setting is read; the old location is found through it.
+  decision: null
+- file: kernel/persistence/gap_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: FileGapStore binds to <run_root>/gaps/observations.jsonl and already appends with fsync (append_line) and tolerates torn lines, but its raw reader _observations is private, load_gaps aggregates (losing the original lines) and record() re-serialises and dedupes by id, so a public raw read of a foreign root and an append of the original line are still needed; each observation written by nodes_gaps carries exactly one run id in example_run_ids, the field is optional (default empty, up to five), so a mixed line is possible.
+  decision: null
+- file: kernel/persistence/checkpointer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It owns checkpoint_path and build_serializer, so the stored task input (Scope.repository_root in TaskInput, graph state key task_input, thread id = run id) can be read from a custom run root without the service, but only through a new read-only function (read-only sqlite3 connection plus the strict serializer), because open_checkpointer creates the folder, switches to WAL and calls setup in the old location.
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/checkpointer.py
+- kernel/service_session.py
+- kernel/contracts/task.py
+- kernel/config.py
+- kernel/persistence/gap_store.py

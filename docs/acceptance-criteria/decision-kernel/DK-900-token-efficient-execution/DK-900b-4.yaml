@@ -1,0 +1,87 @@
+id: DK-900b-4
+title: "Sequence diagram: one build run, showing which steps call a model and which do not"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the build run of DK-900b-1, DK-900b-2 and DK-900b-3,
+  When the sequence diagram is produced,
+  Then it shows the ten steps of build run gr-build-0301 in order, from assemble
+    context to the second merge watch,
+  And it marks write failing tests and implement as the only steps that call a model,
+    each starting from recorded run state within its allowance,
+  And it shows the merge-watch steps started by background notifications without a
+    model call, the commit and push steps calling the shared commit and delivery
+    steps, and the stop after a failed red gate.
+depends_on:
+  - DK-900b
+  - DK-900b-1
+  - DK-900b-2
+  - DK-900b-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: gr-build-0301 and gr-build-0311 node runs are the paths the diagram shows.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: related
+    status: exists
+    relevance: Component doc the diagram is linked from.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 3 and 5: the step scripts and the checkpointer the diagram shows.'
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-graph-build-run-sequence.md
+    state: to_be_created
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+it_requirements:
+  - The diagram must be linked from the build-orchestration component doc.
+  - Model steps and code steps must be visually distinct, and the failed-red-gate stop must be its own path.
+  - The checkpointer and run directory, and the shared step scripts the code steps call, must appear as named participants (ADR-084 sections 3 and 5).
+  - 'docs/architecture/components/build-orchestration.md lists its diagrams twice, in the front-matter children list and in the body''s diagram bullets; the new diagram is added to both.'
+test_required: false
+test_rationale: DK-900b-4 is a Markdown sequence diagram of one ten-step build run; it describes the run for readers and has no executable part a test could exercise.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-900b documentation_triggers: sequence-diagram.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the build-orchestration component doc whose front matter children list and bullet sections (for example 'Interactive Pause/Resume Diagrams') carry the diagram links, so the sequence diagram must be added to the children list and linked in a body section with a resolving ../diagrams/ path, and last_updated refreshed."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md

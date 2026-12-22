@@ -24,27 +24,47 @@ DECISION HISTORY:
     carries the record ``id`` (``_answer`` takes it first); ``set_field``
     docstring states the byte-exact preservation guarantee the tests prove.
     (#TICKETLESS reason=acs-1800a-ac-driven-no-ticket-file)
+  - 2026-12-22 [python-coder/ACS-1800b]: File operations, the per-record lock and the
+    atomic swap moved to _ac_record_guard.py; the change is now made under the lock,
+    checked before the swap, read back after it, and answers ``already_set``,
+    ``refused_busy``, ``refused_changed_after_read``, ``failed_write``,
+    ``refused_unreadable_record`` and ``refused_value_not_allowed``; exit statuses
+    follow ACS-1800c-2. ``wait_limit_seconds`` / ``--wait-limit`` now take effect.
+    (#TICKETLESS reason=acs-1800b-ac-driven-no-ticket-file)
+  - 2026-12-22 [python-coder/ACS-1800b]: Review gaps: lock directory is per-user and
+    independent of temp-dir settings; ``add_item`` compares loaded values with their
+    types (``same``); one ``_wait_acceptable`` rule refuses a NaN, infinite or negative
+    wait limit for the CLI and the Python API alike.
+    (#TICKETLESS reason=acs-1800b-ac-driven-no-ticket-file)
+  - 2026-12-22 [python-coder/ACS-1800c]: The read-back compares the whole record with the
+    change the writer made and answers ``not_landed_read_back_mismatch`` with the values
+    read from disk (``value_before`` / ``value_after``) and ``differing_fields``, leaving
+    the file as found (no rollback), all under the lock; an unreadable record named for
+    the id answers ``refused_unreadable_record`` naming the cause.
+    (#TICKETLESS reason=acs-1800c-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
+import math
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+import _ac_record_guard as guard
 from _ac_record_text import (
     Refusal,
     append_item as _text_append_item,
     check_candidate,
     load_mapping,
+    load_record,
     record_id,
     replace_field as _text_replace_field,
+    same as _same,
     storable,
 )
 
@@ -57,6 +77,9 @@ _COMMANDS = {
     "add-item": ("--id", "--field", "--item-json", "--evidence-json", "--wait-limit"),
 }
 _SUCCESS = ("landed", "already_set")
+_EXIT = {"refused_busy": 3, "failed_write": 4, "not_landed_read_back_mismatch": 5}
+_DEFAULT_WAIT = 10.0
+_MAX_WAIT = 60.0
 
 
 def _answer(ac_id: Any, outcome: str, reason: str = "", **extra: Any) -> dict[str, Any]:
@@ -76,33 +99,45 @@ def _find_store(start: Path) -> Path | None:
     return None
 
 
-def _known_fields() -> set[str]:
+def _schema_properties() -> dict[str, Any]:
     schema = Path(__file__).resolve().parent.parent.parent.joinpath(*_SCHEMA_REL)
     try:
         data = json.loads(schema.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         logger.warning("ac_record: cannot read the store schema %s: %s", schema, exc)
         raise Refusal("refused_schema_unreadable", f"the store schema {schema} cannot be read") from exc
-    return set(data.get("properties", {}))
+    return data.get("properties", {})
 
 
-def _matches(path: Path, ac_id: str) -> bool:
+def _probe(path: Path, ac_id: str) -> tuple[bool, str]:
+    """Return (carries the id, the load problem of a file named for the id that does not load)."""
     try:
         raw = path.read_bytes()
     except OSError as exc:
         logger.warning("ac_record: cannot read %s: %s", path, exc)
-        return False
-    if ac_id.encode("utf-8") not in raw:
-        return False
+        return False, str(exc) if path.stem == ac_id else ""
+    if path.stem != ac_id and ac_id.encode("utf-8") not in raw:
+        return False, ""
     try:
-        return record_id(load_mapping(raw.decode("utf-8"))) == ac_id
+        return record_id(load_mapping(raw.decode("utf-8"))) == ac_id, ""
     except (UnicodeDecodeError, yaml.YAMLError, Refusal) as exc:
-        logger.warning("ac_record: skipping unreadable record %s: %s", path, exc)
-        return False
+        logger.warning("ac_record: unreadable record %s: %s", path, exc)
+        return False, str(exc) if path.stem == ac_id else ""
 
 
 def _locate(store: Path, ac_id: str) -> Path:
-    hits = sorted(p for p in store.rglob("*.yaml") if p.is_file() and _matches(p, ac_id))
+    hits: list[Path] = []
+    broken: list[tuple[Path, str]] = []
+    for path in sorted(p for p in store.rglob("*.yaml") if p.is_file()):
+        hit, problem = _probe(path, ac_id)
+        if hit:
+            hits.append(path)
+        elif problem:
+            broken.append((path, problem))
+    if not hits and broken:
+        path, problem = broken[0]
+        raise Refusal("refused_unreadable_record",
+                      f"the record {path.relative_to(store).as_posix()} does not load: {problem}")
     if not hits:
         raise Refusal("refused_unknown_id", f"no record carries the id {ac_id}")
     if len(hits) > 1:
@@ -111,52 +146,142 @@ def _locate(store: Path, ac_id: str) -> Path:
     return hits[0]
 
 
-def _write_atomic(path: Path, data: bytes) -> None:
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp_name, path.stat().st_mode & 0o7777)
-        os.replace(tmp_name, path)
-    except OSError:
-        if os.path.exists(tmp_name):
-            os.unlink(tmp_name)
-        raise
+def _enum_of(prop: dict[str, Any]) -> list[Any] | None:
+    """The enum the schema states for a property, directly or in one of its oneOf branches."""
+    if "enum" in prop:
+        return prop["enum"]
+    return next((b["enum"] for b in prop.get("oneOf", []) if "enum" in b), None)
 
 
-def _edit(mode: str, ac_id: str, field: str, payload: Any) -> dict[str, Any]:
-    if field not in _known_fields():
+def _allows_null(prop: dict[str, Any]) -> bool:
+    return any(b.get("type") == "null" for b in prop.get("oneOf", []))
+
+
+def _check_request(field: str, payload: Any) -> None:
+    properties = _schema_properties()
+    if field not in properties:
         raise Refusal("refused_unknown_field", f"{field} is not a field of the AC store schema")
     if not storable(payload):
         raise Refusal("refused_value_not_storable", f"the value for {field} cannot be written as UTF-8 text")
+    enum = _enum_of(properties[field])
+    if payload is None and _allows_null(properties[field]):
+        return
+    if enum is not None and not any(_same(payload, allowed) for allowed in enum):
+        raise Refusal("refused_value_not_allowed", f"{payload!r} is not an allowed value of {field}",
+                      allowed_values=enum)
+
+
+def _loaded_mapping(text: str) -> yaml.MappingNode:
+    try:
+        return load_mapping(text)
+    except yaml.YAMLError as exc:
+        raise Refusal("refused_unreadable_record", f"the record does not load: {exc}") from exc
+
+
+def _loaded_record(text: str) -> dict[str, Any]:
+    """Load the record text before the swap; a value that cannot be constructed is an unreadable record."""
+    try:
+        return load_record(text)
+    except yaml.YAMLError as exc:
+        raise Refusal("refused_unreadable_record", f"the record does not load: {exc}") from exc
+
+
+def _build(mode: str, old_text: str, field: str, payload: Any) -> tuple[str | None, Any, Any]:
+    """Return (candidate text, or None when already set; value before; expected value after)."""
+    mapping = _loaded_mapping(old_text)
+    loaded = _loaded_record(old_text)
+    before = loaded.get(field)
+    if mode == "add":
+        return _text_append_item(old_text, mapping, field, payload), before, [*(before or []), payload]
+    if field in loaded and _same(before, payload):
+        return None, before, payload
+    return _text_replace_field(old_text, mapping, field, payload), before, payload
+
+
+def _candidate_text(candidate: bytes) -> str:
+    hook = guard.CANDIDATE_HOOK
+    if hook is not None:
+        candidate = hook(candidate)
+    try:
+        return candidate.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Refusal("refused_candidate_check",
+                      f"the changed record did not read back as UTF-8 text: {exc}") from exc
+
+
+def _differing_fields(disk: dict[str, Any], expected: dict[str, Any]) -> list[str]:
+    """Names of the fields whose value on disk is not the one the change should have left."""
+    names = [*expected, *(k for k in disk if k not in expected)]
+    return [n for n in names if n not in disk or n not in expected or not _same(disk[n], expected[n])]
+
+
+def _read_back(path: Path, field: str, before: Any, expected_record: dict[str, Any]) -> Any:
+    """Read the record fresh from disk (lock held); return the target value or raise the mismatch.
+
+    The answer carries the values actually read (``value_before`` / ``value_after``), never the
+    requested one; nothing is rolled back.
+    """
+    try:
+        loaded = load_record(guard.read_record_bytes(path).decode("utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        logger.warning("ac_record: cannot read back %s: %s", path, exc)
+        raise Refusal("not_landed_read_back_mismatch",
+                      f"the record was replaced but could not be read back: {exc}; the file was left as found",
+                      value_before=before, value_after=None, differing_fields=[field]) from exc
+    disk = loaded if isinstance(loaded, dict) else {}
+    differing = _differing_fields(disk, expected_record)
+    if differing:
+        raise Refusal("not_landed_read_back_mismatch",
+                      f"the record on disk differs in {', '.join(differing)} from the change written "
+                      f"(fields other than {field} count too); the file was left as found",
+                      value_before=before, value_after=disk.get(field), differing_fields=differing)
+    return disk.get(field)
+
+
+def _change_locked(mode: str, ac_id: str, field: str, payload: Any, path: Path, store: Path) -> dict[str, Any]:
+    original = guard.read_record_bytes(path)
+    guard.at_stage(guard.STAGE_AFTER_READ, path)
+    old_text = original.decode("utf-8")
+    new_text, before, expected = _build(mode, old_text, field, payload)
+    if new_text is None:
+        return _answer(ac_id, "already_set", field=field, value_before=before, value_after=before)
+    candidate = _candidate_text(new_text.encode("utf-8"))
+    check_candidate(old_text, candidate, field, expected)
+    guard.swap_in(path, original, candidate.encode("utf-8"))
+    guard.at_stage(guard.STAGE_AFTER_SWAP, path)
+    after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
+    return _answer(ac_id, "landed", field=field, path=path.relative_to(store).as_posix(),
+                   value_before=before, value_after=after)
+
+
+def _edit(mode: str, ac_id: str, field: str, payload: Any, wait: float) -> dict[str, Any]:
+    _check_request(field, payload)
     store = _find_store(Path.cwd())
     if store is None:
         raise Refusal("refused_no_store", "no docs/acceptance-criteria store at or above the working directory")
     path = _locate(store, ac_id)
-    old_text = path.read_bytes().decode("utf-8")
-    mapping = load_mapping(old_text)
-    if mode == "add":
-        new_text = _text_append_item(old_text, mapping, field, payload)
-        if new_text is None:
-            return _answer(ac_id, "already_set", field=field)
-        before = yaml.load(old_text, Loader=yaml.SafeLoader).get(field)
-        expected = [*(before or []), payload]
-    else:
-        new_text, expected = _text_replace_field(old_text, mapping, field, payload), payload
-    check_candidate(old_text, new_text, field, expected)
-    _write_atomic(path, new_text.encode("utf-8"))
-    return _answer(ac_id, "landed", field=field, path=path.relative_to(store).as_posix())
+    with guard.record_lock(path, wait):
+        guard.remove_stale_copies(path)
+        return _change_locked(mode, ac_id, field, payload, path, store)
 
 
-def _guarded(mode: str, ac_id: str, field: str, payload: Any, unaccepted: dict[str, Any]) -> dict[str, Any]:
+def _wait_acceptable(value: Any) -> bool:
+    """The one wait-limit rule for the CLI and the API: a finite number of seconds, never negative."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value) and value >= 0)
+
+
+def _guarded(mode: str, ac_id: str, field: str, payload: Any, unaccepted: dict[str, Any],
+             wait: float) -> dict[str, Any]:
+    if not _wait_acceptable(wait):
+        return _answer(ac_id, "refused_input_not_accepted",
+                       f"the wait limit {wait!r} is not accepted; it must be a number of seconds from 0")
     if unaccepted:
         names = ", ".join(sorted(unaccepted))
         return _answer(ac_id, "refused_input_not_accepted",
                        f"the input {names} is not accepted (requested field {field})")
     try:
-        return _edit(mode, ac_id, field, payload)
+        return _edit(mode, ac_id, field, payload, wait)
     except Refusal as refusal:
         return _answer(ac_id, refusal.outcome, refusal.reason, **refusal.extra)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
@@ -174,13 +299,13 @@ def set_field(ac_id: str, field: str, value: Any, *, evidence: Any = None,
     lines of the changed field. The result is re-parsed and verified before the swap.
     Every answer, refusals included, carries the record ``id``.
     """
-    return _guarded("set", ac_id, field, value, unaccepted)
+    return _guarded("set", ac_id, field, value, unaccepted, wait_limit_seconds)
 
 
 def add_item(ac_id: str, field: str, item: Any, *, evidence: Any = None,
              wait_limit_seconds: float = 10.0, **unaccepted: Any) -> dict[str, Any]:
     """Add *item* to list *field* of the record with id *ac_id* (idempotent); return the answer mapping."""
-    return _guarded("add", ac_id, field, item, unaccepted)
+    return _guarded("add", ac_id, field, item, unaccepted, wait_limit_seconds)
 
 
 def _parse_args(argv: list[str]) -> tuple[str, dict[str, str], list[str]]:
@@ -214,19 +339,43 @@ def _command_answer(argv: list[str]) -> dict[str, Any]:
         payload = json.loads(options[payload_opt])
     except ValueError:
         return _answer(ac_id, "refused_input_not_accepted", f"the input {payload_opt} is not valid JSON")
+    wait = _wait_limit(options.get("--wait-limit"))
+    if wait is None:
+        return _answer(ac_id, "refused_input_not_accepted",
+                       f"the input --wait-limit must be a number of seconds from 0 to {_MAX_WAIT:g}")
     entry = set_field if command == "set-field" else add_item
-    return entry(options["--id"], field, payload)
+    return entry(options["--id"], field, payload, wait_limit_seconds=wait)
+
+
+def _wait_limit(text: str | None) -> float | None:
+    """Parse --wait-limit; the default when absent, None when not a number in 0..60."""
+    if text is None:
+        return _DEFAULT_WAIT
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if _wait_acceptable(value) and value <= _MAX_WAIT else None
+
+
+def _exit_status(outcome: str) -> int:
+    """Exit status of an outcome: 0 success, 1 internal, 2 refused, 3 busy, 4 failed_write, 5 mismatch."""
+    if outcome in _SUCCESS:
+        return 0
+    if outcome in _EXIT:
+        return _EXIT[outcome]
+    return 2 if outcome.startswith("refused_") else 1
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the command; print one JSON answer; return 0 for landed / already_set, else 1."""
+    """Run the command; print one JSON answer; return the exit status that agrees with its outcome."""
     answer = _command_answer(list(sys.argv[1:] if argv is None else argv))
     try:
         print(json.dumps(answer, ensure_ascii=True))
     except (OSError, ValueError) as exc:
         logger.warning("ac_record: cannot print the answer: %s", exc)
         return 1
-    return 0 if answer["outcome"] in _SUCCESS else 1
+    return _exit_status(answer["outcome"])
 
 
 if __name__ == "__main__":

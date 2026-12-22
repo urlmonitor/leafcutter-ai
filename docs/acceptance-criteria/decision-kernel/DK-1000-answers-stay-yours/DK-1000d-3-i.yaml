@@ -1,0 +1,140 @@
+id: DK-1000d-3-i
+title: 'Approving only some criteria and rewording criteria are alternatives: the terminal asks which
+  one to send and never sends both'
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d,
+  When the person, in the terminal answer command, first approves only crit.end_to_end and then
+    also rewords crit.schema_fit,
+  Then the terminal tells the person that approving some criteria and rewording criteria are
+    alternatives and asks which of the two to send,
+  And when the person picks rewording, crit.end_to_end is offered to be kept as a listed
+    criterion,
+  And the answer sent holds only the one the person picked,
+  And the decision never receives an answer for q-approve-7c7d that carries both.
+depends_on:
+- DK-1000d-3
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- The answer being built never holds approved_criterion_ids and edited_criteria at the same time; when the person
+  enters the second, the terminal asks which to keep before anything is sent.
+- The kernel's refusal of an answer carrying both (schema_invalid) stays in the kernel unchanged; this guard only
+  keeps the person from building that answer.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000d-3
+  contract: The approval composer that holds either approved ids or edited criteria in the answer being built, with
+    the decline preview.
+test_intent:
+- clause: the terminal tells the person that approving some criteria and rewording criteria are alternatives and
+    asks which of the two to send
+  needs_test: true
+  reason: The alternatives notice must appear at the moment the second mode is entered, or the person builds an
+    answer the kernel refuses.
+- clause: when the person picks rewording, crit.end_to_end is offered to be kept as a listed criterion
+  needs_test: true
+  reason: Switching to rewording must offer the already approved criterion for keeping, or it is declined without
+    the person seeing it.
+- clause: the answer sent holds only the one the person picked
+  needs_test: true
+  reason: Sending both modes is what the kernel refuses, so the composer must hold only the picked one.
+- clause: the decision never receives an answer for q-approve-7c7d that carries both
+  needs_test: true
+  reason: No submission carrying both fields may reach the answer operation, which a spy on that operation shows.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The answer guide says the kernel refuses an answer carrying both approved_criterion_ids and
+  edited_criteria (exit 3, schema_invalid). Letting the person build that answer and then see a
+  refusal wastes their work; the terminal asks before sending. The refusal stays in the kernel.
+test_spec:
+- name: test_terminal_asks_which_of_approve_some_and_reword_to_send
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Approve only crit.end_to_end, then reword crit.schema_fit: terminal says they are alternatives and asks which to send before anything is sent.'
+  proves_clause: the terminal tells the person that approving some criteria and rewording criteria are alternatives and asks which of the two to send
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+  must_catch:
+  - drop the approved-versus-edited exclusivity condition
+  - the gate always allows
+- name: test_picking_rewording_offers_crit_end_to_end_to_be_kept
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After picking rewording, crit.end_to_end is offered as a listed criterion to keep.
+  proves_clause: when the person picks rewording, crit.end_to_end is offered to be kept as a listed criterion
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_answer_sent_holds_only_the_picked_one
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The built answer never holds approved_criterion_ids and edited_criteria together.
+  proves_clause: the answer sent holds only the one the person picked
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_decision_never_receives_an_answer_carrying_both
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Ledger of q-approve-7c7d holds at most the picked kind; the kernel schema_invalid refusal is untouched.
+  proves_clause: the decision never receives an answer for q-approve-7c7d that carries both
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_alternatives_guard_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess with scripted entries approve-some then reword; stdout asks which to send.
+  proves_clause: the terminal tells the person that approving some criteria and rewording criteria are alternatives and asks which of the two to send
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

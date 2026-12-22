@@ -1,0 +1,231 @@
+id: DK-900e-1
+title: A planning or build run is started through the one run command, and the caller gets the run id
+  back at once, whoever started it
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+- atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the registered routes include the planning route and the AC-driven build route,
+  When an agent in a Claude Code session, the Atlas screen and a person at a terminal each
+    start the build route for UXP-920a-1 through the one run command with the same arguments,
+  Then each start call returns a run id and the state "running" before any step of its run
+    has finished,
+  And each of the three runs has exactly one run record in the project's run location naming
+    the route, the AC id UXP-920a-1, the start time and the channel that started it
+    (agent session, Atlas or terminal),
+  And the three run records differ only in run id, start time and starting channel,
+  And after the start call returns, the agent session takes no part in its run: no step
+    result is passed back through it and no next step is chosen by it.
+depends_on:
+- DK-900e
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: templates/bin/leafcutter
+    relationship: related
+    status: exists
+    relevance: The one installed launcher the run commands extend (ADR-084 1.2); no second entry point.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-2.yaml
+    relationship: related
+    status: exists
+    relevance: The direct one-specialist run, its single receipt and fixed outcome codes; kept unchanged.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - All run-control operations live in one library module kernel/graphs/run_control.py and one argv surface kernel/graphs/cli.py, reached from the one installed launcher templates/bin/leafcutter through kernel/standalone_agent/cli.py, which hands every command other than 'agent run' to kernel/graphs/cli.py by a lazy import; no second entry point and no second launcher (ADR-084 section 1.2).
+  - Route names come only from the route registry kernel/graphs/routes.py, a pure-data module importable without LangGraph; free text is never resolved to a route and nothing is fuzzy-matched (ADR-085 section 1.4). The registered routes are the planning route (kernel/graphs/plan_feature.py, DK-900d) and the AC-driven build route (kernel/graphs/build_run.py, DK-900b).
+  - Start writes the run record through kernel/persistence/run_store.py into <operational_log_root>/runs/<run-id>/ (root read through the ADR-069 location query), carrying route, subject id(s), start time (UTC ISO-8601) and starting channel as fields of the existing kernel run record; no second run record and no new declaration key (ADR-084 section 5.2).
+  - The run executes in its own operating-system worker process, started with an argument list and no shell and detached from the caller, so the start call returns the run id and 'running' after the run record is written and before any step finishes; the caller's process holds no part of the run and receives no step result (ADR-084 section 1.3).
+  - 'The starting channel is recorded as atlas, terminal or session: session whenever a known host-CLI environment marker (Claude Code, Codex) is present, atlas only when Atlas''s fixed argument list says so, terminal otherwise. Start carries no decision, needs no channel proof and the recorded starting channel never satisfies a person gate (ADR-085 sections 3.1 and 5.1).'
+  - Run ids are minted by the run command, unique per project and valid directory names on Windows and POSIX. One run-id pattern in one place accepts both the gr-<route>-<n> ids of the mock data and the wf_<hex>-<n> ids of existing runs; it replaces the parked plan-feature-run.schema.json pattern rather than adding a second one.
+  - The start call must return within 2 seconds on a typical developer machine, excluding the run's own steps.
+  - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only on the start, continue and answer paths, and the graph pins stay in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 2 A2.2-A2.4, ADR-084 section 8.2).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-900g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
+  - 'Run record fields (decided): route, subject_ids, started_at and started_via are added to RunRecord in kernel/persistence/base.py as optional fields (None default) so existing run.json files and decision-kernel runs still load; extra=forbid stays. Reason: run_store.py only serialises RunRecord, so the fields belong on the model.'
+  - 'Command names (decided): run-control subcommand and argument names are constants in kernel/graphs/cli.py; run, resume and status follow ADR-084 section 1.2 and answer follows ADR-085 section 2.4, and the further commands (list, wait, result, cancel, index status) are named once there and quoted by the DK-900e-4 reference; tests read them from cli.py.'
+  - 'Host-CLI markers (decided): the host-CLI environment marker names are one constant in kernel/graphs/run_control.py (Claude Code''s CLAUDECODE and the variable Codex sets for its child processes, each with the host''s documentation cited beside it); kernel/graphs/cli.py, the terminal answer guard of DK-900f-1-ii and the DK-900e-4 reference quote that constant. Reason: start (started_via) and the answer guard both need it, and the library module must not import the argv module.'
+  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: each start call returns a run id and the state "running" before any step of its run has finished
+    needs_test: true
+    reason: Returning the run id and 'running' before any step finishes is what frees the caller, and a synchronous start would hold the session for the whole run.
+  - clause: each of the three runs has exactly one run record in the project's run location naming the route, the AC id UXP-920a-1, the start time and the channel that started it (agent session, Atlas or terminal)
+    needs_test: true
+    reason: The run record fields are what every later list, status and Atlas view read, so a missing field breaks all of them.
+  - clause: the three run records differ only in run id, start time and starting channel
+    needs_test: true
+    reason: Records that differ in anything else would mean the starting caller changes the run, which DK-700f forbids.
+  - clause: 'after the start call returns, the agent session takes no part in its run: no step result is passed back through it and no next step is chosen by it'
+    needs_test: true
+    reason: A step result flowing back through the session is the paid relay the L1 removes, and it is observable in what the start call returns.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900e-2
+    contract: One run record per run in <operational_log_root>/runs/<run-id>/run.json carrying route (string), subject_ids (list of strings), started_at (UTC ISO-8601 string), started_via (atlas | terminal | session) and the run-store status.
+  - agent: python-coder
+    ac_id: DK-900e-1-i
+    contract: The start operation of kernel/graphs/run_control.py resolving the route name against kernel/graphs/routes.py before anything is written.
+  - agent: python-coder
+    ac_id: DK-900e-1-ii
+    contract: The launcher dispatch in kernel/standalone_agent/cli.py that sends run-control commands to kernel/graphs/cli.py lazily and leaves 'agent run' untouched.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-900e-1-i
+- DK-900e-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  SETTLES the L1 open question on the build entry point: a graph build run is started by the
+  same run command as a planning run (ADR-084 1.2/1.3, ADR-085 1.4: Atlas calls the runner's
+  command line with a fixed argument list and a route name from the runner's registry). The
+  move of each route onto a graph is ADR-086's scope, not this AC's. DK-700f (same result
+  whichever caller starts the run) extended from one specialist to whole runs.
+
+  IT PO (2026-12-21): module layout for DK-900e/f is kernel/graphs/routes.py (route registry, route fingerprint, run data-file declaration; pure data so the CLI can refuse an unknown route or a missing dependency without importing LangGraph), kernel/graphs/run_control.py (the operations) and kernel/graphs/cli.py (argv and JSON surface). These reuse runtime.py, pause.py, run_store.py and run_usage.py from DK-900a-d; there is no second run store or checkpointer. DOC GAP: kernel/graphs/ has no ADR of its own; ADR-084/085/086 cover it only in parts. No ADR is written here.
+test_spec:
+  - name: test_start_returns_run_id_and_running_before_any_step_finishes
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Invoke the installed launcher bin/leafcutter from the shared reference layout in a subprocess with the start command for the build route and UXP-920a-1 while the scripted first step is held on a gate file the test owns; assert exit 0, exactly one JSON object on stdout with run_id and state 'running', return within 2 seconds, run.json exists and no step-run record exists yet; then release the gate."
+    proves_clause: "each start call returns a run id and the state \"running\" before any step of its run has finished"
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_each_channel_writes_exactly_one_run_record_with_the_required_fields
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Start the same build run through three callers: an agent session (host-CLI marker env var set to the marker name run_control declares), Atlas (the fixed Atlas argument list run_control declares) and a plain terminal (no marker) against one run root (tmp_path, shared run root declared as in the consumer); assert exactly three run directories under <run_root>/runs/, each with one run.json holding route, subject_ids ['UXP-920a-1'], started_at (UTC ISO-8601) and started_via in {session, atlas, terminal} matching the caller. Needs RunRecord in kernel/persistence/base.py to gain the four fields (it is frozen and extra=forbid today)."
+    proves_clause: "each of the three runs has exactly one run record in the project's run location naming the route, the AC id UXP-920a-1, the start time and the channel that started it (agent session, Atlas or terminal)"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_run_records_differ_only_in_run_id_start_time_and_starting_channel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Load the three run.json files of the previous scenario, drop run_id, started_at, started_via, created_at and updated_at, and assert the remaining dicts are equal."
+    proves_clause: "the three run records differ only in run id, start time and starting channel"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_start_result_passes_no_step_result_back_and_the_session_takes_no_part
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Assert the start JSON has exactly the documented stable keys (run id, state, route, run dir) and no step result, step id or next-step field; the worker pid differs from the caller's, the worker was started detached with an argument list (no shell) and the run reaches 'completed' after the start process has exited and the session env marker is removed."
+    proves_clause: "after the start call returns, the agent session takes no part in its run: no step result is passed back through it and no next step is chosen by it"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_start_run_record_is_written_to_the_real_operational_log_root
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Run start with the real ADR-069 location query pointed at a tmp_path log root, then read <operational_log_root>/runs/<run-id>/run.json back through FileRunStore.get_run and validate it; no file may be written outside the log root and the workspace."
+    proves_clause: "each of the three runs has exactly one run record in the project's run location naming the route, the AC id UXP-920a-1, the start time and the channel that started it (agent session, Atlas or terminal)"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "main() sends every argv that is not 'agent run <role> ...' through _parse_args to an admission receipt with exit 2, so the run-control dispatch must run before _parse_args, import kernel.graphs lazily and leave main(argv, *, install_root), the receipt and the exit codes 0/2/3/4 untouched."
+    decision: null
+  - file: kernel/persistence/run_store.py
+    verdict: behaviour found elsewhere
+    line_range: null
+    found_in: kernel/persistence/base.py
+    reason: "run_store.py only serializes RunRecord, whose fields are frozen and extra=forbid in kernel/persistence/base.py, so route, subject_ids, started_at and started_via must be added to RunRecord there and base.py is not in declared_files."
+    decision:
+      choice: assignment stands
+      reason: base.py is Python in the same kernel package, so it is added to declared_files and the work stays with python-coder
+      by: it-po
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "RunRecord is frozen to its current fields with extra=forbid, so route, subject_ids, started_at and started_via must be added there as optional fields."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/cli.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/base.py
+  - templates/bin/leafcutter

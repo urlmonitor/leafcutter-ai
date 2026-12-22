@@ -34,7 +34,9 @@ doc_links:
     relevance: "Decision 5 — the CLI, eval harness and thin graph node call the same library entry under one versioned contract."
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+delivers_to:
+  agent: python-coder
+  contract: "One specialist run inside a graph node returning the same validated result as a direct run: kernel.standalone_agent.graph_node (build_agent_graph / run_via_graph_node) calls the shared kernel.standalone_agent.runner.run_assignment entry and returns its CapabilityInvocation/CapabilityResult unchanged on the graph state, with no graph-only contract; graph use needs templates/bin/requirements-standalone-graph.txt."
 expects_from:
   ac_id: DK-700a-2
   contract: "The direct run's validated result to compare against, on identical recorded input."
