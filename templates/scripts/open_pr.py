@@ -41,6 +41,8 @@ logger = logging.getLogger("open_pr")
 _REMOTE = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d*)?[:/](?P<path>.+?)(?:\.git)?/?$", re.I)
 _LOGGED_IN = re.compile(r"Logged in to (\S+) (?:account|as) (\S+)")
 _ACTIVE = re.compile(r"Active account:\s*true", re.I)
+_SYMREF = re.compile(r"^ref:\s*refs/heads/(\S+)\s+HEAD\s*$", re.M)
+_REJECTED = re.compile(r"!\s*\[rejected\]")
 _PR_URL = re.compile(r"/pull/(\d+)")
 _PR_FIELDS = "number,url,headRefName,baseRefName,state"
 
@@ -211,7 +213,21 @@ def _json_out(session: Session, args: list[str], code: str, reason: str) -> obje
 
 
 def _default_branch(session: Session) -> str:
-    """The repository's own default branch, read from gh (never assumed)."""
+    """The default branch the remote reports now (its symbolic HEAD), never a local record or an assumed main."""
+    args = ["ls-remote", "--symref", "origin", "HEAD"]
+    proc = session.run("git", args)
+    if proc.returncode != 0:
+        raise _fail(session, "step_default_branch_unreadable", "cannot ask the remote for its default branch",
+                    "git", args, proc)
+    match = _SYMREF.search(proc.stdout)
+    if not match:
+        raise _fail(session, "step_default_branch_unreadable", "the remote named no default branch",
+                    "git", args, proc)
+    return match.group(1)
+
+
+def _hosting_default_branch(session: Session) -> str:
+    """The default branch the hosting service reports; only widens the protected set, never picks the base."""
     data = _json_out(session, ["repo", "view", f"{session.host}/{session.slug}", "--json", "defaultBranchRef"],
                      "step_default_branch_unreadable", "cannot read the repository's default branch")
     name = (data.get("defaultBranchRef") or {}).get("name") if isinstance(data, dict) else None
@@ -220,12 +236,26 @@ def _default_branch(session: Session) -> str:
     return name
 
 
+def _has_nothing_to_deliver(session: Session) -> bool:
+    """True when the branch holds no commit the base lacks, judged against the base as the remote holds it."""
+    args = ["fetch", "--quiet", "origin", f"refs/heads/{session.base}"]
+    proc = session.run("git", args)
+    if proc.returncode != 0:
+        raise _fail(session, "step_probe_failed", f"cannot read base {session.base} from the remote",
+                    "git", args, proc)
+    args = ["rev-list", "--count", "FETCH_HEAD..HEAD"]
+    proc = session.run("git", args)
+    if proc.returncode != 0 or not proc.stdout.strip().isdigit():
+        raise _fail(session, "step_probe_failed", "cannot compare the branch with its base", "git", args, proc)
+    return int(proc.stdout.strip()) == 0
+
+
 def _push(session: Session) -> None:
     """Send the branch to origin and confirm it is there."""
     args = ["push", "--set-upstream", "origin", session.head]
     proc = session.run("git", args)
     if proc.returncode != 0:
-        code = "step_push_rejected" if "rejected" in proc.stderr else "step_push_failed"
+        code = "step_push_rejected" if _REJECTED.search(proc.stderr) else "step_push_failed"
         raise _fail(session, code, f"git push of {session.head} failed", "git", args, proc)
     args = ["ls-remote", "--heads", "origin", session.head]
     proc = session.run("git", args)
@@ -287,11 +317,17 @@ def _create(session: Session, title: str, body_file: str) -> tuple[int, str, str
 
 
 def _confirm(session: Session, number: int) -> dict:
-    """Read the review back by head branch; opened/reused only once it can be seen."""
+    """Read the review back by head branch; opened/reused only once it can be seen.
+
+    The listing is the authority: when the creation reply named another number than the one the
+    look-up shows for the branch, the listed review is the one reported.
+    """
     for _ in range(int(session.contract["confirmation_attempts"])):
-        seen = [pr for pr in _open_reviews(session) if pr["number"] == number]
-        if seen:
+        seen = _open_reviews(session)
+        if len(seen) == 1:
             return seen[0]
+        if len(seen) > 1:
+            raise StepError("failed", "step_probe_ambiguous", f"{len(seen)} open reviews exist for {session.head}")
     raise StepError("failed", "step_unconfirmed", f"review {number} cannot be seen after it was reported")
 
 
@@ -314,7 +350,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     _settle_account(session, delivery["account"])
     default = _default_branch(session)
     session.base = args.base or default
-    if session.head in ("main", "master", default):
+    if session.head in ("main", "master", default, _hosting_default_branch(session)):
         raise StepError("refused", "policy_protected_branch", f"{session.head} is a protected branch")
     if session.head == session.base:
         raise StepError("refused", "policy_base_is_head", "the review's base is the branch itself")
@@ -326,9 +362,12 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
         found = _confirm(session, reviews[0]["number"])
         session.base = found.get("baseRefName") or session.base
         return {"status": "reused", "pr_number": found["number"], "pr_url": found.get("url")}
+    if _has_nothing_to_deliver(session):
+        raise StepError("refused", "policy_nothing_to_deliver",
+                        f"{session.head} holds nothing that {session.base} lacks")
     number, url, path = _create(session, title, body_file)
-    _confirm(session, number)
-    return {"status": "opened", "pr_number": number, "pr_url": url, "path_used": path}
+    seen = _confirm(session, number)
+    return {"status": "opened", "pr_number": seen["number"], "pr_url": seen.get("url") or url, "path_used": path}
 
 
 def _answer_fields(session: Session, args: list[str]) -> tuple[str, dict]:
