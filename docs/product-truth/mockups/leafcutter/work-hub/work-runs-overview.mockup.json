@@ -2,11 +2,14 @@
   "id": "leafcutter/work-runs-overview",
   "component": "ux-prototyping",
   "screen": "work-runs-overview",
-  "title": "Atlas work dashboard: running workflows overview",
-  "summary": "Stage 1 (read-only). One Atlas view listing every LangGraph workflow run that is running and recently finished: generated name, status, x/y top-level step progress, a 'waiting for ...' line, branch and worktree folder, and priority shown as the highest priority of the run's ACs with its queue rank, with status filters. Builds on DK-900e (one way to start, follow and read a run) and DK-900c (cost). The CD2 mockup's priority dropdown, drag reordering, pause/resume/delete and token columns belong to Stage 3 and are shown for review but are deferred; Stages 1 and 2 ship priority read-only.",
+  "title": "Atlas work dashboard: runs overview",
+  "summary": "Stage 1 list with the Stage 3 controls shown. Lists every run as the run list gives it: one of six states (running, waiting for a person, waiting for a host node, completed, failed, cancelled) with the markers pausing, paused, archived and unreadable beside it. Shows progress and 'waiting for' as given, all workspaces with their state, tokens and an estimated USD cost (a total with missing counts is marked incomplete, never 0; offline runs are marked), and the highest AC priority read-only. Pause, resume, cancel (confirmed, said to be final), archive and unarchive are each enabled or disabled with the dataset's own reason; pausing takes effect after the current step; there is no delete and no undo. Archived runs are hidden behind a toggle; an unreadable run is listed by name with its reason; a mockup-only switch shows the run-index messages and the 'run list unavailable' message. Every priority gesture (dropdown, move to top or bottom, drag) opens a preview of the AC files and pull request and reorders nothing. The page says it lists runs and is not the UXP-900 plan board. Builds on DK-900e, DK-900c, DK-900f and ADR-085 Amendment 1.",
   "entities": [
     "WorkflowRun",
-    "RunGraphLevel"
+    "WorkflowBlueprint",
+    "RunControlEvent",
+    "PriorityChange",
+    "RunIndexStatus"
   ],
   "source": "mock",
   "realization": "spec",
@@ -14,16 +17,19 @@
   "status": "active",
   "superseded_by": null,
   "readiness": "draft",
-  "version": 1,
+  "version": 2,
   "shape_version": 1,
   "tags": [
     "atlas",
     "work-hub",
     "langgraph",
     "run-overview",
-    "stage-1",
-    "read-only-priority",
-    "worktree"
+    "run-states",
+    "markers",
+    "pause-archive",
+    "priority-preview",
+    "tokens-incomplete",
+    "stage-1"
   ],
   "mock_data_ref": "leafcutter/work-hub",
   "provenance": [
@@ -32,6 +38,12 @@
       "by": "mockup-author",
       "date": "2026-12-22",
       "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/runs. Mock data: leafcutter/work-hub."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "v2: re-drawn data access for dataset v2 (six states plus markers, workspaces list, RunIndexStatus, priority preview, pause/archive controls with dataset reasons; delete and undo removed). Update of the existing screen, look unchanged. Atlas shows what the run list returns and computes no state, progress or total; the cross-run cost bar was removed for that reason."
     }
   ]
 }

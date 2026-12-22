@@ -60,6 +60,7 @@
     "ModelPrice",
     "RunControlEvent",
     "PriorityChange",
+    "RunIndexStatus",
     "PlanningRun",
     "PlanningStage",
     "GateDecision"
@@ -1719,12 +1720,12 @@
       "id": "leafcutter/work-hub",
       "type": "mock_data",
       "title": "Atlas work dashboard for LangGraph workflows",
-      "summary": "The canonical dataset for the staged Atlas work dashboard, adopted from the CD2 UI study mockup data (snapshot 2026-12-22T08:45Z). Stage 1 (read-only): 13 WorkflowRun records (running and recently finished kernel, plan-feature, fast-lane, build and finalize runs) with status, x/y top-level progress, a 'waiting for' line, branch and workspace, read-only priority = highest priority of the run's ACs (null without ACs) and queue rank; 10 RunGraphLevel records for the detail-modal drill-down into sub-graphs (TQ-700 Build ACs > AC > Code > attempts, BO-4500d and BO-4500c-2 per-AC loops) with status rolled up from children. Stage 2: 14 HumanItem records (decide, approve/edit/cancel, review, feedback to one earlier step) with context from earlier steps and their graph path. Stage 3: token usage and cost per step, sub-graph and run (invented tokens, real ModelPrice), RunControlEvent pause/resume/delete examples, deferred PriorityChange (edits AC files, needs a PR) and the WorkflowBlueprint catalogue including sub-graph blueprints.",
+      "summary": "The canonical dataset for the staged Atlas work dashboard (snapshot 2026-12-22T08:45Z), in line with BO-4600, DK-900, DK-1000 and ADR-085 Amendment 1. Stage 1 (read-only): 21 WorkflowRun rows as the one run list returns them, in the six run states with the markers pausing, paused, archived and unreadable, including failed and restartable, waiting for the host, a stale refusal and an incomplete token total; workspaces from the workspace maker; read-only priority; 12 RunGraphLevel records for the sub-graph drill-down; RunIndexStatus for an unavailable index. Stage 2: 8 HumanItem records, each a question a run itself asks, with exactly the answers it offers, linked files, where to answer and refused answers. Stage 3: token counts per step, sub-graph and run with ModelPrice, RunControlEvent (start, pause, resume, cancel, archive, unarchive, with refusals), PriorityChange as a preview that writes nothing, and the WorkflowBlueprint catalogue. Planning stages and gate decisions stay in leafcutter/plan-feature-runs.",
       "component": "ux-prototyping",
       "path": "mock-data/leafcutter/work-hub.mock.json",
       "status": "active",
       "readiness": "draft",
-      "version": 1,
+      "version": 2,
       "entities": [
         "WorkflowRun",
         "RunGraphLevel",
@@ -1732,7 +1733,8 @@
         "WorkflowBlueprint",
         "ModelPrice",
         "RunControlEvent",
-        "PriorityChange"
+        "PriorityChange",
+        "RunIndexStatus"
       ],
       "tags": [
         "atlas",
@@ -1742,12 +1744,12 @@
         "run-detail-modal",
         "sub-graphs",
         "roll-up",
-        "worktree",
+        "workspaces",
         "read-only-priority",
         "human-items",
         "token-usage",
         "cost",
-        "pause-resume-delete",
+        "pause-resume-archive",
         "priority-queue",
         "blueprints",
         "staged-delivery"
@@ -1756,18 +1758,21 @@
     {
       "id": "leafcutter/work-runs-overview",
       "type": "mockup",
-      "title": "Atlas work dashboard: running workflows overview",
-      "summary": "Stage 1 (read-only). One Atlas view listing every LangGraph workflow run that is running and recently finished: generated name, status, x/y top-level step progress, a 'waiting for ...' line, branch and worktree folder, and priority shown as the highest priority of the run's ACs with its queue rank, with status filters. Builds on DK-900e (one way to start, follow and read a run) and DK-900c (cost). The CD2 mockup's priority dropdown, drag reordering, pause/resume/delete and token columns belong to Stage 3 and are shown for review but are deferred; Stages 1 and 2 ship priority read-only.",
+      "title": "Atlas work dashboard: runs overview",
+      "summary": "Stage 1 list with the Stage 3 controls shown. Lists every run as the run list gives it: one of six states (running, waiting for a person, waiting for a host node, completed, failed, cancelled) with the markers pausing, paused, archived and unreadable beside it. Shows progress and 'waiting for' as given, all workspaces with their state, tokens and an estimated USD cost (a total with missing counts is marked incomplete, never 0; offline runs are marked), and the highest AC priority read-only. Pause, resume, cancel (confirmed, said to be final), archive and unarchive are each enabled or disabled with the dataset's own reason; pausing takes effect after the current step; there is no delete and no undo. Archived runs are hidden behind a toggle; an unreadable run is listed by name with its reason; a mockup-only switch shows the run-index messages and the 'run list unavailable' message. Every priority gesture (dropdown, move to top or bottom, drag) opens a preview of the AC files and pull request and reorders nothing. The page says it lists runs and is not the UXP-900 plan board. Builds on DK-900e, DK-900c, DK-900f and ADR-085 Amendment 1.",
       "screen": "work-runs-overview",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-hub/work-runs-overview.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 1,
+      "version": 2,
       "entities": [
         "WorkflowRun",
-        "RunGraphLevel"
+        "WorkflowBlueprint",
+        "RunControlEvent",
+        "PriorityChange",
+        "RunIndexStatus"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
@@ -1775,26 +1780,32 @@
         "work-hub",
         "langgraph",
         "run-overview",
-        "stage-1",
-        "read-only-priority",
-        "worktree"
+        "run-states",
+        "markers",
+        "pause-archive",
+        "priority-preview",
+        "tokens-incomplete",
+        "stage-1"
       ]
     },
     {
       "id": "leafcutter/work-run-detail",
       "type": "mockup",
       "title": "Atlas work dashboard: run detail modal",
-      "summary": "Stage 1 (read-only). The run detail modal opened from a run row: working-in block (branch, worktree path), every top-level step with status, and drill-down into nested sub-graphs (per-AC build loops, e.g. Build ACs > AC > Code > attempts) with a breadcrumb, 'up one level' and status rolled up from children (waiting for you > running > waiting for host > failed > done > pending). The URL carries the graph path.",
+      "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path.",
       "screen": "work-run-detail",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-hub/work-run-detail.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 1,
+      "version": 2,
       "entities": [
         "WorkflowRun",
-        "RunGraphLevel"
+        "RunGraphLevel",
+        "RunControlEvent",
+        "HumanItem",
+        "WorkflowBlueprint"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
@@ -1803,56 +1814,56 @@
         "langgraph",
         "run-detail-modal",
         "sub-graphs",
-        "roll-up",
+        "failure-restart",
+        "workspaces",
+        "tokens-incomplete",
         "stage-1"
       ]
     },
     {
       "id": "leafcutter/work-hub-item",
       "type": "mockup",
-      "title": "Atlas work dashboard: human single-item view",
-      "summary": "Stage 2. The central place where a person picks up work a run waits for: an inbox of open items in queue order with a 'Work next' action, and a two-column work view with the context produced by earlier steps next to the action (decide a question with choices and consequences, approve/edit/cancel a gate, review, or send feedback aimed at one earlier step). Answering resumes the run and opens the next item. Builds on DK-900a (answer a question and the run carries on), DK-900f (only you answer or cancel; a stopped run resumes) and DK-1000 (answer every question yourself in one trusted place). In the mockup the answer write path is local page state only.",
+      "title": "Atlas work dashboard: questions waiting for a person",
+      "summary": "Stage 2. The central place where a person picks up a question a run itself asked: an inbox of open questions in queue order with a 'Work next' action, and a two-column work view with the full question, the context from earlier steps and the files it names (linked, or shown as plain text with the reason) next to only the answers it offers (decide, approve or edit or cancel at a gate, retry or redraft or accept partial or cancel at a failure gate). When this install cannot take the answer in Atlas the terminal command is shown instead of buttons. Refused answers are listed with their reason (unverified channel, not offered, already answered or wrong gate, stale); a stale answer shows the run as stopped for good. After an answer the next open question opens. Plan-feature gates link to the plan-feature-gate-review mockup instead of repeating it. Pull-request merges, decision publishing and restarts are not questions and are not listed. Builds on BO-4600a, DK-900a, DK-900f and DK-1000c. In the mockup an answer changes page state only.",
       "screen": "work-hub-item",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-hub/work-hub-item.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 1,
+      "version": 2,
       "entities": [
         "HumanItem",
         "WorkflowRun",
-        "RunGraphLevel"
+        "WorkflowBlueprint"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
         "atlas",
         "work-hub",
         "langgraph",
-        "human-items",
+        "questions",
         "inbox",
+        "refused-answers",
+        "terminal-answer",
         "stage-2"
       ]
     },
     {
       "id": "leafcutter/work-blueprints",
       "type": "mockup",
-      "title": "Atlas work dashboard: workflow blueprint catalogue",
-      "summary": "Stage 3 (later). A read-only catalogue of workflow templates (plan-feature, fast-lane ship, build-feature and the sub-graph blueprints build-ac and fast-lane-ac) with step strips coloured by actor, 'where humans come in', and links between a blueprint and the graphs it runs inside. Token usage and cost per step, sub-graph and run, and pause/resume/delete are Stage 3 and only where DK-900c/DK-900f do not already provide them.",
+      "title": "Atlas work dashboard: blueprint catalogue",
+      "summary": "Stage 3 (later). A read-only catalogue of the routes Leafcutter runs (plan-feature, fast-lane ship, build-feature, finalize-feature, the kernel routes and the sub-graph blueprints build-ac and fast-lane-ac) with step strips coloured by actor, 'where humans come in', whether each graph is built yet (available or planned), the command that starts it, and links between a blueprint and the graphs it runs inside. The flow owns the full step contracts. Token cost per step and run, and pause, resume, cancel and archive, are shown on the runs screens and only where DK-900c, DK-900f and ADR-085 Amendment 1 provide them; there is no delete.",
       "screen": "work-blueprints",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-hub/work-blueprints.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 1,
+      "version": 2,
       "entities": [
         "WorkflowBlueprint",
-        "WorkflowRun",
-        "RunGraphLevel",
-        "ModelPrice",
-        "RunControlEvent",
-        "PriorityChange"
+        "WorkflowRun"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
@@ -1860,8 +1871,7 @@
         "work-hub",
         "langgraph",
         "blueprints",
-        "token-usage",
-        "cost",
+        "availability",
         "stage-3"
       ]
     },
@@ -2481,6 +2491,12 @@
       "flows": {}
     },
     "RunGraphLevel": {
+      "canonical_mock_data": {
+        "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
+    "RunIndexStatus": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },

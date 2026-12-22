@@ -283,6 +283,9 @@ table.st td{padding:.4rem .5rem;border-bottom:1px solid hsl(var(--border) / .5);
 .legend i{height:10px;width:10px;border-radius:3px;background:hsl(var(--t))}
 
 .toast{position:fixed;right:1.25rem;bottom:1.25rem;z-index:80;max-width:26rem;border-radius:.75rem;border:1px solid hsl(var(--primary) / .4);background:hsl(var(--card));padding:.75rem 1rem;font-size:.875rem;box-shadow:0 12px 32px -8px hsl(0 0% 0% / .7);animation:fade-in .3s ease-out both}
+@media (min-width:1101px){.rh,.rr{grid-template-columns:4.25rem minmax(130px,1.4fr) minmax(90px,.8fr) 5.75rem minmax(140px,1.1fr) 6.5rem minmax(120px,1fr) minmax(130px,1.1fr) minmax(100px,.8fr) 6.25rem}}
+.mockonly{display:inline-flex;align-items:center;gap:.5rem;border:1px dashed hsl(var(--warning) / .6);border-radius:.5rem;padding:.25rem .625rem}
+.psel:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -306,54 +309,58 @@ function start(STORE) {
 const rec = n => ((STORE.entities[n] || {}).records) || [];
 const clone = x => JSON.parse(JSON.stringify(x));
 
-/* ---------- data access: everything on screen is read from the store entities ---------- */
-const items = clone(rec("HumanItem"));   // local session copy
-const runs = clone(rec("WorkflowRun"));   // local session copy (pause/delete edit it)
+/* ---------- data access: everything on screen is read from the store entities; Atlas computes no state, progress or total ---------- */
+const items = clone(rec("HumanItem"));          // session copy: only an answer given in this page changes it
+const runs = rec("WorkflowRun");
 const bps = rec("WorkflowBlueprint");
-// The store carries no top-level snapshot time; items carry created_at and age_minutes (derived from it), so the snapshot is created_at + age_minutes.
-const AS_OF = new Date(Math.max(...items.map(i => new Date(i.created_at).getTime() + i.age_minutes * 60000)));
+const events = rec("RunControlEvent");
+const pchanges = rec("PriorityChange");
+const idxStatus = rec("RunIndexStatus");
 const levelById = Object.fromEntries(rec("RunGraphLevel").map(l => [l.id, l]));
-// one graph node per step; a sub-graph step with a recorded RunGraphLevel gets that level's children (recursively)
-function nodeOf(s) {
-  const n = { id: s.id, label: s.label, actor_kind: s.actor_kind, status: s.status, note: s.note, usage: s.usage };
-  if (s.is_subgraph) {
-    const lv = s.level_id && levelById[s.level_id];
-    if (lv) { n.children = lv.children.map(nodeOf); n.unit = lv.graph_label || "steps"; n.ref_blueprint = lv.blueprint_id; n.usage = null; }
-    else { n.unrecorded = true; n.sub_progress = s.progress; n.ref_blueprint = s.blueprint_id || null; }
-  }
-  return n;
-}
-runs.forEach(r => { r.tree = r.steps.map(nodeOf); });
 const runById = Object.fromEntries(runs.map(r => [r.id, r]));
 const bpById = Object.fromEntries(bps.map(b => [b.id, b]));
-const PRICES = (() => { const m = rec("ModelPrice"); return { source: m.length ? m[0].source : "missing in dataset", fetched: m.length ? m[0].fetched : "missing", verified: m.length > 0 && m.every(x => x.verified), models: Object.fromEntries(m.map(x => [x.id, { name: x.name, input: x.input, output: x.output, cache_write: x.cache_write_5m, cache_read: x.cache_read }])) }; })();
 const itemById = Object.fromEntries(items.map(i => [i.id, i]));
+// The store has no top-level snapshot time; items carry created_at and age_minutes (whole minutes until as_of), so as_of is read back from them.
+const AS_OF = new Date(Math.max(...items.map(i => new Date(i.created_at).getTime() + i.age_minutes * 60000)));
+const PRICES = (() => { const m = rec("ModelPrice"); return { source: m.length ? m[0].source : "missing in dataset", fetched: m.length ? m[0].fetched : "missing", label: m.length ? m[0].label : "", verified: m.length > 0 && m.every(x => x.verified), models: m }; })();
+const GATE_REVIEW = "../plan-feature-gate-review.html";   // existing mockup that covers a plan-feature gate in detail
 
 const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mm = (n) => n < 60 ? n + " min" : n < 1440 ? Math.floor(n / 60) + " h" : Math.floor(n / 1440) + " d";
 const ageOf = (iso) => mm(Math.max(0, Math.floor((AS_OF - new Date(iso)) / 60000)));
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtT = (iso) => { const d = new Date(iso); const p = n => String(n).padStart(2, "0"); return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + "Z"; };
-const PR_URL = n => "https://github.com/urlmonitor/leafcutter-ai/pull/" + n;   // pattern taken from the evidence refs in the data
 
 /* ---------- vocabularies (tone = CSS custom property carrying HSL channels, like lib/status.ts Tone) ---------- */
-const KIND = { decide: ["--chart-4", "Decide"], approve: ["--primary", "Approve"], review: ["--chart-5", "Review"], feedback: ["--chart-6", "Feedback"] };
+const KIND = { decide: ["--chart-4", "Decide"], approve: ["--primary", "Approve"], failure: ["--destructive", "Failure"] };
 const PRIO = { critical: "--destructive", high: "--warning", medium: "--info", low: "--muted-foreground" };
+const PORDER = ["critical", "high", "medium", "low"];
+// the six run states (DK-900e-2); a blocked run arrives as failed
 const RUNST = {
-  running: ["--warning", "Running"], waiting_human: ["--info", "Waiting for human"], waiting_host: ["--chart-4", "Waiting for host"],
-  paused: ["--chart-6", "Paused"], blocked: ["--destructive", "Blocked"], failed: ["--destructive", "Failed"], completed: ["--success", "Completed"]
+  running: ["--warning", "Running"], waiting_human: ["--info", "Waiting for a person"], waiting_host: ["--chart-4", "Waiting for a host node"],
+  completed: ["--success", "Completed"], failed: ["--destructive", "Failed"], cancelled: ["--muted-foreground", "Cancelled"]
 };
+// markers sit beside the state; they are not states
+const MARK = { pausing: ["--chart-6", "Pausing"], paused: ["--chart-6", "Paused"], archived: ["--muted-foreground", "Archived"], unreadable: ["--destructive", "Unreadable"] };
 const STEPST = { done: "--success", running: "--warning", waiting_human: "--info", waiting_host: "--chart-4", pending: "--muted-foreground", skipped: "--muted-foreground", failed: "--destructive" };
+const STLABEL = { waiting_human: "waiting for a person", waiting_host: "waiting for a host node" };
 const ACTOR = { human: ["--primary", "Human"], llm: ["--chart-5", "LLM"], jev: ["--chart-7", "Jev"], deterministic: ["--muted-foreground", "Deterministic"] };
-const PRST = { open: ["--info", "open"], draft: ["--warning", "draft"], merged: ["--chart-4", "merged"] };
-const BPKIND = { workflow_script: "Workflow script", kernel_route: "Kernel route", sub_graph: "Sub-graph" };
+const BPKIND = { graph_route: "Graph route", kernel_route: "Kernel route", sub_graph: "Sub-graph" };
+const WSST = { creating: ["--info", "creating"], ready: ["--success", "ready"], clearing: ["--warning", "clearing"], cleared: ["--muted-foreground", "cleared (gone)"] };
+const HANDLING = {
+  failure_gate: "A question is open: retry, redraft, accept the partial result or cancel.",
+  restartable_stop: "The run stopped and can be restarted: fix the cause, then resume it.",
+  final_stop: "The run stopped for good: it cannot be restarted."
+};
+const REFUSAL = { channel_unverified: "Unverified channel", semantic_invalid: "Answer not offered", not_pending: "Not pending (already answered, or wrong gate)", stale_assignment: "Stale answer" };
 
 const badge = (tone, text, extra = "") => `<span class="badge tn ${extra}" style="--t:var(${tone})">${text}</span>`;
 const dotBadge = (tone, text, extra = "") => `<span class="badge tn ${extra}" style="--t:var(${tone})"><span class="dot"></span>${text}</span>`;
 const kindBadge = k => badge(KIND[k][0], KIND[k][1]);
 const prioBadge = p => p ? `<span class="badge tn" style="--t:var(${PRIO[p] || "--muted-foreground"})">${E(p[0].toUpperCase() + p.slice(1))}</span>` : `<span class="badge" title="The run has no ACs, so there is no AC priority (null in the dataset)">No priority</span>`;
 const actorChip = a => `<span class="badge tn" style="--t:var(${ACTOR[a][0]})">${ACTOR[a][1]}</span>`;
-const prBadge = r => r.pr_number ? `<a class="badge tn" href="${PR_URL(r.pr_number)}" target="_blank" rel="noopener" style="--t:var(${PRST[r.pr_state][0]})" onclick="event.stopPropagation()">PR #${r.pr_number} · ${PRST[r.pr_state][1]}</a>` : "";
+const prBadge = r => r.pr_number ? `<span class="badge tn" style="--t:var(--chart-4)" title="The pull request this run's own step opened or was given. Its GitHub state is not shown.">PR #${r.pr_number}</span>` : "";
+const mono = s => `<span class="mono xs">${E(s)}</span>`;
 
 /* ---------- icons (lucide paths, as in nav-links.tsx) ---------- */
 const ICONS = {
@@ -362,7 +369,9 @@ const ICONS = {
   grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  unarchive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="m9 15 3-3 3 3"/>',
   inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   workflow: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
@@ -374,111 +383,48 @@ const ICONS = {
 const ico = (n, cls = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" class="${cls}" aria-hidden="true">${ICONS[n]}</svg>`;
 const LEAF = `<svg viewBox="0 0 32 32" fill="none" width="28" height="28" aria-hidden="true"><defs><linearGradient id="leaf-g" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="hsl(150 64% 58%)"/><stop offset="1" stop-color="hsl(168 60% 42%)"/></linearGradient></defs><path d="M26 6C14 6 6 14 6 26c0 0 0-.2 0 0 12 0 20-8 20-20z" fill="url(#leaf-g)"/><path d="M16 16c-2.4 2.4-5.2 3.6-8.4 3.9" stroke="hsl(160 40% 8%)" stroke-width="1.6" stroke-linecap="round"/><path d="M25 7 8.5 23.5" stroke="hsl(160 40% 8%)" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/></svg>`;
 
-/* ---------- derived state ---------- */
-const stepInfo = (bpId, stepId) => {
-  const b = bpById[bpId]; let s = b && b.steps.find(x => x.id === stepId);
-  if (!s) for (const sb of bps) if (sb.kind === "sub_graph" && (s = sb.steps.find(x => x.id === stepId))) break;
-  return s || { id: stepId, label: stepId, actor_kind: "deterministic" };
-};
-/* ---------- graphs inside graphs: tree of nodes, status rolled up from the children ---------- */
-const ACTIVE = ["waiting_human", "running", "waiting_host", "failed"];
-const treeOf = r => r.tree;
-const nodeStatus = n => n.children ? derive(tally(n), n.children.length) : n.status;
-const tally = n => { const c = {}; n.children.forEach(k => { const t = nodeStatus(k); c[t] = (c[t] || 0) + 1; }); return c; };
-function derive(c, total) {
-  if (c.waiting_human) return "waiting_human"; if (c.running) return "running"; if (c.waiting_host) return "waiting_host"; if (c.failed) return "failed";
-  const done = (c.done || 0) + (c.skipped || 0); if (done === total) return "done"; return done ? "running" : "pending";
-}
-const doneOf = c => (c.done || 0) + (c.skipped || 0);
-const leaves = (n, f) => n.children ? n.children.reduce((a, k) => a + leaves(k, f), 0) : (f(n) ? 1 : 0);
-const treeLeaves = (r, st) => treeOf(r).reduce((a, n) => a + leaves(n, x => x.status === st), 0);
-function runProgress(r) {
-  const h = r.headline_subgraph;
-  return { done: r.progress.done, total: r.progress.total, unit: r.progress.unit, head: h ? { done: h.done, total: h.total, unit: h.unit, label: h.label } : null };
-}
-function itemPath(r, i) {   // node path from the item's graph_path (store field); falls back to a search by step id
-  if (i.graph_path && i.graph_path.length) {
-    const path = []; let nodes = treeOf(r);
-    for (const id of i.graph_path) { const n = nodes.find(x => x.id === id); if (!n) break; path.push(n); nodes = n.children || []; }
-    if (path.length) return path;
-  }
-  return findPath(r, i.step_id);
-}
-function findPath(r, stepId) {   // path of nodes to the step an item waits at; exact id first, then '<ac>.<step>'; prefer the active one
-  const ex = [], suf = [];
-  (function walk(nodes, path) { nodes.forEach(n => { const q = path.concat(n); if (n.id === stepId) ex.push(q); else if (n.id.endsWith("." + stepId)) suf.push(q); if (n.children) walk(n.children, q); }); })(treeOf(r), []);
-  const c = ex.length ? ex : suf; return c.find(q => ACTIVE.includes(nodeStatus(q[q.length - 1]))) || c[0] || [];
-}
-const pathHash = (r, path) => "#/runs/" + r.id + (path.length ? "/" + path.map(n => n.id).join("~") : "");
-/* ---------- tokens and cost: leaves carry usage; sub-graphs and runs sum their children ---------- */
-const ZERO = () => ({ input: 0, output: 0, cache_read: 0, cache_write: 0, cost: 0, models: {}, n: 0 });
-function addU(t, u) {
-  t.input += u.input; t.output += u.output; t.cache_read += u.cache_read; t.cache_write += u.cache_write; t.cost += u.cost_usd; t.n++;
-  const mk = u.model || "?"; const m = t.models[mk] || (t.models[mk] = { input: 0, output: 0, cache_read: 0, cache_write: 0, cost: 0 });
-  m.input += u.input; m.output += u.output; m.cache_read += u.cache_read; m.cache_write += u.cache_write; m.cost += u.cost_usd;
-}
-function usageOf(n, t) {
-  t = t || ZERO();
-  if (n.children) n.children.forEach(k => usageOf(k, t)); else if (n.usage) addU(t, n.usage);
-  return t;
-}
-const usageRun = r => { const t = ZERO(); treeOf(r).forEach(n => usageOf(n, t)); return t; };
-const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n);
-const fmtUSD = c => "$" + (c >= 100 ? c.toFixed(0) : c.toFixed(2));
-const totTok = t => t.input + t.output + t.cache_read + t.cache_write;
-const usageTip = t => `in ${fmtTok(t.input)} · out ${fmtTok(t.output)} · cache read ${fmtTok(t.cache_read)} · cache write ${fmtTok(t.cache_write)}`;
-const modelName = id => id == null || id === "?" ? "mixed or unrecorded model" : (PRICES.models[id] || { name: id }).name;
+/* ---------- tokens and cost: shown exactly as the run command gives them ---------- */
+const fmtTok = n => n == null ? "unknown" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n);
+const fmtUSD = c => c == null ? "unknown" : "≈$" + (c >= 100 ? c.toFixed(0) : c.toFixed(2));
+const USD_NOTE = "USD is an estimate (tokens × API price). It has no acceptance criterion yet.";
 const unverified = () => PRICES.verified ? "" : badge("--warning", "prices unverified");
-const COUNT_ORDER = [["done", "done", null], ["running", "running", "--warning"], ["waiting_human", "waiting for you", "--info"], ["waiting_host", "waiting for host", "--chart-4"], ["failed", "failed", "--destructive"], ["pending", "pending", null], ["skipped", "skipped", null]];
-const countsLine = c => COUNT_ORDER.filter(([k]) => c[k]).map(([k, l, t]) => `<span ${t ? `style="color:hsl(var(${t}))"` : ""}>${c[k]} ${l}</span>`).join(" · ");
+const incompleteBadge = u => u && u.complete === false ? badge("--warning", "incomplete", "") : "";
+const offlineBadge = u => u && u.usage_kind === "offline-scripted" ? `<span class="badge" title="Offline-scripted run: kept out of live figures">offline</span>` : "";
+const modelName = id => { const m = PRICES.models.find(x => x.id === id); return m ? m.name : id; };
+function stepUsageLine(n) {
+  const u = n.usage;
+  if (!u) return `<div class="note tnum">tokens: — ${n.actor_kind === "human" || n.actor_kind === "deterministic" ? "(no model)" : "(none recorded)"}</div>`;
+  if (u.input_tokens == null) return `<div class="note tnum" style="color:hsl(var(--warning))">tokens unknown${u.model ? " · " + E(modelName(u.model)) : ""}: ${E(u.unknown_reason || "no reason given")}</div>`;
+  return `<div class="note tnum">${fmtTok(u.input_tokens)} in · ${fmtTok(u.output_tokens)} out · cache ${fmtTok(u.cache_read_tokens)} r / ${fmtTok(u.cache_write_tokens)} w · <b style="color:hsl(var(--foreground))">${fmtUSD(u.cost_usd)}</b>${u.model ? " · " + E(modelName(u.model)) : ""}</div>`;
+}
+function usageBlock(u, scope) {
+  if (!u) return `<p class="xs muted mb2">Tokens and cost: — (no model step here).</p>`;
+  const cell = (k, v) => `<td>${v}</td>`;
+  const miss = u.complete === false ? `<div class="callout mt2" style="--t:var(--warning)"><div class="eyebrow">Incomplete total</div><p class="sm">Some steps reported no token counts, so this total is a lower bound, never read as 0: ${(u.missing || []).map(m => `<span class="mono">${E(m.step_id)}</span> (${E(m.reason)})`).join("; ")}.</p></div>` : "";
+  return `<div class="panel mb4" style="padding:.75rem 1rem;background:hsl(var(--background) / .4)" id="usagePanel"><div class="flex ic jb mb2 wrap g2"><div class="eyebrow">Tokens and cost · ${E(scope)}</div><span class="flex ic g2 wrap">${incompleteBadge(u)}${offlineBadge(u)}${unverified()}<span class="xs muted">${E(USD_NOTE)}</span></span></div>
+    <table class="utab tnum"><thead><tr><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Total tokens</th><th>Cost (est.)</th></tr></thead><tbody><tr class="tot">${cell("", fmtTok(u.input_tokens))}${cell("", fmtTok(u.output_tokens))}${cell("", fmtTok(u.cache_read_tokens))}${cell("", fmtTok(u.cache_write_tokens))}${cell("", (u.complete === false ? "≥ " : "") + fmtTok(u.total_tokens))}${cell("", (u.complete === false ? "≥ " : "") + fmtUSD(u.cost_usd))}</tr></tbody></table>
+    ${u.usage_kind === "offline-scripted" ? `<p class="xs muted mt2">Offline-scripted run: no live model calls, so it is kept out of live figures.</p>` : ""}${miss}</div>`;
+}
+
+/* ---------- session state ---------- */
 const isOpen = i => i.status === "open";
 const openItems = () => items.filter(isOpen).sort((a, b) => a.queue_position - b.queue_position);
-const mainAction = i => i.actions[0];
-const T0 = Date.now();
-const nowIso = () => new Date(AS_OF.getTime() + (Date.now() - T0)).toISOString().replace(/\.\d+Z$/, "Z");
-const ME = "you (this session)";
-const PAUSABLE = ["running", "waiting_human", "waiting_host"];
-const live = () => runs.filter(r => !r.deleted);
-const runPaused = i => { const r = runById[i.run_id]; return !!(r && r.pausedByUser); };
-const workable = i => isOpen(i) && mainAction(i).enabled && !runPaused(i);
-const nextWorkable = (exceptId) => openItems().find(i => i.id !== exceptId && workable(i)) || null;
+const nextOpen = (exceptId) => openItems().find(i => i.id !== exceptId) || null;
 const rank = i => openItems().findIndex(x => x.id === i.id) + 1;
 const runOpenItems = r => items.filter(i => i.run_id === r.id && isOpen(i));
-
-/* ---------- session state for the work view ---------- */
-let S = { itemId: null, sel: null, text: "", fbIdx: 0, fbText: "" };
-const resetS = id => { S = { itemId: id, sel: null, text: "", fbIdx: 0, fbText: "" }; };
-let filter = "all", pfilter = "all", flashId = null;
-const PORDER = ["critical", "high", "medium", "low"];
-const TERMINAL = ["completed", "failed", "blocked"];
-const runPrio = Object.fromEntries(runs.map(r => [r.id, r.priority]));            // session-editable
-let queue = runs.filter(r => r.queue_position != null).sort((a, b) => a.queue_position - b.queue_position).map(r => r.id);
-const prank = id => runPrio[id] == null ? PORDER.length : PORDER.indexOf(runPrio[id]);   // no priority sorts after low
-// Raised priority: END of the new group (CD2: queues behind the existing ones). Lowered: TOP of the new group. Always the smallest move.
-function setPriority(id, p) {
-  const lowered = PORDER.indexOf(p) > prank(id);   // lowered: top of the new group; raised: end of it
-  queue = queue.filter(x => x !== id); runPrio[id] = p;
-  let at = queue.length;
-  for (let k = 0; k < queue.length; k++) if (lowered ? prank(queue[k]) >= PORDER.indexOf(p) : prank(queue[k]) > PORDER.indexOf(p)) { at = k; break; }
-  queue.splice(at, 0, id); flashId = id;
-}
-function moveEdge(id, top) {   // "Move to top/bottom": adopt the priority of the run it takes the place of
-  const rest = queue.filter(x => x !== id); if (!rest.length) return;
-  runPrio[id] = runPrio[top ? rest[0] : rest[rest.length - 1]];
-  queue = top ? [id, ...rest] : [...rest, id]; flashId = id;
-}
-function dropOn(id, targetId, before) {   // drag & drop: take the target's slot and its priority
-  if (id === targetId) return;
-  queue = queue.filter(x => x !== id); runPrio[id] = runPrio[targetId];
-  const t = queue.indexOf(targetId); queue.splice(before ? t : t + 1, 0, id); flashId = id;
-}
-const NEEDS_COMMENT = ["edit", "request-changes", "send-back"];
+const T0 = Date.now();
+const nowIso = () => new Date(AS_OF.getTime() + (Date.now() - T0)).toISOString().replace(/\.\d+Z$/, "Z");
+let S = { itemId: null, sel: null, text: "" };
+const resetS = id => { S = { itemId: id, sel: null, text: "" }; };
+let sfilter = "all", mfilter = "all", pfilter = "all", showArch = false, idxCase = idxStatus.length ? idxStatus[0].id : null;
+const actionLabel = (i, id) => (i.actions.find(x => x.id === id) || { label: id }).label;
+const stepLabelOf = (r, id) => { const s = (r.steps || []).find(x => x.id === id); return s ? s.label : id; };
 
 /* ---------- shell ---------- */
 const NAV_NEW = [
-  { href: "#/hub", key: "hub", label: "Work hub", desc: "Everything waiting for you", icon: "inbox" },
-  { href: "#/runs", key: "runs", label: "Running workflows", desc: "One list across all run kinds", icon: "workflow" },
-  { href: "#/blueprints", key: "blueprints", label: "Blueprints", desc: "Templates and where humans come in", icon: "grid" }
+  { href: "#/hub", key: "hub", label: "Work hub", desc: "Questions that runs ask a person", icon: "inbox" },
+  { href: "#/runs", key: "runs", label: "Runs", desc: "One list across all run kinds", icon: "workflow" },
+  { href: "#/blueprints", key: "blueprints", label: "Blueprints", desc: "Routes and where humans come in", icon: "grid" }
 ];
 const NAV_OLD = [
   ["Pulse", "Project health at a glance"], ["Now & Next", "In flight + what builds next"], ["AC Atlas", "How acceptance criteria connect"],
@@ -487,7 +433,7 @@ const NAV_OLD = [
 ];
 function renderShell(active) {
   const n = openItems().length;
-  const link = it => `<a class="nl ${active === it.key ? "active" : ""}" href="${it.href}">${ico(it.icon)}<span><span class="l1">${it.label}</span><span class="l2">${it.desc}</span></span>${it.key === "hub" ? `<span class="navcount" id="navcount" title="Open human items">${n}</span>` : (active === it.key ? '<span class="pulse"></span>' : "")}</a>`;
+  const link = it => `<a class="nl ${active === it.key ? "active" : ""}" href="${it.href}">${ico(it.icon)}<span><span class="l1">${it.label}</span><span class="l2">${it.desc}</span></span>${it.key === "hub" ? `<span class="navcount" id="navcount" title="Open questions">${n}</span>` : (active === it.key ? '<span class="pulse"></span>' : "")}</a>`;
   document.getElementById("side").innerHTML = `
     <a class="brand" href="#/hub">${LEAF}<div><div class="nm">Leafcutter <b>Atlas</b></div><div class="sub">Project intelligence</div></div></a>
     <nav class="links">
@@ -497,435 +443,490 @@ function renderShell(active) {
       ${NAV_OLD.map(([l, d]) => `<span class="nl static" title="Existing Atlas view, not part of this mockup">${ico("dot")}<span><span class="l1">${l}</span><span class="l2">${d}</span></span></span>`).join("")}
     </nav>
     <div class="mockbadge"><i></i><span>Mock mode</span></div>
-    <div class="sidefoot"><div class="flex ic g2"><span style="height:6px;width:6px;border-radius:999px;background:hsl(var(--warning))"></span>Mock data · store dataset leafcutter/work-hub</div>
+    <div class="sidefoot"><div class="flex ic g2"><span style="height:6px;width:6px;border-radius:999px;background:hsl(var(--warning))"></span>Mock data · store dataset ${E(STORE.id)} v${E(STORE.version)}</div>
       <div class="mt2">Snapshot ${E(fmtT(AS_OF.toISOString()))} · <button id="aboutbtn">about this data</button></div></div>`;
   document.getElementById("mobnav").innerHTML = `${LEAF.replace('width="28" height="28"', 'width="24" height="24"')}<span class="fw6 sm" style="margin-right:.5rem">Atlas</span>` +
     NAV_NEW.map(it => `<a class="${active === it.key ? "active" : ""}" href="${it.href}">${it.label}${it.key === "hub" ? " (" + n + ")" : ""}</a>`).join("");
   const ab = document.getElementById("aboutbtn"); if (ab) ab.onclick = showAbout;
 }
 function refreshCount() { const c = document.getElementById("navcount"); if (c) c.textContent = openItems().length; }
-
 const pageHeader = (eyebrow, title, desc, right = "") => `<header class="pageheader"><div class="eyebrow">${E(eyebrow)}</div><div class="flex wrap jb ic g4" style="align-items:flex-end"><div><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ""}</div>${right ? `<div class="shrink0">${right}</div>` : ""}</div></header>`;
 const statCard = (label, value, sub, tone) => `<div class="panel statcard" style="--t:var(${tone})"><div class="glow"></div><div class="eyebrow">${label}</div><div class="val tnum">${value}</div><div class="xs muted mt1">${sub}</div></div>`;
+const mockOnly = inner => `<div class="mockonly"><span class="eyebrow" style="color:hsl(var(--warning))">Mockup only</span>${inner}</div>`;
 
-/* ---------- 1. work hub: inbox ---------- */
+/* ---------- 1. work hub: questions the runs ask ---------- */
 function refLink(ref) {
   if (!ref) return "";
   return /^https?:\/\//.test(ref) ? `<a href="${E(ref)}" target="_blank" rel="noopener">${E(ref)}</a>` : E(ref);
 }
 function inboxRow(i) {
-  const r = runById[i.run_id]; const st = stepInfo(i.blueprint_id, i.step_id);
-  const open = isOpen(i); const dis = open && !mainAction(i).enabled;
-  const a = mainAction(i);
-  return `<div class="row ${open && !i.seen ? "unseen" : ""} ${dis ? "disabled" : ""} ${open ? "" : "closed"}" tabindex="0" role="link" data-open="${i.id}">
-    <span class="udot" title="${open && !i.seen ? "Unseen" : "Seen"}"></span>
+  const r = runById[i.run_id]; const open = isOpen(i);
+  const terminalOnly = open && !i.where_to_answer.atlas;
+  return `<div class="row ${open ? "" : "closed"}" tabindex="0" role="link" data-open="${i.id}">
+    <span class="udot"></span>
     <span class="q muted tnum" title="Queue position">${open ? "#" + rank(i) : "–"}</span>
     <span>${kindBadge(i.kind)}</span>
     <div class="min0"><div class="ttl trunc">${E(i.title)}</div>
-      <div class="sub trunc">${E(r.name)} · <span class="mono">${E(i.run_id)}</span> · ${(() => { const u = usageRun(r); return u.n ? "run " + fmtUSD(u.cost) : "no tokens"; })()} · ${(() => { const q = itemPath(r, i); return q.length > 1 ? "at " + q.map(n => E(n.label)).join(" › ") : "step " + E(st.label); })()}</div>
-      ${open && runPaused(i) ? `<div class="why">${ico("pause")} Workflow paused by you${runById[i.run_id].last_status_change.why ? ": " + E(runById[i.run_id].last_status_change.why.replace(/^paused by you:? ?/, "")) : ""}. Skipped by “Work next”.</div>` : ""}
-      ${dis ? `<div class="why">${ico("lock", "")} ${E(a.label)} disabled: ${E(a.disabled_reason)} Skipped by “Work next”.</div>` : ""}
-      ${i.stale_suspect && open ? `<div class="stale">Possibly stale: ${E(i.stale_reason.split(";")[0])}.</div>` : ""}
-      ${!open ? `<div class="sub">${i.status === "resolved" ? "Resolved" : "Answered"} ${E(fmtT(i.answer.at))} by ${E(i.answer.by)}: ${E(i.actions.find(x => x.id === i.answer.action_id)?.label || i.answer.action_id)}</div>` : ""}
+      <div class="sub trunc">${E(r.name)} · <span class="mono">${E(i.run_id)}</span> · at ${E(i.graph_path_labels.join(" › "))}</div>
+      ${terminalOnly ? `<div class="why">${ico("lock", "")} Answer in the terminal: <span class="mono">${E(i.where_to_answer.terminal)}</span></div>` : ""}
+      ${i.refusals.length ? `<div class="stale">${i.refusals.length} answer${i.refusals.length > 1 ? "s" : ""} refused: ${[...new Set(i.refusals.map(x => REFUSAL[x.code] || x.code))].map(E).join(", ")}.</div>` : ""}
+      ${i.status === "answered" ? `<div class="sub">Answered ${E(fmtT(i.answer.at))} by ${E(i.answer.by)} through ${E(i.answer.channel)}: ${E(actionLabel(i, i.answer.action_id))}</div>` : ""}
+      ${i.status === "refused_stale" ? `<div class="stale">Refused as stale: the assignment changed, the run is stopped for good.</div>` : ""}
     </div>
     <span class="prio">${prioBadge(i.priority)}</span>
     <span class="age xs muted tnum" style="text-align:right" title="Created ${E(fmtT(i.created_at))}">${ageOf(i.created_at)}</span></div>`;
 }
 function viewInbox() {
-  const open = openItems(); const closed = items.filter(i => !isOpen(i)).sort((a, b) => new Date(b.answer.at) - new Date(a.answer.at));
-  const nxt = nextWorkable(null);
-  const unseen = open.filter(i => !i.seen).length;
-  const blocked = open.filter(i => !workable(i)).length;
-  const stale = open.filter(i => i.stale_suspect).length;
+  const open = openItems(); const closed = items.filter(i => !isOpen(i)).sort((a, b) => new Date((b.answer || { at: b.created_at }).at) - new Date((a.answer || { at: a.created_at }).at));
+  const nxt = nextOpen(null);
+  const terminal = open.filter(i => !i.where_to_answer.atlas).length;
+  const refused = items.reduce((a, i) => a + i.refusals.length, 0);
   return `<div class="fade">
-    ${pageHeader("Work hub", "Everything waiting for you", "Kernel questions, workflow gates, pull requests and decisions that agents have handed to a human, in one queue. Open the next item and the context sits next to the choice.",
-      nxt ? `<a class="btn pri" href="#/hub/${nxt.id}">Work next ${ico("arrow")}</a>` : `<span class="badge">Nothing workable</span>`)}
+    ${pageHeader("Work hub", "Questions waiting for you", "Only questions that runs themselves asked: a decision, an approval at a gate, or a failure gate. Each shows the full question and only the answers it offers. Pull-request merges and restarts are not questions and are not listed here.",
+      nxt ? `<a class="btn pri" href="#/hub/${nxt.id}">Work next ${ico("arrow")}</a>` : `<span class="badge">Nothing open</span>`)}
     <div class="stats">
-      ${statCard("Open items", open.length, "of " + items.length + " in the dataset", "--primary")}
-      ${statCard("Unseen", unseen, "tinted in the list", "--info")}
-      ${statCard("Waiting on CI or a draft", blocked, "main action disabled, kept visible", "--warning")}
-      ${statCard("Possibly stale", stale, "pause record without a live run", "--chart-6")}
+      ${statCard("Open questions", open.length, "of " + items.length + " in the dataset", "--primary")}
+      ${statCard("Answer in the terminal", terminal, "this install cannot take them in Atlas", "--info")}
+      ${statCard("Failure gates open", open.filter(i => i.kind === "failure").length, "retry, redraft, accept partial or cancel", "--destructive")}
+      ${statCard("Refused answers", refused, "kept with their reason, nothing changed", "--chart-6")}
     </div>
     <div class="sechead"><div><div class="eyebrow">Inbox</div><h2>Open · in queue order</h2>
-      <p>${nxt ? `“Work next” opens <b>${E(nxt.id)}</b> (${E(nxt.title)}). Items whose main action is disabled stay here but are skipped.` : "All remaining items have a disabled main action."}</p></div>
+      <p>${nxt ? `“Work next” opens <b>${E(nxt.id)}</b> (${E(nxt.title)}). After you answer, the next open question opens.` : "No question is open."}</p></div>
       <div class="legend">${Object.entries(KIND).map(([k, v]) => `<span><i style="--t:var(${v[0]})"></i>${v[1]}</span>`).join("")}</div></div>
-    <div class="panel list">${open.length ? open.map(inboxRow).join("") : `<div class="empty"><p class="sm fw5">Inbox clear</p><p class="xs muted mt1">Nothing is waiting for you.</p></div>`}</div>
-    <div class="sechead mt6" style="margin-top:2.5rem"><div><div class="eyebrow">History</div><h2>Answered and resolved</h2><p>Closed items stay readable, including what the human wrote.</p></div></div>
+    <div class="panel list">${open.length ? open.map(inboxRow).join("") : `<div class="empty"><p class="sm fw5">Inbox clear</p><p class="xs muted mt1">No run is waiting for you.</p></div>`}</div>
+    <div class="sechead mt6" style="margin-top:2.5rem"><div><div class="eyebrow">History</div><h2>Answered, and refused as stale</h2><p>Closed questions stay readable, including what the person wrote.</p></div></div>
     <div class="panel list">${closed.map(inboxRow).join("")}</div>
   </div>`;
 }
 
 /* ---------- 1b. work view ---------- */
-function evidenceList(i) {
-  return `<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.5rem">${i.evidence.map(ev =>
-    `<li class="flex g2 ib">${badge("--muted-foreground", E(ev.kind))}<span class="sm min0"><span class="fw5">${E(ev.label)}</span><div class="refs">${refLink(ev.ref)}</div></span></li>`).join("")}</ul>`;
+function artifactList(i) {
+  if (!i.artifact_links.length) return `<p class="sm muted">The question names no files.</p>`;
+  return `<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.5rem">${i.artifact_links.map(a =>
+    `<li class="flex g2 ib">${a.shown_as === "link" ? badge("--info", "link") : badge("--muted-foreground", "plain text")}<span class="sm min0"><div class="refs">${a.shown_as === "link" ? `<a href="${E(a.href)}" target="_blank" rel="noopener" title="Opens in Atlas">${E(a.path)}</a>` : E(a.path)}</div>${a.note ? `<div class="xs muted">${E(a.note)}</div>` : ""}</span></li>`).join("")}</ul>`;
 }
 function contextPanel(i) {
   const r = runById[i.run_id]; const b = bpById[i.blueprint_id];
-  const st = stepInfo(i.blueprint_id, i.step_id);
+  const gate = i.blueprint_id === "bp-plan-feature" && ["gate", "final_gate", "failure_gate"].includes(i.subkind);
   return `<div class="panel">
-    <div class="eyebrow mb2">Context · what you are being asked</div>
+    <div class="eyebrow mb2">Context · the question as the run asked it</div>
     <p class="sm" style="line-height:1.6">${E(i.prompt)}</p>
-    ${i.stale_suspect && isOpen(i) ? `<div class="callout mt4" style="--t:var(--warning)"><div class="eyebrow">Possibly stale</div><p>${E(i.stale_reason)}</p>
-      <p class="xs muted mt1">Source: pause record, ${E(fmtT(i.created_at))}. Nothing here proves the run is still alive; check the run before answering.</p></div>` : ""}
+    ${gate ? `<p class="xs mt3"><a class="btn" href="${GATE_REVIEW}" style="padding:.25rem .625rem">${ico("arrow")} Review this plan-feature gate in detail</a> <span class="muted">(existing mockup: plan-feature-gate-review)</span></p>` : ""}
+    ${i.kind === "failure" && r.failure ? `<div class="callout mt4" style="--t:var(--destructive)"><div class="eyebrow">What failed</div><p><b>${E(stepLabelOf(r, r.failure.node))}</b> · ${E(r.failure.kind)} (${E(r.failure.code)}), attempt ${E(r.failure.attempt)}</p><p class="xs muted mt1">${E(r.failure.remedy)}</p></div>` : ""}
     <hr class="sep">
     <div class="eyebrow mb4">Information from earlier steps</div>
-    ${i.context_from_earlier_steps.length ? `<ol class="tl">${i.context_from_earlier_steps.map(c => {
-      const s = stepInfo(i.blueprint_id, c.step_id);
-      return `<li><div class="flex ic g2 wrap"><span class="lbl">${E(c.label || s.label)}</span>${actorChip(s.actor_kind)}<span class="mono xs muted">${E(c.step_id)}</span></div>
-        <div class="prod">${E(c.produced)}</div>${c.ref ? `<div class="refs mt1">${refLink(c.ref)}</div>` : ""}</li>`;
-    }).join("")}</ol>` : `<p class="sm muted">No earlier step produced anything for this item.</p>`}
+    ${i.context_from_earlier_steps.length ? `<ol class="tl">${i.context_from_earlier_steps.map(c => `<li><div class="flex ic g2 wrap"><span class="lbl">${E(c.label)}</span><span class="mono xs muted">${E(c.step_id)}</span></div>
+        <div class="prod">${E(c.produced)}</div>${c.ref ? `<div class="refs mt1">${refLink(c.ref)}</div>` : ""}</li>`).join("")}</ol>` : `<p class="sm muted">No earlier step produced anything for this question.</p>`}
     <hr class="sep">
-    <div class="eyebrow mb2">Evidence</div>${evidenceList(i)}
+    <div class="eyebrow mb2">Files the question names</div>${artifactList(i)}
     <hr class="sep">
     <div class="eyebrow mb2">Where it lives</div>
     <dl class="kv" style="margin:0">
       <dt>Run</dt><dd><a class="fw5" href="#/runs/${E(r.id)}" style="color:hsl(var(--info))">${E(r.name)}</a><div class="refs">${E(r.id)}</div></dd>
-      <dt>Blueprint</dt><dd><a href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))">${E(b.name)}</a> · step <span class="fw5">${E(st.label)}</span> ${actorChip(st.actor_kind)}</dd>
-      ${(() => { const q = itemPath(r, i); const hp = k => pathHash(r, q.slice(0, k)); return `<dt>Position in run</dt><dd class="sm"><a href="${hp(0)}" style="color:hsl(var(--info))">Run</a>${q.map((n, k) => ` <span class="muted">›</span> <a href="${hp(k + 1)}" style="color:hsl(var(--info))">${E(n.label)}</a>`).join("")}<div class="mt1"><a class="btn" href="${hp(q.length ? Math.max(q.length - 1, 0) : 0)}" style="padding:.25rem .625rem">${ico("nest")} Open in run</a></div></dd>`; })()}
-      ${(() => { const q = itemPath(r, i); const ru = usageRun(r); const pu = q.length > 1 ? usageOf(q[q.length - 2]) : null;
-        return `<dt>Cost so far</dt><dd class="sm tnum">${ru.n ? `<b>${fmtUSD(ru.cost)}</b> <span class="muted xs">this run · ${E(usageTip(ru))}</span>` : '<span class="muted">—</span>'}${pu && pu.n ? `<div class="xs"><b>${fmtUSD(pu.cost)}</b> <span class="muted">in ${E(q[q.length - 2].label)}</span></div>` : ""} ${unverified()}</dd>`; })()}
-      <dt>Stored in</dt><dd class="refs">${E(i.source_store)}</dd>
+      <dt>Blueprint</dt><dd>${b ? `<a href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))">${E(b.name)}</a>` : "none"} · step <span class="fw5">${E(stepLabelOf(r, i.step_id))}</span>${i.gate_id ? ` · gate ${mono(i.gate_id)}` : ""}</dd>
+      <dt>Position in run</dt><dd class="sm"><a href="#/runs/${E(r.id)}" style="color:hsl(var(--info))">Run</a>${i.graph_path_labels.map(l => ` <span class="muted">›</span> ${E(l)}`).join("")}<div class="mt1"><a class="btn" href="${E(i.open_in_run)}" style="padding:.25rem .625rem">${ico("nest")} Open in run</a></div></dd>
+      <dt>Question id</dt><dd class="refs">${E(i.interaction_id)}</dd>
       ${i.ac_ids.length ? `<dt>ACs</dt><dd class="flex wrap g1">${i.ac_ids.map(a => `<span class="badge mono">${E(a)}</span>`).join("")}</dd>` : ""}
-      ${i.pr_number ? `<dt>Pull request</dt><dd><a class="badge tn" href="${PR_URL(i.pr_number)}" target="_blank" rel="noopener" style="--t:var(--chart-4)">PR #${i.pr_number}</a></dd>` : ""}
       <dt>Realness</dt><dd class="xs muted">${E(i.realness)}</dd>
     </dl></div>`;
 }
 function choiceCard(a, selected, interactive) {
-  const off = !a.enabled;
-  return `<button class="choice ${selected ? "sel" : ""} ${off ? "off" : ""}" ${interactive && !off ? `data-act="${E(a.id)}"` : ""} ${off || !interactive ? 'aria-disabled="true"' : ""} type="button">
-    <span class="h"><span class="radio"></span>${E(a.label)}${off ? ` ${ico("lock")}` : ""}</span>
-    <span class="cons"><b>What happens:</b> ${E(a.consequences)}</span>
-    ${off ? `<span class="dr">Disabled: ${E(a.disabled_reason)}</span>` : ""}</button>`;
+  return `<button class="choice ${selected ? "sel" : ""}" ${interactive ? `data-act="${E(a.id)}"` : 'aria-disabled="true"'} type="button">
+    <span class="h"><span class="radio"></span>${E(a.label)}</span>
+    <span class="cons"><b>What happens:</b> ${E(a.consequences)}</span></button>`;
+}
+function refusalList(i) {
+  if (!i.refusals.length) return "";
+  return `<hr class="sep"><div class="eyebrow mb2">Answers that were refused (nothing changed)</div>
+    <div class="flex col g2">${i.refusals.map(x => `<div class="callout" style="--t:var(--warning)"><div class="eyebrow">${E(REFUSAL[x.code] || x.code)} · ${E(x.channel)} · ${E(fmtT(x.at))}</div><p class="sm">Submitted <span class="mono">${E(x.submitted)}</span>. ${E(x.detail)}</p></div>`).join("")}</div>`;
+}
+function terminalBox(i) {
+  return `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Answer in the terminal</div><p class="sm"><span class="mono">${E(i.where_to_answer.terminal)}</span></p></div>`;
 }
 function actionPanel(i) {
-  const interactive = isOpen(i);
-  if (!interactive) {
-    const a = i.answer; const chosen = i.actions.find(x => x.id === a.action_id);
+  const r = runById[i.run_id];
+  if (i.status === "refused_stale") {
+    const sr = r.stale_refusal; const x = i.refusals[i.refusals.length - 1];
+    return `<div class="panel sticky"><div class="eyebrow mb2">Stopped for good</div>
+      <div class="callout" style="--t:var(--destructive)"><div class="eyebrow">Stale answer refused</div><p class="sm">${x ? E(x.detail) : "The assignment changed after the question was asked."}</p><p class="xs muted mt1">The run is stopped for good. Nothing was changed.</p></div>
+      ${sr ? `<dl class="kv mt3" style="margin-bottom:0"><dt>Changed</dt><dd class="flex wrap g1">${sr.changed.map(c => `<span class="badge mono">${E(c)}</span>`).join("")}</dd><dt>Recorded</dt><dd class="refs">${E(sr.recorded_fingerprint)}</dd><dt>Now</dt><dd class="refs">${E(sr.current_fingerprint)}</dd></dl>
+      <div class="eyebrow mt4 mb2">What you can do</div><div class="flex col g2"><div class="choice off"><span class="h"><span class="radio"></span>Start a fresh run</span><span class="cons">Begins again on the current criteria.</span></div><div class="choice off"><span class="h"><span class="radio"></span>Leave it stopped</span><span class="cons">The run stays as it is.</span></div></div>` : ""}
+      <hr class="sep"><div class="eyebrow mb2">Choices that were offered</div>
+      <div class="flex col g2">${i.actions.map(x => choiceCard(x, false, false)).join("")}</div>
+      <div class="actions"><a class="btn" href="#/hub">Back to inbox</a><a class="btn" href="#/runs/${E(r.id)}">Open the run</a></div></div>`;
+  }
+  if (!isOpen(i)) {
+    const a = i.answer;
     return `<div class="panel sticky"><div class="eyebrow mb2">Closed</div>
-      <div class="callout" style="--t:var(--${i.status === "resolved" ? "success" : "info"})"><div class="eyebrow">${i.status === "resolved" ? "Resolved" : "Answered"}</div>
-        <p><b>${E(chosen ? chosen.label : a.action_id)}</b> · ${E(a.by)} · ${E(fmtT(a.at))}</p>${a.comment ? `<p class="mt1" style="font-style:italic">“${E(a.comment)}”</p>` : ""}</div>
-      ${i.feedback_target ? `<p class="xs muted mt3">Sent back to step <b>${E(stepInfo(i.blueprint_id, i.feedback_target.step_id).label)}</b> · output <span class="mono">${E(i.feedback_target.output_ref)}</span></p>` : ""}
+      <div class="callout" style="--t:var(--info)"><div class="eyebrow">Answered</div>
+        <p><b>${E(actionLabel(i, a.action_id))}</b> · ${E(a.by)} · through ${E(a.channel)} · ${E(fmtT(a.at))}</p>${a.comment ? `<p class="mt1" style="font-style:italic">“${E(a.comment)}”</p>` : ""}</div>
       ${i.priority_choice ? `<p class="xs muted mt3">Priority chosen at the gate: <b>${E(i.priority_choice.selected)}</b> (options: ${i.priority_choice.options.map(E).join(", ")})</p>` : ""}
-      ${i.resolution ? `<div class="callout mt3" style="--t:var(--success)"><div class="eyebrow">Outcome</div><p>${E(i.resolution.outcome)}</p><p class="xs muted mt1">${E(i.resolution.by)} · ${E(fmtT(i.resolution.at))}</p></div>` : ""}
       <hr class="sep"><div class="eyebrow mb2">Choices that were offered</div>
       <div class="flex col g2">${i.actions.map(x => choiceCard(x, x.id === a.action_id, false)).join("")}</div>
+      ${refusalList(i)}
       <div class="actions"><a class="btn" href="#/hub">Back to inbox</a></div></div>`;
   }
+  const kindWord = { decide: "Your decision", approve: "Your approval", failure: "What to do about the failure" }[i.kind];
+  if (!i.where_to_answer.atlas) {
+    return `<div class="panel sticky"><div class="eyebrow mb2">${kindWord}</div>
+      ${i.why_research_cannot_settle ? `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Why research can't settle it</div><p>${E(i.why_research_cannot_settle)}</p></div>` : ""}
+      ${terminalBox(i)}
+      <div class="eyebrow mb2">The answers it offers</div>
+      <div class="flex col g2">${i.actions.map(a => choiceCard(a, false, false)).join("")}</div>
+      ${i.free_text_allowed ? `<p class="xs muted mt3">You can add your own words to the answer.</p>` : ""}
+      ${refusalList(i)}
+      <div class="actions"><button class="btn ghost" id="skip" type="button">Skip for now</button></div></div>`;
+  }
   const selAct = i.actions.find(a => a.id === S.sel);
-  const needC = selAct && NEEDS_COMMENT.includes(selAct.id);
-  const kindWord = { decide: "Your decision", approve: "Your approval", review: "Your review", feedback: "Your feedback" }[i.kind];
-  const submitLabel = selAct ? `${selAct.label} and open next` : (i.free_text_allowed && S.text.trim() ? "Answer in my own words and open next" : "Choose an option");
+  const submitLabel = selAct ? `${selAct.label} and open next` : "Choose an answer";
   return `<div class="panel sticky"><div class="eyebrow mb2">${kindWord}</div>
     ${i.why_research_cannot_settle ? `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Why research can't settle it</div><p>${E(i.why_research_cannot_settle)}</p></div>` : ""}
     <div class="flex col g2">${i.actions.map(a => choiceCard(a, S.sel === a.id, true)).join("")}</div>
-    ${i.free_text_allowed ? `<div class="mt4"><label class="xs muted fw5" for="txt">${i.kind === "decide" ? "Or say it in your own words" : "Comment"}${needC ? " (required for this choice)" : " (optional)"}</label>
-      <textarea id="txt" class="inp mt1" placeholder="${needC ? "Say what should change." : ""}">${E(S.text)}</textarea></div>` : ""}
-    <div class="actions"><button class="btn pri" id="submit" type="button" ${selAct || (i.free_text_allowed && S.text.trim()) ? "" : "disabled"}>${E(submitLabel)}</button>
+    ${i.free_text_allowed ? `<div class="mt4"><label class="xs muted fw5" for="txt">Comment (optional)</label><textarea id="txt" class="inp mt1" placeholder="">${E(S.text)}</textarea></div>` : ""}
+    <div class="actions"><button class="btn pri" id="submit" type="button" ${selAct ? "" : "disabled"}>${E(submitLabel)}</button>
       <button class="btn ghost" id="skip" type="button">Skip for now</button></div>
-    ${composer(i)}</div>`;
-}
-function composer(i) {
-  if (!i.feedback_targets.length) return `<hr class="sep"><div class="eyebrow mb2">Send work back</div><p class="xs muted">This item has no upstream output you can target; use the choices above or “Comment”.</p>`;
-  const t = i.feedback_targets;
-  return `<hr class="sep"><div class="eyebrow mb2">Send work back to one step</div>
-    <p class="xs muted mb2">Point at one earlier output and say what is wrong. That step restarts with your comment; later steps roll back.</p>
-    <div class="fbtargets">${t.map((x, k) => { const s = stepInfo(i.blueprint_id, x.step_id);
-      return `<button class="fbt ${S.fbIdx === k ? "sel" : ""}" type="button" data-fb="${k}"><span class="radio"></span><span><span class="fw5">${E(x.label)}</span> <span class="muted">→ step ${E(s.label)}</span><div class="refs">${E(x.output_ref)}</div></span></button>`; }).join("")}</div>
-    <textarea id="fbtxt" class="inp mt2" placeholder="Comment for ${E(stepInfo(i.blueprint_id, t[Math.min(S.fbIdx, t.length - 1)].step_id).label)}">${E(S.fbText)}</textarea>
-    <div class="actions" style="margin-top:.75rem"><button class="btn" id="fbsend" type="button" ${S.fbText.trim() ? "" : "disabled"}>Send back with comment</button>
-      <span class="tipw"><button class="btn dis" type="button" aria-disabled="true" tabindex="0">Reply without changes</button><span class="tipb"><b>Disabled</b>Only the receiving step can choose this: the receiver may answer your comment and roll forward unchanged.</span></span></div>`;
+    <p class="xs muted mt3">Atlas hands your answer to the runner, which can still refuse it. You can also answer in the terminal: <span class="mono">${E(i.where_to_answer.terminal)}</span>. Mockup: nothing is sent.</p>
+    ${refusalList(i)}</div>`;
 }
 function viewWork(id) {
   const i = itemById[id];
-  if (!i) return `<div class="empty"><p class="sm fw5">No such item</p><p class="xs muted mt1"><a href="#/hub" style="color:hsl(var(--info))">Back to the inbox</a></p></div>`;
+  if (!i) return `<div class="empty"><p class="sm fw5">No such question</p><p class="xs muted mt1"><a href="#/hub" style="color:hsl(var(--info))">Back to the inbox</a></p></div>`;
   if (S.itemId !== id) resetS(id);
-  if (isOpen(i)) i.seen = true;
-  const r = runById[i.run_id]; const st = stepInfo(i.blueprint_id, i.step_id);
-  const open = openItems(); const nxt = nextWorkable(i.id);
-  const dis = isOpen(i) && !mainAction(i).enabled;
+  const r = runById[i.run_id];
+  const open = openItems(); const nxt = nextOpen(i.id);
   return `<div class="fade">
     <div class="crumb"><a href="#/hub">${ico("inbox")} Inbox</a><span>/</span>
-      <span>${isOpen(i) ? `Queue #${rank(i)} of ${open.length} open` : "Closed item"}</span>
+      <span>${isOpen(i) ? `Queue #${rank(i)} of ${open.length} open` : "Closed question"}</span>
       ${nxt && isOpen(i) ? `<a class="ml-a" href="#/hub/${nxt.id}" style="color:hsl(var(--info))">Skip to next: ${E(nxt.id)} →</a>` : ""}</div>
-    <div class="workhead mb4"><div class="flex ic g2 wrap mb2">${kindBadge(i.kind)}${prioBadge(i.priority)}${isOpen(i) ? "" : badge("--muted-foreground", i.status)}
-      ${i.stale_suspect ? badge("--warning", "possibly stale") : ""}<span class="xs muted">created ${E(fmtT(i.created_at))} · ${ageOf(i.created_at)} ago</span></div>
-      <h1>${E(i.title)}</h1><p class="sm muted mt1">${E(r.name)} · waiting at <b>${E(st.label)}</b></p></div>
-    ${isOpen(i) && runPaused(i) ? `<div class="callout mb4" style="--t:var(--chart-6)"><div class="eyebrow">Workflow paused</div><p>You paused <b>${E(r.name)}</b> (${E(fmtT(r.last_status_change.at))}). “Work next” skips its items. You can still answer here; resume the run on the <a href="#/runs/${E(r.id)}" style="color:hsl(var(--info))">Running workflows</a> page.</p></div>` : ""}
-    ${dis ? `<div class="callout mb4" style="--t:var(--warning)"><div class="eyebrow">Main action disabled</div><p>${E(mainAction(i).label)}: ${E(mainAction(i).disabled_reason)} “Work next” skips this item; it stays in the inbox. Comment and request-changes still work.</p></div>` : ""}
+    <div class="workhead mb4"><div class="flex ic g2 wrap mb2">${kindBadge(i.kind)}${prioBadge(i.priority)}${isOpen(i) ? "" : badge(i.status === "refused_stale" ? "--destructive" : "--muted-foreground", i.status === "refused_stale" ? "refused: stale" : i.status)}
+      <span class="xs muted">created ${E(fmtT(i.created_at))} · ${ageOf(i.created_at)} ago</span></div>
+      <h1>${E(i.title)}</h1><p class="sm muted mt1">${E(r.name)} · waiting at <b>${E(i.graph_path_labels.join(" › "))}</b></p></div>
     <div class="work">${contextPanel(i)}${actionPanel(i)}</div></div>`;
 }
-function complete(i, actionId, comment, target) {
-  i.status = i.kind === "feedback" ? "resolved" : "answered";
-  i.answer = { action_id: actionId, by: "you (this session)", at: nowIso(), comment: comment || null };
-  if (target) i.feedback_target = target;
-  i.seen = true; i.queue_position = null;
-  const n = nextWorkable(i.id);
-  toast(`${i.id} closed (${(i.actions.find(a => a.id === actionId) || { label: actionId }).label}). ${n ? "Next: " + n.id + "." : "No workable item left."}`);
-  S = { itemId: null, sel: null, text: "", fbIdx: 0, fbText: "" };
+function complete(i, actionId, comment) {
+  i.status = "answered";
+  i.answer = { action_id: actionId, by: "person", channel: "atlas", at: nowIso(), comment: comment || null };
+  i.queue_position = null;
+  const n = nextOpen(i.id);
+  toast(`${i.id} answered (${actionLabel(i, actionId)}). Mockup: nothing was sent to the runner. ${n ? "Next: " + n.id + "." : "No open question left."}`);
+  S = { itemId: null, sel: null, text: "" };
   location.hash = n ? "#/hub/" + n.id : "#/hub";
   if (!n) route();
 }
 let toastT;
 function toast(msg) {
   const el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el);
-  clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 3500); setTimeout(() => el.remove(), 3600);
+  clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 5000); setTimeout(() => el.remove(), 5100);
 }
 function bindWork(id) {
-  const i = itemById[id]; if (!i || !isOpen(i)) return;
+  const i = itemById[id]; if (!i) return;
   const main = document.getElementById("main");
   const rerender = () => { main.innerHTML = viewWork(id); bindWork(id); refreshCount(); };
   main.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { S.sel = b.dataset.act; rerender(); });
-  main.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => { S.fbIdx = +b.dataset.fb; rerender(); });
-  const t = document.getElementById("txt"), f = document.getElementById("fbtxt");
-  const sync = () => {
-    const sel = i.actions.find(a => a.id === S.sel); const need = sel && NEEDS_COMMENT.includes(sel.id);
-    const ok = sel ? (!need || S.text.trim()) : (i.free_text_allowed && S.text.trim());
-    const sb = document.getElementById("submit"); if (sb) sb.disabled = !ok;
-    const fs = document.getElementById("fbsend"); if (fs) fs.disabled = !S.fbText.trim();
-  };
-  if (t) t.oninput = () => { S.text = t.value; sync(); };
-  if (f) f.oninput = () => { S.fbText = f.value; sync(); };
-  sync();
+  const t = document.getElementById("txt");
+  if (t) t.oninput = () => { S.text = t.value; };
   const sb = document.getElementById("submit");
-  if (sb) sb.onclick = () => complete(i, S.sel || "free-text", S.text.trim());
-  const fs = document.getElementById("fbsend");
-  if (fs) fs.onclick = () => { const tg = i.feedback_targets[S.fbIdx]; complete(i, "send-back", S.fbText.trim(), tg); };
-  document.getElementById("skip").onclick = () => { const n = nextWorkable(i.id); location.hash = n ? "#/hub/" + n.id : "#/hub"; };
+  if (sb) sb.onclick = () => complete(i, S.sel, S.text.trim());
+  const sk = document.getElementById("skip");
+  if (sk) sk.onclick = () => { const n = nextOpen(i.id); location.hash = n ? "#/hub/" + n.id : "#/hub"; };
 }
 
-/* ---------- 2. running workflows ---------- */
-function statusBadge(r) {
-  const [tone, label] = RUNST[r.status]; const c = r.last_status_change;
-  return `<span class="tipw" tabindex="0">${dotBadge(tone, label, "btnlike")}<span class="tipb"><b>Who</b>${E(c.by)}<div><b>When</b>${E(fmtT(c.at))} · ${ageOf(c.at)} ago</div><div><b>Why</b>${E(c.why)}</div></span></span>`;
+/* ---------- 2. runs ---------- */
+function stateBadges(r) {
+  const c = r.last_status_change;
+  const tip = c ? `<b>Who</b>${E(c.by)}<div><b>When</b>${E(fmtT(c.at))} · ${ageOf(c.at)} ago</div><div><b>Why</b>${E(c.why)}</div>` : `<b>Status change</b>none recorded`;
+  const st = r.status ? `<span class="tipw" tabindex="0">${dotBadge(RUNST[r.status][0], RUNST[r.status][1], "btnlike")}<span class="tipb">${tip}</span></span>` : "";
+  return st + r.markers.map(m => badge(MARK[m][0], MARK[m][1])).join("");
+}
+function stateNote(r) {
+  const out = [];
+  if (r.markers.includes("pausing")) out.push(`Pause asked ${ageOf(r.pause.requested_at)} ago; it takes effect after the current step.`);
+  if (r.markers.includes("paused")) out.push(`Paused ${E(fmtT(r.pause.effective_at))}; held at ${E(stepLabelOf(r, r.pause.resume_node))}.`);
+  if (r.markers.includes("archived")) out.push(`Archived ${E(fmtT(r.archived.at))}.`);
+  if (r.process_alive === false) out.push("Its process is gone; it can be continued.");
+  return out.map(t => `<div class="xs muted mt1">${t}</div>`).join("");
 }
 function progressCell(r) {
-  const p = runProgress(r); const pct = p.total ? 100 * p.done / p.total : 0; const failed = r.failed_leaf_count || 0;
-  const tone = r.status === "completed" ? "--success" : r.status === "failed" || r.status === "blocked" ? "--destructive" : "--warning";
+  if (!r.progress) return `<span class="muted xs">—</span>`;
+  const p = r.progress; const pct = p.total ? 100 * p.done / p.total : 0; const h = r.headline_subgraph;
+  const tone = r.status === "completed" ? "--success" : r.status === "failed" ? "--destructive" : r.status === "cancelled" ? "--muted-foreground" : "--warning";
   return `<div><div class="sm tnum fw5">${p.done}/${p.total} <span class="muted xs" style="font-weight:400">${E(p.unit)}</span></div><div class="meter mt1" style="--t:var(${tone})"><i style="width:${pct}%"></i></div>
-    ${p.head ? `<div class="xs muted tnum mt1" title="Rolled up from the sub-graph “${E(p.head.label)}”">${ico("nest")} ${p.head.done}/${p.head.total} ${E(p.head.unit)}</div>` : ""}
-    ${failed ? `<div class="mt1"><span class="badge tn" style="--t:var(--destructive)">${failed} failed</span></div>` : ""}</div>`;
+    ${h ? `<div class="xs muted tnum mt1" title="From the sub-graph “${E(h.label)}”">${ico("nest")} ${h.done}/${h.total} ${E(h.unit)}</div>` : ""}
+    ${r.failed_leaf_count ? `<div class="mt1"><span class="badge tn" style="--t:var(--destructive)">${r.failed_leaf_count} failed</span></div>` : ""}
+    ${r.failed_parts.length ? `<div class="mt1"><span class="badge tn" style="--t:var(--destructive)" title="${E(r.failed_parts.map(f => f.label).join(", "))}">${r.failed_parts.length} part failed · others go on</span></div>` : ""}</div>`;
 }
 function waitingCell(r) {
-  const open = runOpenItems(r);
-  const dw = treeLeaves(r, "waiting_human");
-  const wf = r.waiting_for || (dw ? "you: " + dw + " step" + (dw > 1 ? "s" : "") + " waiting for you" : null);
-  if (!wf) return `<span class="xs muted">${r.status === "completed" ? "finished" : "nothing for a human"}</span>`;
-  const you = /^you:/.test(wf);
-  const txt = wf.replace(/^you:\s*/, "");
-  return `<div class="sm">${you ? `<span class="badge tn" style="--t:var(--primary)">you</span> ` : `<span class="badge">machine</span> `}${E(txt)}</div>
-    ${open.length ? `<a class="xs" style="color:hsl(var(--info))" href="#/hub/${open[0].id}" onclick="event.stopPropagation()">${open.length} open ${open.length > 1 ? "items" : "item"} in the hub →</a>` : ""}`;
+  const open = runOpenItems(r); const wf = r.waiting_for;
+  let body;
+  if (!wf) body = `<span class="xs muted">${r.status === "completed" ? "finished" : r.status === "cancelled" ? "cancelled" : "nothing"}</span>`;
+  else {
+    const m = /^(you|nobody):\s*(.*)$/.exec(wf);
+    body = `<div class="sm">${m ? (m[1] === "you" ? `<span class="badge tn" style="--t:var(--primary)">you</span> ` : `<span class="badge tn" style="--t:var(--warning)">nobody</span> `) : `<span class="badge">machine</span> `}${E(m ? m[2] : wf)}</div>`;
+  }
+  if (r.failure && r.status === "failed" && r.failure.restartable) body += `<div class="mt1">${badge("--info", "can be restarted")}</div>`;
+  else if (r.failure && r.status === "failed") body += `<div class="mt1">${badge("--destructive", "final")}</div>`;
+  if (r.failure && r.failure.handling === "failure_gate") body += `<div class="mt1">${badge("--destructive", "failure gate")}</div>`;
+  if (open.length) body += `<a class="xs" style="color:hsl(var(--info))" href="#/hub/${open[0].id}" onclick="event.stopPropagation()">${open.length} open ${open.length > 1 ? "questions" : "question"} in the hub →</a>`;
+  return body;
 }
-function actState(r) {
-  const fin = TERMINAL.includes(r.status);
-  let p;
-  if (r.pausedByUser) p = { kind: "resume", label: "Resume", ok: true, tip: "Resume: back to “" + RUNST[r.pausedFrom][1] + "”" };
-  else if (r.status === "paused") { const o = runOpenItems(r)[0]; p = { kind: "resume", label: "Resume", ok: false, tip: "Paused at a gate, not by you: answer the open item" + (o ? " (" + o.id + ")" : "") + " to continue." }; }
-  else if (fin) p = { kind: "pause", label: "Pause", ok: false, tip: "Finished run (" + RUNST[r.status][1].toLowerCase() + "): nothing to pause or start." };
-  else p = { kind: "pause", label: "Pause", ok: true, tip: "Pause this workflow" };
-  return { p, d: { label: fin ? "Remove from overview" : "Delete", tip: fin ? "Remove this finished run from the overview (asks first)" : "Delete this workflow (asks first)" } };
+function wsChip(w) { const [t, l] = WSST[w.state]; return `<div class="trunc xs" title="${E(w.path)}"><span class="mono">${E(w.kind)}/${E(w.slug)}</span> ${badge(t, l)}</div>`; }
+function wsCell(r) {
+  const ws = r.workspaces;
+  return `<div class="min0">${ws.length ? ws.slice(0, 2).map(wsChip).join("") + (ws.length > 2 ? `<div class="xs muted">+${ws.length - 2} more</div>` : "") : `<div class="xs muted">${r.run_kind === "decision" ? "no workspace" : "none"}</div>`}<div class="mt1">${prBadge(r)}</div></div>`;
 }
-function actBtns(r, text) {
-  const a = actState(r);
-  const b1 = `<button class="${text ? "btn" : "ibtn"} ${a.p.ok ? "" : "off"}" type="button" data-ract="${a.p.kind}" data-rid="${E(r.id)}" aria-disabled="${!a.p.ok}" title="${E(a.p.tip)}" aria-label="${E(a.p.label)}">${ico(a.p.kind === "pause" ? "pause" : "play")}${text ? a.p.label : ""}</button>`;
-  const b2 = `<button class="${text ? "btn" : "ibtn"} del" type="button" data-ract="delete" data-rid="${E(r.id)}" title="${E(a.d.tip)}" aria-label="${E(a.d.label)}">${ico("trash")}${text ? a.d.label + "…" : ""}</button>`;
-  return b1 + b2;
+function tokCell(r) {
+  const u = r.usage_total;
+  if (!u) return '<span class="muted">—</span>';
+  return `<div class="sm tnum" title="${E(USD_NOTE)}">${u.complete === false ? "≥ " : ""}${fmtTok(u.total_tokens)} tok<div class="fw6">${u.complete === false ? "≥ " : ""}${fmtUSD(u.cost_usd)}</div><div class="flex g1 wrap mt1">${incompleteBadge(u)}${offlineBadge(u)}</div></div>`;
 }
-function setChange(r, why) { r.last_status_change = { by: ME, at: nowIso(), why }; r.updated_at = r.last_status_change.at; }
-function doPause(r, reason) { r.pausedFrom = r.status; r.pausedByUser = true; r.status = "paused"; setChange(r, reason ? "paused by you: " + reason : "paused by you (no reason given)"); }
-function doResume(r) { const to = r.pausedFrom; r.status = to; r.pausedByUser = false; delete r.pausedFrom; setChange(r, "resumed by you; back to “" + RUNST[to][1] + "”"); }
-function deleteRun(r) {
-  const snap = { qi: queue.indexOf(r.id), items: items.filter(i => i.run_id === r.id && isOpen(i)).map(i => ({ i, status: i.status, answer: i.answer, qp: i.queue_position })) };
-  r.deleted = true; queue = queue.filter(x => x !== r.id);
-  snap.items.forEach(x => { x.i.status = "answered"; x.i.answer = { action_id: "cancelled", by: ME, at: nowIso(), comment: "Workflow deleted: item cancelled with the run" }; x.i.queue_position = null; });
-  return snap;
+/* controls: each button carries the dataset's own disabled reason */
+const CTL = [["pause", "Pause", "pause"], ["resume", "Resume", "play"], ["cancel", "Cancel", "stop"], ["archive", "Archive", "archive"], ["unarchive", "Unarchive", "unarchive"]];
+function ctlBtn(r, key, text) {
+  const c = r.controls[key]; const meta = CTL.find(x => x[0] === key);
+  const tip = c.enabled ? meta[1] + ": " + c.command : meta[1] + " is off: " + c.disabled_reason;
+  return `<button class="${text ? "btn" : "ibtn"} ${key === "cancel" ? "del" : ""} ${c.enabled ? "" : "off"}${text && !c.enabled ? " dis" : ""}" type="button" data-ctl="${key}" data-rid="${E(r.id)}" aria-disabled="${!c.enabled}" title="${E(tip)}" aria-label="${E(meta[1])}">${ico(meta[2])}${text ? meta[1] : ""}</button>`;
 }
-function undoDelete(r, snap) {
-  r.deleted = false; if (snap.qi >= 0) queue.splice(snap.qi, 0, r.id);
-  snap.items.forEach(x => { x.i.status = x.status; x.i.answer = x.answer; x.i.queue_position = x.qp; });
+function rowBtns(r) {
+  const k1 = r.controls.resume.enabled ? "resume" : "pause"; const k3 = r.markers.includes("archived") ? "unarchive" : "archive";
+  return ctlBtn(r, k1) + ctlBtn(r, "cancel") + ctlBtn(r, k3);
+}
+function ctlDialog(r, key) {
+  const c = r.controls[key]; const st = r.status;
+  const txt = {
+    pause: "The run is paused when its current step is done. Until then it keeps running and shows “Pausing”. After that it waits for a person and its workspace is held.",
+    resume: r.markers.includes("paused") ? `Resume continues the run from <b>${E(stepLabelOf(r, r.pause.resume_node))}</b>. Only a person can resume a paused run.` : r.failure && r.failure.restartable ? `Resume restarts the run at <b>${E(stepLabelOf(r, r.failure.node))}</b>. Fix the cause first: ${E(r.failure.remedy)}` : "Resume continues the run: its process is gone.",
+    cancel: "Cancel is final. The run stops for good, cannot be resumed and the cancellation cannot be undone.",
+    archive: "Archive hides this finished run from the default list. Nothing is deleted, and you can unarchive it.",
+    unarchive: "Unarchive puts the run back in the default list."
+  }[key];
+  const meta = CTL.find(x => x[0] === key);
+  dlg(`<div class="mh"><div><div class="eyebrow mb2" ${key === "cancel" ? 'style="color:hsl(var(--destructive))"' : ""}>${meta[1]} run</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2><div class="refs mt1">${E(r.id)}</div></div></div>
+    <div class="mb"><p class="sm">${txt}</p>
+    <dl class="kv mt3" style="margin-bottom:0"><dt>Command</dt><dd class="mono xs">${E(c.command)}${key === "resume" ? "" : ` <span class="muted">(working name)</span>`}</dd></dl>
+    <p class="xs muted mt3">Atlas only calls the runner, and only from the paired browser on this machine (localhost). The runner can still refuse. Mockup: nothing is sent or changed.</p>
+    <div class="actions"><button class="btn ${key === "cancel" ? "danger" : "pri"}" id="dlgOk" type="button">${key === "cancel" ? "Cancel run (final)" : meta[1]}</button><button class="btn ghost" id="dlgCancel" type="button">${key === "cancel" ? "Keep it" : "Close"}</button></div></div>`, meta[1] + " run");
+  document.getElementById("dlgOk").onclick = () => { closeDlg(); toast(`Mockup: nothing sent. Atlas would call “${c.command}” through the runner.`); };
+  document.getElementById("dlgCancel").focus();
 }
 const layer2 = () => document.getElementById("layer2");
 function closeDlg() { layer2().innerHTML = ""; }
-function dlg(inner, label) { layer2().innerHTML = `<div class="ovl top" id="dlgovl"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(label)}" style="max-width:36rem">${inner}</div></div>`; const o = document.getElementById("dlgovl"); o.onclick = e => { if (e.target === o) closeDlg(); }; const c = document.getElementById("dlgCancel"); if (c) { c.onclick = closeDlg; } }
-function refreshRuns() { closeDlg(); route(); refreshCount(); }
-function pauseDialog(r) {
-  const sug = ["Waiting for CI to finish", "I want to look at it first", "Higher-priority work comes first"];
-  dlg(`<div class="mh"><div><div class="eyebrow mb2">Pause workflow</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2></div></div>
-    <div class="mb"><p class="sm muted">The run keeps its place in the queue and its steps stay as they are. Its open items stay in the hub, marked “workflow paused”, and “Work next” skips them.</p>
-    <label class="xs muted fw5 mt3" for="pr" style="display:block">Reason (optional)</label><textarea id="pr" class="inp mt1" placeholder="Why are you pausing it?"></textarea>
-    <div class="flex wrap g2 mt2">${sug.map(x => `<button class="chip" type="button" data-sug="${E(x)}">${E(x)}</button>`).join("")}</div>
-    <div class="actions"><button class="btn pri" id="dlgOk" type="button">Pause workflow</button><button class="btn ghost" id="dlgCancel" type="button">Cancel</button></div></div>`, "Pause workflow");
-  document.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { document.getElementById("pr").value = b.dataset.sug; });
-  document.getElementById("dlgOk").onclick = () => { doPause(r, document.getElementById("pr").value.trim()); toast(`${r.name} paused.`); refreshRuns(); };
-  document.getElementById("pr").focus();
-}
-function deleteDialog(r) {
-  const fin = TERMINAL.includes(r.status); const w = r.workspace; const open = runOpenItems(r);
-  dlg(`<div class="mh"><div><div class="eyebrow mb2" style="color:hsl(var(--destructive))">${fin ? "Remove from overview" : "Delete workflow"}</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2><div class="refs mt1">${E(r.id)}</div></div></div>
-    <div class="mb"><p class="sm">${fin ? `This ${E(RUNST[r.status][1].toLowerCase())} run is removed from the overview.` : `The run is <b>cancelled</b> and removed from the overview.`}</p>
-    <div class="eyebrow mt4 mb2">What happens to its human items</div>
-    ${open.length ? `<ul class="sm" style="margin:0;padding-left:1.1rem">${open.map(i => `<li>${E(i.id)} · ${E(i.title)}: closes as <b>cancelled</b></li>`).join("")}</ul>` : `<p class="sm muted">It has no open items.</p>`}
-    <div class="eyebrow mt4 mb2">What stays untouched</div>
-    <dl class="kv" style="margin:0"><dt>Branch</dt><dd class="mono xs">${E(r.branch || "none")}</dd>
-      <dt>Pull request</dt><dd class="sm">${r.pr_number ? `<a href="${PR_URL(r.pr_number)}" target="_blank" rel="noopener" style="color:hsl(var(--info))">#${r.pr_number}</a> (${E(r.pr_state)}), stays as it is on GitHub` : "none"}</dd>
-      <dt>Worktree</dt><dd class="refs">${E(w.path || "none")}${w.exists === false ? " <span style=\"color:hsl(var(--warning))\">(not found here)</span>" : ""}</dd></dl>
-    <label class="chk mt3" title="Needs the workspace maker, only if clean and merged"><input type="checkbox" disabled> <span>Also clear the worktree <span class="xs" style="color:hsl(var(--warning))">· disabled: needs the workspace maker, and only if the worktree is clean and merged</span></span></label>
-    <p class="xs muted mt3">You get 10 seconds to undo after deleting.</p>
-    <div class="actions"><button class="btn danger" id="dlgOk" type="button">${fin ? "Remove from overview" : "Delete workflow"}</button><button class="btn ghost" id="dlgCancel" type="button">Cancel</button></div></div>`, "Delete workflow");
-  document.getElementById("dlgOk").onclick = () => {
-    const snap = deleteRun(r);
-    history.replaceState(null, "", "#/runs"); refreshRuns();
-    toastUndo(`${fin ? "Removed" : "Deleted"} “${r.name}”.` + (snap.items.length ? ` ${snap.items.length} item(s) cancelled.` : ""), () => { undoDelete(r, snap); route(); refreshCount(); toast("Restored " + r.name + "."); });
-  };
-  document.getElementById("dlgCancel").focus();
-}
-let undoT;
-function toastUndo(msg, fn) {
-  document.querySelectorAll(".toast").forEach(t => t.remove());
-  const el = document.createElement("div"); el.className = "toast"; el.innerHTML = `<span>${E(msg)}</span> <button class="btn" type="button" style="margin-left:.75rem;padding:.25rem .625rem">Undo</button>`;
-  document.body.appendChild(el); clearTimeout(undoT);
-  el.querySelector("button").onclick = () => { clearTimeout(undoT); el.remove(); fn(); };
-  undoT = setTimeout(() => el.remove(), 10000);
-}
-function bindRunActions(root) {
-  root.querySelectorAll("[data-ract]").forEach(b => {
+function dlg(inner, label, wide) { layer2().innerHTML = `<div class="ovl top" id="dlgovl"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(label)}" style="max-width:${wide || "36rem"}">${inner}</div></div>`; const o = document.getElementById("dlgovl"); o.onclick = e => { if (e.target === o) closeDlg(); }; const c = document.getElementById("dlgCancel"); if (c) { c.onclick = closeDlg; } }
+function bindCtl(root) {
+  root.querySelectorAll("[data-ctl]").forEach(b => {
     b.onclick = e => {
-      e.stopPropagation(); const r = runById[b.dataset.rid]; const st = actState(r);
-      if (b.dataset.ract === "delete") return deleteDialog(r);
-      if (!st.p.ok) return toast(st.p.tip);
-      if (b.dataset.ract === "pause") return pauseDialog(r);
-      doResume(r); toast(`${r.name} resumed: back to “${RUNST[r.status][1]}”.`); refreshRuns();
+      e.stopPropagation(); const r = runById[b.dataset.rid]; const c = r.controls[b.dataset.ctl];
+      if (!c.enabled) return toast(c.disabled_reason);
+      ctlDialog(r, b.dataset.ctl);
     };
     b.onkeydown = e => e.stopPropagation();
   });
 }
-function prioCell(r, queued) {
-  const p = runPrio[r.id]; const pt = PRIO[p] || "--muted-foreground";
-  if (!queued) return `<span title="Finished runs are outside the queue">${prioBadge(p)}</span>`;
+/* priority: read-only; every gesture opens a preview and nothing reorders */
+function prioPreview(r, gesture, to) {
+  const rs = pchanges.filter(p => p.run_id === r.id);
+  const pc = rs.find(p => p.gesture === gesture && (!to || p.to_priority === to)) || rs.find(p => p.gesture === gesture) || rs[0] || null;
+  const head = `<div class="mh"><div><div class="eyebrow mb2">Change priority · preview only</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2><div class="refs mt1">${E(r.id)}</div></div></div>`;
+  const foot = `<p class="xs muted mt3">Priority is the highest priority of the run's ACs, read from the AC files. Changing it would edit those files and needs a pull request. Nothing is written and the list does not reorder.</p><div class="actions"><button class="btn" id="dlgCancel" type="button">Close</button></div>`;
+  if (!pc) {
+    dlg(`${head}<div class="mb"><dl class="kv" style="margin-bottom:0"><dt>Now</dt><dd>${prioBadge(r.priority)}</dd><dt>Asked</dt><dd class="sm">${E(gesture === "dropdown" && to ? "Set to " + to : gesture.replace("_", " "))}</dd></dl>
+      <div class="callout mt3" style="--t:var(--muted-foreground)"><div class="eyebrow">No preview in the dataset</div><p class="sm">${r.priority_basis ? `The dataset holds no example preview for this run and gesture; the real preview would list the AC files to edit (the run has ${r.priority_basis.ac_count} ACs) and the pull request they need.` : "This run has no ACs, so there is no priority to change."}</p></div>${foot}</div>`, "Priority preview");
+    return;
+  }
+  dlg(`${head}<div class="mb">
+    ${pc.state === "refused" ? `<div class="callout mb4" style="--t:var(--warning)"><div class="eyebrow">Refused</div><p class="sm">${E(pc.refused_reason)}</p></div>` : ""}
+    ${pc.gesture !== gesture ? `<p class="xs muted mb4">The dataset's example for this run was recorded for a ${E(pc.gesture.replace(/_/g, " "))}.</p>` : ""}
+    <dl class="kv" style="margin-bottom:0">
+      <dt>Gesture</dt><dd class="sm">${E(pc.gesture.replace(/_/g, " "))}</dd>
+      <dt>Priority</dt><dd class="flex ic g2">${prioBadge(pc.from_priority)} <span class="muted">→</span> ${prioBadge(pc.to_priority)}</dd>
+      <dt>Rule</dt><dd class="sm">${E(pc.rule)}</dd>
+      <dt>Queue position</dt><dd class="sm tnum">${pc.queue_position_before == null ? "none (finished run)" : "#" + pc.queue_position_before} → ${pc.queue_position_after == null ? "none" : "#" + pc.queue_position_after}</dd>
+      <dt>AC files</dt><dd class="sm"><b>${pc.ac_files_to_edit}</b> would change${pc.ac_file_sample ? `<div class="refs">${E(pc.ac_file_sample)}</div>` : ""}</dd>
+      <dt>Edit</dt><dd class="sm">${E(pc.edit)}</dd>
+      <dt>Pull request</dt><dd class="sm">${pc.needs_pr ? `needed: ${E(pc.pr)}${pc.target_branch ? `<div class="refs">${E(pc.target_branch)}</div>` : ""}` : "not needed"}</dd>
+      ${pc.displaced.length ? `<dt>Others shift</dt><dd class="sm">${pc.displaced.map(d => `${E((runById[d.run_id] || { name: d.run_id }).name)}: #${d.from} → #${d.to}`).join("<br>")}</dd>` : ""}
+    </dl>${foot}</div>`, "Priority preview");
+}
+function prioCell(r) {
+  const p = r.priority; const queued = r.list_section === "queue";
   const o = x => `<option value="${x}" ${x === p ? "selected" : ""}>${x[0].toUpperCase() + x.slice(1)}</option>`;
-  return `<select class="psel" style="--t:var(${pt})" data-prio="${E(r.id)}" aria-label="Priority of ${E(r.name)}" title="Raise a priority: the run joins the END of the new group. Lower it: it becomes the TOP of the new group."><optgroup label="Priority (raise: end · lower: top)">${p == null ? '<option value="" selected disabled>No priority</option>' : ""}${PORDER.map(o).join("")}</optgroup><optgroup label="Move in the whole list"><option value="@top">Move to top</option><option value="@bottom">Move to bottom</option></optgroup></select>`;
+  return `<select class="psel" style="--t:var(${PRIO[p] || "--muted-foreground"})" data-prio="${E(r.id)}" data-cur="${E(p || "")}" aria-label="Priority of ${E(r.name)}" title="Read-only: choosing opens a preview of the AC files and the pull request. Nothing is written."><optgroup label="Priority (preview only)">${p == null ? '<option value="" selected disabled>No priority</option>' : ""}${PORDER.map(o).join("")}</optgroup>${queued ? `<optgroup label="Move in the list (preview only)"><option value="@top">Move to top</option><option value="@bottom">Move to bottom</option></optgroup>` : ""}</select>`;
 }
 function runRow(r) {
-  const b = bpById[r.blueprint_id]; const queued = !TERMINAL.includes(r.status); const qi = queue.indexOf(r.id);
-  return `<div class="rr ${queued ? "" : "fin"} ${flashId === r.id ? "flash" : ""}" tabindex="0" role="button" data-run="${E(r.id)}" data-queued="${queued ? 1 : 0}">
-    ${queued ? `<div class="rk tnum" draggable="true" data-handle="${E(r.id)}" style="--t:var(${PRIO[runPrio[r.id]] || "--muted-foreground"});--a:${{ critical: .26, high: .19, medium: .12, low: .06 }[runPrio[r.id]] || .03};--w:${{ critical: 100, high: 75, medium: 50, low: 25 }[runPrio[r.id]] || 10}%" title="Drag anywhere in this cell to reorder (rank ${qi + 1}, ${E(runPrio[r.id] || "no priority")})" aria-label="Drag to reorder, rank ${qi + 1}">${ico("grip")}<b>${qi + 1}</b></div>` : `<div class="rk plain muted" title="Not in the queue">–</div>`}
+  if (r.markers.includes("unreadable")) {
+    return `<div class="rr fin" tabindex="0" role="button" data-run="${E(r.id)}">
+      <div class="rk plain muted" title="Not in the queue">–</div>
+      <div class="min0"><div class="nm trunc mono">${E(r.name)}</div><div class="sub trunc">${E(r.links.run_record || "run record")}</div></div>
+      <div style="grid-column:3 / 10" class="flex ic g3 wrap">${badge(MARK.unreadable[0], "Unreadable")}<span class="sm">${E(r.unreadable_reason)}</span><span class="xs muted">Listed by name; nothing is written to it.</span></div>
+      <div class="flex g1">${rowBtns(r)}</div></div>`;
+  }
+  const b = bpById[r.blueprint_id]; const queued = r.list_section === "queue";
+  return `<div class="rr ${queued ? "" : "fin"}" tabindex="0" role="button" data-run="${E(r.id)}" data-queued="${queued ? 1 : 0}">
+    ${queued ? `<div class="rk tnum" draggable="true" data-handle="${E(r.id)}" style="--t:var(${PRIO[r.priority] || "--muted-foreground"});--a:${{ critical: .26, high: .19, medium: .12, low: .06 }[r.priority] || .03};--w:${{ critical: 100, high: 75, medium: 50, low: 25 }[r.priority] || 10}%" title="Display order ${r.queue_position} (${E(r.priority || "no priority")}). Dragging opens a preview; nothing reorders." aria-label="Rank ${r.queue_position}; drag to preview a priority change">${ico("grip")}<b>${r.queue_position}</b></div>` : `<div class="rk plain muted" title="Not in the queue">–</div>`}
     <div class="min0"><div class="nm trunc">${E(r.name)}</div><div class="sub trunc" title="${E(r.subject)}">${E(r.subject)}</div></div>
-    <div><a class="sm" href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))" onclick="event.stopPropagation()">${E(b.name)}</a><div class="xs muted">${E(r.kind)}${r.route ? " · " + E(r.route) : ""}</div></div>
-    <div>${prioCell(r, queued)}</div>
-    <div>${statusBadge(r)}<div class="xs muted mt1">changed ${ageOf(r.last_status_change.at)} ago</div></div>
+    <div>${b ? `<a class="sm" href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))" onclick="event.stopPropagation()">${E(b.name)}</a>` : `<span class="sm muted" title="No acceptance criterion names this route yet">no blueprint</span>`}<div class="xs muted">${E(r.run_kind || "no kind given")}${r.route ? " · " + E(r.route) : ""}</div></div>
+    <div>${prioCell(r)}</div>
+    <div class="flex col g1" style="align-items:flex-start"><div class="flex wrap g1">${stateBadges(r)}</div><div class="xs muted">changed ${r.last_status_change ? ageOf(r.last_status_change.at) + " ago" : "—"}</div>${stateNote(r)}</div>
     ${progressCell(r)}
     <div>${waitingCell(r)}</div>
-    <div class="min0">${r.branch ? `<div class="mono xs trunc" title="${E(r.workspace.path)}">${E(r.branch)}</div>` : `<div class="xs muted" title="${E(r.workspace.path || "")}">${r.workspace.kind === "run-root" ? "kernel run root" : "no branch"}</div>`}<div class="mt1">${prBadge(r)}${r.workspace.exists === false ? ` <span class="xs" style="color:hsl(var(--warning))" title="Folder not found on this machine">folder missing</span>` : ""}</div></div>
-    <div class="sm tnum" title="${E(usageTip(usageRun(r)))}">${(() => { const u = usageRun(r); return u.n ? `${fmtTok(totTok(u))} tok<div class="fw6">${fmtUSD(u.cost)}</div>` : '<span class="muted">—</span>'; })()}</div>
-    <div class="flex g1">${actBtns(r)}</div></div>`;
-}
-function sumBar() {
-  const t = ZERO(); queue.forEach(id => { const u = usageRun(runById[id]); t.input += u.input; t.output += u.output; t.cache_read += u.cache_read; t.cache_write += u.cache_write; t.cost += u.cost; t.n += u.n; });
-  const cell = (k, v, tip) => `<div title="${E(tip || "")}"><span class="k">${k}</span><span class="tnum fw6">${v}</span></div>`;
-  return `<div class="sumbar" id="sumbar"><div><span class="k">Active runs</span><b class="tnum">${queue.length}</b></div>
-    ${cell("Input", fmtTok(t.input))}${cell("Output", fmtTok(t.output))}${cell("Cache read", fmtTok(t.cache_read))}${cell("Cache write", fmtTok(t.cache_write))}
-    <div><span class="k">Cost so far</span><b class="tnum" id="sumcost" data-cost="${t.cost.toFixed(4)}">${fmtUSD(t.cost)}</b></div>
-    <div class="xs muted ml-a" style="max-width:22rem">Sum of the runs in the queue (not finished runs). Cost = tokens × API price per model, cache read and write priced separately. ${unverified()} <span title="${E(PRICES.source)}">prices: ${E(PRICES.fetched)}</span></div></div>`;
+    ${wsCell(r)}
+    ${tokCell(r)}
+    <div class="flex g1">${rowBtns(r)}</div></div>`;
 }
 function viewRuns() {
-  const counts = {}; live().forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
-  const pc = {}; live().forEach(r => pc[runPrio[r.id]] = (pc[runPrio[r.id]] || 0) + 1);
-  const ok = r => (filter === "all" || r.status === filter) && (pfilter === "all" || (pfilter === "none" ? runPrio[r.id] == null : runPrio[r.id] === pfilter));
-  const queued = queue.map(id => runById[id]).filter(ok);
-  const fin = live().filter(r => TERMINAL.includes(r.status) && ok(r)).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
-  return `<div class="fade">
-    ${pageHeader("Running workflows", "What is running, and who is it waiting for", "Kernel runs, plan-feature, fast-lane, build and finalize runs in one list, ordered as a priority queue. Hover a status to see who changed it, when and why. Click a row for every step.",
-      `<span class="badge tn" style="--t:var(--warning)"><span class="dot"></span>${queue.length} in the queue · ${live().length} total</span>`)}
+  const archivedN = runs.filter(r => r.markers.includes("archived")).length;
+  const shownBase = runs.filter(r => showArch || mfilter === "archived" || !r.markers.includes("archived"));
+  const counts = {}; shownBase.forEach(r => { if (r.status) counts[r.status] = (counts[r.status] || 0) + 1; });
+  const mc = {}; runs.forEach(r => r.markers.forEach(m => mc[m] = (mc[m] || 0) + 1));
+  const pc = {}; shownBase.forEach(r => pc[r.priority || "none"] = (pc[r.priority || "none"] || 0) + 1);
+  const ok = r => shownBase.includes(r) && (sfilter === "all" || r.status === sfilter) && (mfilter === "all" || r.markers.includes(mfilter)) && (pfilter === "all" || (pfilter === "none" ? r.priority == null : r.priority === pfilter));
+  const queued = runs.filter(r => r.list_section === "queue" && ok(r)).sort((a, b) => a.queue_position - b.queue_position);
+  const fin = runs.filter(r => r.list_section === "finished" && ok(r)).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+  const unread = runs.filter(r => r.list_section === "unreadable" && ok(r));
+  const ix = idxStatus.find(x => x.id === idxCase);
+  const unavailable = idxCase === "__list";
+  const idxLine = unavailable ? "" : ix ? `<span class="badge tn" style="--t:var(${ix.status === "available" ? "--success" : "--warning"})" title="${E(ix.run_list)}"><span class="dot"></span>${E(ix.shown)}</span>` : "";
+  const sw = mockOnly(`<label class="xs muted" for="idxsel">Run index state</label><select id="idxsel" class="psel" style="--t:var(--muted-foreground);width:auto">${idxStatus.map(x => `<option value="${E(x.id)}" ${x.id === idxCase ? "selected" : ""}>${E(x.case)}</option>`).join("")}<option value="__list" ${unavailable ? "selected" : ""}>The run list cannot be read</option></select>`);
+  const head = pageHeader("Runs", "What each run is doing, and who it waits for", "Every run as the run list gives it: one of six states, with markers (pausing, paused, archived, unreadable) beside it. Atlas shows these answers as they are and computes no state, progress or total itself. Hover a state to see who changed it, when and why.",
+    `<div class="flex col g2" style="align-items:flex-end"><span class="badge tn" style="--t:var(--warning)"><span class="dot"></span>${runs.filter(r => r.list_section === "queue").length} in the queue · ${runs.length} runs</span>${idxLine}</div>`);
+  const plan = `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Runs, not the plan board</div><p class="sm">This page lists runs. It is not the UXP-900 plan board and has no “in flight” headline. Planning stages, gate decisions and commits belong to the plan-feature-runs dataset; a plan-feature gate is reviewed in detail in the <a href="${GATE_REVIEW}" style="color:hsl(var(--info))">plan-feature-gate-review mockup</a>.</p></div>`;
+  if (unavailable) return `<div class="fade">${head}${plan}<div class="flex jb ic wrap g3 mb4"><span></span>${sw}</div>
+    <div class="empty" style="--t:var(--destructive)"><p class="sm fw5">Run list unavailable</p><p class="xs muted mt1" style="max-width:34rem">The runs could not be read just now. This is not an empty list: no run is hidden or missing, the list is simply not available. <span title="Wording is not in the dataset">Mockup wording.</span></p></div></div>`;
+  const chip = (cur, set, val, label, n) => `<button class="chip ${cur === val ? "on" : ""}" data-${set}="${val}">${label}${n != null ? `<span class="n">${n}</span>` : ""}</button>`;
+  return `<div class="fade">${head}${plan}
     <div class="flex wrap g6 mb4" style="align-items:flex-start">
-      <div><div class="eyebrow mb2">Status</div><div class="chips" style="margin:0"><button class="chip ${filter === "all" ? "on" : ""}" data-f="all">All<span class="n">${live().length}</span></button>
-      ${Object.keys(RUNST).filter(s => counts[s]).map(s => `<button class="chip ${filter === s ? "on" : ""}" data-f="${s}">${RUNST[s][1]}<span class="n">${counts[s]}</span></button>`).join("")}</div></div>
-      <div><div class="eyebrow mb2">Priority</div><div class="chips" style="margin:0"><button class="chip ${pfilter === "all" ? "on" : ""}" data-pf="all">All</button>
-      ${PORDER.map(p => `<button class="chip ${pfilter === p ? "on" : ""}" data-pf="${p}">${p[0].toUpperCase() + p.slice(1)}<span class="n">${pc[p] || 0}</span></button>`).join("")}<button class="chip ${pfilter === "none" ? "on" : ""}" data-pf="none">No priority<span class="n">${pc["null"] || 0}</span></button></div></div></div>
-    <div class="panel list" id="runlist"><div class="rh eyebrow"><span>Rank</span><span>Workflow</span><span>Blueprint</span><span>Priority</span><span>Status</span><span>Progress</span><span>Waiting for</span><span>Branch / PR</span><span>Tokens · cost</span><span>Actions</span></div>
+      <div><div class="eyebrow mb2">State</div><div class="chips" style="margin:0">${chip(sfilter, "sf", "all", "All", shownBase.length)}${Object.keys(RUNST).filter(s => counts[s]).map(s => chip(sfilter, "sf", s, RUNST[s][1], counts[s])).join("")}</div></div>
+      <div><div class="eyebrow mb2">Marker</div><div class="chips" style="margin:0">${chip(mfilter, "mf", "all", "Any")}${Object.keys(MARK).filter(m => mc[m]).map(m => chip(mfilter, "mf", m, MARK[m][1], mc[m])).join("")}</div></div>
+      <div><div class="eyebrow mb2">Priority</div><div class="chips" style="margin:0">${chip(pfilter, "pf", "all", "All")}${PORDER.map(p => chip(pfilter, "pf", p, p[0].toUpperCase() + p.slice(1), pc[p] || 0)).join("")}${chip(pfilter, "pf", "none", "No priority", pc.none || 0)}</div></div>
+      <div><div class="eyebrow mb2">Archived</div><label class="chip ${showArch ? "on" : ""}" style="display:inline-flex;align-items:center;gap:.375rem;cursor:pointer"><input type="checkbox" id="showarch" ${showArch || mfilter === "archived" ? "checked" : ""} ${mfilter === "archived" ? "disabled" : ""}> Show archived <span class="n">${archivedN}</span></label></div>
+      <div class="ml-a">${sw}</div></div>
+    <div class="panel list" id="runlist"><div class="rh eyebrow"><span>Rank</span><span>Run</span><span>Blueprint</span><span>Priority</span><span>State</span><span>Progress</span><span>Waiting for</span><span>Workspaces · PR</span><span>Tokens · est. USD</span><span>Actions</span></div>
       ${queued.map(runRow).join("") || `<div class="divider xs muted">No queued run matches the filters.</div>`}
-      ${fin.length ? `<div class="divider eyebrow">Finished · completed, failed or blocked · outside the queue</div>${fin.map(runRow).join("")}` : ""}</div>
-    ${sumBar()}
-    <p class="xs muted mt3">Order = priority, then queue position. A run that changes priority joins the end of that priority; a new run queues behind the others of its priority. Drag the handle to reorder: dropping on a row takes that row's slot and priority. Use the dropdown for big jumps. Edits live only in this page session. Priority is the highest priority of the run\'s ACs (no ACs, no priority); run names are generated; progress counts top-level steps.</p>
+      ${fin.length ? `<div class="divider eyebrow">Finished · completed, cancelled, or failed and not restartable · outside the queue</div>${fin.map(runRow).join("")}` : ""}
+      ${unread.length ? `<div class="divider eyebrow">Unreadable · listed by name, with the reason</div>${unread.map(runRow).join("")}` : ""}</div>
+    <p class="xs muted mt3">Rank is the display order (priority, then start time) as the run list gives it. Priority is read-only: it is the highest priority of the run's ACs, none without ACs, and every change gesture only opens a preview. Archived runs are hidden until you show them. Token counts that are missing make a total “incomplete”, never 0. ${E(USD_NOTE)} Run names are generated and have no AC yet.</p>
   </div>`;
 }
 function wsBlock(r) {
-  const w = r.workspace; const t = w.exists === true ? "--success" : w.exists === false ? "--warning" : "--muted-foreground";
-  const st = w.exists === true ? "folder exists" : w.exists === false ? "folder not found on this machine" : "no folder";
-  return `<div class="panel mb4" style="padding:1rem;background:hsl(var(--background) / .4)"><div class="flex ic jb g2 wrap"><div class="eyebrow">Working in</div>${dotBadge(t, st)}</div>
-    <div class="flex ic g3 wrap mt2"><span class="mono fw6" style="font-size:1.05rem" id="wsShort">${E(w.short)}</span>${badge("--muted-foreground", w.kind === "worktree" ? "worktree" : w.kind === "run-root" ? "kernel run root" : "none")}</div>
-    ${w.path ? `<div class="flex ic g2 mt2"><span class="refs min0 grow" id="wsPath">${E(w.path)}</span><button class="btn" id="copyPath" type="button" data-path="${E(w.path)}">Copy path</button></div>` : `<p class="sm muted mt2">This run has no workspace of its own.</p>`}
-    <dl class="kv mt2" style="margin-bottom:0"><dt>Branch</dt><dd class="mono xs">${E(w.branch || "none (kernel runs do not use a branch)")}</dd></dl></div>`;
+  if (!r.workspaces.length) return `<div class="panel mb4" style="padding:1rem;background:hsl(var(--background) / .4)"><div class="eyebrow">Workspaces</div><p class="sm muted mt2">${r.run_kind === "decision" ? "A decision run has no workspace." : "This run has no workspace."}</p></div>`;
+  return `<div class="panel mb4" style="padding:1rem;background:hsl(var(--background) / .4)"><div class="flex ic jb g2 wrap"><div class="eyebrow">Workspaces (${r.workspaces.length}) · as the workspace maker answers</div></div>
+    ${r.workspaces.map((w, k) => `<div class="mt2" ${k ? 'style="border-top:1px solid hsl(var(--border) / .6);padding-top:.5rem"' : ""}><div class="flex ic g3 wrap"><span class="mono fw6" style="font-size:1rem">${E(w.slug)}</span>${badge("--muted-foreground", E(w.kind))}${dotBadge(WSST[w.state][0], WSST[w.state][1])}</div>
+      <div class="flex ic g2 mt1"><span class="refs min0 grow">${E(w.path)}</span>${w.state !== "cleared" ? `<button class="btn" type="button" data-copy="${E(w.path)}">Copy path</button>` : ""}</div>
+      <div class="xs muted mt1">Branch <span class="mono">${E(w.branch)}</span></div></div>`).join("")}
+    <p class="xs muted mt3">A run can have several workspaces, and a workspace can serve several runs.</p></div>`;
 }
 function copyText(t) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(() => fb(t));
   fb(t); return Promise.resolve();
   function fb(x) { const a = document.createElement("textarea"); a.value = x; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); }
 }
-let drill = [];
-function levelOf(r) {
-  let nodes = treeOf(r); const trail = [];
-  for (const id of drill) { const n = nodes.find(x => x.id === id); if (!n || !n.children) break; trail.push(n); nodes = n.children; }
-  drill = trail.map(n => n.id); return { nodes, trail, cur: trail[trail.length - 1] || null };
+let drill = null;   // RunGraphLevel.id of the sub-graph being looked at, or null for the run's top level
+const lvOf = () => drill && levelById[drill] ? levelById[drill] : null;
+const stLabel = t => STLABEL[t] || t.replace("_", " ");
+const COUNT_ORDER = [["done", "done", null], ["running", "running", "--warning"], ["waiting_human", "waiting for a person", "--info"], ["waiting_host", "waiting for a host node", "--chart-4"], ["failed", "failed", "--destructive"], ["pending", "pending", null], ["skipped", "skipped", null]];
+const countsLine = c => COUNT_ORDER.filter(([k]) => c[k]).map(([k, l, t]) => `<span ${t ? `style="color:hsl(var(${t}))"` : ""}>${c[k]} ${l}</span>`).join(" · ");
+function failureBlock(r) {
+  const f = r.failure; if (!f) return "";
+  return `<div class="callout mb4" style="--t:var(--destructive)"><div class="eyebrow">Failure · ${f.handling === "failure_gate" ? "waiting for your answer" : f.restartable ? "can be restarted" : "cannot be restarted"}</div>
+    <dl class="kv" style="margin:.5rem 0 0">
+      <dt>Step</dt><dd class="sm"><b>${E(stepLabelOf(r, f.node))}</b> <span class="mono xs muted">${E(f.node)}</span> · attempt ${E(f.attempt)}</dd>
+      <dt>Cause</dt><dd class="sm">${E(f.kind)} · <span class="mono">${E(f.code)}</span>${f.provider ? ` · provider ${E(f.provider)}` : ""}</dd>
+      <dt>Remedy</dt><dd class="sm">${E(f.remedy)}</dd>
+      <dt>Handling</dt><dd class="sm">${E(HANDLING[f.handling] || f.handling)}</dd>
+      ${f.artifact_paths.length ? `<dt>Files</dt><dd class="refs">${f.artifact_paths.map(E).join("<br>")}</dd>` : ""}
+      ${f.input_fingerprint ? `<dt>Input</dt><dd class="refs">${E(f.input_fingerprint)}</dd>` : ""}
+    </dl>
+    ${f.handling === "failure_gate" ? `<p class="xs mt2">${r.open_human_item_ids.map(id => `<a href="#/hub/${E(id)}" style="color:hsl(var(--info))">Open the failure gate (${E(id)}) →</a>`).join(" ")}</p>` : ""}</div>`;
 }
-const stLabel = t => t === "waiting_human" ? "waiting for you" : t === "waiting_host" ? "waiting for host" : t.replace("_", " ");
-function usagePanel(nodes, cur) {
-  const t = ZERO(); nodes.forEach(n => usageOf(n, t));
-  if (!t.n) return `<p class="xs muted mb2">Tokens and cost: — (no model step at this level).</p>`;
-  const rows = Object.entries(t.models).map(([m, u]) => `<tr><td>${E(modelName(m))}</td><td>${fmtTok(u.input)}</td><td>${fmtTok(u.output)}</td><td>${fmtTok(u.cache_read)}</td><td>${fmtTok(u.cache_write)}</td><td>${fmtUSD(u.cost)}</td></tr>`).join("");
-  return `<div class="panel mb4" style="padding:.75rem 1rem;background:hsl(var(--background) / .4)" id="usagePanel" data-cost="${t.cost.toFixed(4)}"><div class="flex ic jb mb2"><div class="eyebrow">Tokens and cost · ${cur ? E(cur.label) : "whole run"}</div><span class="xs muted">${unverified()} invented token counts, real prices</span></div>
-    <table class="utab tnum"><thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Cost</th></tr></thead><tbody>${rows}<tr class="tot"><td>Total</td><td>${fmtTok(t.input)}</td><td>${fmtTok(t.output)}</td><td>${fmtTok(t.cache_read)}</td><td>${fmtTok(t.cache_write)}</td><td>${fmtUSD(t.cost)}</td></tr></tbody></table></div>`;
+function staleBlock(r) {
+  const s = r.stale_refusal; if (!s) return "";
+  return `<div class="callout mb4" style="--t:var(--destructive)"><div class="eyebrow">Answer refused: the assignment changed</div>
+    <p class="sm">Changed after the question was asked: ${s.changed.map(c => `<span class="badge mono">${E(c)}</span>`).join(" ")}. The run is stopped for good.</p>
+    <p class="xs muted mt1 mono">${E(s.recorded_fingerprint)} → ${E(s.current_fingerprint)}</p>
+    <p class="xs mt2">You can: ${s.choices.map(c => `<b>${c === "start_fresh" ? "start a fresh run" : "leave it stopped"}</b>`).join(" or ")}.</p></div>`;
 }
-function nodeUsageLine(n) {
-  if (!n.children && !n.usage) return `<div class="note tnum">tokens: — ${n.actor_kind === "human" || n.actor_kind === "deterministic" ? "(no model)" : "(not run yet)"}</div>`;
-  const t = usageOf(n);
-  return `<div class="note tnum" data-ucost="${t.cost.toFixed(4)}">${fmtTok(t.input)} in · ${fmtTok(t.output)} out · cache ${fmtTok(t.cache_read)} r / ${fmtTok(t.cache_write)} w · <b style="color:hsl(var(--foreground))">${fmtUSD(t.cost)}</b>${!n.children ? " · " + E(modelName(n.usage.model)) : ""}</div>`;
+function failedPartsBlock(r) {
+  if (!r.failed_parts.length) return "";
+  return `<div class="callout mb4" style="--t:var(--destructive)"><div class="eyebrow">${r.failed_parts.length} part failed · the others go on</div>
+    ${r.failed_parts.map(p => `<div class="mt2"><a class="fw5 sm" href="${E(levelById[p.level_id] ? levelById[p.level_id].url_fragment : "#/runs/" + r.id)}" style="color:hsl(var(--info))">${E(p.label)}</a> <span class="xs muted">· ${E(p.failure.kind)} at ${E(p.failure.node)}${p.failure.provider ? " · provider " + E(p.failure.provider) : ""}</span>
+      <div class="xs">${E(p.failure.remedy)}</div><div class="xs mt1">${p.failure.restartable ? badge("--info", "can be restarted") : badge("--destructive", "cannot be restarted")}</div></div>`).join("")}</div>`;
+}
+function stateCallouts(r) {
+  let h = "";
+  if (r.markers.includes("pausing")) h += `<div class="callout mb4" style="--t:var(--chart-6)"><div class="eyebrow">Pausing</div><p class="sm">A pause was asked for ${E(fmtT(r.pause.requested_at))} through ${E(r.pause.channel)}. It takes effect after the current step finishes; until then the run keeps running.</p></div>`;
+  if (r.markers.includes("paused")) h += `<div class="callout mb4" style="--t:var(--chart-6)"><div class="eyebrow">Paused</div><p class="sm">Paused ${E(fmtT(r.pause.effective_at))} (asked ${E(fmtT(r.pause.requested_at))} through ${E(r.pause.channel)}). The run waits for a person and cannot continue by itself. Resuming continues at <b>${E(stepLabelOf(r, r.pause.resume_node))}</b>. Its workspace is held.</p></div>`;
+  if (r.markers.includes("archived")) h += `<div class="callout mb4" style="--t:var(--muted-foreground)"><div class="eyebrow">Archived</div><p class="sm">Archived ${E(fmtT(r.archived.at))} through ${E(r.archived.channel)}. Hidden from the default list; nothing was deleted.</p></div>`;
+  if (r.process_alive === false) h += `<div class="callout mb4" style="--t:var(--warning)"><div class="eyebrow">Process gone</div><p class="sm">No process holds this run any more. It is not finished; resume continues it.</p></div>`;
+  return h;
+}
+function ctlSection(r) {
+  return `<div class="mb4"><div class="eyebrow mb2">Controls</div><div class="flex wrap ic g2">${CTL.map(([k]) => ctlBtn(r, k, true)).join("")}</div>
+    <ul class="xs muted" style="margin:.5rem 0 0;padding-left:1.1rem">${CTL.filter(([k]) => !r.controls[k].enabled).map(([k, l]) => `<li><b>${l}</b>: ${E(r.controls[k].disabled_reason)}</li>`).join("")}</ul></div>`;
 }
 function stepsSection(r) {
-  const { nodes, trail, cur } = levelOf(r); const b = bpById[r.blueprint_id];
-  const c = {}; nodes.forEach(n => { const t = nodeStatus(n); c[t] = (c[t] || 0) + 1; });
-  const unit = cur ? (cur.unit || cur.graph_label || "steps") : "steps";
-  const firstActive = nodes.find(n => ACTIVE.includes(nodeStatus(n)));
-  const crumbs = [`<button class="crumbb ${trail.length ? "" : "here"}" type="button" data-crumb="0">${E(r.name)}</button>`].concat(trail.map((n, k) => `<button class="crumbb ${k === trail.length - 1 ? "here" : ""}" type="button" data-crumb="${k + 1}">${E(n.label)}</button>`)).join('<span class="muted">›</span>');
-  const ref = cur && cur.ref_blueprint ? bpById[cur.ref_blueprint] : null;
-  return `<div id="stepsTop" class="eyebrow mb2">Steps · ${doneOf(c)}/${nodes.length} ${E(unit)}</div>
+  const lv = lvOf(); const chain = []; for (let l = lv; l; l = l.parent_level_id ? levelById[l.parent_level_id] : null) chain.unshift(l);
+  const nodes = lv ? lv.children : r.steps; const prog = lv ? lv.progress : r.progress;
+  const unit = lv ? (lv.graph_label || "steps") : (prog ? prog.unit : "steps");
+  const bp = lv && lv.blueprint_id ? bpById[lv.blueprint_id] : bpById[r.blueprint_id];
+  const crumbs = [`<button class="crumbb ${chain.length ? "" : "here"}" type="button" data-crumb="">${E(r.name)}</button>`].concat(chain.map((l, k) => `<button class="crumbb ${k === chain.length - 1 ? "here" : ""}" type="button" data-crumb="${E(l.id)}">${E(l.label)}</button>`)).join('<span class="muted">›</span>');
+  return `<div id="stepsTop" class="eyebrow mb2">Steps · ${prog ? prog.done + "/" + prog.total + " " + E(unit) : "not available"}${lv ? ` · ${E(stLabel(lv.status))}` : ""}</div>
     <div class="flex ic jb g2 wrap mb2"><nav class="crumbs" aria-label="Graph path">${crumbs}</nav>
-      <span class="flex ic g3">${trail.length ? `<button class="btn ghost" type="button" data-crumb="${trail.length - 1}" style="padding:.25rem .625rem">↑ Up one level</button>` : ""}<a class="xs" style="color:hsl(var(--info))" href="#/blueprints/${E(ref ? ref.id : b.id)}">${ref ? "Sub-graph blueprint " + E(ref.name) : "Blueprint " + E(b.name)} →</a></span></div>
-    <div class="xs muted mb2 tnum">${countsLine(c)}</div>
-    ${usagePanel(nodes, cur)}
-    <ol class="stepl ${nodes.length > 12 ? "scroll" : ""}">${nodes.map(n => { const t = nodeStatus(n); const tone = STEPST[t]; const sub = !!n.children; const sg = sub || n.unrecorded; const cc = sub ? tally(n) : null;
-      return `<li class="${t} ${n === firstActive ? "cur" : ""} ${sub ? "drillable" : ""}" style="--t:var(${tone})" ${sub ? `data-drill="${E(n.id)}" tabindex="0" role="button"` : ""}><span class="si"></span>
-        <div><div class="lbl">${E(n.label)} ${n === firstActive ? `<span class="xs muted">· current</span>` : ""}</div>${n.note ? `<div class="note">${E(n.note)}</div>` : ""}
-          ${nodeUsageLine(n)}
-          ${sub ? `<div class="note tnum">${doneOf(cc)}/${n.children.length} ${E(n.unit || n.graph_label || "steps")} · ${countsLine(cc)}</div>` : ""}${n.unrecorded ? `<div class="note tnum">${n.sub_progress ? n.sub_progress.done + "/" + n.sub_progress.total + " steps · " : ""}steps of this level are not recorded in the dataset${n.ref_blueprint && bpById[n.ref_blueprint] ? ", it follows blueprint " + E(bpById[n.ref_blueprint].name) : ""}</div>` : ""}</div>
-        <div class="flex ic g2">${sg ? `<span class="badge tn" style="--t:var(--chart-5)">${ico("nest")} sub-graph</span>` : actorChip(n.actor_kind)}${badge(tone, E(stLabel(t)))}${sub ? ico("chev") : ""}</div></li>`; }).join("")}</ol>`;
+      <span class="flex ic g3">${lv ? `<button class="btn ghost" type="button" data-crumb="${E(lv.parent_level_id || "")}" style="padding:.25rem .625rem">↑ Up one level</button>` : ""}${bp ? `<a class="xs" style="color:hsl(var(--info))" href="#/blueprints/${E(bp.id)}">${lv ? "Sub-graph blueprint " : "Blueprint "}${E(bp.name)} →</a>` : ""}</span></div>
+    ${lv ? `<div class="xs muted mb2 tnum">${countsLine(lv.counts)}</div>` : ""}
+    ${usageBlock(lv ? lv.usage_total : r.usage_total, lv ? lv.label : "whole run")}
+    <ol class="stepl ${nodes.length > 12 ? "scroll" : ""}">${nodes.map(n => {
+      const t = n.status; const tone = STEPST[t]; const rec_ = n.is_subgraph && n.level_id && levelById[n.level_id]; const unrec = n.is_subgraph && !rec_;
+      const cur = !lv && n.id === r.current_step_id; const stopped = r.failure && !lv && n.id === r.failure.node;
+      return `<li class="${t} ${cur ? "cur" : ""} ${rec_ ? "drillable" : ""}" style="--t:var(${tone})" ${rec_ ? `data-drill="${E(n.level_id)}" tabindex="0" role="button"` : ""}><span class="si"></span>
+        <div><div class="lbl">${E(n.label)} ${cur ? `<span class="xs muted">· ${stopped ? "stopped here" : "current"}</span>` : ""}</div>${n.note ? `<div class="note">${E(n.note)}</div>` : ""}
+          ${stepUsageLine(n)}
+          ${n.is_subgraph && n.progress ? `<div class="note tnum">${n.progress.done}/${n.progress.total} ${E(n.unit || "steps")}${unrec ? " · steps of this level are not recorded in the dataset" + (n.blueprint_id && bpById[n.blueprint_id] ? ", it follows blueprint " + E(bpById[n.blueprint_id].name) : "") : ""}</div>` : ""}</div>
+        <div class="flex ic g2">${n.is_subgraph ? `<span class="badge tn" style="--t:var(--chart-5)">${ico("nest")} sub-graph</span>` : actorChip(n.actor_kind)}${badge(tone, E(stLabel(t)))}${rec_ ? ico("chev") : ""}</div></li>`; }).join("")}</ol>`;
 }
 function bindDrill(o) {
   const rid = o.dataset.runid; if (!rid) return; const r = runById[rid];
-  const go = path => { drill = path; history.replaceState(null, "", "#/runs/" + rid + (path.length ? "/" + path.join("~") : "")); document.getElementById("layer").innerHTML = runModal(r); bindClose(); const t = document.getElementById("stepsTop"); if (t && path.length) t.scrollIntoView({ block: "start" }); };
-  o.querySelectorAll("[data-drill]").forEach(li => { const f = () => go(drill.concat(li.dataset.drill)); li.onclick = f; li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }; });
-  o.querySelectorAll("[data-crumb]").forEach(b => b.onclick = () => go(drill.slice(0, +b.dataset.crumb)));
+  const go = lid => { drill = lid || null; history.replaceState(null, "", drill ? levelById[drill].url_fragment : "#/runs/" + rid); document.getElementById("layer").innerHTML = runModal(r); bindClose(); const t = document.getElementById("stepsTop"); if (t && drill) t.scrollIntoView({ block: "start" }); };
+  o.querySelectorAll("[data-drill]").forEach(li => { const f = () => go(li.dataset.drill); li.onclick = f; li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }; });
+  o.querySelectorAll("[data-crumb]").forEach(b => b.onclick = () => go(b.dataset.crumb));
 }
-function openRunModal(id, path) { drill = path || []; document.getElementById("layer").innerHTML = runModal(runById[id]); bindClose(); }
+function openRunModal(id, path) { const lid = path && path.length ? id + "/" + path.join("~") : null; drill = lid && levelById[lid] ? lid : null; document.getElementById("layer").innerHTML = runModal(runById[id]); bindClose(); }
+function eventsBlock(r) {
+  const ev = events.filter(e => e.run_id === r.id); if (!ev.length) return "";
+  return `<hr class="sep"><div class="eyebrow mb2">Control history</div><div class="flex col g2">${ev.map(e => `<div class="callout" style="--t:var(${e.outcome === "refused" ? "--warning" : e.outcome === "lapsed" ? "--muted-foreground" : "--info"})"><div class="eyebrow">${E(e.action)} · ${E(e.outcome)}${e.refused_by ? " by the " + E(e.refused_by) : ""} · ${E(fmtT(e.at))}${e.in_records ? "" : " · example after the snapshot"}</div>
+    <p class="sm">${E(e.effect)}</p>${e.detail ? `<p class="xs mt1" style="color:hsl(var(--warning))">${E(e.detail)}${e.reason_code ? ` <span class="mono">(${E(e.reason_code)})</span>` : ""}</p>` : ""}<p class="xs muted mt1">asked by ${E(e.requested_by)}${e.channel ? " through " + E(e.channel) : ", refused before it reached the runner"}</p></div>`).join("")}</div>`;
+}
 function runModal(r) {
-  const b = bpById[r.blueprint_id]; const cur = r.current_step_id; const c = r.last_status_change;
+  const b = bpById[r.blueprint_id]; const c = r.last_status_change;
   const its = items.filter(i => i.run_id === r.id);
-  const [tone, label] = RUNST[r.status];
+  const tone = r.status ? RUNST[r.status][0] : "--destructive";
+  const plan = r.run_kind === "planning" && r.route === "plan_feature";
+  if (r.markers.includes("unreadable")) {
+    return `<div class="ovl" id="ovl" data-runid="${E(r.id)}"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(r.name)}">
+      <div class="mh"><div class="min0"><div class="flex ic g2 wrap mb2">${badge(MARK.unreadable[0], "Unreadable")}</div><h2 style="font-size:1.25rem;font-weight:600;letter-spacing:-.02em" class="mono">${E(r.name)}</h2><div class="refs mt1">${E(r.links.run_record || "")}</div></div>
+      <button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
+      <div class="mb"><div class="callout mb4" style="--t:var(--destructive)"><div class="eyebrow">Why it cannot be shown</div><p>${E(r.unreadable_reason)}</p><p class="xs muted mt1">The run is listed by name. Its state, steps and tokens are not shown, and nothing is written to it.</p></div>
+      ${ctlSection(r)}</div></div></div>`;
+  }
   return `<div class="ovl" id="ovl" data-runid="${E(r.id)}"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(r.name)}">
-    <div class="mh"><div class="min0"><div class="flex ic g2 wrap mb2">${dotBadge(tone, label)}${prBadge(r)}<span class="badge">${E(r.kind)}</span></div>
+    <div class="mh"><div class="min0"><div class="flex ic g2 wrap mb2">${stateBadges(r)}${prBadge(r)}<span class="badge">${E(r.run_kind || "no kind given")}</span></div>
       <h2 style="font-size:1.25rem;font-weight:600;letter-spacing:-.02em">${E(r.name)}</h2><div class="xs muted mt1">${E(r.subject)}</div><div class="refs mt1">${E(r.id)}</div></div>
       <button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
     <div class="mb">
-      <div class="flex wrap ic g2 mb4">${actBtns(r, true)}${(() => { const a = actState(r); return a.p.ok ? "" : `<span class="xs" style="color:hsl(var(--warning))">${E(a.p.tip)}</span>`; })()}</div>
+      ${ctlSection(r)}
+      ${stateCallouts(r)}${failureBlock(r)}${staleBlock(r)}${failedPartsBlock(r)}
       ${wsBlock(r)}
-      <div class="callout mb4" style="--t:var(${tone})"><div class="eyebrow">Last status change</div><p>${E(c.why)}</p><p class="xs muted mt1">${E(c.by)} · ${E(fmtT(c.at))} · ${ageOf(c.at)} ago</p></div>
+      ${c ? `<div class="callout mb4" style="--t:var(${tone})"><div class="eyebrow">Last status change</div><p>${E(c.why)}</p><p class="xs muted mt1">${E(c.by)} · ${E(fmtT(c.at))} · ${ageOf(c.at)} ago</p></div>` : ""}
       ${stepsSection(r)}
-      ${its.length ? `<hr class="sep"><div class="eyebrow mb2">Human items of this run</div><div class="flex col g2">${its.map(i => `<a class="flex ic g2 sm" href="#/hub/${i.id}">${kindBadge(i.kind)}<span class="trunc">${E(i.title)}</span>${isOpen(i) ? badge("--primary", "open") : badge("--muted-foreground", i.status)}</a>`).join("")}</div>` : ""}
+      ${its.length ? `<hr class="sep"><div class="eyebrow mb2">Questions of this run</div><div class="flex col g2">${its.map(i => `<a class="flex ic g2 sm" href="#/hub/${i.id}">${kindBadge(i.kind)}<span class="trunc">${E(i.title)}</span>${isOpen(i) ? badge("--primary", "open") : badge(i.status === "refused_stale" ? "--destructive" : "--muted-foreground", i.status === "refused_stale" ? "refused: stale" : i.status)}</a>`).join("")}</div>` : ""}
+      ${eventsBlock(r)}
+      ${plan ? `<hr class="sep"><p class="xs muted">Planning stages, gate decisions and commits of a plan-feature run are kept in the plan-feature-runs dataset. A gate is reviewed in detail in the <a href="${GATE_REVIEW}" style="color:hsl(var(--info))">plan-feature-gate-review mockup</a>.</p>` : ""}
       <hr class="sep"><div class="eyebrow mb2">Facts</div>
       <dl class="kv" style="margin:0">
-        <dt>Started</dt><dd>${E(fmtT(r.started_at))}</dd><dt>Updated</dt><dd>${E(fmtT(r.updated_at))}</dd>
+        <dt>Started</dt><dd>${E(fmtT(r.started_at))}${r.started_via ? ` <span class="xs muted">via ${E(r.started_via)}</span>` : ""}</dd><dt>Updated</dt><dd>${E(fmtT(r.updated_at))}</dd>
+        <dt>Route</dt><dd class="sm">${r.route ? `<span class="mono xs">${E(r.route)}</span>${r.route_variant ? ` · ${E(r.route_variant)}` : ""}` : `<span class="muted">none named yet</span>`}${b ? ` · <a href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))">${E(b.name)}</a>` : ""}</dd>
+        <dt>Priority</dt><dd class="sm">${prioBadge(r.priority)}${r.priority_basis ? ` <span class="xs muted">highest of ${r.priority_basis.ac_count} ACs · ${E(r.priority_basis.read_from)}</span>` : ` <span class="xs muted">no ACs</span>`}</dd>
         ${r.branch ? `<dt>Branch</dt><dd class="mono xs">${E(r.branch)}</dd>` : ""}
         ${r.ac_ids.length ? `<dt>ACs (sample)</dt><dd class="flex wrap g1">${r.ac_ids.map(a => `<span class="badge mono">${E(a)}</span>`).join("")}</dd>` : ""}
-        ${Object.entries(r.links).map(([k, v]) => `<dt>${E(k)}</dt><dd class="refs">${refLink(v)}</dd>`).join("")}
+        ${Object.entries(r.links).map(([k, v]) => `<dt>${E(k.replace(/_/g, " "))}</dt><dd class="refs">${refLink(v)}</dd>`).join("")}
         <dt>Realness</dt><dd class="xs muted">${E(r.realness)}</dd></dl>
     </div></div></div>`;
 }
@@ -933,35 +934,32 @@ function runModal(r) {
 /* ---------- 3. blueprints ---------- */
 function stepChip(s) {
   const t = ACTOR[s.actor_kind][0];
-  if (s.sub_blueprint) { const sb = bpById[s.sub_blueprint]; return `<a class="sc nested" href="#/blueprints/${E(sb.id)}" style="--t:var(${t})" title="${E(ACTOR[s.actor_kind][1])} · opens sub-graph ${E(sb.name)}"><span class="d"></span>${E(s.label)} ${ico("nest")}<span class="xs muted">${E(sb.name)}</span></a>`; }
+  if (s.sub_blueprint && bpById[s.sub_blueprint]) { const sb = bpById[s.sub_blueprint]; return `<a class="sc nested" href="#/blueprints/${E(sb.id)}" style="--t:var(${t})" title="${E(ACTOR[s.actor_kind][1])} · opens sub-graph ${E(sb.name)}"><span class="d"></span>${E(s.label)} ${ico("nest")}<span class="xs muted">${E(sb.name)}</span></a>`; }
   return `<span class="sc ${s.human_gate ? "gate" : ""} ${s.conditional ? "cond" : ""}" style="--t:var(${t})" title="${E(ACTOR[s.actor_kind][1])}${s.conditional ? " · condition: " + E(s.conditional) : ""}${s.human_gate ? " · human gate: " + s.gate_options.map(E).join(", ") : ""}"><span class="d"></span>${E(s.label)}</span>`;
 }
 function bpCard(b, hl) {
   const humans = b.steps.filter(s => s.actor_kind === "human" || s.human_gate);
-  const used = b.usage.count == null ? `<span class="muted">usage not derivable</span>` : `<b>${b.usage.count}</b> <span class="muted">runs · ${E(b.usage.window)}</span>`;
-  const act = b.active_run_ids.map(id => runById[id]).filter(Boolean);
-  const all = b.kind === "sub_graph" ? b.active_run_ids.map(id => runById[id]).filter(r => r && !r.deleted) : runs.filter(r => r.blueprint_id === b.id && !r.deleted);
+  const all = b.run_ids_in_dataset.map(id => runById[id]).filter(Boolean);
   return `<section class="panel bp ${hl ? "hl" : ""}" id="${E(b.id)}">
-    <div class="flex wrap jb g4"><div class="min0"><div class="flex ic g2 wrap mb2">${badge("--chart-5", BPKIND[b.kind])}${b.flow_ref ? `<span class="badge mono" title="product-truth flow">${E(b.flow_ref)}</span>` : `<span class="badge">no product-truth flow</span>`}</div>
+    <div class="flex wrap jb g4"><div class="min0"><div class="flex ic g2 wrap mb2">${badge("--chart-5", BPKIND[b.kind])}${b.availability === "planned" ? badge("--warning", "planned: the graph is not built yet") : badge("--success", "available")}${b.flow_ref ? `<span class="badge mono" title="product-truth flow">${E(b.flow_ref)}</span>` : `<span class="badge">no product-truth flow</span>`}</div>
       <h2 style="font-size:1.125rem;font-weight:600;letter-spacing:-.02em"><span class="mono" style="font-size:1rem">${E(b.name)}</span> <span class="muted fw5" style="font-size:.9rem">· ${E(b.title)}</span></h2>
       <p class="sm muted mt1" style="max-width:48rem">${E(b.description)}</p></div>
-      <div class="xs" style="text-align:right"><div class="tipw"><span class="sm">${used}</span><span class="tipb" style="left:auto;right:0"><b>How this was counted</b>${E(b.usage.method)}</span></div>
-        <div class="muted mt1">${b.steps.length} steps · ${b.human_step_count} with a human</div></div></div>
+      <div class="xs" style="text-align:right"><div class="muted">${b.steps.length} steps · ${b.human_step_count} with a human</div><div class="muted mt1">${b.route ? `route <span class="mono">${E(b.route)}</span>` : "no route of its own"}</div></div></div>
     ${b.used_by && b.used_by.length ? `<div class="callout mt4" style="--t:var(--chart-5)"><div class="eyebrow">Runs inside another blueprint</div><p class="sm">One instance per acceptance criterion inside ${b.used_by.map(n => { const o = bps.find(x => x.name === n); return o ? `<a href="#/blueprints/${E(o.id)}" style="color:hsl(var(--info))">${E(n)}</a>` : E(n); }).join(", ")}. In a run it appears as a sub-graph you can open.</p></div>` : ""}
     ${b.sub_blueprints && b.sub_blueprints.length ? `<p class="xs muted mt3">${ico("nest")} Contains sub-graphs: ${b.sub_blueprints.map(i => `<a href="#/blueprints/${E(i)}" style="color:hsl(var(--info))">${E(bpById[i].name)}</a>`).join(", ")}</p>` : ""}
     <div class="mt4"><div class="eyebrow mb2">Steps in order (dashed = conditional, bold = human gate)</div><div class="strip">${b.steps.map((s, k) => (k ? '<span class="arrow">›</span>' : "") + stepChip(s)).join("")}</div></div>
     <div class="mt4"><div class="eyebrow mb2">Where humans come in</div>
       ${humans.length ? `<div class="flex col g2">${humans.map(s => `<div class="flex wrap ic g2 sm">${actorChip("human")}<span class="fw5">${E(s.label)}</span>${s.gate_options.map(o => `<span class="badge">${E(o)}</span>`).join("")}${s.conditional ? `<span class="xs muted">condition: ${E(s.conditional)}</span>` : ""}</div>`).join("")}</div>` : `<p class="sm muted">No human step: this blueprint runs unattended.</p>`}</div>
-    <div class="mt4 flex wrap g6"><div><div class="eyebrow mb2">Runs in this dataset</div>${all.length ? `<div class="flex wrap g1">${all.map(r => `<a class="badge tn" href="#/runs/${E(r.id)}" style="--t:var(${RUNST[r.status][0]})" title="${E(r.id)}">${E(r.name)}</a>`).join("")}</div>` : `<span class="sm muted">none</span>`}</div>
+    <div class="mt4 flex wrap g6"><div><div class="eyebrow mb2">Runs in this dataset</div>${all.length ? `<div class="flex wrap g1">${all.map(r => `<a class="badge tn" href="#/runs/${E(r.id)}" style="--t:var(${r.status ? RUNST[r.status][0] : "--destructive"})" title="${E(r.id)}">${E(r.name)}</a>`).join("")}</div>` : `<span class="sm muted">none</span>`}</div>
       <div><div class="eyebrow mb2">Started with</div><span class="mono xs">${E(b.start_command)}</span></div></div>
     <details class="more mt4" ${hl ? "open" : ""}><summary>Step details${Object.keys(b.routes || {}).length ? " and routes" : ""}</summary>
       ${Object.keys(b.routes || {}).length ? `<div class="mt3"><div class="eyebrow mb2">Routes</div>${Object.entries(b.routes).map(([k, v]) => `<div class="sm"><span class="badge mono">${E(k)}</span> <span class="muted">${E(v)}</span></div>`).join("")}</div>` : ""}
-      <table class="st"><thead><tr><th>Step</th><th>Actor</th><th>Condition</th><th>Gate options</th></tr></thead><tbody>${b.steps.map(s => `<tr><td><div class="fw5">${E(s.label)}</div>${s.sub_blueprint ? `<div class="xs"><a href="#/blueprints/${E(s.sub_blueprint)}" style="color:hsl(var(--info))">↳ sub-graph: ${E(bpById[s.sub_blueprint].name)}</a></div>` : ""}<div class="mono xs muted">${E(s.id)}</div>${s.note ? `<div class="xs muted">${E(s.note)}</div>` : ""}</td><td>${actorChip(s.actor_kind)}</td><td class="xs">${s.conditional ? E(s.conditional) : '<span class="muted">always</span>'}</td><td class="xs">${s.gate_options.length ? s.gate_options.map(E).join(", ") : '<span class="muted">–</span>'}</td></tr>`).join("")}</tbody></table>
+      <table class="st"><thead><tr><th>Step</th><th>Actor</th><th>Condition</th><th>Gate options</th></tr></thead><tbody>${b.steps.map(s => `<tr><td><div class="fw5">${E(s.label)}</div>${s.sub_blueprint && bpById[s.sub_blueprint] ? `<div class="xs"><a href="#/blueprints/${E(s.sub_blueprint)}" style="color:hsl(var(--info))">↳ sub-graph: ${E(bpById[s.sub_blueprint].name)}</a></div>` : ""}<div class="mono xs muted">${E(s.id)}</div>${s.note ? `<div class="xs muted">${E(s.note)}</div>` : ""}</td><td>${actorChip(s.actor_kind)}</td><td class="xs">${s.conditional ? E(s.conditional) : '<span class="muted">always</span>'}</td><td class="xs">${s.gate_options.length ? s.gate_options.map(E).join(", ") : '<span class="muted">–</span>'}</td></tr>`).join("")}</tbody></table>
       <p class="xs muted mt2">Source: <span class="mono">${E(b.source_path)}</span></p></details></section>`;
 }
 function viewBlueprints(focus) {
   return `<div class="fade">
-    ${pageHeader("Blueprints", "How work is meant to flow", "The templates Leafcutter runs: workflow scripts and kernel routes, each with its steps, who does each step, and where a human has to come in. Read-only; editing stays agent- and PR-driven.",
+    ${pageHeader("Blueprints", "How work is meant to flow", "The routes Leafcutter runs: graph routes and kernel routes, each with its steps, who does each step, and where a human has to come in. Read-only; the flow owns the full step contracts.",
       `<div class="legend">${Object.entries(ACTOR).map(([k, v]) => `<span><i style="--t:var(${v[0]})"></i>${v[1]}</span>`).join("")}</div>`)}
     <div class="flex col g4">${bps.map(b => bpCard(b, b.id === focus)).join("")}</div></div>`;
 }
@@ -969,18 +967,20 @@ function viewBlueprints(focus) {
 /* ---------- about-the-data modal ---------- */
 function showAbout() {
   const l = document.getElementById("layer");
-  l.innerHTML = `<div class="ovl" id="ovl"><div class="panel modal"><div class="mh"><div><div class="eyebrow mb2">About this data</div><h2 style="font-size:1.25rem;font-weight:600">Real state of ${E(fmtT(AS_OF.toISOString()))}, plus invented parts</h2></div><button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
-    <div class="mb"><p class="sm muted mb4">${E(items.length)} items, ${E(runs.length)} runs, ${E(bps.length)} blueprints. Source: store dataset ${E(STORE.id)} (version ${E(STORE.version)}). Its provenance says what is real and what is invented:</p>
-    <p class="xs muted mb4">Prices (USD per million tokens, ${E(PRICES.fetched)}): ${Object.values(PRICES.models).map(m => E(m.name) + " in " + m.input + " / out " + m.output + " / cache write " + m.cache_write + " / cache read " + m.cache_read).join("; ")}. Source: ${E(PRICES.source)}.</p>${(STORE.provenance || []).map(p => `<p class="xs muted mb2"><b>${E(p.action)}</b> · ${E(p.date)} · ${E(p.by)}: ${E(p.note)}</p>`).join("")}</div></div></div>`;
+  const prov = (STORE.provenance || []);
+  l.innerHTML = `<div class="ovl" id="ovl"><div class="panel modal"><div class="mh"><div><div class="eyebrow mb2">About this data</div><h2 style="font-size:1.25rem;font-weight:600">State of ${E(fmtT(AS_OF.toISOString()))}, real and invented parts</h2></div><button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
+    <div class="mb"><p class="sm muted mb4">${E(items.length)} questions, ${E(runs.length)} runs, ${E(bps.length)} blueprints. Source: store dataset ${E(STORE.id)} (version ${E(STORE.version)}). Its provenance says what is real and what is invented:</p>
+    <p class="xs muted mb4">Prices (USD per million tokens, ${E(PRICES.fetched)}): ${PRICES.models.map(m => E(m.name) + " in " + m.input + " / out " + m.output + " / cache write " + m.cache_write_5m + " / cache read " + m.cache_read).join("; ")}. Source: ${E(PRICES.source)}. ${E(PRICES.label)}</p>
+    ${prov.map(p => `<p class="xs muted mb2"><b>${E(p.action)}</b> · ${E(p.date)} · ${E(p.by)}: ${E(p.note)}</p>`).join("")}</div></div></div>`;
   bindClose();
 }
 function bindClose() {
   const o = document.getElementById("ovl"); if (!o) return;
-  const close = () => { document.getElementById("layer").innerHTML = ""; if (/^#\/runs\/./.test(location.hash)) { history.replaceState(null, "", "#/runs"); drill = []; } };
+  const close = () => { document.getElementById("layer").innerHTML = ""; if (/^#\/runs\/./.test(location.hash)) { history.replaceState(null, "", "#/runs"); drill = null; } };
   o.onclick = e => { if (e.target === o) close(); };
   const c = document.getElementById("closeM"); if (c) { c.onclick = close; c.focus(); }
-  bindRunActions(o); bindDrill(o);
-  const cp = document.getElementById("copyPath"); if (cp) cp.onclick = () => copyText(cp.dataset.path).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy path"; }, 1500); });
+  bindCtl(o); bindDrill(o);
+  o.querySelectorAll("[data-copy]").forEach(cp => cp.onclick = () => copyText(cp.dataset.copy).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy path"; }, 1500); }));
 }
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (layer2().innerHTML) { closeDlg(); return; } if (document.getElementById("ovl")) document.getElementById("closeM").click(); });
 
@@ -993,30 +993,33 @@ function route() {
     renderShell("hub"); main.innerHTML = viewWork(p[1]); bindWork(p[1]); refreshCount(); window.scrollTo(0, 0);
   } else if (p[0] === "runs") {
     renderShell("runs"); main.innerHTML = viewRuns();
-    main.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; route(); });
-    bindRunActions(main);
+    const sel = document.getElementById("idxsel"); if (sel) sel.onchange = () => { idxCase = sel.value; route(); };
+    main.querySelectorAll("[data-sf]").forEach(b => b.onclick = () => { sfilter = b.dataset.sf; route(); });
+    main.querySelectorAll("[data-mf]").forEach(b => b.onclick = () => { mfilter = b.dataset.mf; route(); });
     main.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { pfilter = b.dataset.pf; route(); });
+    const sa = document.getElementById("showarch"); if (sa) sa.onchange = () => { showArch = sa.checked; route(); };
+    bindCtl(main);
     main.querySelectorAll("[data-prio]").forEach(sel => {
       sel.onclick = e => e.stopPropagation(); sel.onkeydown = e => e.stopPropagation();
-      sel.onchange = () => { const v = sel.value; if (v === "@top") moveEdge(sel.dataset.prio, true); else if (v === "@bottom") moveEdge(sel.dataset.prio, false); else setPriority(sel.dataset.prio, v); route(); };
+      sel.onchange = () => { const v = sel.value; const r = runById[sel.dataset.prio]; sel.value = sel.dataset.cur; if (v === "@top") prioPreview(r, "move_to_top"); else if (v === "@bottom") prioPreview(r, "move_to_bottom"); else prioPreview(r, "dropdown", v); };
     });
     let dragId = null;
-    main.querySelectorAll("[data-handle]").forEach(h => {
-      h.onclick = e => e.stopPropagation();
-      h.ondragstart = e => { dragId = h.dataset.handle; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); const row = h.closest(".rr"); row.classList.add("dragging"); document.body.classList.add("dnd"); try { e.dataTransfer.setDragImage(row, 20, 20); } catch (x) {} };
-      h.ondragend = () => document.body.classList.remove("dnd") || main.querySelectorAll(".rr").forEach(r => r.classList.remove("dragging", "over-top", "over-bot"));
+    main.querySelectorAll("[data-handle]").forEach(hd => {
+      hd.onclick = e => e.stopPropagation();
+      hd.ondragstart = e => { dragId = hd.dataset.handle; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); const row = hd.closest(".rr"); row.classList.add("dragging"); document.body.classList.add("dnd"); try { e.dataTransfer.setDragImage(row, 20, 20); } catch (x) {} };
+      hd.ondragend = () => { document.body.classList.remove("dnd"); main.querySelectorAll(".rr").forEach(r => r.classList.remove("dragging", "over-top", "over-bot")); dragId = null; };
     });
     main.querySelectorAll('.rr[data-queued="1"]').forEach(row => {
       const before = e => e.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2;
       row.ondragover = e => { if (!dragId) return; e.preventDefault(); const b = before(e); row.classList.toggle("over-top", b); row.classList.toggle("over-bot", !b); };
       row.ondragleave = () => row.classList.remove("over-top", "over-bot");
-      row.ondrop = e => { if (!dragId) return; e.preventDefault(); const id = dragId; dragId = null; dropOn(id, row.dataset.run, before(e)); route(); };
+      row.ondrop = e => { if (!dragId) return; e.preventDefault(); const id = dragId; dragId = null; main.querySelectorAll(".rr").forEach(r => r.classList.remove("dragging", "over-top", "over-bot")); prioPreview(runById[id], "drag"); };
     });
     main.querySelectorAll("[data-run]").forEach(row => {
       const open = () => { history.replaceState(null, "", "#/runs/" + row.dataset.run); openRunModal(row.dataset.run); };
       row.onclick = open; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
     });
-    if (p[1] && runById[p[1]] && !runById[p[1]].deleted) openRunModal(p[1], p[2] ? p[2].split("~") : []);
+    if (p[1] && runById[p[1]]) openRunModal(p[1], p[2] ? p[2].split("~") : []);
   } else if (p[0] === "blueprints") {
     renderShell("blueprints"); main.innerHTML = viewBlueprints(p[1]);
     if (p[1]) { const el = document.getElementById(p[1]); if (el) el.scrollIntoView({ block: "start" }); }

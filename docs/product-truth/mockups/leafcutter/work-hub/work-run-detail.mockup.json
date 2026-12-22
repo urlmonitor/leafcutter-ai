@@ -3,10 +3,13 @@
   "component": "ux-prototyping",
   "screen": "work-run-detail",
   "title": "Atlas work dashboard: run detail modal",
-  "summary": "Stage 1 (read-only). The run detail modal opened from a run row: working-in block (branch, worktree path), every top-level step with status, and drill-down into nested sub-graphs (per-AC build loops, e.g. Build ACs > AC > Code > attempts) with a breadcrumb, 'up one level' and status rolled up from children (waiting for you > running > waiting for host > failed > done > pending). The URL carries the graph path.",
+  "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path.",
   "entities": [
     "WorkflowRun",
-    "RunGraphLevel"
+    "RunGraphLevel",
+    "RunControlEvent",
+    "HumanItem",
+    "WorkflowBlueprint"
   ],
   "source": "mock",
   "realization": "spec",
@@ -14,7 +17,7 @@
   "status": "active",
   "superseded_by": null,
   "readiness": "draft",
-  "version": 1,
+  "version": 2,
   "shape_version": 1,
   "tags": [
     "atlas",
@@ -22,7 +25,9 @@
     "langgraph",
     "run-detail-modal",
     "sub-graphs",
-    "roll-up",
+    "failure-restart",
+    "workspaces",
+    "tokens-incomplete",
     "stage-1"
   ],
   "mock_data_ref": "leafcutter/work-hub",
@@ -32,6 +37,12 @@
       "by": "mockup-author",
       "date": "2026-12-22",
       "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/runs/run-bcb0b6ce3bd04c6b. Mock data: leafcutter/work-hub."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "v2: re-drawn data access for dataset v2 (workspaces list, failure and failed parts, stale refusal, unknown and incomplete token counts, control history). Roll-ups are no longer computed by the page; they are shown as the dataset gives them. Update of the existing screen, look unchanged."
     }
   ]
 }
