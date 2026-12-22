@@ -1,0 +1,68 @@
+id: UXP-490a
+components:
+  - atlas_frontend
+readiness: approved
+priority: medium
+title: "Atlas can only be reached from your own machine"
+component: ux-prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Your project stays on your computer: nobody else can open or drive your Atlas.
+
+  Atlas opens as usual in a browser on the computer that runs it, but another
+  computer on the network cannot reach it, and a web page you happen to visit
+  cannot use your own browser to read your project through Atlas or act in it.
+  The instructions tell you which address to open, so the protection never
+  costs you a working link.
+depends_on:
+  - UXP-490
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+documentation_triggers:
+  - reference-doc
+delivers_to: null
+expects_from: {}
+origin_agent: product-owner
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - UXP-1000
+  - UXP-1001
+  - UXP-1002
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Why now: ADR-085 §4.1. Atlas is about to gain a write surface for run control
+  (start, answer, cancel, continue, ADR-085 §4.2), so before that lands it must be
+  reachable only from the person's own machine. Written after the fact to give the
+  IT PO's technical-route L2s UXP-1000 (listen on the loopback address only),
+  UXP-1001 (refuse a request addressed to any foreign host name) and UXP-1002 (the
+  instructions name the right address) a parent; no PO stage ran on that route.
+
+  Wording is deliberately neutral about which local spelling is accepted: the owner
+  decided on 2026-12-22 that "localhost:<port>" is accepted as well as
+  "127.0.0.1:<port>". The L2s are being amended for that separately.
+
+  PARENT CHOICE. Placed under UXP-490, which already carries the other Atlas
+  features (UXP-591 explore flows, UXP-617 find flows). Reaching Atlas safely is a
+  precondition of that L0's promise of looking at and approving product truth in
+  Atlas. This is UXP-490's seventh direct child, the top of the 3-7 range; the next
+  Atlas feature (for example the ADR-085 run-control surface itself) should go to a
+  new sibling L0 rather than here.
+
+  ID. UXP-490a is the canonical alpha L1 form, so derive_parent_id resolves it to
+  UXP-490. It lives in the UXP-1000-atlas-loopback-only folder beside its children.
+
+  documentation_triggers [reference-doc]: the Atlas README and component page must
+  state the address to open and why other machines cannot reach Atlas (UXP-1002).
