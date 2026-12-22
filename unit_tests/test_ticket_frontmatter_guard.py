@@ -460,7 +460,7 @@ class TestGuardrailYamlVocabularyContract(unittest.TestCase):
             return _yaml.safe_load(fh)
 
     def test_ac2_yaml_top_level_keys_equal_allowed_change_targets(self):
-        # covers: AC-2
+        # refs: AC-2
         """AC-2: The top-level keys of guardrail_gates.yaml (excluding the
         flow_change_gates sentinel key) must be identical to the set defined by
         ALLOWED_CHANGE_TARGETS in ticket_frontmatter_guard.py (10 ADR-017 values:
@@ -491,7 +491,7 @@ class TestGuardrailYamlVocabularyContract(unittest.TestCase):
         )
 
     def test_ac2_yaml_risk_surface_subkeys_equal_allowed_risk_surfaces(self):
-        # covers: AC-2
+        # refs: AC-2
         """AC-2: For every change_target section in guardrail_gates.yaml, the set of
         sub-keys must be identical to ALLOWED_RISK_SURFACES (6 ADR-017 values:
         internal, contract_boundary, auth, privacy, safety, cost).
