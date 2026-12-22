@@ -81,12 +81,32 @@ def _covers_of(item) -> list[str]:
     return ids
 
 
+def _narrow_to_requested(config, items) -> None:
+    """Keep only the requested node ids of files named solely by node id (TQ-700a-3).
+
+    pytest aborts the whole session on a node id it cannot find, so the step hands pytest the
+    file and this narrows the collection; an id no file defines then reaches the step as not
+    collected instead of cancelling every other requested test.
+    """
+    only = json.loads(os.environ.get("RT_ONLY_IDS") or "{}")
+    keep, dropped = [], []
+    for item in items:
+        wanted = only.get(item.nodeid.split("::")[0])
+        matches = wanted is None or any(
+            item.nodeid == w or item.nodeid.startswith((w + "[", w + "::")) for w in wanted)
+        (keep if matches else dropped).append(item)
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = keep
+
+
 @pytest.hookimpl(trylast=True)
-def pytest_collection_modifyitems(items):
+def pytest_collection_modifyitems(config, items):
     """Remember file, function, case id and covers for every collected test.
 
     Runs last so tests the suite's own selection deselected are not counted as collected.
     """
+    _narrow_to_requested(config, items)
     for item in items:
         callspec = getattr(item, "callspec", None)
         _META[item.nodeid] = {

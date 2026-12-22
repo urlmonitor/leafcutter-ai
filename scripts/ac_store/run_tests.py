@@ -99,11 +99,42 @@ def _missing_requested(paths: list[str], tests: list[dict]) -> list[str]:
     return missing
 
 
-def _not_run_entry(nodeid: str) -> dict:
-    """The per-test entry for a requested test that was never collected."""
-    return {"nodeid": nodeid, "file": nodeid.split("::")[0], "function": None, "case_id": None,
-            "outcome": "not-run", "kind": "not-run", "covers": [],
-            "message": "the requested test was not collected"}
+def _not_run_entry(nodeid: str, tests: list[dict] | None = None) -> dict:
+    """The per-test entry for a requested test that was never collected (TQ-700a-3, -i).
+
+    When the requested test's file failed to collect, the entry is an error with reason
+    collection_error carrying the file's verbatim error message; otherwise it is not-run with
+    reason not_collected.
+    """
+    file = nodeid.split("::")[0]
+    entry = {"nodeid": nodeid, "file": file, "function": None, "case_id": None,
+             "outcome": "not-run", "kind": "not-run", "reason": "not_collected", "covers": [],
+             "message": "the requested test was not collected"}
+    for test in tests or []:
+        if test.get("reason") == "collection_error" and (test["nodeid"] == file or test.get("file") == file):
+            entry.update(outcome="error", reason="collection_error", message=test.get("message"))
+            break
+    return entry
+
+
+def _split_node_ids(args: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+    """Hand pytest whole files and keep the named node ids for the plugin to narrow to.
+
+    A file named by node id only becomes a ``{file: [ids]}`` entry; a file also named whole, or
+    lying inside a directory named whole, is left whole and is not handed to pytest a second time.
+    pytest never sees a node id it could fail to find (TQ-700a-3).
+    """
+    whole = [a.rstrip("/") for a in args if "::" not in a]
+
+    def covered(file: str) -> bool:
+        return any(w in ("", ".") or file == w or file.startswith(w + "/") for w in whole)
+
+    only: dict[str, list[str]] = {}
+    for arg in args:
+        if "::" in arg and not covered(arg.split("::")[0]):
+            only.setdefault(arg.split("::")[0], []).append(arg)
+    out = [*dict.fromkeys(a for a in args if "::" not in a), *only]
+    return out, only
 
 
 def _read_stream(path: Path) -> dict | None:
@@ -181,6 +212,7 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
     cwd, args = env.anchor(request.test_root, selected)
     answer["rootdir"] = str(cwd)
     answer["selected_rel"] = args
+    args, only_ids = _split_node_ids(args)
     cmd = [*judge.argv, "-m", "pytest", "-p", "_rt_plugin", "-p", "no:cacheprovider",
            "--tb=short", "-q", *rq.opt_in_args(request, selected), *args]
     answer["command"] = cmd
@@ -190,6 +222,7 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         results_file = workdir / "results.json"
         old = os.environ.get("PYTHONPATH")
         env_vars = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
+               "RT_ONLY_IDS": json.dumps(only_ids),
                "PYTHONPATH": str(workdir) + (os.pathsep + old if old else "")}
         exit_code, completed = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
         results = _read_results(results_file)
@@ -205,7 +238,7 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     rebased = answer.pop("selected_rel", [])  # requested paths as seen from the anchored rootdir
     wanted = rebased if request.paths else []
     missing = _missing_requested(wanted, tests)
-    tests.extend(_not_run_entry(n) for n in missing)
+    tests.extend([_not_run_entry(n, tests) for n in missing])
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
     answer["collected"] = results["collected"] if results else 0
