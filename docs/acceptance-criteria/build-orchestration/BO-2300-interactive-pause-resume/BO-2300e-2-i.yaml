@@ -1,0 +1,163 @@
+id: BO-2300e-2-i
+components:
+  - build_orchestration
+title: "A record keeps its workflow name through every later rewrite of the same run"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a pause record for run "run-0001" carries "workflow": "plan-feature"
+    and gate_id "gate-ba",
+  When the same run's record is rewritten in each of these ways in turn:
+    - the person's answer for "gate-ba" is recorded on it,
+    - the run resumes and pauses again at "final-gate", replacing the record,
+    - the run's status changes to "completed" (or to "cancelled"),
+  Then after every one of those rewrites the record that is written to the
+    paused-runs store for "run-0001" still carries "workflow": "plan-feature",
+  And no rewrite drops the field, sets it to null or an empty string, or
+    replaces it with a different workflow name,
+  And the same holds for a finalize record carrying "workflow": "finalize".
+depends_on: [BO-2300e-2, BO-2300e-3]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: true
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Invariant on a stored pause record across every rewrite of the same run id."
+    type: object
+    required: [workflow]
+    properties:
+      workflow:
+        type: string
+        enum: [plan-feature, finalize]
+        minLength: 1
+  n_location_rule: "all"
+  reference_file_path: scripts/pause_store.py
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Preservation is enforced in scripts/pause_store.py, the only code that writes a record file (ADR-086 §7.1: framework-neutral Python). EVERY path in the store that writes or rewrites a record file must keep the stored `workflow`: the overwrite at a new gate, the idempotent replay at the same gate, and any later update path (answer or status) that is added to the store."
+    - "A rewrite for a run id whose stored record names a different workflow than the incoming write must be refused: stored record unchanged, non-zero exit, one JSON error object on stdout naming both workflow values, a WARNING on stderr (project error-handling policy)."
+    - "No rewrite may rebuild the record from a fixed key list that omits `workflow`, or set it to null or an empty string."
+    - "Must be idempotent: replaying the same write twice leaves the file byte-identical, created_at and workflow included."
+test_intent:
+  - clause: >-
+      after every one of those rewrites the record that is written to the paused-runs store for "run-0001" still carries "workflow": "plan-feature"
+    needs_test: true
+    reason: Overwrite at a new gate and same-gate replay take different store paths, and either one can lose the field.
+  - clause: >-
+      no rewrite drops the field, sets it to null or an empty string, or replaces it with a different workflow name
+    needs_test: true
+    reason: A rewrite carrying another workflow value is a realistic mistake that the store must refuse, and only a test sending one proves it does.
+  - clause: >-
+      the same holds for a finalize record carrying "workflow": "finalize"
+    needs_test: true
+    reason: The preservation must not be hard-wired to the plan-feature value, which a test with the finalize value exposes.
+doc_links:
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-2
+  contract: "Pause records in .leafcutter/paused_runs/<run_id>.json carrying a top-level \"workflow\" string (plan-feature | finalize) at first write, stamped by scripts/pause_store.py write from its required workflow argument."
+test_spec:
+  - name: test_workflow_survives_overwrite_at_new_gate_and_same_gate_replay
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Real tmp store. Writes run-0001 at gate-ba with workflow plan-feature, then writes the same run at final-gate
+      (overwrite path) and replays the same gate (idempotent path); after each the file on disk still holds
+      workflow plan-feature, and the replay leaves the file byte-identical (created_at included). Also feeds the
+      "completed" and "cancelled" status values through whatever update path the store has; if the store has none,
+      asserts a record carrying status completed keeps its workflow when written through write.
+    proves_clause: >-
+      after every one of those rewrites the record that is written to the paused-runs store for "run-0001" still carries "workflow": "plan-feature"
+    code_file: scripts/pause_store.py
+  - name: test_rewrite_with_other_or_blank_workflow_is_refused
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: >-
+      Stored record names plan-feature. A write for the same run id with workflow finalize, with a value outside the
+      closed set, with an empty string and with a record JSON whose own workflow key disagrees with the argument is
+      refused each time: non-zero exit, one JSON error object on stdout naming both workflow values, a WARNING on
+      stderr, stored file byte-identical.
+    proves_clause: >-
+      no rewrite drops the field, sets it to null or an empty string, or replaces it with a different workflow name
+    code_file: scripts/pause_store.py
+    must_catch:
+      - drop the stored workflow matches the incoming workflow condition
+      - drop the workflow is in the closed set condition
+      - drop the workflow is non-empty condition
+      - the gate always allows
+  - name: test_finalize_record_keeps_finalize_workflow_through_rewrites
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Repeats the overwrite and replay sequence with workflow finalize at the two finalize gate ids; the field stays
+      finalize each time and a plan-feature rewrite of that run id is refused. Catches a store hard-wired to
+      plan-feature.
+    proves_clause: >-
+      the same holds for a finalize record carrying "workflow": "finalize"
+    code_file: scripts/pause_store.py
+  - name: test_pause_store_cli_rewrite_keeps_workflow_end_to_end
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs scripts/pause_store.py write as a subprocess three times against a tmp store (first pause, new gate,
+      replay) and reads the stored file after each; workflow is still plan-feature.
+    proves_clause: >-
+      after every one of those rewrites the record that is written to the paused-runs store for "run-0001" still carries "workflow": "plan-feature"
+    code_file: scripts/pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: write_record is the only code that writes or rewrites a record file, which is where the field must be preserved.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Non-obvious failure mode: a multi-decision plan-feature run overwrites its own
+  record at each new pause (ACD-1300e-2 "record overwrite"), and status and
+  answer updates rewrite it again. A writer that stamps the field only on the
+  first pause, or an update path that rebuilds the record from a fixed key list,
+  would leave a long-lived paused run without its workflow name — exactly the
+  record a retirement change most needs to name. A record that lost the field
+  would fall back to the gate-id table and be reported as "classified by gate
+  id" instead of "recorded", which is wrong.
