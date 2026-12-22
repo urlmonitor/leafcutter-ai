@@ -187,6 +187,7 @@ def key_line_index(data: bytes, key: str) -> int:
 def copy_install_layout(dest: Path, extra_schema_property: str | None = None) -> Path:
     """Copy scripts/ac_store and config/ac_store_schema.json to a deployed-like layout.
 
+    Also copies config/ac_record_protected_fields.json (the writer refuses to run without it).
     Returns the copied ac_record.py path (it may not exist before the writer does).
     With *extra_schema_property* the copied schema gains that string property.
     """
@@ -196,4 +197,8 @@ def copy_install_layout(dest: Path, extra_schema_property: str | None = None) ->
     if extra_schema_property:
         schema["properties"][extra_schema_property] = {"type": "string"}
     (dest / "config" / "ac_store_schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    # ACS-1800d: the writer reads its protected-field list from the install's own config/, so a
+    # deployed-like copy must carry it (the schema copy alone leaves the writer with internal_error).
+    shutil.copyfile(REPO_ROOT / "config" / "ac_record_protected_fields.json",
+                    dest / "config" / "ac_record_protected_fields.json")
     return dest / "scripts" / "ac_store" / "ac_record.py"

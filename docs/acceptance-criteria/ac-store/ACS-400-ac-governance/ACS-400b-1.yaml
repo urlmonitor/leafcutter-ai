@@ -8,7 +8,7 @@ component: ac-store
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given an existing AC YAML file has its work_status field changed
     (e.g. from "todo" to "in_progress" or "done") in the staged diff,
