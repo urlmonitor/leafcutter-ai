@@ -1,0 +1,83 @@
+id: ACD-2600c-3
+title: "A rule-check report that cannot be read stops the planning as restartable before the gate is shown"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: An unreadable rule-check report stops the run
+    Given the business analyst of planning run pf-20261025-b402 has written its drafted criteria into the workspace
+    And the rule check's report for the business-analyst stage cannot be read
+    When the run handles the report
+    Then the run stops as failed and restartable with a failure naming the rule check and why its report could not be read
+    And the business-analyst gate is not shown and no repair round runs
+    And the drafted criteria are still in the workspace
+
+  Scenario: Resuming after the fix runs the rule check again
+    Given the run stopped because the rule check's report could not be read
+    When the cause is fixed and the person resumes the run with its run id
+    Then the rule check runs again for the business-analyst stage
+    And the business analyst does not draft again
+depends_on:
+  - ACD-2600c
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from the unreadable-report clause of step ruleCheck ('an unreadable report stops the run as restartable')."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Rule 9.3: an unparseable or error answer from the rule-check step is M3."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step ruleCheck ("an unreadable report stops the run as restartable"). ADR-084
+  9.3: an unparseable or error answer from the rule-check step is M3.
+
+  DECISION 39 (2026-12-22). ACD-2600c keeps only plan-feature's own failure points.
+  The general content of the former ACD-2600c-3 moved to BO-4600e: provider unavailable
+  with resume (BO-4600e-1), a blocked result and the admission refusals (BO-4600e-1-iii).
+  This AC keeps the rule-check report, a step only plan-feature runs. An unreadable
+  report is not a failed verdict: a failed verdict gets repair rounds (ACD-2600a-3-ii),
+  an unreadable one does not.
+
+  TECHNICAL READING. requirement_rule_check.py --stage prints one JSON report; the graph
+  branches on its typed fields (9.2). Report unreadable = no JSON, invalid JSON, or a
+  non-zero exit with no report. The resume re-runs the ruleCheck node from the checkpoint
+  saved after the author node (ADR-084 9.4, BO-4600e-1).
+
+  Other plan-feature M3 points: refused commit (ACD-2600c-1), approval read-back
+  (ACD-2600c-2), moved branch (ACD-2600b-3). Plan-feature M2 points: commit hook_failed
+  (ACD-2600c-1), rule check still failing after its repair rounds (ACD-2600a-3-ii), unit
+  reply lost (ACD-2600g-3).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ruleCheck
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

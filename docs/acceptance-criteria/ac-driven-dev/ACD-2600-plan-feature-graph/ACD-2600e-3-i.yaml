@@ -1,0 +1,73 @@
+id: ACD-2600e-3-i
+title: "Restarting a bigger job after one planning part failed re-enters only that part, at its failed step, and never re-runs the parts that finished"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given parent run bf-20261222-01a4 ran three planning parts side by side, and the "CSV export" and "print view" parts finished and handed back their results
+  And the "PDF export" part stopped as failed and restartable at its business-analyst step because its provider did not answer
+  When the person switches the provider setting and resumes the parent run bf-20261222-01a4 by its run id
+  Then only the "PDF export" part runs again, starting at its business-analyst step
+  And no step of the "PDF export" part that finished before its business-analyst step runs again
+  And the "CSV export" and "print view" parts do not run again and their handed-back results are unchanged
+  And once the "PDF export" part finishes, the parent run's status no longer shows a failed planning part
+depends_on:
+  - ACD-2600e-3
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from the restart clause of branch embeddedRun: resuming the parent re-enters only the stopped sub-graph."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Rule 9.4: leafcutter resume is the only restart verb and continues from the checkpoint; it takes no step choice."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  SOURCE: decision 41 (2026-12-22): restarting re-enters only the stopped sub-graph. The
+  parent owns the run id, checkpoint and workspace (decision 3), so the sub-graph has no
+  run of its own: the restart is the parent's `leafcutter resume <parent-run-id>`
+  (ADR-084 9.4), which runs worktree ensure for the parent's workspace and re-enters the
+  parent graph from its checkpoint. Because the failed sub-graph handed back a typed
+  failed status instead of raising (ACD-2600e-3 notes), the finished siblings' results
+  are already in the parent's saved state and are not re-run.
+
+  Own test: an implementation that re-runs the parent's whole parallel step re-runs the
+  finished siblings, which passes ACD-2600e-3 and fails here.
+
+  OPEN (reported, not resolved): how the parent marks the failed sub-graph for
+  re-entry (a parent-side retry of that one branch, or LangGraph's own resume of the
+  sub-graph's checkpoint namespace) is an IT-PO decision. Three planning parts in one
+  workspace commit to one branch; how their stage commits are ordered is not stated.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: embeddedRun
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

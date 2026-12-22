@@ -1,0 +1,50 @@
+{
+  "id": "leafcutter/plan-feature-gate-review",
+  "component": "ac-driven-dev",
+  "screen": "plan-feature-gate-review",
+  "title": "Plan-feature gate review",
+  "summary": "Review of /plan-feature runs in their own LangGraph graph. Four cards: a completed full-set strategic run (the 18 stages tagged deterministic/llm/human from the workspace step on, a gate edit round at gate-ba, and the seven surgical commits made by the shared commit step), a run paused at gate-ba with approve / edit / cancel actions, a run cancelled at the product-truth mock-data gate with the person's reason, and a covered-route run the person cancelled. Every gate answer shows its verified channel.",
+  "entities": [
+    "Request",
+    "PlanningRun",
+    "PlanningStage",
+    "GateDecision",
+    "Commit"
+  ],
+  "source": "mock",
+  "realization": "mock",
+  "renders": "plan-feature-gate-review.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 3,
+  "shape_version": 1,
+  "tags": [
+    "ac-driven-dev",
+    "plan-feature",
+    "langgraph",
+    "gates",
+    "surgical-commit"
+  ],
+  "mock_data_ref": "leafcutter/plan-feature-runs",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-10-25",
+      "note": "Drafted from leafcutter/plan-feature-runs records; styled from the Atlas tokens via docs/ui-context.md (globals.css, layout.tsx, kit.tsx). No existing plan-feature screen, so this is a create."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-10-25",
+      "note": "Re-dispatched for the full-set outcome. Re-verified the HTML against the extended plan-feature-runs v2 records (author-mockdata / pt-gate-* node names, 18 stages, 7 commits) and re-read tokens from globals.css and fonts from layout.tsx; no drift. Added the selection legend (deterministic / jev / llm / human)."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author (plan-feature LangGraph flow amendment)",
+      "date": "2026-12-21",
+      "note": "Re-aligned with leafcutter/plan-feature-runs v3 (ADR-078 option C, ADR-084, ADR-085, ADR-086): the graph is standalone with no Jev stage, so the planning-scope panel and the jev legend entry are removed; stage 1 is the workspace step; the checkpoint thread shown is the run id; each gate answer shows its channel (Atlas or terminal); the covered-route card shows the person's cancel; criteria ids and commit subjects follow the v3 records."
+    }
+  ]
+}

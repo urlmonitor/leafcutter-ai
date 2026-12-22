@@ -1,0 +1,71 @@
+id: BO-4600a-3-i
+title: "A path that Atlas has no view for, or that is not in the project, is shown as plain text with the reason, never dropped and never a broken link"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-7c1e waits at pt-gate-mockdata on a question that names three
+    paths:
+      docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json, a mock dataset, for which
+        Atlas has no view,
+      docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-9.yaml, which does
+        not exist in the project,
+      docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
+  When the person opens the run on the Atlas run screen,
+  Then the mock dataset path is shown in full as plain text marked as having no view,
+  And the ACD-3210a-9.yaml path is shown in full as plain text marked as not found,
+  And the flow path is shown as a link to its flow view,
+  And all three paths are shown in the order the question names them.
+depends_on:
+  - BO-4600a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Step ptGate reviews mock datasets, mockups and flows (author-mockdata, author-mockup, author-flow)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: "Section 1.3 names only the /atlas and /flows/<id> views."
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4600a-3
+  contract: "Path links on the question card."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - OPEN QUESTION reported to the caller: ptGate reviews mock datasets and mockups, but ADR-085
+    section 1.3 names only the requirements view (/atlas) and the flow view (/flows/<id>).
+    Default assumed here: such a path is shown as plain text marked "no view". If the user wants
+    a mockup preview or a mock-data view, that is a new screen and a new AC.
+  - Own test: a renderer that builds a link from every path produces dead links for these two,
+    and one that skips paths without a view hides what the person is deciding about.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

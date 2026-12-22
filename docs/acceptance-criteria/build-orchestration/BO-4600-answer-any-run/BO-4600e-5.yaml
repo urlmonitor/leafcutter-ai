@@ -1,0 +1,112 @@
+id: BO-4600e-5
+title: "A failure that needs your judgement waits at the failure gate, naming the failure and its files and offering only the answers that fit it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A partial result offers accept partial
+    Given planning run pf-20261222-4d1a's step author-ba returns a partial result that wrote
+      ACD-3200a-1 and could not write ACD-3200a-2,
+    When the run handles the result,
+    Then the run waits at the failure gate with an open failure naming the step author-ba, the
+      cause partial result and the path of ACD-3200a-1,
+    And the gate offers exactly retry, redraft, accept partial and cancel,
+    And when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the
+      gate after author-ba with it.
+
+  Scenario: A waiting result with no one to route it to offers only redraft or cancel
+    Given planning run pf-20261222-4e7b's step author-ba returns a waiting result whose request is
+      addressed to no person and to no role the install knows,
+    When the run handles the result,
+    Then the run waits at the failure gate with an open failure naming the step author-ba and the
+      cause waiting with no addressee,
+    And the gate offers exactly redraft and cancel.
+
+  Scenario: An output rejected for its content gets one automatic redraft first
+    Given the output of planning run pf-20261222-4d1a's step author-ba is rejected for its content
+      on attempt 1,
+    When the run handles the rejection,
+    Then author-ba drafts once more without asking the person,
+    And when that redraft is rejected for its content too, the run waits at the failure gate with
+      an open failure naming the rejection.
+
+  Scenario: A missing prerequisite goes to the failure gate
+    Given admission refuses planning run pf-20261222-4d1a's step author-ba because its prerequisite
+      DK-700a-2 is missing,
+    When the run handles the refusal,
+    Then the run waits at the failure gate with an open failure naming the missing prerequisite
+      DK-700a-2,
+    And accept partial is not offered.
+depends_on:
+  - BO-4600e
+  - BO-4600e-3
+  - DK-700a-2
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch failureGate: 'the gate names the failure and its files and offers retry, redraft, accept partial and cancel, accept partial keeps what was written and continues, and a waiting result with no addressee is offered only redraft or cancel'."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Sections 9.1 (M2 answers retry / redraft / accept_partial / cancel; the gate offers only the answers 9.3 allows) and 9.3 (which failure kinds go to M2)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-4
+    contract: "The failure-gate question carrying the open NodeFailure and the offered answers derived from its kind."
+  - agent: python-coder
+    ac_id: ACD-2600c
+    contract: "The general failure gate that the plan-feature graph's own M2 failure points (rule check, unit reply, commit hook_failed) open."
+expects_from:
+  - ac_id: BO-4600e-3
+    contract: "The hand-over to the failure gate once retries run out, with an open NodeFailure (handling M2)."
+  - ac_id: DK-900f-5
+    contract: "The shared interaction core that raises the gate and refuses an answer it does not offer."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; general M2 rules moved here from ACD-2600c-2 under
+  decision 39).
+  - The NodeFailure record (BO-4600e-1) carries node, kind, code, attempt and artifact_paths;
+    the gate payload's options are derived from the kind (section 9.3). An answer naming an
+    option the gate does not offer is DK-900f-5-iv's refusal. PARTIAL batches are published by
+    run_assignment (DK-700 prerequisite, section 9.10).
+  - Other M2 kinds are specified where they arise: failed after the last retry (BO-4600e-3);
+    the plan-feature route's own points, commit hook_failed (ACD-2600c-1), rule check still
+    failing after its repair rounds (ACD-2600a-3-ii) and unit reply lost (ACD-2600g-3).
+  - ASSUMPTION (logged): section 9.3 fixes the answers only for PARTIAL (adds accept_partial) and
+    for WAITING without an addressee (redraft or cancel). For the other M2 kinds the criteria
+    assert only that accept partial is not offered; the exact set (retry, redraft, cancel?) is
+    not stated anywhere and is left to the IT-PO and the user.
+  - Atlas renders this question and its offered answers (BO-4600a-4); it decides neither.
+  - Run ids pf-20261222-4d1a (the flow's failureGate example) and pf-20261222-4e7b are
+    illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: failureGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

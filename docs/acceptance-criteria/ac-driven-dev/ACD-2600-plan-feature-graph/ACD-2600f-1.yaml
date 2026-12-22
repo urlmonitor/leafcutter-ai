@@ -1,0 +1,79 @@
+id: ACD-2600f-1
+title: "Rehearsed or stand-in runs never count as proof for the switch-over"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A run with any stood-in role does not count
+    Given the old planning is still installed
+    And the only completed runs of the new planning had at least one role answered by rehearsed responses instead of working for real
+    When the switch-over is checked for readiness
+    Then the switch-over is refused
+    And the refusal names each such run and the role that was stood in
+    And the old planning stays installed and remains the default
+
+  Scenario: A run whose questions were not answered by a person in Atlas does not count
+    Given a completed run of the new planning in which every role worked for real
+    And at least one of its questions was answered other than by a person in Atlas
+    When the switch-over is checked for readiness
+    Then that run is not accepted as proof
+    And the refusal names the run and the question that was not answered by a person in Atlas
+
+  Scenario: Only a real run counts
+    Given a run on a real request in which every role worked for real, a person answered every question in Atlas, and the run produced a real commit and review request
+    When the switch-over is checked for readiness
+    Then that run is accepted as proof and is identified by its run id
+depends_on:
+  - ACD-2600f
+  - DK-900c-1
+  - DK-900c-2-i
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 18 ("simulated roles don't count as proof" becomes an L2 under
+  ACD-2600f), ADR-086 §5.3 ("A scripted or offline run MUST NOT count", ADR-083 §5).
+
+  Authored by the product-owner on BrainCandy's explicit instruction (the PO normally
+  stops at L1); the BA owns refinement and may re-letter or split it. Not test_spec'd:
+  the IT PO adds the test contract before this record is approved (check_ac_schema's
+  test-contract rule applies only at readiness approved).
+
+  Technical reading: "rehearsed responses" = the scripted provider; "answered other
+  than by a person in Atlas" = a ledger entry whose verified channel is not `atlas`
+  (terminal answers are person answers but ADR-086 §5.3 names Atlas for the real run;
+  host_node and session never count). The check must read the run's recorded
+  provider per agent node and channel per gate from the run store, not trust a flag
+  set by the runner. This is a gate AC: cover it with a test that executes the check
+  against a recorded scripted run and a recorded live run (CLAUDE.md "Verify
+  Behaviorally, Not by Grep").
+
+  DK MACHINERY (decision 32; PR #1538, not in this store yet; the store accepts the
+  edges). DK-900c-1: each live model step gets one usage record with the model that
+  served it, which is where the check reads the provider per agent node. DK-900c-2-i:
+  an offline practice run is marked not live and kept out of live figures; this check
+  reuses that marking instead of a second one. The answer channel per gate is recorded
+  by DK-900f-1.

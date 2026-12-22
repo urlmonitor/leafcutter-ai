@@ -1,0 +1,47 @@
+id: ACD-2600a-5
+title: "How-to: answer a planning run's gates, give the final approval and know what each answer does"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the gate behaviour of ACD-2600a-1, ACD-2600a-2 and ACD-2600a-3
+  When the how-to guide is written
+  Then it takes a reader who has not read the program through answering each planning gate in Atlas and at the terminal: approve, edit, redraft, defer and cancel
+  And it shows the final approval with a priority, and the answer the reader gets when the priority is missing and when it is "urgent"
+  And it explains that edits and rule-check repairs are counted separately, and shows the gate offering approve, redraft and cancel once the edit budget is used up
+  And it shows what the reader sees at the failure gate when rule-check repairs run out, and where the kept drafts are listed
+  And it shows the list of uncommitted draft paths the reader gets after cancelling at a gate
+  And every example answer and every message shown is copied from a run of the new planning
+depends_on:
+  - ACD-2600a-1
+  - ACD-2600a-2
+  - ACD-2600a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600a's documentation_triggers entry "how-to" (BA section
+  7b). Answering at the terminal and in Atlas in general is DK-900f-3's how-to; this
+  guide covers only what is particular to the planning gates and links to DK-900f-3
+  for the rest. Carries no product_truth (derived from the documentation trigger).

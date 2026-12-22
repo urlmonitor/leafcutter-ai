@@ -1,0 +1,64 @@
+id: BO-4600e-1-ii
+title: "A change only to an agent's instructions does not block resuming a stopped run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 is failed and restartable and recorded the route
+    fingerprint sha256:4be1d07a when it started,
+  And since then only the business-analyst's instruction text was edited, so the planning route
+    has the same steps, the same kind of each step and the same connections between them,
+  When the person resumes pf-20261222-7e20 by its run id,
+  Then the installed planning route still has the fingerprint sha256:4be1d07a,
+  And the run continues at author-ba, which runs with the edited instructions,
+  And no refusal is given.
+depends_on:
+  - BO-4600e-1
+  - DK-900a-3
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.5: prompts and other node content do not enter the fingerprint; Alternatives: exact graph_version rejected because a prompt-only edit would strand runs."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-900a-3
+  contract: "The route fingerprint function."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test, separate from BO-4600e-1-i: a check that compares an exact graph version would pass
+    BO-4600e-1-i and fail this one. The L1 promises it ("a change only to the wording of
+    instructions does not block the restart").
+  - The test edits a real agent template the route reads, not a fixture string inside the
+    graph, so it proves that instruction text is outside the fingerprint as installed.
+  - Consequence named in the amendment: the resumed run may finish under a different prompt than
+    it started with; that is accepted.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

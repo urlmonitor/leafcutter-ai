@@ -1,0 +1,82 @@
+id: BO-4600e-3-i
+title: "An agent's question for a person is not a failure: it opens a gate, uses none of the retry limit, and the same agent run continues with the answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the retry limit setting is 2,
+  And on attempt 1 the step design-tests of planning run pf-20261222-9a07 returns a waiting result
+    asking a person "Should the provider-unavailable case be covered by an offline test or by a
+    labelled live run?",
+  When the run handles the result,
+  Then a gate opens showing that question to the person,
+  And the run records no open failure for the step,
+  And design-tests is still on attempt 1 and none of the retry limit is used,
+  And when the person answers "offline test", the same design-tests run continues with that
+    answer, still as attempt 1, and no attempt 2 folder is made.
+depends_on:
+  - BO-4600e-3
+  - DK-900a-1
+  - DK-900a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch failureGate's condition sends only a waiting result with no one to route it to to the failure gate; a routable question is the gate path beside it."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.3, WAITING with a routable addressee: not a failure; the continuation is not a retry and does not count toward the retry limit (9.9)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-3
+    contract: "The retry counter and attempt folders the question must not touch."
+  - ac_id: DK-900a-2
+    contract: "The answer continues the same specialist run."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-1-i under decision 39,
+  because the rule is route-neutral).
+  - Section 9.3 (decision 34): a WAITING result that names a routable addressee opens a gate;
+    its answer continues the same specialist run through a Continuation (resume_reason
+    interaction_answered) and does not count toward the retry limit. No NodeFailure is
+    recorded.
+  - Own test: the obvious implementation counts every non-COMPLETED result as an attempt and
+    would make an attempt 2 folder here.
+  - DK (cited): DK-900a-1 (a question pauses the run as waiting with its open item), DK-900a-2
+    (the answer continues the same run). This AC adds only that no failure is recorded and no
+    retry is spent.
+  - The handback-to-another-role case (resume_reason children_done) is the same rule; on
+    plan-feature it is the test designer's hand-back to the IT product owner, which ACD-2500
+    owns (flow branch itpoHandback), so it is not restated.
+  - The flow has no node of its own for "waiting with an addressee"; it is linked from
+    failureGate, whose condition draws the line between the two kinds of waiting result.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: failureGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

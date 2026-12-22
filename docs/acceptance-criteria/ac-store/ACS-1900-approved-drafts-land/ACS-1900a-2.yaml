@@ -1,0 +1,86 @@
+id: ACS-1900a-2
+title: "A proposed change to an existing record replaces it with exactly the proposed bytes"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the workspace holds docs/acceptance-criteria/ac-driven-dev/ACD-3150-gate-previews/ACD-3150b-2.yaml
+    with status active,
+  And a validated batch declares that file as a change to an existing record and carries the
+    proposed version of it, in which only the status line now reads deprecated and every other
+    line, including a comment and a CRLF line ending, is as before,
+  And the same batch carries one new record,
+    docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-3.yaml,
+  When the shared apply step places the batch in the workspace,
+  Then the record file is written with the proposed version, so ACD-3150b-2.yaml in the
+    workspace is byte-identical to the proposed version in the batch, including the comment and
+    the CRLF line ending,
+  And ACD-3200a-3.yaml lands as a new file, byte-identical to its copy in the batch,
+  And no other file in the workspace is created, changed or deleted.
+depends_on:
+  - ACS-1900a
+  - ACS-1900a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow step publishProposals: 'the person-approved retire, supersede and amend changes of retireContradicted go through the same step'."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-1
+    contract: "Each landed path marked created or replaced."
+expects_from:
+  ac_id: ACS-1900a-1
+  contract: "The byte-for-byte landing of a batch's new files."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+declares_side_effect: true
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The batch must say, per file, whether it is new or a change to an existing record; the
+    refusal for an undeclared overwrite is ACS-1900b-4, and for a declared change whose target
+    is missing ACS-1900b-4-i.
+  - The step replaces the whole file with the proposed bytes. It does not merge or re-serialise
+    the record, so a comment or a CRLF line ending survives and the reviewer sees it at the
+    gate exactly as the agent wrote it.
+  - Decision 38 (2026-12-22): the step places proposals in the workspace before the gate, so
+    it guarantees "exactly the bytes the agent proposed"; the gate reviews them and the commit
+    step commits exactly what was reviewed. The retire / supersede / amend changes of
+    retireContradicted are approved by the person at the retire gate before they reach this
+    step, which is why the flow calls them "person-approved".
+  - Boundary with ACS-1800 (record writer, on origin/main): ACS-1800 changes one field of an
+    existing record and owns a parent's covered_by update after new children land. The flow
+    sends person-approved retire / supersede / amend changes (retireContradicted) through this
+    step as whole-file changes. Reported to the caller as a boundary to confirm.
+  - ACD-3150b-2 and ACD-3200a-3 are illustrative ids for the test fixture, not records in the
+    store.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

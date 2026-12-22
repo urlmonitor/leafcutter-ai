@@ -1,0 +1,58 @@
+id: BO-4600b-3-ii
+title: "A pairing link works only once, so a copied link cannot pair a second browser"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given Atlas was started and printed one pairing link in the terminal of the person who started it,
+  And the person opened that link in their browser, which is now paired,
+  When the same pairing link is opened again, once in the same browser and once in a second browser,
+  Then both second openings are refused and no pairing cookie is issued to either,
+  And the person's first browser stays paired and its actions are still accepted.
+depends_on:
+  - BO-4600b-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 3.5: the cookie comes from a single-use pairing URL."
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: BO-4600b-3 proves a request without the cookie is refused; it does not prove the
+    link that issues the cookie can be used only once (ADR-085 section 3.7 names scraping the
+    pairing URL as a residual risk).
+  - Not decided by any source: whether a restart of Atlas invalidates existing cookies, and how a
+    person re-pairs after losing the cookie. Assumed: restarting Atlas prints a new link and the
+    old cookie stops working. Reported to the caller.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

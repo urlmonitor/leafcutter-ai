@@ -1,0 +1,53 @@
+id: ACS-1900c
+title: "You are told exactly what landed, whichever work produced it"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every landing ends with a plain account of what arrived, or why nothing did.
+
+  Planning, and any later kind of work that turns drafts into project files, uses
+  this same step, so the account always means the same thing and a fix to it reaches
+  every kind of work at once.
+depends_on:
+  - ACS-1900
+  - ACS-1900a
+  - ACS-1900b
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACS-1900c-1
+  - ACS-1900c-2
+  - ACS-1900c-3
+  - ACS-1900c-4
+  - ACS-1900c-5
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+  - how-to
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  One step script with exactly one JSON answer on stdout for every outcome (decision
+  7): status, the list of repo paths landed, and on refusal a stable code plus the
+  offending paths. Exit code agrees with status. Callable as a module and as a command
+  (ADR-084 §3.1: graph nodes run step scripts as argv subprocesses and branch on the
+  answer's typed fields). The answer reports what is on disk after the write (read
+  back), never what was intended. Consumers: ACD-2600 publishProposals first; later
+  any route whose agents produce proposal batches. The JS routes keep their current
+  path until retired (ADR-086 §7.1 freeze: no new adoption by an E2 route).

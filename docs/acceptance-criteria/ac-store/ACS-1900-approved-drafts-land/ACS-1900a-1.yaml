@@ -1,0 +1,88 @@
+id: ACS-1900a-1
+title: "A proposed batch of new requirement records and design files lands in the workspace byte for byte, at the paths the batch names"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the business-analyst stage of planning run pf-20261025-7c1e left a validated batch of
+    four new files in the output folder of its attempt 2:
+      docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-1.yaml,
+        with LF line endings,
+      docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-2.yaml,
+        with CRLF line endings, its keys in non-alphabetical order and no trailing newline,
+      docs/product-truth/mockups/leafcutter/plan-feature-failure-gate.mockup.json,
+      docs/product-truth/mockups/leafcutter/plan-feature-failure-gate.html,
+  And none of the four target paths exists in the run's workspace yet,
+  When the shared apply step lands that batch into the run's workspace,
+  Then the four files are written to the workspace at exactly the four repository paths the
+    batch names,
+  And each landed file is byte-identical to its copy in the batch: the same bytes, the same
+    line endings, the same key order and the same presence or absence of a trailing newline,
+  And no other file in the workspace is created, changed or deleted.
+depends_on:
+  - ACS-1900a
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow step publishProposals (order 7): its acceptance scenario 'exactly those proposed files are applied to the workspace and nothing outside them changes' is this AC."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: "Section 3.1: graph nodes run step scripts and branch on their answer."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-1
+    contract: "The landed files at the batch's repository paths, which the answer reads back."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+declares_side_effect: true
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Both kinds of file (AC record YAML and product-truth files) go through the one step in one
+    call (decision 7). The batch is the runner's proposal batch as output.write_batch writes it
+    into the attempt folder <run dir>/<stage>/attempt-<n>/ (ADR-084 section 9.6); the batch
+    names each file's repository path.
+  - Prove it by comparing bytes, never parsed YAML or JSON (ACS-1900a notes). Use a real batch
+    produced by output.write_batch and real store files with column-0 block lists in LF and
+    CRLF (CLAUDE.md "Real-artifact behavioral spot-check", ACS-1900 standing rule).
+  - The step only places files. It never stages or commits (the per-stage commit step does,
+    BO-4500a / commitStage) and never sets work_status (decision 7, ACS-1800e).
+  - Order (decision 38, 2026-12-22): the step runs right after the agent step and before the
+    rule check and the gate, so the landed files ARE what the person reviews at the gate.
+    Nothing reaches the branch until the commit step commits them after approval; that step
+    guarantees "exactly what was reviewed", this one "exactly what the agent proposed".
+  - Start from ACS-1800's atomic temp + os.replace pattern (_fl_lifecycle._atomic_write_text);
+    there is no hardened batch writer to start from (BO-4500 standing rule).
+  - Flow back-link: publishProposals.implements lists ACS-1900a-1 (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,68 @@
+id: ACD-2600d-1-ii
+title: "A request that needs a flow but no screen gets its flow drafted with no mockup step, and its requirements come from that flow"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a request for a new command-line verb whose classification needs a flow and mock data but no screen
+  When the run routes its design stages
+  Then the mock-data author and the flow author run, each followed by its own gate
+  And no mockup author and no mockup gate run
+  And the business analyst gets the drafted flow and derives the criteria from its steps
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch screenlessFlow and its acceptance scenario."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch screenlessFlow ("the mock-data and flow authors run, no mockup author or
+  mockup gate runs, and the business analyst derives the criteria from that flow").
+  ACD-2600d notes item 3, gap G1 (decision 26).
+
+  JS evidence not carried: OUTCOME_TO_STAGES (plan-feature.js:950-956) has the flow
+  only in "full-set", which forces a mockup; pt-classifier.md:91-104 defines a flow as a
+  journey "across more than one screen". The classifier's stage set must offer flow
+  without mockup (prompt change on pt-classifier).
+
+  The branch description adds "its mock data when the flow declares a dataset"; the
+  scenario example assumes it does.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
+  screenlessFlow.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: screenlessFlow
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

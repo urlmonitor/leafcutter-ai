@@ -1,0 +1,99 @@
+id: ACD-2600a-3
+title: "The person's edits and the rule-check repairs are counted separately, and neither uses up the other"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: An edit at a gate counts against the person's edit budget
+    Given planning run pf-20261025-b402 waits at its business-analyst gate with an edit budget of 1 and 0 edits used
+    When the person answers edit with the feedback "put the hand-back count in a criterion of its own"
+    Then the business analyst drafts the stage again with that feedback
+    And the stage shows 1 edit used of 1
+    And the business-analyst gate asks the person again
+
+  Scenario: A rule-check repair never uses the person's edit
+    Given the business analyst's draft of run pf-20261025-b402 fails the rule check with one finding and is repaired in one round, within the configured repair rounds
+    When the run reaches the business-analyst gate
+    Then the gate lists 1 repair round, naming the finding and what was changed
+    And the stage shows 0 edits used of 1
+    And edit is still offered at the gate
+
+  Scenario: An edit never uses a rule-check repair
+    Given the person has used the 1 edit at the business-analyst gate of run pf-20261025-b402
+    When the redrafted criteria fail the rule check
+    Then a repair round still runs for those findings
+    And the gate lists that repair round separately from the person's edit
+depends_on:
+  - ACD-2600a
+  - DK-900d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch gateEdit and step ruleCheck, with the budget rule of branch ruleCheckFails."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600a-3-i
+  - ACD-2600a-3-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch gateEdit (scenario "the author's attempt count and the stage's edits
+  used each go up by one, the same gate asks again, and no rule-check repair is counted
+  against that budget"), step ruleCheck (the run continues only on a passed verdict),
+  branch ruleCheckFails (repairs listed on the stage without touching the edit budget).
+
+  SOURCE: ACD-2600a notes, decision 11 item 3 and G5 (decision 26): separate one-time
+  budgets. JS evidence: MAX_EDIT_RETRIES = 1 (plan-feature.js:54); a failed rule check
+  converts approve into edit (:2570).
+
+  DK-900d-3 (cited): an edit runs the authoring step again fresh from the recorded
+  state plus the feedback. This AC adds only the two counters.
+
+  TECHNICAL READING. Counters on the stage: edits_used and repairs (each repair round
+  with finding + change). The edit budget comes from configuration, not a graph
+  constant. The number of repair rounds is configurable too, default 1 (decision 40;
+  proposed key limits.max_rule_check_repairs beside limits.max_retries in
+  config/kernel_config.default.json, see ACD-2600a-3-ii). "attempt count goes up by
+  one" in the flow scenario is the author node's attempt (BO-4600e attempt folders);
+  not restated here.
+
+  EDGE CASES: budget used up = ACD-2600a-3-i; repair rounds used up = ACD-2600a-3-ii.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateEdit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ruleCheck
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

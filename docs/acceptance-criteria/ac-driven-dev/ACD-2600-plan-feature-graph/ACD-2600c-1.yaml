@@ -1,0 +1,92 @@
+id: ACD-2600c-1
+title: "A stage commit that fails a check waits at the failure gate, and a refused stage commit stops the planning as restartable"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A failed commit check goes to the failure gate
+    Given the person approved the business-analyst stage of planning run pf-20261025-b402
+    And the shared commit step answers that the check "check-glossary-coverage" failed, with its output and its remedy
+    When the run reads that answer
+    Then no commit is made and the IT product owner step does not start
+    And the run waits at the failure gate showing the check's name "check-glossary-coverage", its output and its remedy
+    And the business analyst's drafted criteria are still in the workspace
+
+  Scenario: A refused commit stops the run as restartable
+    Given the person approved the business-analyst stage of planning run pf-20261025-b402
+    And the shared commit step answers that the commit was refused with a policy refusal code and its remedy
+    When the run reads that answer
+    Then no commit is made and the IT product owner step does not start
+    And the run stops as failed and restartable, showing the refusal code and its remedy
+    And after the cause is fixed and the person resumes the run, the same stage files are committed
+depends_on:
+  - ACD-2600c
+  - BO-4600e-1
+  - BO-4600e-5
+  - DK-900b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch commitFails and its acceptance scenario."
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
+    relevance: "The shared commit step's answers hook_failed and refused."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Rule 9.3: commit hook_failed is M2; commit refused (any step_* or policy_* code) is M3."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch commitFails ("nothing is committed, the failing check's name, output and
+  remedy are shown, hook failed leaves the run waiting at the failure gate, and refused
+  stops the run as failed and restartable"). ADR-084 9.3: commit hook_failed -> M2;
+  commit refused (any step_* or policy_* code) -> M3. The two answers branch to different
+  modes, so each scenario needs its own test.
+
+  DECISION 39 (2026-12-22): this was ACD-2600c-2-i. ACD-2600c keeps only plan-feature's
+  own failure points; the failure gate itself is BO-4600e-5 and the restartable stop and
+  resume are BO-4600e-1, which this AC uses and does not restate.
+
+  DK-900b-3 (cited): the run commits through the one shared commit step and keeps its
+  answer unchanged.
+
+  CONFLICT WITH DK-900d-2-iii (approved, branch ac/langgraph-token-efficient-execution):
+  it specifies that hook_failed, refused AND nothing_to_commit all return the run to the
+  SAME authoring gate, offering "retry save", "edit" and "cancel". This AC follows the
+  flow and ADR-084 9.3 (failure gate for hook_failed, restartable stop for refused).
+  nothing_to_commit has no mapping in ADR-084 9.3 or in the flow (reported as a gap).
+  The DK-900d-2-iii change is listed in the decisions file as still needing an owner.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: commitFails
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,102 @@
+id: BO-4600e-3
+title: "A failed step that may be retried is retried automatically up to the configured limit, each attempt in its own folder, before it waits on you"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A retryable failure is retried up to the limit, then waits on a person
+    Given the retry limit setting is 2,
+    And planning run pf-20261222-9a07's step author-ba returns a failed result marked retryable
+      on every attempt,
+    When the run handles the results,
+    Then author-ba runs as attempts 1, 2 and 3, each with its output in its own attempt folder,
+    And nobody is asked anything while retries remain,
+    And only after attempt 3 fails does the run wait for a person at the failure gate, with its
+      open failure naming the step author-ba, attempt 3, the failure code and a remedy.
+
+  Scenario: The limit comes from configuration
+    Given planning run pf-20261222-9a07's step author-ba returns a failed result marked retryable
+      on every attempt,
+    When the retry limit setting is 0,
+    Then the first failed attempt goes to the failure gate with no retry,
+    And when the setting is absent from the configuration, the limit is 2.
+
+  Scenario: A failure that does not allow a retry is never retried on its own
+    Given attempt 1 of planning run pf-20261222-9a07's step author-ba returns a failed result not
+      marked retryable,
+    When the run handles the result,
+    Then no attempt 2 starts,
+    And the run waits at the failure gate with an open failure naming the step author-ba and
+      attempt 1.
+depends_on:
+  - BO-4600e
+  - BO-4600e-2
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow branch agentRetry (from authorBa): 'with a retry limit of two ... the stage runs again as attempt two and three, each in its own attempt folder, and only a failure after the last retry goes to the failure gate'."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.1 M1 (only a FAILED result with retryable true; then M2), section 9.9 (one configuration key, default 2, never hard-coded)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600c
+    contract: "The route-neutral M1 retry and the hand-over to the failure gate with an open NodeFailure (handling M2)."
+expects_from:
+  - ac_id: BO-4600e-2
+    contract: "Attempt folders numbered from disk."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600e-3-i
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: cost
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; general M1 rules moved here from ACD-2600c-1 under
+  decision 39, 2026-12-22).
+  - The limit counts retries, not attempts: limit 2 means attempts 1, 2 and 3 (the flow's
+    agentRetry scenario says so). Graph code never hard-codes 2. The nearest existing key is
+    limits.max_retries in config/kernel_config.default.json (default 2, "how often one work
+    item is retried"); the IT-PO decides whether the graph reads that key or a sibling key in
+    the same limits block. The rule-check repair rounds (ACD-2600a-3-ii, decision 40) are a
+    separate key next to it.
+  - Each retry is a FAILED-result retry with attempt and continuation passed to build_invocation
+    (DK-700 runner prerequisite, section 9.10; not built). DK-700a-2 provides the typed FAILED
+    result with retryable.
+  - This AC also covers the "every failure is recorded" promise for an M2 failure: the run
+    waiting at the failure gate carries the open NodeFailure with handling M2. The failure gate
+    itself, its offered answers and what each answer does are BO-4600e-5; Atlas renders them in
+    BO-4600a-4.
+  - A WAITING result with a routable addressee is not a failure and never counts toward the
+    limit (section 9.3): BO-4600e-3-i.
+  - Decision 39: BO-4600e owns the general M1/M2/M3 rules; ACD-2600c keeps only the failure
+    points of the plan-feature route (rule check, unit reply, commit, approval read-back).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: agentRetry
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

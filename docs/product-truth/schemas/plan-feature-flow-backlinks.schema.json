@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature flow back-link reconciliation illustrative design",
+  "description": "The result of reconciling a plan-feature run's criteria with every flow in its assignment (decision 15 and gap G2 of the 2026-12-22 plan-feature graph planning round). It runs whenever any stage wrote a flow file or the run cites one, and every link is keyed by (flow id, node id) because node ids repeat across flows. The built back-link script today takes one flow and a map keyed by node id only; no multi-flow step or runtime validation exists yet, so the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "links",
+    "skipped"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow_id",
+          "node_id",
+          "ac_ids"
+        ],
+        "properties": {
+          "flow_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "ac_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow_id",
+          "node_id",
+          "reason"
+        ],
+        "properties": {
+          "flow_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

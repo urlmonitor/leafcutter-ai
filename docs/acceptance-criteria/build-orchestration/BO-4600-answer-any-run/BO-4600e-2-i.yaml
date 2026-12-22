@@ -1,0 +1,58 @@
+id: BO-4600e-2-i
+title: "The next attempt number comes from the attempt folders on disk, so an attempt is never numbered twice"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-c5b1's saved state says author-ba is on attempt 1,
+  And author-ba's attempt 1 and attempt 2 folders both exist on disk and neither holds a
+    completion marker, because the process died a second time during attempt 2 before its state
+    was saved,
+  When the run is resumed by its run id,
+  Then the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder,
+  And the files in the attempt 1 and attempt 2 folders are left as they were.
+depends_on:
+  - BO-4600e-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.6: the attempt number must be read from disk."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4600e-2
+  contract: "Attempt folders and resume adoption."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: an implementation that takes the attempt number from the checkpoint passes
+    BO-4600e-2 (state and disk agree there) and here writes into the existing attempt 2 folder,
+    mixing two attempts' output.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: interruptedAttempt
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,86 @@
+id: ACD-2600e-3
+title: "Stopping or failing one planning part inside a bigger job stops only that part, the others keep going, and the job shows which part failed, where and why"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A cancel inside the planning part ends only the planning part
+    Given parent run bf-20261222-01a4 runs planning as one of its steps, and the planning part waits at its business-analyst gate after its product-owner stage was committed
+    When the person cancels at the business-analyst gate
+    Then the planning part hands back status cancelled, the branch, and the ids of the criteria committed so far
+    And the parent run bf-20261222-01a4 is not cancelled and goes on to the step it takes after a cancelled planning part
+
+  Scenario: One failing planning part stops alone while its siblings keep running
+    Given parent run bf-20261222-01a4 runs three planning parts side by side, for the requests "CSV export", "PDF export" and "print view"
+    And the "PDF export" part's business-analyst step stops as failed and restartable because its provider does not answer
+    When the parent run carries on
+    Then the "PDF export" part stops as failed and restartable and runs no further step
+    And the "CSV export" and "print view" parts keep running to their own ends and hand back their results
+    And the parent run is neither cancelled nor failed because of the "PDF export" part
+    And the parent run's status shows that the "PDF export" part failed, at its business-analyst step, with the cause "provider unavailable" and its remedy
+depends_on:
+  - ACD-2600e-2
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from the cancel and failure clauses of branch embeddedRun."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.4: parents branch on typed state."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600e-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch embeddedRun ("a cancel hands back status cancelled while the parent run
+  goes on"; "when one of several planning sub-graphs fails, only that one stops as
+  failed and restartable, its siblings keep running, and the parent shows which
+  sub-graph failed, at which step and why"). SOURCE: ACD-2600e notes ("a cancel inside
+  it ends only the sub-graph"; "the hand-back's status distinguishes completed,
+  cancelled and failed so a parent branches on typed state", ADR-084 1.4) and decision
+  41 (2026-12-22): embedded failure is isolated.
+
+  IMPLEMENTATION NOTE (decision 41, not part of the Gherkin): the sub-graph must hand
+  back a typed failed status ({status: failed, branch, ac_ids, priority} plus the
+  NodeFailure) instead of raising. In LangGraph a node that raises fails the whole
+  parallel superstep, which would stop the sibling sub-graphs too. The parent keeps the
+  failed sub-graph's NodeFailure on its own run record so status and Atlas can show it
+  (BO-4600e-1 run status, BO-4600a-5).
+
+  Restarting re-enters only the stopped part: ACD-2600e-3-i.
+
+  The example requests are illustrative; the three parts share the parent's run id and
+  workspace (decision 3), each on its own checkpoint namespace inside the parent's
+  thread.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: embeddedRun
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

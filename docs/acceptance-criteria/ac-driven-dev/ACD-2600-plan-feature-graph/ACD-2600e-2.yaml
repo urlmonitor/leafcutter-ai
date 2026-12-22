@@ -1,0 +1,94 @@
+id: ACD-2600e-2
+title: "Planning run inside a bigger job uses that job's run and workspace, asks through it, opens no review of its own and hands back what it produced"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The planning part works inside the parent's run
+    Given a parent run bf-20261222-01a4, working in its own workspace on branch ac/csv-export, runs planning as one of its steps for the request "add CSV export to the parts list"
+    When the planning part runs to its end with every gate approved
+    Then the planning part uses the parent's run id bf-20261222-01a4, the parent's saved place and the parent's workspace
+    And it makes no run folder of its own and does not ask the workspace maker for a workspace
+    And each planning gate appears among bf-20261222-01a4's waiting questions while it waits
+    And no pull request is opened by the planning part
+    And the planning part hands back to the parent: status completed, branch ac/csv-export, the ids of the criteria it committed and the priority set at the final gate
+
+  Scenario: The same steps run in both modes
+    Given the same request and the same answers at every gate
+    When planning runs once on its own and once inside the parent run bf-20261222-01a4
+    Then both runs pass through the same steps in the same order, up to the final approval
+    And they differ only in whose run, saved place and workspace they use, and in the standalone run opening a pull request where the embedded run hands back
+depends_on:
+  - ACD-2600e
+  - ACD-2600e-1
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch embeddedRun and the embedded clause of step deliverBranch."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.4: parents branch on typed state; section 2.6: nesting depth is not capped."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch embeddedRun ("no own run folder, workspace step or pull request is made,
+  its gates appear as the parent's pending questions, it hands back status, branch,
+  criteria ids and priority"); step deliverBranch ("while an embedded run skips this
+  step").
+
+  SOURCE: ACD-2600e notes, decision 3 (the parent owns the run). One compiled graph,
+  two modes; the standalone `leafcutter run plan-feature` compiles the SAME graph with
+  its own run folder. Closes the flow's startRun missing binding "Sub-graph entry and
+  command arguments for a planning run". Hand-back = {status, branch, ac_ids, priority}.
+
+  RESUME (decision 41, 2026-12-22). An embedded run has no run of its own, so it is
+  resumed only through the parent's `leafcutter resume <parent-run-id>`, which runs
+  `worktree ensure` for the parent's workspace before any node (ADR-084 9.4) and
+  re-enters only a stopped sub-graph (ACD-2600e-3-i). The embeddedRun scenario's Given
+  now says the run id, checkpoint and workspace are the parent's (corrected 2026-12-22).
+
+  Flow back-links: embeddedRun and deliverBranch list ACD-2600e-2 in their implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: deliverBranch
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - PlanningRun
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: embeddedRun
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

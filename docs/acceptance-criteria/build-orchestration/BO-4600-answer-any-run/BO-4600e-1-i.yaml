@@ -1,0 +1,83 @@
+id: BO-4600e-1-i
+title: "Resuming a run whose route has changed since it started is refused by name, before anything runs, and changes nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 is failed and restartable and recorded the route
+    fingerprint sha256:4be1d07a when it started,
+  And since then an update installed a planning route that adds a step before author-ba, so the
+    installed planning route has the fingerprint sha256:91c3e5f2,
+  When the person resumes pf-20261222-7e20 by its run id,
+  Then the resume is refused with a reason naming the run pf-20261222-7e20, the route
+    plan_feature, the recorded fingerprint sha256:4be1d07a and the installed fingerprint
+    sha256:91c3e5f2,
+  And the refusal comes before the run's workspace is checked and before any step runs,
+  And no file in the run's folder and no file in its workspace is created, changed or deleted,
+  And the run still shows the state failed, marked restartable, with the same open failure,
+  And after a planning route with the fingerprint sha256:4be1d07a is installed again, the same
+    resume continues the run at author-ba.
+depends_on:
+  - BO-4600e-1
+  - DK-900a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow branch restartableStop: 'a resume after the run's route changed is refused by name with nothing changed'."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Section 9.5: route fingerprint recorded at start, compared on resume, refusal by name before worktree ensure and before any node, writes no checkpoint, run record, attempt folder or workspace."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "Resume of a failed-restartable run and the route_fingerprint field on the run record, set when the run starts."
+  - ac_id: DK-900a-3
+    contract: "The one route fingerprint function (a digest of the route's nodes, node kinds and edges, unchanged by node-body edits)."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Section 9.5: one function computes the fingerprint for both the record at start and the
+    check at resume. DK-900a-3 already declares that function (kernel/graphs/routes.py, its own
+    test test_route_fingerprint_ignores_changes_that_keep_nodes_and_edges) for the pause record.
+    This AC uses it and adds only the record at run start and the check on resume; it does not
+    define a second fingerprint.
+  - CONFLICT reported to the caller, not resolved here: DK-900a-3 writes the stale refusal into
+    the store (pause record refused-stale, run status blocked with stale_route), and DK-900e-2
+    and DK-900g-3-i read that blocked status. Section 9.5 says the refusal changes nothing.
+    Decision 34 ("failed + restartable instead of blocked") says DK adapts; that DK amendment has
+    no owner yet.
+  - "Nothing changes" includes the run lock file's content and the run's event log, if any.
+  - Own test: refusing a resume is a different outcome from continuing one and needs a
+    discriminating test (drop the fingerprint comparison; the check runs after worktree ensure).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

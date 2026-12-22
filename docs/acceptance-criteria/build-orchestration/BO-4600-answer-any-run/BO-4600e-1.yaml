@@ -1,0 +1,111 @@
+id: BO-4600e-1
+title: "A failure you must fix stops the run as restartable, naming the step, the cause and the remedy, and resuming after the fix continues at that step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 has finished its steps ensure-workspace, triage-request and
+    author-po,
+  And its step author-ba fails on attempt 1 because the configured provider codex is unavailable,
+  When the run handles that failure,
+  Then the run stops in the state failed, marked restartable,
+  And the run's status names the step author-ba, the cause "provider unavailable", the provider
+    codex, attempt 1 and the remedy "The codex provider is unavailable; switch the
+    business-analyst provider in config or restore it, then run leafcutter resume.",
+  And no automatic retry runs and no other provider is tried,
+  And after the person switches the business-analyst provider to claude in configuration and
+    resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba,
+  And ensure-workspace, triage-request and author-po do not run again and none of their model
+    usage is counted again,
+  And once author-ba completes, the run's status shows the state running and names no open
+    failure.
+depends_on:
+  - BO-4600e
+  - DK-900f-2
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow branch restartableStop (from authorBa): its acceptance scenario and its provider-unavailable example run record (status failed, failure.handling M3, restartable true) are this AC."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Sections 9.1 (M3), 9.2 (NodeFailure), 9.3 (provider unavailable is M3 with no retry and no fallback), 9.4 (resume), 9.7 (run record fields, no new RunStatus). Merged on origin/main as 97a304323, not yet on this branch."
+  - path: docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json
+    relationship: related
+    status: exists
+    relevance: "PlanningRun records carry route_fingerprint sha256:4be1d07a."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-5
+    contract: "Run status carrying the open failure (node, kind, code, attempt, handling, restartable, remedy, artifact_paths, step_answer, provider) read from the run record."
+  - agent: frontend-coder
+    ac_id: BO-4600a-4
+    contract: "The same open failure on a run waiting at the failure gate (handling M2)."
+  - agent: frontend-coder
+    ac_id: BO-4600b-2
+    contract: "A failed-restartable run that the continue operation resumes."
+  - agent: python-coder
+    ac_id: ACD-2600c
+    contract: "The NodeFailure record, the restartable stop and resume, which the plan-feature graph uses for every M3 failure kind it maps."
+expects_from:
+  - ac_id: DK-900f-2
+    contract: "The continue operation (same run id and thread, resume from the last saved step, run lock taken first)."
+  - ac_id: DK-900e-2
+    contract: "Run status read from the run's own records, with the six run states."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600e-1-i
+  - BO-4600e-1-ii
+  - BO-4600e-1-iii
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Section 9.2: one typed NodeFailure per failure (node, kind, code, attempt, input_fingerprint,
+    handling, restartable, remedy, artifact_paths, step_answer, provider); edges branch on its
+    typed fields, never on error text. Section 9.7: RunRecord gains route, route_fingerprint and
+    failure (the open NodeFailure or none); no new RunStatus; a restartable stop is status
+    failed with failure.restartable true and is not terminal.
+  - The run status of DK-900e-2 does not carry the failure today. This AC adds it to the status
+    answer (read from run.json, never from the checkpoint), without renaming anything DK defines.
+    Reported to the caller as a gap in DK-900e-2.
+  - Section 9.4: resume is the only restart verb, takes no --from or other step choice, runs
+    worktree ensure again before any node, and lets the person change provider, model tier,
+    limits or environment but never graph state. DK-900f-2 calls the operation "continue";
+    section 9.4 calls it "leafcutter resume". Reported as a naming disagreement; this AC means
+    the one operation.
+  - Decision 39: BO-4600e owns the general M3 rules (section 9.3 rows that hold for every
+    route). Provider unavailable is here; a blocked result and the admission refusals are
+    BO-4600e-1-iii. The plan-feature route's own M3 points (commit refused, approval read-back,
+    an unreadable rule-check report, a moved branch) are ACD-2600c and ACD-2600b-3.
+  - The M3 example and remedy text come from the flow's restartableStop example; run id
+    pf-20261222-7e20 is illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

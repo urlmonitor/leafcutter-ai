@@ -1,0 +1,108 @@
+id: ACD-2600g-2
+title: "Behaviour requirements and test designs are written one planned unit at a time, and everything after lists exactly what the units wrote"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The analyst runs once per planned unit with only that unit's inputs
+    Given an approved tree plan with 2 units, ACD-3200a with 5 planned behaviour criteria and ACD-3200b with 3, each with its own slice of the flow
+    When the business-analyst stage runs
+    Then the business analyst runs twice, once per unit
+    And each run is given only its unit's parent and its unit's slice of the flow
+    And the ids each unit wrote are recorded under that unit
+    And the business-analyst gate lists each unit's written files under the unit's parent
+
+  Scenario: Test design runs once per planned unit too
+    Given the 8 behaviour criteria of the 2 units were approved and enriched
+    When the test-design stage runs
+    Then the test designer runs once per unit
+    And each criterion that needs a test gets a test plan naming at least one test and its target directory
+    And the ids each unit wrote are recorded under that unit
+
+  Scenario: Approval, commits and the pull request list exactly the recorded ids
+    Given the 2 units recorded 5 and 3 ids
+    When the run is approved, committed and delivered
+    Then the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer
+depends_on:
+  - ACD-2600g
+  - ACD-2600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from steps authorBa, gateBa and designTests."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step authorBa ("it runs once per unit with only that unit's parent and flow
+  slice ... records each unit's written ids"); step gateBa ("the gate lists every unit's
+  written files"); step designTests ("the test designer runs once per planned unit, each
+  criterion that needs a test gets a test plan naming at least one test and its target
+  directory, and each unit's written ids are recorded").
+
+  SOURCE: ACD-2600g notes, G4 (decision 24). Each unit sized to fit one agent
+  invocation's context; each unit's reply validated (typed result, schema-valid proposal
+  batch). Evidence: one BA dispatch per stage read 554 KB of flows + a 184 KB dataset
+  (plan-feature.js:2466-2501); committed files missing from approval / PR (:2729).
+
+  Flow v3's authorBa and designTests scenarios already say "once per unit"; the
+  ACD-2600g notes were corrected to say so on 2026-12-22.
+
+  The test-design content itself (what a test plan must contain) is ACD-2500c's; this AC
+  adds only the per-unit run and recording.
+
+  Flow back-links: authorBa, gateBa and designTests list ACD-2600g-2 in their implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: designTests
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateBa
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

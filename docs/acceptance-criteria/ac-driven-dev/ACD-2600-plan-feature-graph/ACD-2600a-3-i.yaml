@@ -1,0 +1,73 @@
+id: ACD-2600a-3-i
+title: "A used-up edit budget keeps the gate open with approve, redraft and cancel, and never ends the planning"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at its business-analyst gate with 1 edit used of an edit budget of 1
+  When the gate is shown to the person
+  Then the gate offers exactly approve, redraft and cancel
+  And the run's state is waiting for a person at the business-analyst gate
+  And the run is not ended, failed or cancelled for running out of edits
+  And when the person answers approve, the business-analyst stage goes on to its commit as on any approval
+depends_on:
+  - ACD-2600a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch editBudgetUsed and its acceptance scenario."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: planned
+    relevance: "Rule 9.8: a used-up edit budget keeps the gate open with approve, redraft and cancel. On origin/main, not yet on this branch."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch editBudgetUsed ("the gate stays open offering only approve, redraft and
+  cancel, the run stays waiting, and the run is never aborted for running out of
+  edits"). ADR-084 section 9.8; ACD-2600a notes, decision 14 (D9). A DELIBERATE change
+  from the JS route, which aborts: the JS parity test for the abort is rewritten, not
+  carried (ACD-2600f-3).
+
+  An "edit" answer to this gate is a choice the gate does not offer and is refused by
+  the shared interaction core (DK-900f-5-iv); not restated.
+
+  OPEN (reported, not resolved): neither the flow, ADR-084 9.8 nor the L1 says what
+  "redraft" does differently from "edit" once the budget is used up (a fresh draft
+  without feedback? with feedback but uncounted?). The criteria therefore assert only
+  that redraft is offered.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
+  editBudgetUsed.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: editBudgetUsed
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,115 @@
+id: ACD-2600b-1
+title: "A paused planning run resumes at the same gate without asking triage or the classifier again or redoing an approved stage"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The run waits at a gate and resumes there
+    Given planning run pf-20261025-b402 on the behavioral route, whose classifier answered outcome none, waits at its business-analyst gate and its process has exited
+    When its status is read
+    Then it reports waiting for a person at the business-analyst gate
+    And when the person approves at that gate and the run is resumed with its run id, the run continues from the business-analyst gate
+
+  Scenario: Nothing decided before the gate is decided again
+    Given planning run pf-20261025-b402 is resumed after the person's answer at the business-analyst gate
+    When the run continues
+    Then triage is not run again and the run still records route behavioral
+    And the product-truth classifier is not run again and the run still records outcome none
+    And no stage approved before the gate runs again
+    And the run does not rebuild its place from the branch history or from the requirements on disk
+
+  Scenario: The run's own drafts are not mistaken for strays
+    Given the business analyst's 3 drafted criteria of run pf-20261025-b402 are in the workspace and not yet committed
+    When the run is resumed at the business-analyst gate
+    Then the 3 drafts are shown at the gate as this run's drafts
+    And none of them is reported as an orphan or as a leftover of another run
+depends_on:
+  - ACD-2600b
+  - BO-4600e
+  - DK-900d-2
+  - DK-900f-2
+  - DK-900f-2-i
+  - DK-900f-5-v
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch pauseResume and the resume clause of step classifyPt."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 5.3: resume continues from the checkpoint and never rebuilds state by scanning git or the AC store."
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600b-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch pauseResume ("the run's status is waiting human while it waits ... the
+  run continues from that checkpoint at the same gate without re-running approved
+  stages, rescanning the workspace or asking the classifier again"); step classifyPt
+  ("a later resume reuses this answer without asking the classifier again").
+
+  DK (cited, not restated): DK-900f-2 (continue from the last saved step), DK-900f-2-i
+  (a second resumer of a running run is refused: the flow's "a second resumer is refused
+  by the run lock"), DK-900f-5-v (an answer recorded just before the process stops is
+  used), DK-900d-2 (approving continues the same run). BO-4600e: route fingerprint and
+  attempt mechanics of a resume.
+
+  KI REGRESSIONS this AC makes testable on the graph (their old tests move to
+  ACD-2600f-3): KI-ACD-20261009-resume-reclassifies (scenario 2),
+  KI-ACD-20261009-resume-reads-own-drafts-as-orphans (scenario 3),
+  KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages
+  (ACD-2600b-1-i).
+
+  TECHNICAL READING. interrupt() saves the checkpoint (thread_id = run id);
+  `leafcutter resume <run-id>` loads it through open_checkpointer. Graph code never calls
+  pause_store.py (ADR-086 section 3). State name: the waiting run's status is the
+  kernel's existing RunStatus.WAITING_HUMAN ("waiting_human",
+  kernel/contracts/enums.py:79); ADR-084 9.7 forbids a new RunStatus value, and the flow,
+  the run schema and the mock dataset now say so (the earlier "renamed from
+  paused_awaiting_input" wording was corrected on 2026-12-22). DK-900e-4 shows it as
+  "waiting for a person". The criteria use the user-visible "waiting for a person".
+
+  Flow back-links: pauseResume and classifyPt list ACD-2600b-1 in their implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: classifyPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: pauseResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

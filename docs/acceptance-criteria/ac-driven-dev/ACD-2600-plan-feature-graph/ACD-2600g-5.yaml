@@ -1,0 +1,42 @@
+id: ACD-2600g-5
+title: "Sequence diagram: a large request planned to fit, then written and test-designed unit by unit"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
+  When the sequence diagram is produced
+  Then it shows, in order: the product owner planning the tree within the limits; the product-owner gate showing the split; one business-analyst run per unit; the check of each unit's reply; the business-analyst gate listing each unit's files; one test-design run per unit; the final approval listing exactly the recorded ids
+  And it shows the alternative of a unit's reply being lost, leading to the failure gate while the other units' ids stay recorded
+  And it shows the tree limits being checked before each gate, not after the person approved
+depends_on:
+  - ACD-2600g-1
+  - ACD-2600g-2
+  - ACD-2600g-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+assigned_agent: architecture-diagram-author
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600g's documentation_triggers entry "sequence-diagram" (BA
+  section 7b). Carries no product_truth (derived from the documentation trigger).

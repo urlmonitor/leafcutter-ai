@@ -1,0 +1,47 @@
+id: BO-4600a-1-i
+title: "A run whose record cannot be read appears on the Atlas screen by name as unreadable, and the other runs are still shown"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds the four runs of BO-4600a-1,
+  And a fifth run, pf-20261025-x0c9, whose run record ends half-way through, so the run list
+    reports it as unreadable with its reason,
+  When the person opens the Atlas run screen,
+  Then pf-20261025-x0c9 is shown by name, marked unreadable, with the reason the run list gives,
+  And the other four runs are shown as in BO-4600a-1,
+  And the screen never reports that there are no runs.
+depends_on:
+  - BO-4600a-1
+  - DK-900e-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-2-ii
+  contract: "The run list entry for a run whose record cannot be read: its id, marked unreadable, with a reason."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-900e-2-ii makes the run list keep an unreadable run; this L3 holds Atlas to render it.
+    Own test: a screen that renders only entries with a state drops it silently, and a screen
+    that fails on the first bad entry shows nothing.
