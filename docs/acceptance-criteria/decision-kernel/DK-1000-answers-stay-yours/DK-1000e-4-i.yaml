@@ -67,3 +67,52 @@ change_target: code
 risk_surface: auth
 notes: |
   ADR-085 3.3 creates the key on first use; a denial written only when the key exists would leave the first answers unprotected.
+test_spec:
+- name: test_install_writes_the_key_denial_before_the_key_exists
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: User configuration folder redirected to a temporary path with no key; install for Claude Code; .claude/settings.local.json read from disk has a Read deny for the computed key path (absolute-path rule syntax as _rule_path) and install did not create the key.
+  proves_clause: the installed settings already deny reading the answer key's path
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_first_answer_run_creates_the_key_at_the_denied_path_outside_repo_and_roots
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: The path the install denies equals the path the DK-900f-1 creation function returns (the one function, not a copy); it lies outside the repository, workspace, durable log root and run root and the file is owner-only.
+  proves_clause: when the person then runs `leafcutter answer` for the first time, the key is created in the person's user configuration folder, outside the repository, every workspace, the durable log root and the run root
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_denial_installed_before_the_key_covers_a_later_read
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Match the written rule against a Read of the key path after the key exists: matched. Whether a live Claude Code obeys stays a manual check.'
+  proves_clause: a session that tries to read the key afterwards is stopped by the denial installed before the key existed
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_install_skill_cli_writes_the_denial_with_no_key_present
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["install-skill", "--host", "claude_code", ...]) with real argv; settings file written, key absent.
+  proves_clause: the installed settings already deny reading the answer key's path
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/claude_code/install.py
+- kernel/adapters/cli.py
+- tests/kernel/adapters/test_install_skill.py
+file_findings:
+- file: kernel/adapters/claude_code/install.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: render_skill and install_skill render allowed-tools and the run-root rules from resolve_run_root and write only SKILL.md; they write no settings deny rules and report no per-file action, so the criteria change this module.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/install.py

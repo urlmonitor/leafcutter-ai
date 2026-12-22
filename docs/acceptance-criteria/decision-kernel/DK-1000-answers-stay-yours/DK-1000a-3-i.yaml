@@ -61,3 +61,12 @@ change_target: prompt
 risk_surface: auth
 notes: |
   The come-back path the user chose; without it a decision answered after the limit would be orphaned or started twice.
+file_findings:
+- file: kernel/adapters/codex/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person (request_user_input or plain text) and to relay the human answer, the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/codex/SKILL.md

@@ -35,48 +35,81 @@ risk_surface: contract_boundary
 package_surface: false
 test_required: true
 test_spec:
-  - name: test_skills_present_split_gate_from_packet
-    target_dir: tests/kernel/adapters/host_skills/
-    framework: pytest
-    type: integration
-    angle: deployed
-    description: Both skills rendered through install-skill into a temporary target state that a split gate is shown
-      with the subject verbatim, every offered part with quote, dependencies and capability, and set-aside and not-covered
-      entries read-only with their reasons, and that no part may be dropped or merged.
-  - name: test_skills_relay_split_answer_unchanged_as_the_person
-    target_dir: tests/kernel/adapters/host_skills/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: Both rendered skills state that the split answer is relayed unchanged (approve, per-part edit,
-      left out, reject, note) with actor human:<name> and the host only as relayed_by, and that the skill never
-      answers the gate or chooses a default, and that response_schema_id is taken from the pending question's declared
-      schema.
-  - name: test_skill_split_answer_example_validates_against_kernel_schema
-    target_dir: tests/kernel/adapters/host_skills/
-    framework: pytest
-    type: unit
-    angle: seam
-    description: The split-answer submission example in each rendered skill parses as JSON and validates through
-      leafcutter.split_answer.v1, and an example naming a not-covered entry is refused.
-  - name: test_skills_show_split_progress_on_status
-    target_dir: tests/kernel/adapters/host_skills/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: Both rendered skills state that on status the split progress block is shown per part with outcome
-      and link, and that publishing a staged record is left to the person.
-  - name: test_skills_keep_allowed_tools_and_codex_rules
-    target_dir: tests/kernel/adapters/host_skills/
-    framework: pytest
-    type: unit
-    angle: failure
-    description: The rendered Claude Code allowed-tools line and the Codex prefix rules are unchanged by the split
-      text.
-test_rationale: This is a prompt-only change, so its executable proof is a skill-contract test over the skills as
-  install-skill renders them (the installed artifact, not the template source) plus a seam test that the skill's
-  own example answer validates against leafcutter.split_answer.v1. Whether a live host obeys the text cannot be
-  asserted offline; that stays a manual check with a real /leafcutter run.
+- name: test_terminal_shows_the_split_request_and_every_offered_part_with_quote_waits_for_and_capability
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Render the split packet of mock dcp-decision-records-seven-parts (p1 to p5 offered): request as submitted verbatim, every part with quote, dependencies and capability in proposed order; none dropped, merged or summarised, no option limit.'
+  proves_clause: it shows the person the request as submitted and every offered part with its quote, the parts it waits for and its capability
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_terminal_shows_set_aside_and_not_covered_parts_read_only_with_their_reason
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: p6 and p7 appear read-only with the reason "beyond the five-part cap"; set-aside proposals likewise; none is offered as an answer target.
+  proves_clause: it shows every set-aside proposal and every not-covered part read-only, each with its reason, here p6 and p7 with the reason "beyond the five-part cap"
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_split_answer_is_composed_exactly_and_recorded_with_channel_terminal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: 'Parametrised approve, reword a part, leave parts out, reject, each with a note: composed as leafcutter.split_answer.v1 (id, review kept/edited/left_out, text only when edited, empty parts on rejection, note verbatim, no other field), submitted through the one answer operation; ledger entry on disk has channel "terminal". The split_answer.v1 schema is not in kernel/schemas yet (DK-400d-1).'
+  proves_clause: it takes the person's answer there, whether approve, a rewording of a part, parts left out or reject, together with the person's note, and the answer is recorded as the person's with the channel "terminal"
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_refused_split_answer_shows_the_reason_and_offers_the_gate_again_with_entries_kept
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: A kernel refusal of the split answer is shown unchanged, nothing is recorded, the gate is offered again with entries kept and the answer is never repaired by the terminal.
+  proves_clause: it takes the person's answer there, whether approve, a rewording of a part, parts left out or reject, together with the person's note, and the answer is recorded as the person's with the channel "terminal"
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_rendered_skills_point_to_the_terminal_answer_command_on_the_split_gate_envelope
+  target_dir: tests/kernel/adapters/host_skills/
+  framework: pytest
+  type: integration
+  angle: deployed
+  description: 'Both skills rendered through install-skill into temporary targets: the waiting_human text tells the person to answer with the terminal answer command (Atlas only where the install fact allows), and neither asks the question nor takes or relays an answer (templates come from DK-1000a-2/a-3).'
+  proves_clause: 'when the /leafcutter skill in Claude Code, or the $leafcutter skill in Codex, receives the run''s waiting_human envelope for that gate, it neither puts the gate''s question to the person nor takes or passes on an answer: it tells the person to answer it with the terminal answer command, and names Atlas only where Atlas in that install can take the answer'
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_no_agent_session_can_answer_the_split_gate
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A session submission without terminal proof for the split gate is refused (channel_unverified) and the gate stays waiting; the terminal prompt module offers no session path.
+  proves_clause: no agent session answers the gate on the person's behalf
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_rendered_skills_show_the_split_progress_block_on_status
+  target_dir: tests/kernel/adapters/host_skills/
+  framework: pytest
+  type: integration
+  angle: deployed
+  description: Both rendered skills state that on status the split progress block shows each part with its outcome and link.
+  proves_clause: 'when the person asks the skill for the run''s status, it shows the split''s progress block: each part with its outcome and its link'
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_split_gate_is_shown_and_answered_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess over the seven-part split gate with the terminal-proof seam of DK-900f-1; stdout shows p1 to p5 and p6, p7 read-only; the recorded answer has channel terminal.
+  proves_clause: it shows the person the request as submitted and every offered part with its quote, the parts it waits for and its capability
+  code_file: kernel/standalone_agent/cli.py
+test_rationale: 'The record is terminal answer command work: the executable proof is a pure-render test and an answer-composition test over the mock split record dcp-decision-records-seven-parts, plus a rendered-skill check that the skills point to the terminal and take no answer. Whether a live host obeys the skill text stays a manual check with a real /leafcutter run. test_intent is missing in this record, so proves_clause quotes the criteria lines.'
 doc_links:
 - path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
   relationship: implements
@@ -264,6 +297,18 @@ notes: |
   skill text is already owned by DK-1000a. STALE: test_spec (relay tests over skill text) and
   test_rationale ("prompt-only change") belong to the test designer and must be redesigned; this
   run left them untouched by rule.
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/adapters/claude_code/install.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- tests/kernel/interaction/test_host_packets.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []
 product_truth:
   - flow: leafcutter/decision-forming
     node: split-approve

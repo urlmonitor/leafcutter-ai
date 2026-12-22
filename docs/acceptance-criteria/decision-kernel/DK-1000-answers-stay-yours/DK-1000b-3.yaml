@@ -58,3 +58,5 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: how-to (DK-1000b). L1 notes: extend DK-900f-3's guide with 'what your assistant tells you', do not write a second guide.
+file_findings: []
+file_findings_opened_files: []

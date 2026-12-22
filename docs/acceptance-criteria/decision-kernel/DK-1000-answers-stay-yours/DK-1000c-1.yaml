@@ -179,3 +179,109 @@ notes: |
   here.
 
   IT PO (2026-12-22): store move decided as above: runs/ shared with graph runs directly under the durable log root, the kernel's other files under <operational_log_root>/kernel/. Moving the gap store and telemetry spool means a stored gap list at an old run root is not carried over by DK-1000e-2-i (which takes over runs only); flagged to the caller.
+test_spec:
+- name: test_pending_question_listing_shows_decision_and_planning_runs_with_kind_and_first_line
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: decision run run-7c7d6474612b438b (q-approve-7c7d) and planning run gr-plan-0203 (question-td-0203) from two worktrees; the pending-question listing returns both, each with run id, run_kind ("decision" / "planning") and the first line of the stored question text.'
+  proves_clause: it lists both waiting questions, each with its run id, its run kind ("decision" for run-7c7d6474612b438b, "planning" for gr-plan-0203) and the first line of its question
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_session_and_terminal_get_the_same_run_list_with_the_decision_next_to_the_planning_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'List called as an agent session (host-CLI marker env) in a third worktree and as a plain terminal: identical JSON, run-7c7d6474612b438b has state "waiting for a person" and run_kind "decision" next to gr-plan-0203; run_kind is read from recorded data, never from the run-id prefix.'
+  proves_clause: when an agent session in a third worktree and the same terminal each ask the run command for the run list (DK-900e-2), both receive run-7c7d6474612b438b with the state "waiting for a person" and the run kind "decision", next to gr-plan-0203
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_of_the_decision_run_names_its_question_and_the_terminal_answer_command
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Status of run-7c7d6474612b438b names pending question q-approve-7c7d and the where-to-answer block with the terminal answer command (block from DK-1000c-1-i).
+  proves_clause: the status of run-7c7d6474612b438b names its pending question q-approve-7c7d and the terminal answer command as the place to answer it
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_decision_run_is_stored_in_the_durable_location_not_in_the_worktree
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Start a scripted decision from a temporary worktree through build_environment; read run.json back from <operational_log_root>/runs/<id>/ and assert nothing exists under the worktree's .leafcutter; gap store, spool and client scratch are under <log root>/kernel/.
+  proves_clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
+  code_file: kernel/bootstrap.py
+- name: test_start_refuses_with_a_stable_reason_when_no_run_location_is_declared
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: When the ADR-069 location query refuses, start and resume refuse with a stable reason code naming the expected declaration path and write nothing inside the checkout.
+  proves_clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
+  code_file: kernel/bootstrap.py
+- name: test_run_store_port_run_kind_and_list_interactions_hold_for_both_stores
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'Contract mixin over FileRunStore and MemoryRunStore: run_kind is optional with default None so an old run.json loads, and list_interactions(run_id) returns every interaction with whether a ledger entry exists.'
+  proves_clause: when an agent session in a third worktree and the same terminal each ask the run command for the run list (DK-900e-2), both receive run-7c7d6474612b438b with the state "waiting for a person" and the run kind "decision", next to gr-plan-0203
+  code_file: kernel/persistence/base.py
+- name: test_waiting_runs_appear_in_the_one_list_and_no_second_list_or_command_exists
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Five run directories of mixed kinds, three waiting; the one list marks exactly those; the command table of kernel/graphs/cli.py has no second waiting-list command.
+  proves_clause: the person needs no second list and no second command to see every question waiting on them
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_list_through_the_installed_launcher_shows_the_decision_run_next_to_the_planning_run
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `list` subprocess from two cwds; both outputs list run-7c7d6474612b438b (decision, waiting for a person) and gr-plan-0203.
+  proves_clause: when an agent session in a third worktree and the same terminal each ask the run command for the run list (DK-900e-2), both receive run-7c7d6474612b438b with the state "waiting for a person" and the run kind "decision", next to gr-plan-0203
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/bootstrap.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+- file: kernel/bootstrap.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resolve_run_root reads LEAFCUTTER_KERNEL_RUN_ROOT then paths.run_root (default .leafcutter/kernel) and builds the run, gap and artifact stores and the telemetry spool on that root, which is the location logic the criteria replace.
+  decision: null
+- file: kernel/persistence/run_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the per-run layout (run.json, interactions/, submissions/) and list_run_ids that the shared run list reads, but RunRecord carries no run kind and no project path and the store has no list_interactions, so it is the surface these criteria extend.
+  decision: null
+- file: kernel/persistence/base.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares RunStorePort, RunRecord and CancelInfo (only by and at, no channel) and has no list_interactions, so the run kind, the cancel channel and the new port method belong here.
+  decision: null
+file_findings_opened_files:
+- kernel/bootstrap.py
+- kernel/persistence/run_store.py
+- kernel/persistence/base.py

@@ -115,3 +115,71 @@ notes: |
   run root names where the runs went and when; after it exists the kernel never reads or writes
   the old location again. The emptied-or-not old location is the person's to remove; the
   switch-over note (DK-1000e-5) says so. Recorded also on DK-1000e-2-i.
+test_spec:
+- name: test_pre_update_waiting_decision_in_the_old_run_root_is_listed_with_its_recorded_text
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Temporary git repo with a worktree; old default run root .leafcutter/kernel holds run-7c7d6474612b438b at revision 3 (run.json, interactions/q-approve-7c7d.json, ledger entry for q-scope-7c7d without channel field, checkpoint state). After take-over the list shows q-approve-7c7d with the exact stored question text.
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_answer_after_takeover_continues_from_revision_3_without_repeating_research
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Answer "approve": recorded with channel "terminal"; scripted provider counter shows no call for finished research steps; same run id.'
+  proves_clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and the decision continues as the same run from revision 3 without repeating research it had finished
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_earlier_relayed_answer_stays_recorded_is_not_asked_again_and_does_not_stop_the_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Ledger file of q-scope-7c7d byte-equal after take-over and continuation; no re-check against the channel rule; no second entry.
+  proves_clause: the earlier relayed answer to q-scope-7c7d stays as it was recorded, is not asked again and does not stop the decision
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_takeover_copies_verifies_and_marks_and_a_second_run_changes_nothing
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Read the copied run directory in the durable root: every file byte-equal, old location untouched except the marker (destination and time); second take-over adds nothing and only checks the marker; an interrupted copy leaves no half run.'
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_kernel_status_triggers_the_takeover_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["status", "--run-id", "run-7c7d6474612b438b"]) in process with an old location present; the run is found via the durable root and the marker exists.
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- kernel/config.py
+- kernel/persistence/gap_store.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/integration/test_cancel.py
+- tests/kernel/persistence/test_run_store.py
+file_findings:
+- file: kernel/adapters/cli.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: main dispatches run, resume, status, cancel and install-skill and prints one JSON object with the exit codes; it has no answer or take-over handling.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/cli.py

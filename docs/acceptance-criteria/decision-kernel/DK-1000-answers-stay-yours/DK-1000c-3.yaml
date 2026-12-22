@@ -106,3 +106,77 @@ notes: |
   asks for confirmation before any cancel, because a cancel throws away the decision's work
   (answer guide Step 5; ACD-2100c-5 "work is thrown away only when the person chooses"). The same
   confirmation for graph runs is carried by DK-900f-1-iv, amended for this.
+test_spec:
+- name: test_confirmed_cancel_records_state_cancelled_channel_terminal_person_and_time
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Confirm the cancel; run.json read from disk shows cancelled with CancelInfo channel "terminal", by the person and the time; run directory and drafts still exist.
+  proves_clause: the state of run-7c7d6474612b438b becomes "cancelled", recorded with the channel "terminal", the person as the one who cancelled and the time
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_cancelled_decision_stages_no_record
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No decision record file is staged for run-7c7d6474612b438b after the cancel; open interactions are closed.
+  proves_clause: no decision record is staged for run-7c7d6474612b438b
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_cancelled_question_is_no_longer_listed_as_waiting
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Pending listing no longer contains q-approve-7c7d.
+  proves_clause: q-approve-7c7d is no longer listed as waiting
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_waiting_session_is_woken_exactly_once_with_cancelled
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Wait subprocess returns once with state "cancelled".
+  proves_clause: the waiting agent session is woken exactly once, with the state "cancelled"
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_declined_confirmation_leaves_the_decision_waiting_unchanged
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Answers n, empty Enter, end of input and Ctrl-C to the confirmation: run.json, interactions and ledger are byte-equal and the run still waits on q-approve-7c7d.'
+  proves_clause: when the person declines the confirmation instead, run-7c7d6474612b438b stays waiting on q-approve-7c7d, unchanged
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+  must_catch:
+  - drop the confirmation condition
+  - drop the verified terminal channel condition
+  - the gate always allows
+- name: test_cancel_in_the_answer_command_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess choosing cancel and confirming (terminal proof seam of DK-900f-1); run.json shows cancelled.
+  proves_clause: the state of run-7c7d6474612b438b becomes "cancelled", recorded with the channel "terminal", the person as the one who cancelled and the time
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

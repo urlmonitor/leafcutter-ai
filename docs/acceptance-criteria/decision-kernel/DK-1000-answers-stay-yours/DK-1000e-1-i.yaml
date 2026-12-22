@@ -58,3 +58,44 @@ change_target: code
 risk_surface: auth
 notes: |
   ADR-085 5.1: start and continue carry no decision. Regression guard: the refusal must hit only answers to a person's question and cancels, never host work, or every daily decision stops at its first host step.
+test_spec:
+- name: test_session_host_work_submission_is_accepted_after_the_switch
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Run run-7c7d6474612b438b waiting for host work at revision 5, refusal switched on: a host submission with channel session is accepted and the decision continues to its next stop (real graph, scripted provider).'
+  proves_clause: the kernel accepts it and the decision continues to its next stop
+  code_file: kernel/interaction/submissions.py
+- name: test_start_status_and_wait_need_no_channel_proof
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Start, status and wait are accepted from a session marker environment without any channel proof.
+  proves_clause: starting a decision, reading its status and waiting on it from the session are accepted as before
+  code_file: kernel/interaction/submissions.py
+- name: test_kernel_resume_accepts_host_work_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["resume", "--run-id", ...]) with real argv in process with the host-CLI marker set and a host-work submission file; exit 0 and an envelope.
+  proves_clause: the kernel accepts it and the decision continues to its next stop
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- kernel/interaction/submissions.py
+- tests/kernel/adapters/test_install_skill.py
+file_findings:
+- file: kernel/interaction/submissions.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: RejectionCode has no channel_unverified and check_submission checks the actor kind only, so the person-gate refusal builds on this module.
+  decision: null
+file_findings_opened_files:
+- kernel/interaction/submissions.py

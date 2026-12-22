@@ -128,3 +128,62 @@ notes: |
   today), own words, and an added option (answer guide Step 3). Which answers are valid stays with
   the kernel (human_answer.v1 and the one answer check, DK-900f-5); the terminal only lets the
   person give each of them and passes them on unchanged.
+test_spec:
+- name: test_choice_with_condition_is_recorded_word_for_word
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: 'q-choose-7c7d, opt.parent_with_subflows plus "Only while each sub-flow stays under 20 steps."; read the ledger entry from disk: choice_id and free_text equal, nothing trimmed beyond the line ending, submitted only through the one answer operation.'
+  proves_clause: the answer recorded for q-choose-7c7d is the choice opt.parent_with_subflows with that condition, word for word
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_own_words_alone_are_recorded_with_no_choice
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: '"Prefer whatever needs no new flow schema." recorded as free_text only.'
+  proves_clause: when the person instead writes only "Prefer whatever needs no new flow schema.", the answer recorded is that text, word for word, with no choice
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_added_option_is_recorded_with_title_and_description
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Added option "Encapsulated subgraph" with "Wrap the capability in a subgraph with its own state." recorded as added_options entry word for word; modes the packet does not allow are never offered.
+  proves_clause: when the person instead adds the option "Encapsulated subgraph" with the description "Wrap the capability in a subgraph with its own state.", the answer recorded is that added option with its title and description, word for word
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_choice_alone_is_recorded_with_no_condition
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: opt.four_flows with no condition gives {choice_id} only.
+  proves_clause: when the person instead picks opt.four_flows with no condition, the answer recorded is that choice alone
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_ranked_choice_answer_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess; choice + condition recorded in the run directory.
+  proves_clause: the answer recorded for q-choose-7c7d is the choice opt.parent_with_subflows with that condition, word for word
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

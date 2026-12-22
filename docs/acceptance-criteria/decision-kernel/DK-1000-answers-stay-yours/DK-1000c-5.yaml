@@ -69,3 +69,5 @@ risk_surface: internal
 notes: |
   documentation_triggers: reference-doc (DK-1000c). Refusal reasons and the switch-over note for
   an existing install are DK-1000e's additions to the same document, not this AC's.
+file_findings: []
+file_findings_opened_files: []

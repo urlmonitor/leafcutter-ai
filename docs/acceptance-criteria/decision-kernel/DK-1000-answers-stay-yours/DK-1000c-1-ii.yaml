@@ -75,3 +75,54 @@ notes: |
   Decided at the BA gate (2026-12-22, "Immer Projekt-Ablage"): there is no install-chosen decision
   run location any more; the retired setting is DK-1000c-1-iii, runs stored at a custom location
   before the update are DK-1000e-2-i.
+test_spec:
+- name: test_waiting_decision_of_a_removed_worktree_is_listed_with_run_kind_decision
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Temporary git repo with worktree ac/kernel-answer-channel; run run-7c7d6474612b438b is stored under the durable root while waiting on q-approve-7c7d; remove the worktree; the pending-question listing from the main checkout shows q-approve-7c7d with run id and run_kind "decision".
+  proves_clause: q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision"
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_answer_from_the_main_checkout_continues_the_same_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Answer "approve" from the main checkout through the answer operation; the same run id continues (run directory count unchanged, no new run created).
+  proves_clause: the person's answer "approve" for q-approve-7c7d continues run-7c7d6474612b438b as the same run
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_question_answers_and_report_are_read_from_the_same_records_after_removal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Read question, recorded answers and (after ending) the report before and after removing the worktree; the files under the run directory are byte-equal and the reads equal.
+  proves_clause: the run's question, its recorded answers and, once it ends, its report are read from the same records as before the worktree was removed
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_list_from_the_main_checkout_through_the_installed_launcher_shows_the_decision
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `list` as a subprocess with cwd in the main checkout after the worktree was removed; JSON lists run-7c7d6474612b438b with run_kind "decision".
+  proves_clause: q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision"
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

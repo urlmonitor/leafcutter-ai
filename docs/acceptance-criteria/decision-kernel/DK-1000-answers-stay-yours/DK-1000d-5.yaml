@@ -86,3 +86,12 @@ notes: |
   run `python -m kernel resume`) is removed from the guide; after the switch-over it carries no
   person-channel proof and is refused (DK-1000e-1), so `leafcutter answer` is the only way to
   answer. The switch-over note in DK-1000e-5 says so for existing installs.
+file_findings:
+- file: docs/how-to/answer-the-decision-kernel-questions.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It documents the resume-file answers and says the /leafcutter skill asks the questions, the guide the criteria rewrite for the terminal.
+  decision: null
+file_findings_opened_files:
+- docs/how-to/answer-the-decision-kernel-questions.md

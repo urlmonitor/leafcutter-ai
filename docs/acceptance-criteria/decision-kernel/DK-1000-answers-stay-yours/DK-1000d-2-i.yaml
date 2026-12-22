@@ -78,3 +78,66 @@ notes: |
   "if the reply does not clearly name one choice, ask once more". ASSUMPTION: the precedent
   question is a choice-only question; if it allows free text, the IT PO swaps in any question
   whose packet sets free text not allowed.
+test_spec:
+- name: test_terminal_offers_two_choices_and_no_condition_or_own_words
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Packet with free_text_allowed false and choices reuse dec-ef8ddcb79d668a67 / decide anew (screen decision-reuse-or-decide-anew): offered prompts contain the two choices only; rule driven by the packet flag, not the question name.'
+  proves_clause: the terminal offers the two choices and neither a condition nor an answer in own words
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_text_naming_neither_choice_is_not_sent_and_the_prompt_repeats
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Scripted input "maybe", "" and a half-matching id: nothing is submitted, the two choices are named and asked again; an offered id or label is then accepted.'
+  proves_clause: 'text the person types that names neither choice is not sent: the terminal names the two choices and asks again'
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+  must_catch:
+  - drop the offered choice condition
+  - drop the free text not allowed condition
+  - the gate always allows
+- name: test_no_answer_is_recorded_and_the_run_keeps_waiting_until_a_choice_is_named
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: submissions/ of the run holds no file and run.json is unchanged until a choice is named.
+  proves_clause: no answer is recorded until the person names one of the two choices
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_run_stays_waiting_on_the_question_meanwhile
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The question is still pending in the listing after the refused inputs.
+  proves_clause: the run stays waiting on the question meanwhile
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_choice_only_question_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess with scripted terminal input of a wrong text then a choice id; one submission only.
+  proves_clause: 'text the person types that names neither choice is not sent: the terminal names the two choices and asks again'
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

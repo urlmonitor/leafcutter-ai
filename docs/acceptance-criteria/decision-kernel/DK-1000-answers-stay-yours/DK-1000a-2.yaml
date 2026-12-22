@@ -102,3 +102,12 @@ notes: |
   the wake-up).
 
   IT PO (2026-12-22): the product-truth flow decision-forming (docs/product-truth/flows/leafcutter/decision-forming.flow.json, node split-approve) still names the agent 'human (asked through claude_code)' and produces relayed_by; left unchanged here (no flow edit), to be updated by a flow-author pass when this tree is built. Companion need: the Claude Code allowed-tools must pre-approve the wait command, else every background wait asks permission; that rendering belongs to DK-1000e-4.
+file_findings:
+- file: kernel/adapters/claude_code/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person with AskUserQuestion and to submit the human answer with relayed_by (sections 2 and 3), the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/SKILL.md

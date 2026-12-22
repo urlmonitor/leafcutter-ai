@@ -179,69 +179,83 @@ notes: |
 
   IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.
 test_spec:
-  - name: test_three_callers_receive_the_same_three_runs_with_the_same_state
-    target_dir: unit_tests/standalone_agent/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Fixture: three run directories gr-build-0301 (completed), gr-plan-0203 (waiting on question-td-0203) and wf_799e0215-411 (running) written with FileRunStore, started from three different worktree paths; call list through three callers: an agent session (host-CLI marker env var set to the marker name run_control declares), Atlas (the fixed Atlas argument list run_control declares) and a plain terminal (no marker) from different cwd; assert identical stdout JSON listing the three ids and states."
-    proves_clause: "all three receive the same three runs, each with the same state"
-    code_file: kernel/standalone_agent/cli.py
-  - name: test_every_run_state_is_one_of_the_six_and_every_store_status_maps
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: "Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed, partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input, completed, cancelled, failed); each must map through kernel/graphs/run_states.json to one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled. 'blocked' shows as failed with its refusal code. 'partial' shows as failed with reason code partial."
-    proves_clause: "each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled"
-    code_file: kernel/graphs/run_control.py
-    to_be_created: true
-    convention_test_file: tests/kernel/persistence/test_run_store.py
-  - name: test_status_of_a_waiting_run_names_finished_step_waiting_step_question_and_answer_places
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: "Fixture gr-plan-0203 with step-run records assemble_context (passed) and design_tests (waiting) and interaction question-td-0203 addressed to the person with text; assert status JSON names both steps with outcomes, the question id, its text verbatim from the interaction file, and answer places atlas and the terminal answer command; identical for the three callers."
-    proves_clause: "the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: Atlas or the terminal answer command"
-    code_file: kernel/graphs/run_control.py
-    to_be_created: true
-    convention_test_file: tests/kernel/persistence/test_run_store.py
-  - name: test_list_and_status_start_no_step_call_no_model_and_open_no_checkpoint
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: "Snapshot every file (bytes and mtime) under the run root before and after list/status; assert unchanged, no usage record appended, monkeypatch sqlite3.connect to raise (checkpoints.sqlite never opened) and in a fresh interpreter langgraph is not imported."
-    proves_clause: "these answers are read from the runs' own records: no run step starts and no model is called to produce them"
-    code_file: kernel/graphs/run_control.py
-    to_be_created: true
-    convention_test_file: tests/kernel/persistence/test_run_store.py
-  - name: test_all_waiting_for_a_person_runs_appear_in_the_one_run_list_and_no_second_list_exists
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: "Create five run directories of which three wait for a person; assert the list output marks exactly those three and that the CLI exposes no other command or field enumerating waiting runs (compare the command table in kernel/graphs/cli.py to the documented set)."
-    proves_clause: "the runs waiting for a person in this list are the one place to see what agents wait on for graph runs (ACD-1300d); no second waiting list exists for them"
-    code_file: kernel/graphs/run_control.py
-    to_be_created: true
-    convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_three_callers_receive_the_same_three_runs_with_the_same_state
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Fixture: three run directories gr-build-0301 (completed), gr-plan-0203 (waiting on question-td-0203) and wf_799e0215-411 (running) written with FileRunStore, started from three different worktree paths; call list through three callers: an agent session (host-CLI marker env var set to the marker name run_control declares), Atlas (the fixed Atlas argument list run_control declares) and a plain terminal (no marker) from different cwd; assert identical stdout JSON listing the three ids and states.'
+  proves_clause: all three receive the same three runs, each with the same state
+  code_file: kernel/standalone_agent/cli.py
+- name: test_every_run_state_is_one_of_the_six_and_every_store_status_maps
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed, partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input, completed, cancelled, failed); each must map through kernel/graphs/run_states.json to one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled. ''blocked'' shows as failed with its refusal code. ''partial'' shows as failed with reason code partial.'
+  proves_clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_of_a_waiting_run_names_finished_step_waiting_step_and_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Fixture gr-plan-0203 with step-run records assemble_context (passed) and design_tests (waiting) and interaction question-td-0203 addressed to the person with its text; status JSON names both steps with outcomes, the question id and its text verbatim from the interaction file, and a where_to_answer block; identical for the three callers.
+  proves_clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_list_and_status_start_no_step_call_no_model_and_open_no_checkpoint
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Snapshot every file (bytes and mtime) under the run root before and after list/status; assert unchanged, no usage record appended, monkeypatch sqlite3.connect to raise (checkpoints.sqlite never opened) and in a fresh interpreter langgraph is not imported.
+  proves_clause: 'these answers are read from the runs'' own records: no run step starts and no model is called to produce them'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_all_waiting_for_a_person_runs_appear_in_the_one_run_list_and_no_second_list_exists
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Create five run directories of which three wait for a person; assert the list output marks exactly those three and that the CLI exposes no other command or field enumerating waiting runs (compare the command table in kernel/graphs/cli.py to the documented set).
+  proves_clause: the runs waiting for a person in this list are the one place to see what agents wait on for graph runs (ACD-1300d); no second waiting list exists for them
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_names_atlas_as_an_answer_place_only_when_the_install_can_take_the_answer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Parametrised install fact: Atlas can (true), cannot (false) and absent. Status of gr-plan-0203 carries the block of the one function of DK-1000c-1-i for all three callers: terminal command `leafcutter answer` always, Atlas with how to open only when the fact is true, Atlas not named otherwise; run_control does not compose the block itself and the fact is set by a fixture, never hard-coded.'
+  proves_clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the Atlas-can-answer fact condition
+  - the gate always allows
 test_design_authorship:
   step: test-designer
-  date: "2026-12-21"
+  date: '2026-12-22'
 test_design_opened_files:
-  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
-  - kernel/contracts/enums.py
-  - kernel/graphs/run_control.py
-  - kernel/persistence/base.py
-  - kernel/persistence/run_store.py
-  - kernel/standalone_agent/cli.py
-  - templates/bin/leafcutter
-  - tests/kernel/persistence/test_run_store.py
-  - unit_tests/standalone_agent/conftest.py
-  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
-  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+- docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+- kernel/contracts/enums.py
+- kernel/graphs/run_control.py
+- kernel/persistence/base.py
+- kernel/persistence/memory.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- templates/bin/leafcutter
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/conftest.py
+- unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
 file_findings:
   - file: kernel/persistence/run_store.py
     verdict: consistent

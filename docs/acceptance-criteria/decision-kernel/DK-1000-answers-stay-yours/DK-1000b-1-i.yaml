@@ -56,3 +56,12 @@ change_target: prompt
 risk_surface: auth
 notes: |
   Today /plan-feature collects approve / edit / cancel in the chat; this is the habit most likely to survive the cutover.
+file_findings:
+- file: templates/skills/plan-feature/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its section RS resumes a paused run with the person's decision passed through the session (args.resume_answer), the instruction text the criteria rewrite.
+  decision: null
+file_findings_opened_files:
+- templates/skills/plan-feature/SKILL.md

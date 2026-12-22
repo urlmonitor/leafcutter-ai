@@ -67,3 +67,12 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: sequence-diagram (DK-1000a). c3-019 (host, worker, human context) is the nearest existing diagram; whether this is a new sequence diagram or an update is the author's call under write-c4-diagram.
+file_findings:
+- file: docs/architecture/components/decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its table names the run root .leafcutter/kernel and the waiting_human flow through the host, the description the criteria and the new diagram link update.
+  decision: null
+file_findings_opened_files:
+- docs/architecture/components/decision-kernel.md

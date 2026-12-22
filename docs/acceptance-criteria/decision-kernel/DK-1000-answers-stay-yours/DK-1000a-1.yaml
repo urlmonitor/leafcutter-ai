@@ -125,3 +125,78 @@ notes: |
   and the Atlas condition ("Nur wenn Atlas kann"): DK-1000c-1-i, not restated.
 
   IT PO (2026-12-22): the anchor and the time limit are two optional arguments of DK-900e-3's wait, not a second wait command. The anchor also fixes DK-1000b-1's re-wait (without it DK-900e-3-i returns at once on the gate the session already showed).
+test_spec:
+- name: test_anchored_wait_does_not_return_at_once_with_the_pause_it_already_knows
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: Run paused on q-approve-7c7d at revision 3; wait --after-revision 3 stays open (process alive after 1.5 s, nothing printed) while run.json stays at revision 3, and returns only once a stop with revision above 3 is recorded.
+  proves_clause: the wait does not return at once with the pause the session already knows about
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - revert the fix
+  - drop the revision greater than the anchor condition
+  - drop the stop state condition
+  - the gate always allows
+- name: test_wait_ends_exactly_once_at_the_host_work_pause_at_revision_5
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A writer thread records the answer (ledger entry, status running, revision 4), research step records, then waiting_host at revision 5. The wait prints exactly one JSON object naming run id run-7c7d6474612b438b, state "waiting for a host node", the host operation and revision 5, then exits.
+  proves_clause: when the person answers "approve" in the terminal and the answer command carries the run on to a host-work pause at revision 5 (DK-1000c-2), the wait ends exactly once, at that pause, naming the run id, the state "waiting for a host node", the host operation and revision 5
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_wait_does_not_end_for_the_recorded_answer_or_for_research_steps
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Write revision 4 (running, answer recorded) and three research step-run records; assert the wait process is still alive and silent for 1.5 s; only the revision 5 stop ends it.
+  proves_clause: the wait did not end when the answer was recorded, nor for any research step the decision ran between revision 3 and revision 5
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_model_is_called_while_the_anchored_wait_is_open
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Scripted provider call counter stays 0 and sockets are blocked (socket.socket patched to raise) for the whole wait; usage records of the run are unchanged; kernel.service and kernel.scheduler are not imported by the wait.
+  proves_clause: no model was called on the session's behalf while the wait was open
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_wait_ends_once_on_a_second_question_or_on_the_end_of_the_decision
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised: from revision 3 the run next pauses on a second human question (wake-up names that question id) or ends completed, failed or cancelled (wake-up names the final state); each wait returns exactly once.'
+  proves_clause: a wait from revision 3 ends the same way, exactly once, when the decision instead pauses on a second question for the person (naming that question) or ends (naming the final state)
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_anchored_wait_ends_once_at_the_pause_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs bin/leafcutter `wait run-7c7d6474612b438b --after-revision 3` as a subprocess before the pause exists, writes the revision 5 stop from the test, asserts one JSON object and one exit. The launcher is the nearest existing entry.
+  proves_clause: when the person answers "approve" in the terminal and the answer command carries the run on to a host-work pause at revision 5 (DK-1000c-2), the wait ends exactly once, at that pause, naming the run id, the state "waiting for a host node", the host operation and revision 5
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

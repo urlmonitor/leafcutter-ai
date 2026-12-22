@@ -72,3 +72,63 @@ risk_surface: auth
 notes: |
   The person may answer hours after the session that started the decision has gone. Nothing of
   the answer may depend on that session still being there.
+test_spec:
+- name: test_terminal_answer_continues_the_decision_until_it_waits_for_host_work
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: No session waiting. Answer "approve" for q-approve-7c7d through the answer operation with the terminal proof; the decision adapter resumes the real service with the scripted provider and stops at the first host-work pause.
+  proves_clause: the terminal answer command continues run-7c7d6474612b438b until it waits for host work
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_run_list_shows_waiting_for_a_host_node_with_the_host_operation
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the continuation the run list shows run-7c7d6474612b438b as "waiting for a host node" with the pending host operation.
+  proves_clause: the run list shows run-7c7d6474612b438b as "waiting for a host node" with the host operation it waits for
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_new_session_status_reads_the_recorded_answer_and_pending_host_operation
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'A fresh session asks status: it reads the recorded answer and the host operation from run files only; submitting the host work as the session is accepted and the run continues.'
+  proves_clause: a new agent session that asks for the status of run-7c7d6474612b438b reads the recorded answer and the pending host operation, does that host work, and the run continues from there
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_answered_question_is_not_asked_again
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Read submissions/q-approve-7c7d.json from the real run directory (exactly one entry) and assert interactions/ holds no second human question for the same gate.
+  proves_clause: q-approve-7c7d is not asked again
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_answer_command_continues_a_waiting_decision_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess with the terminal-channel proof seam DK-900f-1 defines (no new seam invented here); asserts the printed outcome JSON names waiting for host work.
+  proves_clause: the terminal answer command continues run-7c7d6474612b438b until it waits for host work
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

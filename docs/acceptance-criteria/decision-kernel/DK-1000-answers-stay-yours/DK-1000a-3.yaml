@@ -106,3 +106,12 @@ notes: |
 
   IT PO (2026-12-22), CODEX TIME LIMITS CHECKED. Source: the tool declarations the installed Codex CLI 0.177.1 (desktop app 26.1215) sends to its model, read from the local Codex session log ~/.codex/sessions/2026/12/21/rollout-2026-12-21T07-55-55-01a29799-99c9-7b53-b93b-35ed1ee559e1.jsonl (declarations of exec_command and write_stdin). Repository reference: https://github.com/openai/codex (codex-rs; not opened here, no web access in this run). Findings: (1) exec_command (unified exec) has no per-command timeout argument; it returns after yield_time_ms (default 10000 ms, effective range 10000-30000 ms on Windows) with a session id while the command keeps running; (2) write_stdin with empty input polls that session and waits 5000-300000 ms (cap 300000 ms = 5 minutes); each poll is one model turn. The coordinator's hint (shell tool with timeout_ms, default 10 s, codex-rs/core/src/exec.rs) describes the older shell tool; the installed version no longer offers timeout_ms. So one blocking 5-minute call is not possible; a 5-minute wait is: exec_command (yields after up to 30 s) plus one empty write_stdin poll of up to 300 s, provided the wait command ends by itself within that poll. Therefore each wait passes its own limit of 290 seconds to the run command (DK-1000a-1 --timeout) and the skill polls with yield_time_ms 300000 until the command exits; 6 rounds = about 29 minutes, within the 30-minute ceiling. Cost: two Codex tool calls per round, so at most 12 model turns while the person has not answered. Fallback for an older Codex that still has the shell tool with timeout_ms: pass timeout_ms 300000 with the same 290-second wait limit. If a later Codex changes these caps, only the two numbers in the skill text change.
   RESIDUAL RISK (user decision 2026-12-22: record, do not solve): Codex offers no rule that forbids reading a file, so a Codex session can read the per-install answer key; ADR-085 section 3.7 applies. The skill names no key path; the transcript shows any breach.
+file_findings:
+- file: kernel/adapters/codex/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person (request_user_input or plain text) and to relay the human answer, the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/codex/SKILL.md

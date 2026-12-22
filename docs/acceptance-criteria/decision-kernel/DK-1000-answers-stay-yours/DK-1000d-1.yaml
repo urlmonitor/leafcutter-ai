@@ -166,3 +166,72 @@ notes: |
   (answer_render.py shows, answer_prompt.py collects and sends), next to the terminal answer
   command in kernel/graphs/cli.py (DK-900e-1 layout). The parallel IT PO for DK-1000c decides where
   the listing of kernel decisions lives; this record only consumes the selected interaction.
+test_spec:
+- name: test_render_shows_the_question_text_exactly_as_recorded
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Approval packet of run-7c7d6474612b438b / q-approve-7c7d (decision text, three options, five criteria from dec-5e7445182eaec1f2): rendering contains the question text verbatim.'
+  proves_clause: it shows the question text exactly as the run recorded it
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_render_shows_each_option_and_criterion_with_id_origin_and_priority
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Every option id, title, origin and every criterion id, question and required/supporting appears.
+  proves_clause: every option with its id and title and where it came from, and every criterion with its id, its question and whether it is required or supporting
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_render_shows_choices_with_consequences_and_why_research_cannot_settle
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Each choices[].label with consequences and why_research_cannot_settle appear.
+  proves_clause: each offered choice with its label and its consequences, and the reason research cannot settle the question
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_render_lists_the_accepted_answers_from_the_declared_schema_id
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: For leafcutter.human_answer.v1 the five answers (approve all, approve some, reword or add a criterion, add an option, approve with a condition) are listed; kind taken from the packet schema id.
+  proves_clause: 'the answers this question accepts, here: approve all, approve some, reword or add a criterion, add an option, and approve with a condition'
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_ranked_choice_render_shows_rank_required_met_mean_evidence_and_not_the_decision
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Ranked-choice packet: each option with rank, how many of three required criteria it likely meets, required mean, one line per criterion with evidence, and the statement that the ranking is evidence not the decision; the render is pure (same packet gives same text) and under 100 ms.'
+  proves_clause: when run-7c7d6474612b438b later waits on its ranked-choice question, the terminal shows each option with its rank, how many of the three required criteria it likely meets, its required-criteria mean, one line per criterion with the evidence it cites, and that the ranking is evidence and not the decision
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_answer_command_selects_and_renders_the_approval_question_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess selecting q-approve-7c7d; stdout carries the rendering.
+  proves_clause: it shows the question text exactly as the run recorded it
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/interaction/test_host_packets.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

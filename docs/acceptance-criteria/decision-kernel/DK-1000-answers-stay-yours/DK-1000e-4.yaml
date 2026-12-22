@@ -161,3 +161,103 @@ notes: |
   record is now an it_requirement here (wait only, per launcher form, both hosts). The criteria
   name no wait clause, so no test_intent entry was added; the test designer may cover it beside
   the "no way to run the terminal answer command" clause, which the new allow rule must not break.
+test_spec:
+- name: test_installed_skills_point_to_where_to_answer_and_never_relay
+  target_dir: tests/kernel/adapters/host_skills/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Install both skills into temporary targets over pre-update copies: texts contain the wait and where-to-answer pointer and none of: AskUserQuestion, request_user_input answering, relayed_by, human actor, `leafcutter answer` invocation (depends on the templates of DK-1000a-2/a-3).'
+  proves_clause: each installed skill text points the person to where to answer and waits (DK-1000a-2, DK-1000a-3) and contains no instruction to ask the person's question or submit their answer
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_claude_allowed_tools_have_no_question_tool_and_no_answer_command
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The rendered allowed-tools line has no AskUserQuestion and no Bash rule matching `leafcutter answer`; run command wait is pre-approved per launcher form.
+  proves_clause: the Claude Code skill's pre-approved tools include no question tool for the person's question and no way to run the terminal answer command
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_claude_settings_deny_reading_the_key_and_running_leafcutter_answer
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: '.claude/settings.local.json read from disk: Read(key path) and a Bash deny for every launcher form (installed bin/leafcutter, leafcutter on PATH); an existing file is merged, rules not written by the install are kept and not reordered.'
+  proves_clause: the installed Claude Code settings deny reading the answer key and running `leafcutter answer`
+  code_file: kernel/adapters/claude_code/install.py
+- name: test_codex_rules_allow_no_answer_command_and_forbid_leafcutter_answer
+  target_dir: tests/kernel/adapters/host_skills/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Parse the written .rules file as test_codex_install does: allow rules only run, resume, status (and wait); a forbidden prefix_rule exists for each launcher form of `leafcutter answer`; no allow rule matches it.'
+  proves_clause: the installed Codex rules pre-approve no answer command and refuse `leafcutter answer`
+  code_file: kernel/adapters/codex/rules.py
+- name: test_denied_answer_command_forms_match_the_written_rules_before_the_command_runs
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: Every launcher form is matched against the Claude deny rules and the Codex forbidden rules; each is stopped. Host enforcement itself stays a manual check.
+  proves_clause: a session in either host that tries to run `leafcutter answer` is stopped by the host before the command runs
+  code_file: kernel/adapters/codex/install.py
+  must_catch:
+  - drop the launcher form condition
+  - the gate always allows
+- name: test_install_reports_every_replaced_file_for_each_host
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Install over pre-update copies: one JSON object per host lists every file written with its action created, replaced or unchanged (install_skill returns only the SKILL.md path today).'
+  proves_clause: the install reports, for each host, every file it replaced
+  code_file: kernel/adapters/skill_common.py
+- name: test_install_skill_cli_reports_files_per_host
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["install-skill", ...]) in process for claude_code and codex with real argv; stdout JSON lists per host the files with actions.
+  proves_clause: the install reports, for each host, every file it replaced
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/claude_code/install.py
+- kernel/adapters/cli.py
+- kernel/adapters/codex/install.py
+- kernel/adapters/codex/rules.py
+- kernel/adapters/skill_common.py
+- tests/kernel/adapters/test_install_skill.py
+file_findings:
+- file: kernel/adapters/claude_code/install.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: render_skill and install_skill render allowed-tools and the run-root rules from resolve_run_root and write only SKILL.md; they write no settings deny rules and report no per-file action, so the criteria change this module.
+  decision: null
+- file: kernel/adapters/codex/install.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: install_codex_skill renders SKILL.md, openai.yaml and the rules file and returns the written paths without actions; it takes the run root from resolve_run_root.
+  decision: null
+- file: kernel/adapters/codex/rules.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: ALLOWED_SUBCOMMANDS are run, resume and status and the refused subcommands appear only as not_match examples; no forbidden rule is written, which the criteria add.
+  decision: null
+- file: kernel/adapters/skill_common.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the shared marker, fill and atomic write helpers both installers use and has no notion of a reported action per file.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/install.py
+- kernel/adapters/codex/install.py
+- kernel/adapters/codex/rules.py
+- kernel/adapters/skill_common.py

@@ -103,3 +103,56 @@ notes: |
   IT PO (2026-12-22, re-review): CONFLICT RESOLVED. The BA amended the criteria of DK-900e-2 and
   DK-900e-3 to the one rule; their it_requirements, test_intent and expects_from now point to this
   record's function, and this record delivers the block to both.
+test_spec:
+- name: test_case_a_status_names_only_the_terminal_answer_command
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Fixture sets the install fact "Atlas can answer" absent, then False. Status of run-7c7d6474612b438b has where_to_answer = {terminal: {command: the exact text to type}, atlas: null} and the serialized block contains no "Atlas".'
+  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the Atlas-can-answer fact condition
+  - the gate always allows
+- name: test_case_b_names_terminal_command_and_atlas_with_how_to_open
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture sets the fact true: block has the same terminal command and atlas {how_to_open: ...}.'
+  proves_clause: in case B the terminal answer command is named with the exact command to type, and Atlas is named as a second place with how to open it
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_no_agent_session_is_named_as_a_place_to_answer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Both cases: no key, value or command in the block names an agent session, host or resume; no field a session could answer with.'
+  proves_clause: in neither case is an agent session named as a place to answer
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_through_the_installed_launcher_carries_the_where_to_answer_block
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `status run-7c7d6474612b438b` as a subprocess in case A and case B (fact via the fixture the record defines); one JSON object with the block of each case.
+  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

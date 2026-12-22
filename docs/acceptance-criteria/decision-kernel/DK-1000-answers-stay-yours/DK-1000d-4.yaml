@@ -118,3 +118,65 @@ notes: |
   the same, and an older terminal meeting a newer question kind must not send an answer in the
   wrong shape. The split gate's display and answers are specified once, in the amended
   DK-400d-1-ii; this AC only routes to them.
+test_spec:
+- name: test_standard_answer_kind_offers_the_answers_of_d1_to_d3
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'q-approve-7c7d declares leafcutter.human_answer.v1: composer table entry offers the answers of DK-1000d-1 to DK-1000d-3.'
+  proves_clause: for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_split_gate_offers_approve_reword_leave_out_and_reject_with_a_note
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Packet from mock dcp-decision-records-seven-parts declaring leafcutter.split_answer.v1 offers the four answers each with a note. The split_answer.v1 schema does not exist in kernel/schemas yet (DK-400d-1).
+  proves_clause: for the split gate it offers approve, reword a part, leave parts out and reject, each with a note, as DK-400d-1-ii requires
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_unknown_answer_kind_is_shown_in_full_named_and_nothing_is_sent
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'q-future-01 declares an unknown schema id: question shown in full, notice names the id, no submission, exit without error and run untouched.'
+  proves_clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered with this version and names the answer kind it declares, and sends nothing
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+  must_catch:
+  - drop the known answer kind condition
+  - the gate always allows
+- name: test_unknown_kind_question_stays_waiting_and_listed
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After the terminal ends for q-future-01 it is still pending and in the listing.
+  proves_clause: q-future-01 stays waiting and is still listed
+  code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_three_question_kinds_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess over the three questions; output per kind.
+  proves_clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered with this version and names the answer kind it declares, and sends nothing
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

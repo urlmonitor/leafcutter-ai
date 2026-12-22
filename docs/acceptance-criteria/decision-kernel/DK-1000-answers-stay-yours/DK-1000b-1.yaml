@@ -105,3 +105,19 @@ notes: |
   (plus the /plan-feature command). Codex has no installed planning instructions today.
 
   IT PO (2026-12-22): expects_from names the DK-900 records that deliver the cutover this text is written against (DK-900d-1, DK-900d-2, DK-900e-1, DK-900e-3). The .js workflow (templates/workflows-js/plan-feature.js) is not edited here: it is the E2 path ADR-086 retires at the cutover.
+file_findings:
+- file: templates/skills/plan-feature/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its section RS resumes a paused run with the person's decision passed through the session (args.resume_answer), the instruction text the criteria rewrite.
+  decision: null
+- file: templates/commands/plan-feature.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts the plan-feature workflow through the Workflow tool and holds no wait or where-to-answer text, so it is the instruction text the criteria change.
+  decision: null
+file_findings_opened_files:
+- templates/skills/plan-feature/SKILL.md
+- templates/commands/plan-feature.md

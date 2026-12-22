@@ -57,3 +57,12 @@ change_target: prompt
 risk_surface: auth
 notes: |
   The cancel and the single wake-up are DK-1000c-3's; this AC holds what the session does with it.
+file_findings:
+- file: kernel/adapters/claude_code/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person with AskUserQuestion and to submit the human answer with relayed_by (sections 2 and 3), the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/SKILL.md

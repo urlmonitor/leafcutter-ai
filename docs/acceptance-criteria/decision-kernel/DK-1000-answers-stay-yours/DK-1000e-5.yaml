@@ -76,3 +76,5 @@ notes: |
   documentation_triggers: reference-doc (DK-1000e). L1 notes: extend DK-900e-4's reference, not fork it.
   USER DECISION at the BA gate (2026-12-22, "Entfernen"): the by-hand resume path is removed from
   the answer guide (DK-1000d-5); the switch-over note tells existing installs it no longer works.
+file_findings: []
+file_findings_opened_files: []

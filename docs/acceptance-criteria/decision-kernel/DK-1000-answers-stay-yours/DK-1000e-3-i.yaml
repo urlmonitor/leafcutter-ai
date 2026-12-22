@@ -63,3 +63,51 @@ change_target: code
 risk_surface: auth
 notes: |
   A refused relay must not count as the first answer (first recorded answer wins, DK-900f-1-iii), or the old copy could lock the person out of their own question.
+test_spec:
+- name: test_second_refused_submission_gets_the_identical_reason_and_message
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Submit the session answer twice: same code, message and mark both times; no ledger file; not treated as a replay.'
+  proves_clause: it is refused with the same reason and message and nothing is recorded
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_run_stays_waiting_after_repeated_refusals
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: run-7c7d6474612b438b still waits on q-approve-7c7d.
+  proves_clause: run-7c7d6474612b438b stays waiting on q-approve-7c7d
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_persons_answer_afterwards_is_accepted_as_the_first_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Terminal answer after the refusals is accepted; the ledger file is the first and only entry.
+  proves_clause: the person's answer "approve" given afterwards with `leafcutter answer` is accepted as the first answer to that question
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_second_resume_refusal_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Two main(["resume", ...]) calls with real argv; identical exit 3 payloads.
+  proves_clause: it is refused with the same reason and message and nothing is recorded
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

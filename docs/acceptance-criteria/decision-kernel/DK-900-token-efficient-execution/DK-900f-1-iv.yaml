@@ -144,9 +144,33 @@ test_spec:
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_declined_confirmation_leaves_the_run_waiting_with_drafted_records_unchanged
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Terminal cancel prompt answered n, empty Enter, end of input and Ctrl-C: run.json status, the open business-analyst interaction and drafted record hashes are identical and no cancel event is appended.'
+  proves_clause: the terminal answer command records that cancel only after the person confirms it; when the person declines the confirmation, wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the confirmation condition
+  - drop the verified channel condition
+  - the gate always allows
+- name: test_cancel_is_recorded_only_after_the_person_confirms
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Spy on the store write: it happens after the confirmation answer and not before; after y the state is "cancelled" with channel "terminal".'
+  proves_clause: the terminal answer command records that cancel only after the person confirms it; when the person declines the confirmation, wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
 test_design_authorship:
   step: test-designer
-  date: '2026-12-21'
+  date: '2026-12-22'
 test_design_opened_files:
 - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
 - kernel/graphs/run_control.py
@@ -154,3 +178,12 @@ test_design_opened_files:
 - kernel/persistence/run_store.py
 - tests/kernel/interaction/test_restart_resume.py
 - tests/kernel/interaction/test_submissions.py
+file_findings:
+- file: kernel/persistence/base.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares RunStorePort, RunRecord and CancelInfo (only by and at, no channel) and has no list_interactions, so the run kind, the cancel channel and the new port method belong here.
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/base.py

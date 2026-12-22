@@ -60,3 +60,12 @@ change_target: prompt
 risk_surface: auth
 notes: |
   The likeliest relapse into relaying: the person answers where they are used to answering. ADR-085 2.3.
+file_findings:
+- file: kernel/adapters/claude_code/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person with AskUserQuestion and to submit the human answer with relayed_by (sections 2 and 3), the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/SKILL.md

@@ -72,3 +72,52 @@ notes: |
   A chat widget forced the skill to collect long questions over several turns
   (DK-400d-1-ii it_requirements); the terminal has no option limit but has a window height. The
   person must never answer a question part of which scrolled away unseen.
+test_spec:
+- name: test_long_question_is_shown_in_full_in_an_80_column_window
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Render the ranked-choice packet built from mock record dec-ef8ddcb79d668a67 (four options, six criteria) with width 80: every option id and title, criterion id and question, evidence line is present in full, no "...", ids not split across lines; unreadable width falls back to a fixed default.'
+  proves_clause: every option id and title, every criterion id and question, and every evidence line appear in full in what the terminal shows, none cut short or replaced by "..."
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_answer_prompt_is_printed_only_after_the_whole_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fake terminal records writes: the prompt call comes after the last question line; everything is written in one pass without a pager.'
+  proves_clause: the terminal asks for the answer only after the whole question has been shown
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_reshow_prints_the_same_rendering_again_and_records_nothing
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Type the re-show command at the prompt: output equals the first rendering and no run file changes.'
+  proves_clause: from the answer prompt the person can have the whole question shown again without answering
+  code_file: kernel/graphs/answer_render.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_host_packets.py
+- name: test_answer_command_shows_the_long_question_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess over a stored ranked-choice interaction, COLUMNS=80; stdout holds every option id and title.
+  proves_clause: every option id and title, every criterion id and question, and every evidence line appear in full in what the terminal shows, none cut short or replaced by "..."
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/interaction/test_host_packets.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

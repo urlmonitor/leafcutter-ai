@@ -66,3 +66,5 @@ notes: |
   documentation_triggers: how-to (DK-1000c). One guide: DK-900f-3's guide gains the decision runs;
   DK-1000b extends the same guide with what the assistant tells the person. The answer kinds are
   in the decision kernel answer guide (DK-1000d-5), so the two guides do not overlap.
+file_findings: []
+file_findings_opened_files: []
