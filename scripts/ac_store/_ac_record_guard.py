@@ -31,6 +31,7 @@ import hashlib
 import logging
 import os
 import stat
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
@@ -38,11 +39,10 @@ from pathlib import Path
 
 from _ac_record_text import Refusal
 
-try:
-    import fcntl
-except ImportError:  # Windows: the platform byte-range lock is used instead
-    fcntl = None  # type: ignore[assignment]
+if sys.platform == "win32":  # Windows: the platform byte-range lock is used instead
     import msvcrt
+else:
+    import fcntl
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def swap_in(record_path: Path, original: bytes, candidate: bytes) -> None:
 
 def _lock_dir() -> Path:
     """Per-user lock directory; no temporary-directory setting can move it (ACS-1800b-3)."""
-    if fcntl is None:
+    if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         return Path(base) / "leafcutter" / "ac-record-locks"
     cache = os.environ.get("XDG_CACHE_HOME")
@@ -149,15 +149,15 @@ def _lock_file(record_path: Path) -> Path:
 
 
 def _try_lock(fd: int) -> bool:
-    if fcntl is not None:
+    if sys.platform == "win32":
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError:
             return False
         return True
     try:
-        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-    except OSError:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
         return False
     return True
 

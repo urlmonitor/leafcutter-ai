@@ -81,6 +81,7 @@ class _UnwritableStoreCase(unittest.TestCase):
             "'work_status:' line in the real BO-2400e-3.yaml fixture "
             "to rewrite to the todo precondition.",
         )
+        assert match is not None
         todo_text = real_text[: match.start()] + "work_status: todo" + real_text[match.end() :]
         self.record_path.write_text(todo_text, encoding="utf-8")
         self.original_bytes = self.record_path.read_bytes()
