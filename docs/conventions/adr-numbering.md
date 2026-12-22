@@ -222,4 +222,3 @@ git commit -m "docs(adr): add ADR-NNN <title>"
 - [`check_adr_collision.py`](../../templates/scripts/commit_guardian/check_adr_collision.py) — the forward collision guard
 - [`adr_refs.py`](../../scripts/adr_refs.py) — the retrospective audit: duplicates, gaps, dangling numbers, broken slugs, and the index generator
 - [`adr-author.md`](../../templates/agents/adr-author.md) — the adr-author agent template
-check_adr_collision.py and adr_refs.py take the git root from the cwd: run from a non-repo cwd, the collision guard exits non-zero on a git error and adr_refs scans the whole parent workspace. Run both with env --chdir=<worktree-root>. Also, an ADR number suggested by architect-review can already be claimed on an unmerged remote branch (ADR-076 was, on ac-authoring/done-proof-verification), so take the first number from the adr_refs Unclaimed numbers list.
