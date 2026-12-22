@@ -42,7 +42,12 @@
     "ContextReference",
     "RetrievalRequest",
     "RunnerEvalCase",
-    "RoleContract"
+    "RoleContract",
+    "Workspace",
+    "MakerAnswer",
+    "ClearingVerdict",
+    "PersonGate",
+    "FinalizeRun"
   ],
   "artifacts": [
     {
@@ -1459,6 +1464,38 @@
       ]
     },
     {
+      "id": "leafcutter/workspaces",
+      "type": "mock_data",
+      "title": "Workspaces across their lifecycle",
+      "summary": "The canonical workspace dataset: nineteen workspace states from fresh to half-cleared, each with the workspace maker's answer (ensure, locate, list, the proposed read-only check with its GitHub merge proof, remove and its refusals), the GitHub PR state, the code-decided clearing verdict, the one person question built from check, and finalize runs, under the 2026-12-21 decisions on safe automatic clearing (merged with nothing unsent, or empty and idle 7 days), hub-branch deletion only on proven merge, pausing, and one identity per piece of work named from the request and found by name or recorded id.",
+      "component": "build-orchestration",
+      "path": "mock-data/leafcutter/workspaces.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "Workspace",
+        "PR",
+        "MakerAnswer",
+        "ClearingVerdict",
+        "PersonGate",
+        "FinalizeRun"
+      ],
+      "tags": [
+        "build-orchestration",
+        "workspaces",
+        "workspace-maker",
+        "workspace-lifecycle",
+        "finalize-feature",
+        "cleanup-pass",
+        "clearing",
+        "discard-token",
+        "hub-branch",
+        "merge-proof",
+        "check-verb"
+      ]
+    },
+    {
       "component": "decision-kernel",
       "id": "leafcutter/standalone-agent-wrapper",
       "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
@@ -1623,6 +1660,13 @@
       "mock_data": [],
       "mockups": []
     },
+    "build-orchestration": {
+      "flows": [],
+      "mock_data": [
+        "leafcutter/workspaces"
+      ],
+      "mockups": []
+    },
     "build-pipeline": {
       "flows": [
         "leafcutter/deliver-a-feature",
@@ -1746,6 +1790,12 @@
         ]
       }
     },
+    "ClearingVerdict": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {}
+    },
     "Commit": {
       "canonical_mock_data": {},
       "flows": {
@@ -1841,6 +1891,12 @@
         ]
       }
     },
+    "FinalizeRun": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {}
+    },
     "Flow": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/atlas-flows"
@@ -1915,6 +1971,12 @@
       },
       "flows": {}
     },
+    "MakerAnswer": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {}
+    },
     "MockData": {
       "canonical_mock_data": {},
       "flows": {
@@ -1946,7 +2008,9 @@
       }
     },
     "PR": {
-      "canonical_mock_data": {},
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
       "flows": {
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
@@ -1962,6 +2026,12 @@
           "fern-and-fig/checkout-and-pay"
         ]
       }
+    },
+    "PersonGate": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {}
     },
     "Plant": {
       "canonical_mock_data": {
@@ -2056,6 +2126,12 @@
           "leafcutter/how-acs-are-built"
         ]
       }
+    },
+    "Workspace": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {}
     }
   },
   "by_flow": {
