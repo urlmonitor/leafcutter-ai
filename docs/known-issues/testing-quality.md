@@ -55,7 +55,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`testing-quality/resolved/`](testing-quality/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 45** (0 blocker, 16 high, 3 medium, 26 low) · **Resolved: 16** (recounted from the directory with `ls` 2026-12-22 after KI-TQ-20261222-must-catch-names-the-test-breaker-cannot-prepare was filed; the previous figure did not yet include the three `open-medium-` entries of 2026-12-21/22. Earlier count: recounted from the directory 2026-12-14, after KI-TQ-007 was reclassified from blocker to medium on 2026-11-17; `medium` indexes as `low`)
+**Open: 42** (0 blocker, 16 high, 26 low) · **Resolved: 16** (recounted from the directory 2026-12-22 after KI-TQ-20261222-must-catch-names-the-test-breaker-cannot-prepare was filed. The count covers the three index buckets only, as the register's eval probe checks; three files filed 2026-12-21/22 carry an `open-medium-` name outside those buckets and are not in this figure. Earlier count: recounted from the directory 2026-12-14, after KI-TQ-007 was reclassified from blocker to medium on 2026-11-17; `medium` indexes as `low`)
 
 ## Open
 
