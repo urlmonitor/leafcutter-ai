@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker request and answer (MakerAnswer) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer.fields (v2). One request a caller sent to the workspace maker (the one command line, as run by shell-runner) and the one JSON object the maker printed. The answer is an arbitrary object transport here; its verb-specific shape is documented by the workspace-maker-*-answer schemas. Design record, not a runtime envelope: today no caller stores this record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "workspace_id",
+    "caller",
+    "run_id",
+    "at",
+    "argv",
+    "realization",
+    "counterfactual",
+    "proposed",
+    "exit_code",
+    "answer",
+    "note"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "ma-<nn>"
+    },
+    "workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Workspace.id; null when no workspace exists for the request"
+    },
+    "caller": {
+      "type": "string",
+      "enum": [
+        "build-feature",
+        "finalize",
+        "cleanup-pass",
+        "worktree",
+        "plan-feature",
+        "quick-fix"
+      ],
+      "description": "plan-feature and quick-fix are added for the proposed record verb (decided 2026-12-22); the dataset's records use only the first four"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "at": {
+      "type": "string"
+    },
+    "argv": {
+      "type": "string",
+      "description": "the one command line, maker path shortened to worktree.py"
+    },
+    "realization": {
+      "type": "string",
+      "enum": [
+        "current",
+        "target"
+      ]
+    },
+    "counterfactual": {
+      "type": "boolean"
+    },
+    "proposed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        64
+      ]
+    },
+    "answer": {
+      "type": "object"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

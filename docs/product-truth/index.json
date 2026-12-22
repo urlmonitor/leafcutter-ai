@@ -1496,6 +1496,45 @@
       ]
     },
     {
+      "id": "leafcutter/workspace-lifecycle",
+      "type": "flow",
+      "title": "Workspace lifecycle: make, find, prove safe, clear",
+      "summary": "A workspace is made, found, proven safe and cleared, its GitHub branch deleted, and an unattended pass clears the rest.",
+      "kind": "user",
+      "source": "real",
+      "component": "build-orchestration",
+      "path": "flows/leafcutter/workspace-lifecycle.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "tags": [
+        "build-orchestration",
+        "workspaces",
+        "workspace-maker",
+        "workspace-lifecycle",
+        "cleanup-pass",
+        "clearing",
+        "hub-branch",
+        "merge-proof",
+        "check-verb",
+        "discard-token"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 41,
+        "total": 41,
+        "asof": "2026-12-22"
+      }
+    },
+    {
       "component": "decision-kernel",
       "id": "leafcutter/standalone-agent-wrapper",
       "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
@@ -1661,7 +1700,9 @@
       "mockups": []
     },
     "build-orchestration": {
-      "flows": [],
+      "flows": [
+        "leafcutter/workspace-lifecycle"
+      ],
       "mock_data": [
         "leafcutter/workspaces"
       ],
@@ -1794,7 +1835,11 @@
       "canonical_mock_data": {
         "build-orchestration": "leafcutter/workspaces"
       },
-      "flows": {}
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-lifecycle"
+        ]
+      }
     },
     "Commit": {
       "canonical_mock_data": {},
@@ -1975,7 +2020,11 @@
       "canonical_mock_data": {
         "build-orchestration": "leafcutter/workspaces"
       },
-      "flows": {}
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-lifecycle"
+        ]
+      }
     },
     "MockData": {
       "canonical_mock_data": {},
@@ -2012,6 +2061,9 @@
         "build-orchestration": "leafcutter/workspaces"
       },
       "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-lifecycle"
+        ],
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
         ]
@@ -2031,7 +2083,11 @@
       "canonical_mock_data": {
         "build-orchestration": "leafcutter/workspaces"
       },
-      "flows": {}
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-lifecycle"
+        ]
+      }
     },
     "Plant": {
       "canonical_mock_data": {
@@ -2131,7 +2187,11 @@
       "canonical_mock_data": {
         "build-orchestration": "leafcutter/workspaces"
       },
-      "flows": {}
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-lifecycle"
+        ]
+      }
     }
   },
   "by_flow": {
@@ -2874,6 +2934,29 @@
           "step": "retrieve"
         }
       ]
+    },
+    "leafcutter/workspace-lifecycle": {
+      "component": "build-orchestration",
+      "level": "pipeline",
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "mock_data_ref": "leafcutter/workspaces",
+      "path": "flows/leafcutter/workspace-lifecycle.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 41,
+        "total": 41,
+        "asof": "2026-12-22"
+      },
+      "expands": [],
+      "parents": []
     }
   },
   "by_ac": {

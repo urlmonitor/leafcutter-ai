@@ -1,0 +1,163 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED clearing question and answer (PersonGate) illustrative design",
+  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.PersonGate.fields (v2). The one question a person is asked about clearing (gate clear-workspace), built from the maker's check answer, and their answer; also finalize's merge-to-main gate, which belongs to the finalize flow. Only a person answers; no answer means paused. Who asks and how the answer travels back belongs to the calling flow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "asked_by",
+    "run_id",
+    "workspace_id",
+    "gate_id",
+    "reasons",
+    "question",
+    "shown",
+    "shown_from",
+    "asked_at",
+    "answer",
+    "answered_by",
+    "answered_at",
+    "outcome"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "asked_by": {
+      "type": "string",
+      "enum": [
+        "finalize",
+        "worktree"
+      ]
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "gate_id": {
+      "type": "string",
+      "enum": [
+        "merge-to-main",
+        "clear-workspace"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "not-merged",
+          "merge-proof-unavailable",
+          "unsent-work"
+        ]
+      }
+    },
+    "question": {
+      "type": "string"
+    },
+    "shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_path",
+        "branch",
+        "pr",
+        "unsent",
+        "hub_branch"
+      ],
+      "properties": {
+        "workspace_path": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "pr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "unsent": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "commits",
+            "files"
+          ],
+          "properties": {
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "hub_branch": {
+          "type": "string"
+        }
+      }
+    },
+    "shown_from": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "asked_at": {
+      "type": "string"
+    },
+    "answer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "approve",
+        "confirmed_clear",
+        "declined",
+        null
+      ]
+    },
+    "answered_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^human(:.+)?$"
+    },
+    "answered_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "paused",
+        "merge-requested",
+        "remove-requested",
+        "cleared",
+        "kept",
+        "re-asked"
+      ]
+    }
+  }
+}

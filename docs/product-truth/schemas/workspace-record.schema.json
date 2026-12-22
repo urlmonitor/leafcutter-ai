@@ -1,0 +1,232 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace snapshot (Workspace) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.Workspace.fields (v2). A snapshot of one workspace as a clearer sees it: its record (marker, verbatim .leafcutter/workspace.json as today's maker writes it) plus facts read from git, GitHub and the process table. PROPOSED: work_id (the name the creating workflow took from its request) and recorded_ids (the ids its run produced, kept in the workspace's own record, decided 2026-12-22); today the record holds only kind, slug and branch. Not a runtime envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "state",
+    "work_id",
+    "recorded_ids",
+    "made_by",
+    "observed_at",
+    "workspace_path",
+    "marker",
+    "head",
+    "checked_out_branch",
+    "uncommitted",
+    "unpushed_commits",
+    "hub_branch_on_hub",
+    "stale_tracking_ref",
+    "work_on_main",
+    "pr_number",
+    "last_activity",
+    "running_programs"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "work_id": {
+      "type": "string",
+      "description": "PROPOSED: the name taken from the request (epic or ticket id, criterion id, planning topic, quick-fix target)"
+    },
+    "recorded_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "PROPOSED: criterion and ticket ids the creating run produced"
+    },
+    "made_by": {
+      "type": "string",
+      "enum": [
+        "build-feature",
+        "plan-feature",
+        "fast-lane-ship",
+        "quick-fix"
+      ]
+    },
+    "observed_at": {
+      "type": "string"
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "marker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "slug",
+        "branch",
+        "hub",
+        "project_root",
+        "base_commit",
+        "maker_version",
+        "state",
+        "created_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ticket",
+            "feature",
+            "ac",
+            "fastlane",
+            "epic",
+            "scratch"
+          ]
+        },
+        "slug": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "hub": {
+          "type": "string"
+        },
+        "project_root": {
+          "type": "string"
+        },
+        "base_commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null while the record says creating"
+        },
+        "maker_version": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "creating",
+            "ready",
+            "clearing"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "hooks_stages_declared": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "line_of_work": {
+          "type": "string"
+        },
+        "clearing_commit": {
+          "type": "string"
+        },
+        "clearing_workspace": {
+          "type": "string"
+        },
+        "clearing_project": {
+          "type": "string"
+        }
+      }
+    },
+    "head": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "checked_out_branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uncommitted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "xy",
+          "path"
+        ],
+        "properties": {
+          "xy": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unpushed_commits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hub_branch_on_hub": {
+      "type": "boolean"
+    },
+    "stale_tracking_ref": {
+      "type": "boolean"
+    },
+    "work_on_main": {
+      "type": "string",
+      "enum": [
+        "no-own-work",
+        "not-merged",
+        "reachable",
+        "squash-merged",
+        "rebase-merged"
+      ]
+    },
+    "pr_number": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "last_activity": {
+      "type": "string",
+      "description": "time of the newest commit or file change; the idle clock counts from here"
+    },
+    "running_programs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "pid": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

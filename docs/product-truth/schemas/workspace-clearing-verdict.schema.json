@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED clearing verdict (ClearingVerdict) illustrative design",
+  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.ClearingVerdict.fields (v2). What code (never an AI) decided about one workspace from the maker's check answer: clear automatically, ask a person, keep, try later or finish a stopped clearing, and what to ask for the GitHub branch. No clearer writes this record today.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "workspace_id",
+    "clearer",
+    "run_id",
+    "at",
+    "pr_number",
+    "pr_state",
+    "landed_by",
+    "merge_confirmed",
+    "merge_evidence",
+    "maker_answer_ids",
+    "unsent_found",
+    "holders_found",
+    "empty",
+    "idle_days",
+    "safe_to_clear",
+    "outcome",
+    "kept_reason",
+    "hub_branch_action",
+    "decided_by"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "clearer": {
+      "type": "string",
+      "enum": [
+        "finalize",
+        "cleanup-pass",
+        "worktree"
+      ]
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "at": {
+      "type": "string"
+    },
+    "pr_number": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "pr_state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "MERGED",
+        null
+      ]
+    },
+    "landed_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "fast-forward",
+        "merge-commit",
+        "squash",
+        "rebase",
+        null
+      ]
+    },
+    "merge_confirmed": {
+      "type": "boolean"
+    },
+    "merge_evidence": {
+      "type": "string"
+    },
+    "maker_answer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unsent_found": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "commits",
+        "files"
+      ],
+      "properties": {
+        "commits": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        }
+      }
+    },
+    "holders_found": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "empty": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "idle_days": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "safe_to_clear": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "clear_automatically",
+        "ask_person",
+        "keep",
+        "try_later",
+        "finish_clearing"
+      ]
+    },
+    "kept_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hub_branch_action": {
+      "type": "string",
+      "enum": [
+        "delete",
+        "keep",
+        "none"
+      ]
+    },
+    "decided_by": {
+      "type": "string",
+      "enum": [
+        "code"
+      ]
+    }
+  }
+}
