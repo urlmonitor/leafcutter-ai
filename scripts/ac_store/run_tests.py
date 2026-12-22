@@ -177,8 +177,8 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         logger.warning("the stopped test process did not end within 10s")
 
 
-def _launch(cmd: list[str], env: dict, cwd: Path, budget: float) -> tuple[int | None, bool]:
-    """Run pytest; return ``(exit_code, completed)``. Its streams are captured, never shown.
+def _launch(cmd: list[str], env: dict, cwd: Path, budget: float) -> tuple[int | None, bool, str]:
+    """Run pytest; return ``(exit_code, completed, output)``. Its streams are captured, never shown.
 
     pytest leads its own process group so a timeout can stop it and all its workers.
     """
@@ -189,12 +189,12 @@ def _launch(cmd: list[str], env: dict, cwd: Path, budget: float) -> tuple[int | 
         logger.warning("cannot start pytest: %s", exc)
         raise
     try:
-        proc.communicate(timeout=budget)
+        out, err = proc.communicate(timeout=budget)
     except subprocess.TimeoutExpired:
         logger.warning("pytest did not finish within %.1fs; the run is incomplete", budget)
         _kill_tree(proc)
-        return None, False
-    return proc.returncode, True
+        return None, False, ""
+    return proc.returncode, True, f"{out or ''}\n{err or ''}"
 
 
 def _prepare_plugin(workdir: Path) -> None:
@@ -209,6 +209,10 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
     answer["interpreter"] = {"path": judge.display, "version": env.version_of(judge.argv)}
     answer["interpreter_source"] = judge.source
     answer["warnings"].extend(warnings)
+    refusal = env.unusable_refusal(judge)
+    if refusal is not None:  # decided before any test runs (TQ-700d-2)
+        answer["refusal"] = refusal
+        return None, True, None
     cwd, args = env.anchor(request.test_root, selected)
     answer["rootdir"] = str(cwd)
     answer["selected_rel"] = args
@@ -224,7 +228,8 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         env_vars = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
                "RT_ONLY_IDS": json.dumps(only_ids),
                "PYTHONPATH": str(workdir) + (os.pathsep + old if old else "")}
-        exit_code, completed = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
+        exit_code, completed, output = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
+        answer["refusal"] = env.import_refusal(request.test_root, judge, output)
         results = _read_results(results_file)
         if results is None and (not completed or exit_code not in (0, 1)):
             results = _read_stream(Path(str(results_file) + ".stream"))
@@ -234,6 +239,11 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
 def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed: bool,
             results: dict | None) -> None:
     """Fill tests, collected, outcome and reason from the session's end state."""
+    refusal = answer.pop("refusal", None)
+    if refusal is not None:  # a refused run judged nothing: no test is reported (TQ-700d-2)
+        answer["tests"], answer["exit_code"] = [], exit_code
+        answer["outcome"], answer["reason"], answer["cause"] = "error", *refusal
+        return
     tests = list(results["tests"]) if results else []
     rebased = answer.pop("selected_rel", [])  # requested paths as seen from the anchored rootdir
     wanted = rebased if request.paths else []

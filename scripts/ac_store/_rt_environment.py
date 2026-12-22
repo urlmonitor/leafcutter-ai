@@ -22,13 +22,20 @@ import platform
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 from _done_proof_phase_helpers import _resolve_pytest_run_cwd  # noqa: E402
-from project_python import ProjectPython, resolve_for_files  # noqa: E402
+from project_python import (  # noqa: E402
+    ProjectPython,
+    project_import_refusal,
+    pytest_unusable,
+    resolve_for_files,
+    with_import_failures,
+)
 
 logger = logging.getLogger("run_tests")
 
@@ -96,3 +103,23 @@ def anchor(test_root: Path, selected: list[str]) -> tuple[Path, list[str]]:
     return anchored, [os.path.relpath(root / item.split("::")[0], anchored)
                       + ("::" + item.split("::", 1)[1] if "::" in item else "")
                       for item in selected]
+
+
+def unusable_refusal(judge: ProjectPython) -> tuple[str, str] | None:
+    """``(reason, cause)`` when *judge* cannot import pytest itself, else None (TQ-700d-2)."""
+    if not pytest_unusable(judge):
+        return None
+    return ("test_interpreter_unusable",
+            f"the interpreter {judge.display} ({judge.source}) cannot import pytest, "
+            "so no test could be run with it")
+
+
+def import_refusal(test_root: Path, judge: ProjectPython, output: str) -> tuple[str, str] | None:
+    """``(reason, cause)`` when the run's output shows *judge* cannot load a project package.
+
+    Uses ``project_python.project_import_refusal`` on the modules the run's output names as
+    missing; the cause names the interpreter, its source and the package (TQ-700d-2).
+    """
+    marked = with_import_failures({}, SimpleNamespace(stdout=output, stderr=""))
+    text = project_import_refusal(test_root, marked, judge)
+    return None if text is None else ("project_package_not_importable", text)

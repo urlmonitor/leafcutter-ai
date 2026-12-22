@@ -35,7 +35,7 @@ REASONS = (
     "test_error",
     "test_failed", "timeout", "interrupted", "killed", "internal_error", "usage_error",
     "results_unavailable", "exit_code_unexplained", "request_invalid", "ac_store_unreadable",
-    "step_internal_error",
+    "step_internal_error", "project_package_not_importable", "test_interpreter_unusable",
 )
 
 KNOWN_FAILING_PREFIX = "known failing"
