@@ -53,6 +53,11 @@ def _heavy_records(work: Path, ac_root: Path) -> None:
     assert rec is not None, f"--record was ignored: no red_baseline.json after the run (rc={proc.returncode})"
     assert (rec["gate"], rec["ticket_key"], rec["ids"]) == ("red_baseline", HL_KEY, [fx.HL_AC]), rec
     assert ISO_UTC.fullmatch(rec["written_at"]), rec["written_at"]
+    # TQ-700f-1: each run cites the run_id of its own test-run step answer, so the two runs differ
+    # in that one field. The record must carry the run_id its own run printed; every other field
+    # must still equal the earlier plain run's.
+    assert plain.get("run_id") and printed.get("run_id"), (plain, printed)
+    plain = {**plain, "run_id": printed["run_id"]}
     assert rec["verdict"] == plain, "the record's verdict must be the CLI's own JSON verbatim"
     assert {k: printed[k] for k in plain} == plain, "with --record the CLI prints the same JSON as without it"
     fx.heavy(work, ac_root, None, record=NA_KEY)

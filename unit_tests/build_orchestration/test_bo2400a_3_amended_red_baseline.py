@@ -75,7 +75,6 @@ import tempfile
 import unittest
 from inspect import signature
 from pathlib import Path
-from unittest.mock import patch
 
 # ---------------------------------------------------------------------------
 # Repo path wiring — same pattern as test_bo2400a_fast_lane.py
@@ -98,6 +97,8 @@ from unit_tests.build_orchestration._fast_lane_test_support import (  # noqa: E4
     _tag_names as _names,
     _write,
 )
+from unit_tests.build_orchestration._bo2400a3_support import write_covering_test  # noqa: E402
+from unit_tests.build_orchestration._tq700f1_support import feed_step  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -146,38 +147,10 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
         ac_id = "BO-93008a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
-        _write(
-            test_root / "test_green_a.py",
-            f"""\
-            def test_green_a():
-                # covers: {ac_id}
-                assert True
-            """,
-        )
-        _write(
-            test_root / "test_green_b.py",
-            f"""\
-            def test_green_b():
-                # covers: {ac_id}
-                assert True
-            """,
-        )
-        _write(
-            test_root / "test_red_a.py",
-            f"""\
-            def test_red_a():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
-        _write(
-            test_root / "test_red_b.py",
-            f"""\
-            def test_red_b():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_green_a", ac_id, "assert True")
+        write_covering_test(test_root, "test_green_b", ac_id, "assert True")
+        write_covering_test(test_root, "test_red_a", ac_id)
+        write_covering_test(test_root, "test_red_b", ac_id)
 
         verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
@@ -225,14 +198,7 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
                     assert True
                 """,
             )
-        _write(
-            test_root / "test_only_red.py",
-            f"""\
-            def test_only_red():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_only_red", ac_id)
 
         verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
@@ -257,22 +223,8 @@ class TestMixedNewlyAddedVerdict(unittest.TestCase):
         ac_id = "BO-93010a-1"
         work_dir = _make_worktree(self.tmp_root, {})
         test_root = work_dir / "tests"
-        _write(
-            test_root / "test_a_early_green.py",
-            f"""\
-            def test_a_early_green():
-                # covers: {ac_id}
-                assert True
-            """,
-        )
-        _write(
-            test_root / "test_z_later_red.py",
-            f"""\
-            def test_z_later_red():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_a_early_green", ac_id, "assert True")
+        write_covering_test(test_root, "test_z_later_red", ac_id)
 
         verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
@@ -319,14 +271,7 @@ class TestPreexistingExcludedFromVerdict(unittest.TestCase):
         }
         work_dir = _make_worktree(self.tmp_root, base_files)
         test_root = work_dir / "tests"
-        _write(
-            test_root / "test_new_red.py",
-            f"""\
-            def test_new_red():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_new_red", ac_id)
 
         verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
@@ -349,7 +294,8 @@ class TestPreexistingExcludedFromVerdict(unittest.TestCase):
         )
         if preexisting_entry is not None:
             self.assertEqual(preexisting_entry.get("ac_id"), ac_id)
-            self.assertEqual(preexisting_entry.get("outcome"), "PASSED")
+            # TQ-700f-1: outcomes are spelled as the test-run step's answer gives them.
+            self.assertEqual(preexisting_entry.get("outcome"), "passed")
         self.assertIn(
             "test_new_red",
             _names(verdict.get("red")),
@@ -413,8 +359,9 @@ class TestPreexistingExcludedFromVerdict(unittest.TestCase):
         self.assertIsNotNone(entry_pass)
         self.assertIsNotNone(entry_fail)
         if entry_pass is not None and entry_fail is not None:
-            self.assertEqual(entry_pass.get("outcome"), "PASSED")
-            self.assertEqual(entry_fail.get("outcome"), "FAILED")
+            # TQ-700f-1: outcomes are spelled as the test-run step's answer gives them.
+            self.assertEqual(entry_pass.get("outcome"), "passed")
+            self.assertEqual(entry_fail.get("outcome"), "failed")
 
 
 # ---------------------------------------------------------------------------
@@ -586,14 +533,7 @@ class TestPartitionIsGitDrivenNotCallerSupplied(unittest.TestCase):
         }
         work_dir = _make_worktree(self.tmp_root, base_files)
         test_root = work_dir / "tests"
-        _write(
-            test_root / "test_new_red.py",
-            f"""\
-            def test_new_red():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_new_red", ac_id)
 
         with self.assertRaises(
             TypeError,
@@ -626,9 +566,11 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
     """Tests for BO-2400a-3-vi: classification is total over the pytest
     outcome vocabulary, with XFAIL counted as red (not just FAILED).
 
-    The pytest-outcome layer is mocked here (`_run_pytest_and_parse`) since
-    the point is the classifier, not pytest itself -- per the test-writer
-    brief.  Git state is still real: an empty-base worktree makes every
+    The pytest-outcome layer is mocked here at the gate's one call of the
+    shared test-run step (`_fl_step._call_step`, TQ-700f-1) since the point
+    is the classifier, not pytest itself -- per the test-writer brief.  The
+    step's answer is fed in the step's own shape (lowercase outcomes), and
+    the verdict lists each outcome as that answer spells it.  Git state is still real: an empty-base worktree makes every
     covers-tagged function newly-added, isolating the classification logic.
     """
 
@@ -663,16 +605,16 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
         _write(test_file, body + "\n")
 
         mocked_outcomes = {
-            f"{test_file}::test_failed_case": "FAILED",
-            f"{test_file}::test_xfail_case": "XFAIL",
-            f"{test_file}::test_passed_case": "PASSED",
-            f"{test_file}::test_xpass_case": "XPASS",
-            f"{test_file}::test_skipped_case": "SKIPPED",
-            f"{test_file}::test_error_case": "ERROR",
-            f"{test_file}::test_unknown_outcome_case": "WEIRDTOKEN",
+            f"{test_file}::test_failed_case": "failed",
+            f"{test_file}::test_xfail_case": "xfailed",
+            f"{test_file}::test_passed_case": "passed",
+            f"{test_file}::test_xpass_case": "xpassed",
+            f"{test_file}::test_skipped_case": "skipped",
+            f"{test_file}::test_error_case": "error",
+            f"{test_file}::test_unknown_outcome_case": "weirdtoken",
         }
 
-        with patch("fast_lane._run_pytest_and_parse", return_value=mocked_outcomes):
+        with feed_step(test_root, mocked_outcomes):
             verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
         self.assertTrue(verdict.get("gate_passed") is True)
@@ -700,13 +642,13 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
         self.assertIsNotNone(error_entry)
         self.assertIsNotNone(unknown_entry)
         if skipped_entry is not None:
-            self.assertEqual(skipped_entry.get("outcome"), "SKIPPED")
+            self.assertEqual(skipped_entry.get("outcome"), "skipped")
         if error_entry is not None:
-            self.assertEqual(error_entry.get("outcome"), "ERROR")
+            self.assertEqual(error_entry.get("outcome"), "error")
         if unknown_entry is not None:
             self.assertEqual(
                 unknown_entry.get("outcome"),
-                "WEIRDTOKEN",
+                "weirdtoken",
                 "An unrecognised outcome token must be reported verbatim, not dropped.",
             )
 
@@ -732,9 +674,9 @@ class TestOutcomeClassificationVocabulary(unittest.TestCase):
                 pass
             """,
         )
-        mocked_outcomes = {f"{test_file}::test_xfail_only": "XFAIL"}
+        mocked_outcomes = {f"{test_file}::test_xfail_only": "xfailed"}
 
-        with patch("fast_lane._run_pytest_and_parse", return_value=mocked_outcomes):
+        with feed_step(test_root, mocked_outcomes):
             verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
         self.assertTrue(
@@ -796,11 +738,11 @@ class TestThreeHaltReasons(unittest.TestCase):
             """,
         )
         mocked_outcomes = {
-            f"{test_file}::test_green_x": "PASSED",
-            f"{test_file}::test_green_y": "PASSED",
+            f"{test_file}::test_green_x": "passed",
+            f"{test_file}::test_green_y": "passed",
         }
 
-        with patch("fast_lane._run_pytest_and_parse", return_value=mocked_outcomes):
+        with feed_step(test_root, mocked_outcomes):
             verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
         self.assertFalse(verdict.get("gate_passed"))
@@ -834,11 +776,11 @@ class TestThreeHaltReasons(unittest.TestCase):
             """,
         )
         mocked_outcomes = {
-            f"{test_file}::test_green_only": "PASSED",
-            f"{test_file}::test_skipped_only": "SKIPPED",
+            f"{test_file}::test_green_only": "passed",
+            f"{test_file}::test_skipped_only": "skipped",
         }
 
-        with patch("fast_lane._run_pytest_and_parse", return_value=mocked_outcomes):
+        with feed_step(test_root, mocked_outcomes):
             verdict = verify_red_baseline(ac_ids=[ac_id], test_root=test_root)
 
         self.assertFalse(verdict.get("gate_passed"))
@@ -967,22 +909,8 @@ class TestIdempotency(unittest.TestCase):
         }
         work_dir = _make_worktree(self.tmp_root, base_files)
         test_root = work_dir / "tests"
-        _write(
-            test_root / "test_new_green.py",
-            f"""\
-            def test_new_green():
-                # covers: {ac_id}
-                assert True
-            """,
-        )
-        _write(
-            test_root / "test_new_red.py",
-            f"""\
-            def test_new_red():
-                # covers: {ac_id}
-                assert False, "not yet implemented"
-            """,
-        )
+        write_covering_test(test_root, "test_new_green", ac_id, "assert True")
+        write_covering_test(test_root, "test_new_red", ac_id)
 
         # Scoped to exactly what BO-2400a-3-viii's it_requirements forbid as a
         # side effect of resolving the merge-base: "no fetch, no ref update,
@@ -1023,11 +951,20 @@ class TestIdempotency(unittest.TestCase):
         self.assertIn("test_new_green", _names(verdict_1.get("green_at_baseline")))
         self.assertIn("test_preexisting_passes", _names(verdict_1.get("preexisting")))
 
+        # TQ-700f-1 (newer, approved): the verdict cites the run_id of the test-run
+        # step answer it judged, and every run has its own run_id. That one
+        # run-identity field is the only thing allowed to differ between the two
+        # calls; the partition, classification, reasons and ordering are still
+        # compared exactly.
+        self.assertTrue(verdict_1.get("run_id") and verdict_2.get("run_id"), "TQ-700f-1: the verdict cites the run_id it judged")
+        verdict_1 = {k: v for k, v in verdict_1.items() if k != "run_id"}
+        verdict_2 = {k: v for k, v in verdict_2.items() if k != "run_id"}
         self.assertEqual(
             verdict_1,
             verdict_2,
             "Two consecutive calls against an unchanged worktree must return "
-            f"byte-identical verdict dicts; run1={verdict_1!r} run2={verdict_2!r}.",
+            "identical verdict dicts apart from the per-run run_id (TQ-700f-1); "
+            f"run1={verdict_1!r} run2={verdict_2!r}.",
         )
         self.assertEqual(
             (head_before, origin_main_before, tracked_diff_before),

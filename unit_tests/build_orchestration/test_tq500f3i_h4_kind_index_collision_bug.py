@@ -61,8 +61,8 @@ THE PINNED FIX these tests target (this AC's scope only):
       byte-identical to the rest of the TQ-500f-3-i suite -- refusal still
       works by full identity (reusing the existing T1/T2/T3 fixture).
     * (c) CONTROL (kept unchanged from the first cut of this file): when a
-      kind is genuinely undetermined at the ``_run_pytest_and_parse_with_kind``
-      seam (not a same-key collision, just a missing entry), the EXISTING
+      kind is genuinely undetermined in the shared test-run step's answer
+      (TQ-700f-1; not a same-key collision, just an entry with no kind), the EXISTING
       H-1 fail-closed contract (``declared_test_kind_undetermined``) already
       holds without corrupting a resolved sibling -- this is a DIFFERENT
       reason token from "ambiguous_test_identity" (a missing entry is not
@@ -78,7 +78,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 _MODULE_DIR = Path(__file__).resolve().parent.parent.parent / "scripts" / "build_orchestration"
 sys.path.insert(0, str(_MODULE_DIR))
@@ -86,6 +85,7 @@ sys.path.insert(0, str(_MODULE_DIR))
 from fast_lane import verify_red_baseline  # noqa: E402
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as fx  # noqa: E402
+from unit_tests.build_orchestration._tq700f1_support import feed_step  # noqa: E402
 
 REFUSAL_REASON = "declared_test_refused_absence_only_red"
 UNDETERMINED_REASON = "declared_test_kind_undetermined"
@@ -240,8 +240,8 @@ class TestH4cAmbiguousKindNeverGuessesAndNeverCorruptsSiblings(_H4Case):
         # covers: TQ-500f-3-i
         # angle: failure
         """CONTROL (kept as-is): when one declared entry's kind is genuinely
-        unresolvable (driven in directly at the _run_pytest_and_parse_with_kind
-        seam -- a MISSING entry, not a same-key collision), the gate fails
+        unresolvable (driven in directly at the gate's one call of the shared
+        test-run step (``_fl_step._call_step``) -- an entry with no kind, not a same-key collision), the gate fails
         closed with 'declared_test_kind_undetermined' for THAT entry -- and,
         critically, a SIBLING declared entry whose kind WAS resolved
         correctly must still be classified correctly, not swept into the
@@ -280,12 +280,10 @@ class TestH4cAmbiguousKindNeverGuessesAndNeverCorruptsSiblings(_H4Case):
         resolvable_nodeid = f"{test_root / 'test_resolvable.py'}::{resolvable_name}"
         ambiguous_nodeid = f"{test_root / 'test_ambiguous.py'}::{ambiguous_name}"
 
-        with patch(
-            "fast_lane._run_pytest_and_parse_with_kind",
-            return_value=(
-                {resolvable_nodeid: "FAILED", ambiguous_nodeid: "FAILED"},
-                {resolvable_nodeid: "assertion"},  # ambiguous_nodeid deliberately absent
-            ),
+        with feed_step(
+            test_root,
+            {resolvable_nodeid: "failed", ambiguous_nodeid: "failed"},
+            {resolvable_nodeid: "assertion"},  # ambiguous_nodeid deliberately has no kind (step: not-run)
         ):
             verdict = verify_red_baseline(
                 ac_ids=[ac_id], test_root=test_root, ac_root=self.ac_root

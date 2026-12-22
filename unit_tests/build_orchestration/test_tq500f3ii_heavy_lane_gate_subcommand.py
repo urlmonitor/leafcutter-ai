@@ -228,6 +228,15 @@ def test_heavy_lane_gate_verdict_equals_verify_red_baseline_no_second_reader():
 
         gate_core = {k: v for k, v in gate_verdict.items() if k not in wrapper_only_keys}
 
+        # TQ-700f-1: each verdict cites the run_id of the test-run step answer it judged, and
+        # the two calls are two runs. That run-identity field alone is dropped from the
+        # comparison; the rest must still be equal.
+        assert gate_core.get("run_id") and direct_verdict.get("run_id"), (
+            f"TQ-700f-1: both verdicts cite their run_id; gate={gate_core!r} direct={direct_verdict!r}"
+        )
+        gate_core = {k: v for k, v in gate_core.items() if k != "run_id"}
+        direct_verdict = {k: v for k, v in direct_verdict.items() if k != "run_id"}
+
         assert gate_core == direct_verdict, (
             "heavy_lane_gate must wrap verify_red_baseline's own verdict "
             "unchanged (no second reader) -- after stripping its own "
@@ -267,10 +276,8 @@ def test_verify_red_baseline_refuses_when_pytest_not_importable():
         fx.write_t1_t2_t3_test_files(work_dir / "tests", ac_id)
 
         with mock.patch("importlib.util.find_spec", side_effect=_find_spec_without_pytest), \
-                mock.patch.object(fast_lane, "_run_pytest_and_parse", return_value={}) as plain_runner, \
-                mock.patch.object(
-                    fast_lane, "_run_pytest_and_parse_with_kind", return_value=({}, {})
-                ) as kind_runner:
+                mock.patch.object(fast_lane, "run_python_step") as plain_runner, \
+                mock.patch("_fl_step._call_step") as kind_runner:
             verdict = fast_lane.verify_red_baseline(
                 ac_ids=[ac_id], test_root=work_dir, ac_root=ac_root
             )
@@ -278,6 +285,9 @@ def test_verify_red_baseline_refuses_when_pytest_not_importable():
         assert verdict.get("gate_passed") is False, f"verdict={verdict!r}"
         assert verdict.get("reason") == "test_interpreter_unusable", f"verdict={verdict!r}"
         assert verdict.get("interpreter") == sys.executable, f"verdict={verdict!r}"
+        # TQ-700f-1: the gate's pytest now runs only through the shared test-run step.
+        # plain_runner is the plain interpreter step (run_python_step) and kind_runner the
+        # step's one subprocess call (_fl_step._call_step); neither may be reached.
         assert plain_runner.call_count == 0 and kind_runner.call_count == 0, (
             "no pytest process may be started once pytest is known to be "
             f"unimportable; plain={plain_runner.call_count} kind={kind_runner.call_count}"
@@ -301,6 +311,11 @@ def test_real_gate_verdict_carries_launching_interpreter():
         proc = _run_heavy_lane_gate(source_ac=ac_id, test_root=work_dir, ac_root=ac_root)
         verdict = _parse_stdout(proc)
 
+        # TQ-700f-1: the test-run step judged, so the verdict's interpreter is the step
+        # answer's own {path, version} object; the launching interpreter is its path.
+        interpreter = verdict.get("interpreter")
+        assert isinstance(interpreter, dict) and set(interpreter) == {"path", "version"}, f"verdict={verdict!r}"
+        verdict = {**verdict, "interpreter": interpreter["path"]}
         assert verdict.get("interpreter") == sys.executable, (
             "the verdict must carry the interpreter that launched the gate "
             f"({sys.executable!r}); verdict={verdict!r}"

@@ -75,7 +75,7 @@ ARCHITECTURE: select_batch reuses scan_ac_store filter/sort helpers so readiness
     physically defined in THIS module rather than moving to a sibling: the
     test suite calls mock.patch("fast_lane._load_ac", ...),
     mock.patch("fast_lane.traverse_ac_tree", ...), and
-    mock.patch("fast_lane._run_pytest_and_parse", ...) to observe/stub
+    mock.patch("_fl_step._call_step", ...) (TQ-700f-1) to observe/stub
     exactly those two functions' internal behaviour. A mock.patch on a
     module attribute only affects a bare-name (global) lookup performed by
     code whose ``__globals__`` IS that module's own namespace — i.e. code
@@ -111,8 +111,6 @@ from _fl_common import (
     _drain_cycles,
     _is_leaf,
     _load_ac,
-    _run_pytest_and_parse,
-    _run_pytest_and_parse_with_kind,
     _scan_test_root_for_covers_tags,
     _walk_ac_yamls,
     traverse_ac_tree,
@@ -139,10 +137,12 @@ from _fl_red_baseline_support import (
     _interpreter_unusable_verdict,
     _report_preexisting,
     _resolve_git_baseline_context,
+    _step_refusal_verdict,
 )
 from _fl_heavy_lane_gate import heavy_lane_gate  # noqa: F401 — re-exported, used by main()
 from _fl_vitest_red import REASON_UNAVAILABLE, read_js_tags, split_js_tags  # TQ-500f-3-vii
-from project_python import project_import_refusal, resolve_project_python  # TQ-500f-3-vi
+from project_python import resolve_project_python  # TQ-500f-3-vi
+from _fl_step import StepRun, run_python_step  # TQ-700f-1: Python results come from the shared step
 from _fl_selection import _is_structural_parent, _topo_order_build_set, select_batch
 
 # ---------------------------------------------------------------------------
@@ -358,13 +358,18 @@ def verify_red_baseline(
             never ``"no_red_outcome_among_new_tests"``.
     """
     judge = resolve_project_python(test_root)
-    verdict = _interpreter_unusable_verdict(judge) or _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge)
+    facts: dict = {}
+    verdict = _interpreter_unusable_verdict(judge) or _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, facts)
     verdict["interpreter"] = judge.display
+    verdict.update(facts)  # TQ-700f-1: run_id, interpreter and strict are the step answer's own
     return verdict
 
 
-def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
-    """verify_red_baseline's reader, run with the project interpreter *judge*."""
+def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, facts: dict) -> dict:
+    """verify_red_baseline's reader; Python results come from the shared step's answer.
+
+    *facts* is filled with the step answer's run_id, interpreter and strict when the step ran.
+    """
     batch_set = set(ac_ids)
     all_tags = _scan_test_root_for_covers_tags(test_root)
     linked_tags = [t for t in all_tags if t["ac_id"] in batch_set]
@@ -395,19 +400,20 @@ def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
     js = read_js_tags(js_new, js_pre, declared_names)
     if js.refusal is not None:
         return _red_baseline_verdict(gate_passed=False, reason=REASON_UNAVAILABLE, refusal=js.refusal)
-    pytest_results, kind_by_nodeid = _run_python_tests(py_new + py_pre, ac_root)
-    kind_by_nodeid = {**kind_by_nodeid, **js.kinds}
+    step = run_python_step(py_new + py_pre, test_root) if py_new or py_pre else StepRun(answer={})
+    facts.update(step.facts() if step.answer else {})
+    pytest_results = step.results
+    kind_by_nodeid = {**step.kinds, **js.kinds}
 
     if ac_root is not None and _find_ambiguous_tags(py_new, pytest_results):
         # TQ-500f-3-iii: safety net kept -- a tag not tied to exactly one test is refused, never guessed.
         return _red_baseline_verdict(gate_passed=False, reason="ambiguous_test_identity")
 
-    red, green_at_baseline, inconclusive = _classify_newly_added(py_new, pytest_results)
+    red, green_at_baseline, inconclusive = (step.restore(x) for x in _classify_newly_added(py_new, pytest_results))
     red, green_at_baseline, inconclusive = red + js.red, green_at_baseline + js.green, inconclusive + js.inconclusive
-    preexisting = _report_preexisting(py_pre, pytest_results) + js.preexisting
-    refusal = None if red or green_at_baseline else project_import_refusal(test_root, pytest_results, judge)
-    if inconclusive and refusal is not None:
-        return _red_baseline_verdict(gate_passed=False, reason="project_package_not_importable", inconclusive=inconclusive, preexisting=preexisting, refusal=refusal)
+    preexisting = step.restore(_report_preexisting(py_pre, pytest_results)) + js.preexisting
+    if (refusal := _step_refusal_verdict(step, red, green_at_baseline, inconclusive, preexisting)) is not None:
+        return refusal
 
     if ac_root is not None:
         red, _refused, early_verdict = _classify_declared_reds(
@@ -447,19 +453,6 @@ def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
         inconclusive=inconclusive,
         preexisting=preexisting,
     )
-
-
-def _run_python_tests(tags: list[dict], ac_root: Path | None) -> tuple[dict, dict]:
-    """One pytest run over the Python covering files: ``(results, kind_by_nodeid)``.
-
-    Defined in THIS module (see the ARCHITECTURE note) so the suite's
-    ``mock.patch("fast_lane._run_pytest_and_parse", ...)`` still reaches it.
-    The failure kinds are read only when *ac_root* opts into TQ-500f-3-i.
-    """
-    test_files = list({t["file"] for t in tags})
-    if ac_root is not None:
-        return _run_pytest_and_parse_with_kind(test_files)
-    return _run_pytest_and_parse(test_files), {}
 
 
 # ---------------------------------------------------------------------------
@@ -672,4 +665,9 @@ if __name__ == "__main__":
 # - 2026-12-09 [python-coder/TQ-500f-3-vii]: _judge_red_baseline routes .ts/.tsx
 #   covers tags to vitest (_fl_vitest_red) and only .py tags to pytest (now via
 #   _run_python_tests); an unrunnable vitest is js_test_runner_unavailable.
+# - 2026-12-22 [python-coder/TQ-700f-1]: Python covering-test results now come from
+#   the shared test-run step's one JSON answer (_fl_step.run_python_step, by node
+#   id) instead of done_proof's runner; _run_python_tests was removed. The verdict
+#   cites the answer's run_id and copies its interpreter and strict; outcomes are
+#   spelled as the answer gives them. Red/green/inconclusive rules are unchanged.
 # ====================================================================

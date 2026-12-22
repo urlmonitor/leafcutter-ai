@@ -92,6 +92,17 @@ def _gate(subcommand: str, ac_id: str, work_dir: Path, ac_root: Path) -> dict:
     return json.loads(proc.stdout)
 
 
+def _with_interpreter_path(verdict: dict) -> dict:
+    """*verdict* with its interpreter spelled as the path the test-run step answer names.
+
+    TQ-700f-1: the shared test-run step judged these tests, so the verdict's ``interpreter`` must be
+    the step answer's own ``{path, version}`` object; any other shape fails here.
+    """
+    interpreter = verdict.get("interpreter")
+    assert isinstance(interpreter, dict) and set(interpreter) == {"path", "version"}, f"verdict={verdict!r}"
+    return {**verdict, "interpreter": interpreter["path"]}
+
+
 def test_gate_judges_new_tests_with_the_worktree_venv():
     # covers: TQ-500f-3-vi
     # angle: criterion
@@ -110,6 +121,7 @@ def test_gate_judges_new_tests_with_the_worktree_venv():
             assert fx.find_by_name(verdict.get("red"), _TEST_NAME) is not None, (
                 f"{subcommand}: the new test must be judged red under the project venv; verdict={verdict!r}"
             )
+            verdict = _with_interpreter_path(verdict)
             assert verdict.get("interpreter") == str(venv_python), (
                 f"{subcommand}: the verdict must name the interpreter that judged the tests; verdict={verdict!r}"
             )
@@ -136,6 +148,7 @@ def test_gate_uses_the_configured_python_command_first():
 
         assert verdict.get("gate_passed") is True, f"verdict={verdict!r}"
         assert fx.find_by_name(verdict.get("red"), _TEST_NAME) is not None, f"verdict={verdict!r}"
+        verdict = _with_interpreter_path(verdict)
         assert verdict.get("interpreter") == str(configured_python), f"verdict={verdict!r}"
 
 
@@ -162,6 +175,7 @@ def test_gate_refuses_loudly_when_the_project_package_cannot_be_imported():
             assert sys.executable in refusal and f"'{_PACKAGE}'" in refusal, (
                 f"{subcommand}: the refusal must name the interpreter and the package; verdict={verdict!r}"
             )
+            verdict = _with_interpreter_path(verdict)
             assert verdict.get("interpreter") == sys.executable, f"{subcommand}: verdict={verdict!r}"
 
 

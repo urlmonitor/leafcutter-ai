@@ -48,7 +48,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 _MODULE_DIR = Path(__file__).resolve().parent.parent.parent / "scripts" / "build_orchestration"
 sys.path.insert(0, str(_MODULE_DIR))
@@ -56,6 +55,7 @@ sys.path.insert(0, str(_MODULE_DIR))
 from fast_lane import verify_red_baseline  # noqa: E402
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as fx  # noqa: E402
+from unit_tests.build_orchestration._tq700f1_support import feed_step  # noqa: E402
 
 REFUSAL_REASON = "declared_test_refused_absence_only_red"
 UNDETERMINED_REASON = "declared_test_kind_undetermined"
@@ -254,9 +254,9 @@ class TestH1dUndeterminedKindFailsClosed(_H1Case):
         # covers: TQ-500f-3-i
         # angle: failure
         """When a declared test's kind cannot be determined from the run's
-        own output at all (simulated here at the seam
-        ``_run_pytest_and_parse_with_kind`` -- the exact contract a genuinely
-        ambiguous real run degrades to), the gate fails closed with a
+        own output at all (simulated here at the gate's one call of the shared
+        test-run step, ``_fl_step._call_step`` -- a red entry whose answer
+        carries no assertion/absence kind, as an unreadable run does), the gate fails closed with a
         DISTINCT reason -- never silently drops the entry with no trace, and
         never reports the misleading "all_new_tests_green_at_baseline".
         """
@@ -277,10 +277,9 @@ class TestH1dUndeterminedKindFailsClosed(_H1Case):
         )
         nodeid = f"{test_root / 'test_undetermined.py'}::{t_name}"
 
-        with patch(
-            "fast_lane._run_pytest_and_parse_with_kind",
-            return_value=({nodeid: "FAILED"}, {}),
-        ):
+        # TQ-700f-1: the answer is the shared step's own; the test is red (failed) but its
+        # kind is the step's "not-run" -- no assertion/absence kind could be read for it.
+        with feed_step(test_root, {nodeid: "failed"}, {}):
             verdict = verify_red_baseline(
                 ac_ids=[ac_id], test_root=test_root, ac_root=self.ac_root
             )

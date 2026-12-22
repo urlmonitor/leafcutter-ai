@@ -418,6 +418,16 @@ def _red_baseline_verdict(
     return verdict
 
 
+def _step_refusal_verdict(step, red, green_at_baseline, inconclusive, preexisting) -> dict | None:
+    """Halt verdict when the shared step judged nothing for an environment fault, else ``None``.
+
+    Never "no red outcome" for that case (TQ-500f-3-vi).
+    """
+    if inconclusive and not (red or green_at_baseline) and step.refusal_reason is not None:
+        return _red_baseline_verdict(gate_passed=False, reason=step.refusal_reason, inconclusive=inconclusive, preexisting=preexisting, refusal=step.answer.get("cause"))
+    return None
+
+
 def _interpreter_unusable_verdict(judge: ProjectPython) -> dict | None:
     """Return a refusal verdict when *judge* cannot import pytest.
 
