@@ -254,8 +254,7 @@ def replay(route: str, world: S.World, install_step: Path, tmp, *, extra: dict |
             if not call.unscripted or call.label in done:
                 continue
             command = command_of(call.prompt)
-            kind = kind_of(command) if command else None
-            if kind is not None:
+            if command and (kind := kind_of(command)) is not None:
                 fresh = (call, command, kind)
                 break
         if fresh is None:
