@@ -1,0 +1,145 @@
+id: DK-900f-5-v
+title: An answer recorded just before the run's process stops is kept, and the restarted run continues
+  with it instead of asking again
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the answer "offline stub test" for question-td-0203 at gate "test-design" of
+    gr-plan-0203 was accepted and written to the ledger through the channel "terminal" at
+    2026-12-21T10:20:00Z,
+  And gr-plan-0203's process stopped before the run continued past the gate,
+  When the run is continued later by a new process,
+  Then the new process finds the ledger entry in gr-plan-0203's run files, with the same answer,
+    channel and time,
+  And gr-plan-0203 continues past "test-design" once, with "offline stub test",
+  And question-td-0203 is not shown to the person again,
+  And an answer to question-td-0203 submitted after the restart is refused as already answered,
+    naming the 10:20:00Z answer.
+depends_on:
+- DK-900f-5
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.2-5.3: the run directory under the durable log root outlives the process and the workspace; resume loads from the run''s own records.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-2.yaml
+    relationship: related
+    status: exists
+    relevance: Continuing a run whose process stopped; this AC is the case where it stopped between the ledger write and the continue.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - When a run is loaded whose checkpoint is paused at an interrupt and that waiting point already has a ledger entry, the run resumes with the entry's value without presenting the question again.
+  - The lookup reads only the run's own files; no in-memory state of the stopped process is assumed.
+  - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 1 A1.5).
+test_intent:
+  - clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+    needs_test: true
+    reason: A lost ledger entry after a crash would make the person answer twice.
+  - clause: gr-plan-0203 continues past "test-design" once, with "offline stub test"
+    needs_test: true
+    reason: Continuing more than once past the gate would repeat the next steps.
+  - clause: question-td-0203 is not shown to the person again
+    needs_test: true
+    reason: Showing the answered question again is the re-ask the AC forbids.
+  - clause: an answer to question-td-0203 submitted after the restart is refused as already answered, naming the 10:20:00Z answer
+    needs_test: true
+    reason: A second answer after the restart must still be refused from the stored entry.
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-5
+  contract: The run's answer ledger stored with the run's files under the durable log root.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  The ledger entry is the commit point for an answer (DK-900a-2's it_requirement). A crash in the
+  window between that write and the resume must neither lose the answer nor let a second answer in.
+test_spec:
+- name: test_new_process_finds_the_ledger_entry_with_same_answer_channel_and_time
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Child process killed after the ledger write and before the resume (restart_harness crash code); a new process reads submissions/<id>.json from the run directory: answer, channel terminal, recorded_at 2026-12-21T10:20:00Z.'
+  proves_clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_run_continues_past_test_design_once_with_the_recorded_answer
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Resume value equals the entry value; step-run records show one continuation past test-design.
+  proves_clause: gr-plan-0203 continues past "test-design" once, with "offline stub test"
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answered_question_is_not_presented_again
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After restart no new interaction packet or interrupt is presented for question-td-0203.
+  proves_clause: question-td-0203 is not shown to the person again
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_answer_after_restart_is_refused_naming_the_first_answer_time
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A late answer is refused as already answered naming the 10:20:00Z answer.
+  proves_clause: an answer to question-td-0203 submitted after the restart is refused as already answered, naming the 10:20:00Z answer
+  code_file: kernel/interaction/core.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+- name: test_restart_resume_through_runtime_entry_in_a_new_process
+  target_dir: tests/kernel/interaction/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A new subprocess calls the runtime load-and-resume entry for the run; once DK-900f-2 lands it can drive the run command continue instead.
+  proves_clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
+  code_file: kernel/graphs/runtime.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/runtime.py
+- kernel/interaction/core.py
+- kernel/interaction/submissions.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py

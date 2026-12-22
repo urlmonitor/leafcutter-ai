@@ -1,0 +1,147 @@
+id: DK-900a-1-i
+title: "An unanswered question keeps the run waiting and costs nothing while it waits"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given run gr-plan-0203 paused at 2026-12-21T10:15:30Z on the test designer's
+    question "question-td-0203" (pause kind "question", pause record ckpt-0203), and
+    nobody has answered it,
+  When the run is looked at again a day later, after a background notification for
+    the run has arrived in between,
+  Then the run is still "waiting" and ckpt-0203 is still "open" with no continuation
+    attempts listed,
+  And no step of the run has called a model since the pause and no fresh run has
+    been started in its place,
+  And the run's usage total is still 25,400 tokens.
+depends_on:
+  - DK-900a-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: RunCheckpoint ckpt-0203 (status open, resume_attempts []) and GraphRun gr-plan-0203 (status waiting, total 25,400).
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5: the waiting run is its checkpoint; a waiting gate costs nothing (Consequences).'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+it_requirements:
+  - A notification that is not an accepted answer to the open pause must leave the checkpoint, the interaction file and the run record unchanged.
+  - A waiting run must have no timeout and no automatic restart; it stays waiting until answered.
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
+  - The step must decide before any provider call is made and must record no usage.
+test_intent:
+  - clause: the run is still "waiting" and ckpt-0203 is still "open" with no continuation attempts listed
+    needs_test: true
+    reason: An unrelated notification wrongly treated as an answer would change the run or pause status, which a test observes directly.
+  - clause: no step of the run has called a model since the pause and no fresh run has been started in its place
+    needs_test: true
+    reason: A silent restart or model call while waiting is the cost this AC forbids and is only visible in the run's step and usage records.
+  - clause: the run's usage total is still 25,400 tokens
+    needs_test: true
+    reason: The unchanged usage total proves nothing was charged while waiting, and a stray model call would change it.
+delivers_to: null
+expects_from:
+  ac_id: DK-900a-1
+  contract: "The open pause record of a waiting run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  L1 clause "a question nobody has answered yet simply keeps waiting". No timeout
+  and no automatic restart is specified; the dataset has none.
+test_spec:
+  - name: test_unrelated_notification_leaves_the_run_waiting_and_the_pause_open
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800a_1_i_waiting_costs_nothing.py: pause run gr-plan-0203 with ckpt-0203, deliver a background notification that is not an accepted answer, look at the run a day later with an injected clock; assert run status waiting_human (read as 'waiting'), pause status 'open', resume_attempts [] and that run.json, the interaction file and the checkpoint are byte-identical before and after."
+    proves_clause: "the run is still \"waiting\" and ckpt-0203 is still \"open\" with no continuation attempts listed"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "the gate always allows"
+      - "drop the accepted answer condition"
+      - "drop the open pause condition"
+  - name: test_no_model_call_and_no_fresh_run_while_waiting
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the scripted provider call counter keeps its pre-pause value after the notification and the later look, runs/ still holds exactly one run directory and the step-run list has no entry after the pause."
+    proves_clause: "no step of the run has called a model since the pause and no fresh run has been started in its place"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_usage_total_stays_25400_tokens_while_waiting
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: seed the run with usage totalling 25,400 tokens (record gr-plan-0203 of the standalone-agent-runner mock data); after the notification and the later look assert the total is exactly 25,400 and no usage record was appended."
+    proves_clause: "the run's usage total is still 25,400 tokens"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_waiting_run_is_unchanged_when_a_new_process_looks_at_it
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess opens the run directory with FileRunStore and prints status and pause state as JSON; assert waiting_human (read as 'waiting') and 'open' and that no process stays alive for the run (a waiting run is only its files)."
+    proves_clause: "the run is still \"waiting\" and ckpt-0203 is still \"open\" with no continuation attempts listed"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

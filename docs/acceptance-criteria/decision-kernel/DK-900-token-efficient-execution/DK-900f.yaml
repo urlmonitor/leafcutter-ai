@@ -1,0 +1,108 @@
+id: DK-900f
+title: "Only you answer or cancel a run, and a stopped run picks up where it left off"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Your answers and cancels stay yours; a stopped run resumes, never restarts.
+
+  When a run waits for you, you answer it at the terminal or on the screen and the same
+  run carries on, with every answer recorded with where it came from; an agent can
+  follow your runs but can never answer or cancel one in your name, and if two answers
+  arrive, the first one counts. If a run's process stops, it continues from its last
+  saved step instead of starting over, so no finished work and no model usage is
+  repeated.
+depends_on:
+  - DK-900
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Atlas and the terminal are the two person channels; an answer or cancel from an
+      agent session is refused (sections 2, 3 and 5); continuing a run whose process
+      died is a run-lifecycle operation an agent may request (sections 1.2 and 5.1).
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Standing rule kept here: only the person answers an approval question; an
+      answer that did not come from the person is refused.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900a-2.yaml
+    relationship: related
+    status: exists
+    relevance: What happens after the answer (the same run continues); cited, not restated.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100e-2.yaml
+    relationship: related
+    status: exists
+    relevance: Existing how-to for picking up a waiting run; DK-900f-3 extends it to graph runs.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+  - reason: "split: DK-900e -> DK-900e + DK-900f (answer, cancel and continue a run), 9 L2s -> 5 + 4, 2026-12-21"
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900f-1
+  - DK-900f-2
+  - DK-900f-3
+  - DK-900f-4
+  - DK-900f-5
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ORIGIN (2026-12-21, product-owner, /plan-feature run wf_799e0215-411). Split out of
+  DK-900e at the BA gate on the user's decision: DK-900e had nine L2s, above the cap of
+  five, and the user chose a split over a limit override. DK-900e keeps starting,
+  following and reading a run; DK-900f takes the person's side of a run: answering,
+  cancelling and continuing. The moved L2s and L3s keep their content; only their ids
+  changed (DK-900e-4 -> DK-900f-1 with -i..-iv, DK-900e-6 -> DK-900f-2 with -i,
+  DK-900e-7 -> DK-900f-3, DK-900e-8 -> DK-900f-4).
+
+  WHY A SEPARATE PROMISE. Starting, following and reading a run are open to any caller.
+  Answering and cancelling are reserved for the person (ACD-2100c; ADR-085 sections 2.3,
+  3 and 5.2), so this L1 carries the auth risk surface on its own. Continuing a run whose
+  process stopped carries no decision, so an agent may ask for it (ADR-085 5.1), but it
+  belongs with the run lifecycle the person controls, not with reading.
+
+  BOUNDARIES (cite, do not restate).
+  - DK-900e: the one way in, the project-wide run list and run state (DK-900e-2) that
+    this L1's answers and continues read; the reference doc of every operation,
+    including answer, cancel and continue, is DK-900e-4.
+  - DK-900a: what happens when a paused specialist is answered (continue, or refuse as
+    stale). DK-900a-3-i owns the stale-refusal choice; DK-900f is where that choice is
+    offered and taken.
+  - DK-900d-2-ii: the planning-specific case of a pause that could not be recorded;
+    DK-900f-2 is the general continue of a stopped run.
+  - ACD-2100c: person-only answers; ACD-2100e: where a route waits and how to answer it
+    is written down (DK-900f-3 serves it).
+
+  CHECKABLE BENEFIT. A person's answer given at the terminal or in Atlas continues the
+  same run and is recorded with its channel; the same answer sent by an agent is refused
+  with a named reason and the run keeps waiting; a cancel from an agent is refused; two
+  answers to one question give one continue; a run whose process died continues from its
+  last saved step without repeating a finished step or a model call.
+
+  Docs: a how-to (answer, cancel and continue a run, from a terminal and in Atlas, and
+  what an agent is refused) and a sequence diagram showing an agent and the browser
+  screen driving the same run, with the person's answer entering only through a person
+  channel.
+
+  PRIORITY. medium by authoring default; the user sets priority at approval.

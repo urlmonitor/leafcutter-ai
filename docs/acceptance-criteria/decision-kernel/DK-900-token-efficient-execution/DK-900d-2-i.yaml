@@ -1,0 +1,127 @@
+id: DK-900d-2-i
+title: "Waiting at an approval gate costs nothing, even when background notifications arrive"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a planning run that paused at its product-owner gate at 2026-12-21T09:00:00Z
+    with a usage total of 41,000 tokens, and the person has not answered,
+  When three background-task notifications unrelated to the gate arrive before
+    2026-12-21T17:00:00Z,
+  Then the run is still "waiting" at the product-owner gate and its pause record is
+    still open,
+  And no step of the run has called a model since the pause and no session has read
+    the run's earlier output again,
+  And the run's usage total is still 41,000 tokens.
+depends_on:
+  - DK-900d-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'gr-baseline-0300: 107 wake-ups on background-task notifications cost 68,000,000 tokens in the session-driven way; this is the cost this AC rules out for planning runs.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900a-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: The same rule for an unanswered specialist question; this AC holds it for an approval gate between stages.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Consequences: a waiting gate costs nothing because the run is only its checkpoint.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+it_requirements:
+  - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
+  - A notification that is not an accepted gate answer must leave the checkpoint, the interaction file and the run record unchanged.
+  - A waiting gate has no timeout and no automatic continuation.
+test_intent:
+  - clause: the run is still "waiting" at the product-owner gate and its pause record is still open
+    needs_test: true
+    reason: An unrelated notification treated as an answer would move the run off its gate, which the run and interaction records show.
+  - clause: no step of the run has called a model since the pause and no session has read the run's earlier output again
+    needs_test: true
+    reason: A model call or a re-read of earlier output while waiting is the wake-up cost this AC forbids.
+  - clause: the run's usage total is still 41,000 tokens
+    needs_test: true
+    reason: An unchanged usage total proves nothing was charged while the run waited.
+delivers_to: null
+expects_from:
+  ac_id: DK-900d-2
+  contract: "A planning run waiting at a gate with a durable pause record."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+test_spec:
+  - name: test_unrelated_notifications_leave_the_run_waiting_with_its_pause_open
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Pause at the product-owner gate with usage total 41,000; deliver three notifications that are not accepted answers; run status, paused_at_gate and the open interaction file are unchanged."
+    proves_clause: "the run is still \"waiting\" at the product-owner gate and its pause record is still open"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_waiting_makes_no_model_call_and_rereads_no_output
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step-run and usage files are unchanged after the notifications; no provider call is recorded and no file of earlier output is opened (scripted provider call counter is 0)."
+    proves_clause: "no step of the run has called a model since the pause and no session has read the run's earlier output again"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_usage_total_stays_41000_while_waiting
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Usage total before and after the notifications is 41,000; checkpoint, interaction file and run.json hashes are identical."
+    proves_clause: "the run's usage total is still 41,000 tokens"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_waiting_run_survives_a_process_boundary_and_notifications_do_not_wake_it
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: process A runs the graph to the gate and exits; process B (subprocess, real argv or entry) receives notifications and exits; run is still waiting and a third process can still answer."
+    proves_clause: "the run is still \"waiting\" at the product-owner gate and its pause record is still open"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/pause.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/checkpointer.py
+file_findings: []
+file_findings_opened_files: []

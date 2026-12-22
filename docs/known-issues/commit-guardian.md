@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-14'
+last_updated: '2026-12-21'
 components:
   - commit_guardian
 related_docs:
@@ -73,7 +73,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 87** (0 blocker, 35 high, 52 low) · **Resolved: 30** (recounted from the directory 2026-12-14, after KI-CG-014 was resolved by BO-2900g-2-iii)
+**Open: 88** (0 blocker, 35 high, 53 low) · **Resolved: 30** (recounted from the directory 2026-12-21, after KI-CG-20261221-ac-limits-path-separator-blind-on-windows was filed)
 
 ## Open
 
@@ -160,6 +160,7 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `low` | KI-CG-20261116-arch-bypass-token-reads-the-previous-commit-message — five pre-commit hooks read `[NO-ARCH-UPDATE]` from the previous commit's message (`COMMIT_EDITMSG` / `git log -1`), so a commit's own token is ignored and the next commit is silently excused; graded medium, same root cause as KI-CG-20260901 | [open-low-ki-cg-20261116-arch-bypass-token-reads-the-previous-commit-message.md](commit-guardian/open-low-ki-cg-20261116-arch-bypass-token-reads-the-previous-commit-message.md) |
 | `low` | KI-CG-20261116-removing-a-feedback-id-line-is-not-caught — `check-feedback-id` judges only sign-off headings a commit adds, so deleting the `feedback-id:` line under an existing heading passes unnoticed; left out of GE-123e by decision | [open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md](commit-guardian/open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md) |
 | `low` | KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change — the shared change-set source checks only that git started, not its exit status, so a failing `git diff --cached` comes back as a clean empty change and every consumer passes having examined nothing; graded medium, fix scheduled under GE-123e-4-i | [open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md](commit-guardian/open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md) |
+| `low` | KI-CG-20261221-ac-limits-path-separator-blind-on-windows — the AC tree-limits hook matches staged paths with `str(node.source_path).endswith(...)`, so on Windows backslash source paths never match git's forward-slash paths and it exits 0 having checked nothing; graded medium, Linux CI still enforces the cap | [open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md](commit-guardian/open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md) |
 
 ## Resolved
 

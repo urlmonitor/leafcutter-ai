@@ -1,0 +1,221 @@
+id: DK-900g-2
+title: "In a plain project with no server, no Neo4j, no Langfuse and no Leafcutter source, a run starts, waits for the person, continues after the answer and its result and costs can be read"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a clean install built into the unrelated project "C:/work/plant shop", with the
+    shipped run requirements installed into that project's own environment,
+  And the Leafcutter source checkout is hidden, no database server, Neo4j or Langfuse is
+    installed, configured or reachable, network access is off and no model credential is set,
+  And the project holds the consumer assignment UXP-920a-1,
+  When, from a working directory inside that project, a person starts an offline practice
+    build run for UXP-920a-1 through the one run command, and its scripted stand-in asks one
+    question,
+  Then the start call returns a run id and the state "running",
+  And the run list shows that run as "waiting for a person" with the question's text,
+  And after the person answers the question through the terminal answer command, the same
+    run id continues from the waiting step and reaches "completed" without redoing a finished
+    step,
+  And reading the run's result shows its outcome, and reading its costs shows every step with
+    usage kind "offline-scripted" and all counts 0,
+  And the run's records are stored in the project's run location, not inside the Leafcutter
+    source tree and not in the build machine's folders,
+  And a pass produced from Leafcutter's own workspace or its developer environment is not
+    accepted as proof of this criterion.
+depends_on:
+  - DK-900g
+  - DK-900g-1
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: describes
+    status: exists
+    relevance: 'A1.4: start, run, resume, list and answer work with no Neo4j configured or reachable.'
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 8.2: no Langfuse means no tracing, never a failed run. Section 5.2: the run directory under the durable log root.'
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 7: proof only from a clean consumer exercised outside the package source tree, with no credentials.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e-2.yaml
+    relationship: related
+    status: exists
+    relevance: The same clean-consumer offline check for one specialist; its proof rules are reused, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The one run command; its behaviour is cited, not restated.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: How an offline practice run's costs read (offline-scripted, zero, kept out of live figures).
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: Pinned consumer inputs (UXP-920a-1) the offline case already uses.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: eval/standalone-agent/cases.json
+    state: existing
+it_requirements:
+  - The consumer check builds into a fresh directory whose path contains a space, installs templates/bin/requirements-standalone-graph.txt into a fresh virtual environment of that consumer, hides the package source (not on sys.path, not reachable by a relative path), turns network off and sets no credential; every command runs from inside the consumer.
+  - The scripted stand-in's answers, including its one question, come from pinned consumer inputs added to eval/standalone-agent/cases.json; no live provider.
+  - The terminal answer is given through a pseudo-terminal so DK-900f-1-ii's interactive check is exercised; no test-only flag weakens the interactive-terminal or channel-proof checks.
+  - The check asserts the run directory lies under the consumer's declared run root and outside the package source; only the answer key may live in the user config directory.
+  - The check fails, naming the first missing step, while a sibling capability (run command, run list, answer command, continuation, cost read) is not built.
+  - Runs in CI on Linux; a Windows run is optional until a pseudo-terminal harness is available there (open question returned to the caller).
+  - 'Reuses DK-700e-2''s proof rules: a pass from the package workspace or the developer environment is rejected by the check itself.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: the start call returns a run id and the state "running"
+    needs_test: true
+    reason: The start answer is the first proof the installed run command works in a consumer.
+  - clause: the run list shows that run as "waiting for a person" with the question's text
+    needs_test: true
+    reason: The waiting state with its question text proves the run list works without the source tree.
+  - clause: after the person answers the question through the terminal answer command, the same run id continues from the waiting step and reaches "completed" without redoing a finished step
+    needs_test: true
+    reason: Continuing to completion after a terminal answer proves the person channel and resume work installed.
+  - clause: reading the run's result shows its outcome, and reading its costs shows every step with usage kind "offline-scripted" and all counts 0
+    needs_test: true
+    reason: Offline-scripted zero counts prove the cost read works and no live provider was used.
+  - clause: the run's records are stored in the project's run location, not inside the Leafcutter source tree and not in the build machine's folders
+    needs_test: true
+    reason: Run records in the wrong place would vanish with the source tree or the build machine.
+  - clause: a pass produced from Leafcutter's own workspace or its developer environment is not accepted as proof of this criterion
+    needs_test: true
+    reason: A workspace pass proves nothing about an install, so the check must reject it itself.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900g-2-i
+    contract: The consumer-side run check, repeatable with unreachable services configured.
+  - agent: documentation-expert
+    ac_id: DK-900g-4
+    contract: The exact steps and commands of the consumer check, which the how-to walks through.
+expects_from:
+  ac_id: DK-900g-1
+  contract: "An install in an unrelated project carrying the run packages and the run requirements file."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900g-2-i
+  - DK-900g-2-ii
+  - DK-900g-2-iii
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). The checkable
+  benefit of DK-900g as one consumer-side check.
+
+  WHAT THIS ADDS. DK-900a-f define what a run does; this AC only proves those behaviours work
+  from an install in someone else's project. It adds no run behaviour. The run command, the run
+  list, the terminal answer command, continuing after an answer and the cost read-out are the
+  siblings' (DK-900e-1, DK-900e-2, DK-900f-1, DK-900a-2, DK-900e-5); if one of them is not built
+  yet, this check fails at that step, which is the intended signal.
+
+  OFFLINE. The scripted stand-in is used so the check needs no credential (ADR-083 section 7);
+  a live run in a consumer is out of scope for this AC. The terminal answer is given at an
+  interactive terminal (DK-900f-1-ii); how the check drives that terminal is the IT PO's call.
+
+  REUSED. DK-700e-2's proof rules (clean consumer, outside the source tree, no developer path,
+  workspace pass not accepted).
+test_spec:
+  - name: test_consumer_start_returns_run_id_and_running
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Build into a path with a space, create a fresh venv, install templates/bin/requirements-standalone-graph.txt, hide the checkout (cwd inside the consumer, python -I), network off, no credential; start the offline practice build run for UXP-920a-1 (pinned inputs in eval/standalone-agent/cases.json, new case); assert run id and 'running'."
+    proves_clause: "the start call returns a run id and the state \"running\""
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_consumer_run_list_shows_waiting_for_a_person_with_the_question_text
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Run list from the consumer shows the run 'waiting for a person' with the scripted stand-in's one question text."
+    proves_clause: "the run list shows that run as \"waiting for a person\" with the question's text"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_terminal_answer_continues_the_same_run_to_completed_without_redoing_a_step
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Answer through the terminal answer command attached to a pseudo-terminal (pty.openpty, Linux only: skipif sys.platform == 'win32', no test-only flag); the same run id reaches 'completed'; finished step-run records are unchanged (same ids, same timestamps)."
+    proves_clause: "after the person answers the question through the terminal answer command, the same run id continues from the waiting step and reaches \"completed\" without redoing a finished step"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_consumer_result_and_costs_show_offline_scripted_zero_counts
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Read result and costs: every step has usage kind 'offline-scripted' and all counts 0."
+    proves_clause: "reading the run's result shows its outcome, and reading its costs shows every step with usage kind \"offline-scripted\" and all counts 0"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_run_records_live_in_the_consumer_run_location_only
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Assert the run directory lies under the declared run root of the consumer, outside the checkout and the build directory; only the answer key may be in the user config dir (HOME/XDG_CONFIG_HOME set to tmp)."
+    proves_clause: "the run's records are stored in the project's run location, not inside the Leafcutter source tree and not in the build machine's folders"
+    code_file: eval/standalone-agent/cases.json
+  - name: test_a_pass_from_the_workspace_or_developer_environment_is_rejected_by_the_check
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Run the check helper from cwd inside the checkout, with the checkout on sys.path, with network on and with a credential set, one at a time; each is rejected by the check itself."
+    proves_clause: "a pass produced from Leafcutter's own workspace or its developer environment is not accepted as proof of this criterion"
+    code_file: eval/standalone-agent/cases.json
+    must_catch:
+      - "drop the source hidden condition"
+      - "drop the network off condition"
+      - "drop the no credential condition"
+      - "drop the fresh virtual environment condition"
+      - "the gate always allows"
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - eval/standalone-agent/cases.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: eval/standalone-agent/cases.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds the fixture manifest (cases EVAL-A..EVAL-M, consumer_root, input_sha256 of consumer inputs) so the pinned scripted-stand-in answers are one new case with its input hashes, and the existing hash and expected-record tests must keep passing."
+    decision: null
+file_findings_opened_files:
+  - eval/standalone-agent/cases.json
+  - eval/standalone-agent/README.md
