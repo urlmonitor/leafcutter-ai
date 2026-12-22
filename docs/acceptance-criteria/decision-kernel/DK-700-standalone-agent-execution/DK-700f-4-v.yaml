@@ -10,8 +10,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given canonical role template frontmatter that declares a role's ordered
@@ -163,7 +163,10 @@ expects_from:
   contract: "The build-generated, versioned, install-relative role-catalog manifest (one entry per active role) emitted by the build phase in scripts/build_phases_agents_skills.py from canonical template frontmatter; this record extends each entry additively with ordered optional hook ids (list[str]), declared prerequisites (list[str]) and bounded retry options (object with an integer upper bound)."
 origin_agent: business-analyst
 created: 2026-12-21
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

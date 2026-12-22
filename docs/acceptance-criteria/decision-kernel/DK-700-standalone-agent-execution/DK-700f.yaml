@@ -7,8 +7,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   The same task run by hand and the same task run inside an automated flow produce
@@ -45,7 +45,10 @@ documentation_triggers:
   - sequence-diagram
 origin_agent: product-owner
 created: 2026-12-20
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
   - DK-700f-1
