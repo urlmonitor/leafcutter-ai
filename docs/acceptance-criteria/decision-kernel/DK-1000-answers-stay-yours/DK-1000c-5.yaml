@@ -1,0 +1,59 @@
+id: DK-1000c-5
+title: 'Reference: the one way in lists decision runs as a run kind, the answers a decision question accepts,
+  and that the answer command carries a decision on'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the reference document for the one way in (DK-900e-4),
+  When a reader looks up the run list, the answer operation or the cancel operation,
+  Then it states that decision runs are listed in the same run list as planning and build runs,
+    with the run kind "decision",
+  And it lists the answers a decision's question can take (a choice, a choice with a condition,
+    own words, an added option, approving all or some proposals, rewording or adding criteria,
+    and the split gate's answers) and, for each, which question kinds offer it,
+  And it states that after an accepted answer to a decision's question the terminal answer
+    command carries the decision on until it waits for host work, waits for the person again or
+    ends,
+  And it states that the terminal answer command is always named as the place to answer and Atlas
+    only where Atlas in that install can take the answer,
+  And it extends the DK-900e-4 document instead of adding a second reference.
+depends_on:
+- DK-1000c
+- DK-1000c-1
+- DK-1000c-2
+- DK-900e-4
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-4.yaml
+  relationship: extends
+  status: exists
+  relevance: The one reference for the way in; extended, not forked.
+- path: docs/reference/graph-run-control.md
+  relationship: describes
+  status: planned
+  relevance: The reference document DK-900e-4 creates.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: The answer modes a decision question accepts today.
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: reference-doc (DK-1000c). Refusal reasons and the switch-over note for
+  an existing install are DK-1000e's additions to the same document, not this AC's.

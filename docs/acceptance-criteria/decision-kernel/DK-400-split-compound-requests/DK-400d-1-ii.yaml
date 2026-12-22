@@ -1,5 +1,5 @@
 id: DK-400d-1-ii
-title: "The /leafcutter and $leafcutter skills show the split gate in full and relay the person's answer unchanged"
+title: "The split gate is shown in full and answered where the person answers; the /leafcutter and $leafcutter skills point there and never relay the answer"
 component: decision-kernel
 components:
   - decision_kernel
@@ -7,25 +7,28 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: approved
+readiness: draft
 priority: high
 roadmap_phase: phase_kernel_1_founding
 criteria: |
   Given the decision-records split waiting at the split gate with parts p1 to p5 offered, and with
     p6 "Decide how human approval of a record is recorded" and p7 "Decide how later corrections
     to a record are recorded" listed as not covered (mock record dcp-decision-records-seven-parts),
-  When the /leafcutter skill in Claude Code, or the $leafcutter skill in Codex, receives the run's
-    waiting_human envelope for that gate,
+  When the person opens that gate's question in the terminal answer command,
   Then it shows the person the request as submitted and every offered part with its quote, the
     parts it waits for and its capability,
   And it shows every set-aside proposal and every not-covered part read-only, each with its
     reason, here p6 and p7 with the reason "beyond the five-part cap",
-  And it relays the person's answer unchanged, whether approve, a rewording of a part, parts left
-    out or reject, together with the person's note, with the person as actor human:<name> and the
-    host only as the relayer,
-  And it never answers the gate on the person's behalf,
-  And when the person asks for the run's status, it shows the split's progress block: each part
-    with its outcome and its link.
+  And it takes the person's answer there, whether approve, a rewording of a part, parts left out
+    or reject, together with the person's note, and the answer is recorded as the person's with
+    the channel "terminal",
+  And when the /leafcutter skill in Claude Code, or the $leafcutter skill in Codex, receives the
+    run's waiting_human envelope for that gate, it neither puts the gate's question to the person
+    nor takes or passes on an answer: it tells the person to answer it with the terminal answer
+    command, and names Atlas only where Atlas in that install can take the answer,
+  And no agent session answers the gate on the person's behalf,
+  And when the person asks the skill for the run's status, it shows the split's progress block:
+    each part with its outcome and its link.
 depends_on:
   - DK-400d-1
 doc_links:
@@ -186,6 +189,15 @@ amended_by:
     summary: 'Aligned with ADR-067 (Accepted, docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md):
       named leafcutter.split_answer.v1; skills take response_schema_id from the question''s declared schema; ADR-067
       doc_link set to exists.'
+  - reason: amended-by-dk-1000d
+    date: '2026-12-22'
+    by: business-analyst
+    amended_by_ac: DK-1000d
+    summary: 'Show-in-full moves from the skills to the terminal answer command; the skills stop
+      relaying the split answer and point to where the person answers (ADR-085 2.3, 5.3; DK-1000).
+      Title and criteria changed; id kept. it_requirements, test_spec, assigned_agent and
+      change_target still describe the old skill-relay design and need IT PO re-enrichment;
+      readiness set back to draft for that reason.'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -197,6 +209,28 @@ notes: |
   Both skills are transport only: they show what the envelope holds and relay what the person
   says, never deciding, merging or rewording on the person's behalf (ADR-053, ADR-060). The
   "split progress block" is the status view the kernel provides for a split (DK-400f-1).
+
+  AMENDED BY DK-1000d (2026-12-22, business-analyst, BA stage of /plan-feature for DK-1000).
+  WHAT CHANGED: (1) "the skills show the split gate in full" now reads "the terminal answer
+  command shows the split gate in full"; the expected display (request as submitted, every
+  offered part with quote, waits-for and capability, set-aside and not-covered read-only with
+  reasons) is unchanged. (2) "relays the person's answer unchanged ... host only as the relayer"
+  is dropped: the answer (approve, reword a part, leave parts out, reject, note) is taken by the
+  terminal answer command and recorded with the channel terminal (ADR-085 3.1/3.2). (3) New
+  clause: on the gate's waiting_human envelope the skills point the person to the terminal
+  answer command (Atlas only where it can take the answer; user decision 2026-12-22) and take
+  no answer. (4) The status clause stays with the skills: reading status is permitted (ADR-085
+  5.1). Title changed to match; id, depends_on and the mock fixture kept.
+  WHY: DK-1000 (ADR-085 2.3, 5.3): no session carries a question or an answer; as written this
+  AC would have built the relay DK-1000 removes.
+  STALE UNTIL RE-ENRICHED: it_requirements (skill-template-only edits, relayed answer with
+  relayed_by, response_schema_id chosen by the skill, multi-question collection in
+  AskUserQuestion), test_spec (tests over the relay text), assigned_agent llm-expert and
+  change_target prompt. The skill-pointer part stays prompt work; showing and taking the split
+  answer is terminal answer command work (see DK-1000d-4, which routes the split answer kind
+  here). readiness set back from approved to draft so the scanner does not build the old design.
+  The product-truth flow node split-approve still says the gate is asked through claude_code;
+  the flow owner must update it.
 product_truth:
   - flow: leafcutter/decision-forming
     node: split-approve

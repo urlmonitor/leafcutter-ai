@@ -1,0 +1,44 @@
+id: DK-1000a-2-ii
+title: A decision the person cancels in the terminal wakes the session once, and the session stops without
+  touching the decision
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for the person on question
+    q-approve-7c7d and the /leafcutter session is waiting on it in the background,
+  When the person cancels the decision with the terminal answer command,
+  Then the session, woken once with the state "cancelled" (DK-1000c-3), tells the person the decision was cancelled from the terminal,
+  And it runs no further kernel command for run-7c7d6474612b438b.
+depends_on:
+- DK-1000a-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  The cancel and the single wake-up are DK-1000c-3's; this AC holds what the session does with it.

@@ -1,0 +1,45 @@
+id: DK-1000d-3-i
+title: 'Approving only some criteria and rewording criteria are alternatives: the terminal asks which
+  one to send and never sends both'
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d,
+  When the person, in the terminal answer command, first approves only crit.end_to_end and then
+    also rewords crit.schema_fit,
+  Then the terminal tells the person that approving some criteria and rewording criteria are
+    alternatives and asks which of the two to send,
+  And when the person picks rewording, crit.end_to_end is offered to be kept as a listed
+    criterion,
+  And the answer sent holds only the one the person picked,
+  And the decision never receives an answer for q-approve-7c7d that carries both.
+depends_on:
+- DK-1000d-3
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The answer guide says the kernel refuses an answer carrying both approved_criterion_ids and
+  edited_criteria (exit 3, schema_invalid). Letting the person build that answer and then see a
+  refusal wastes their work; the terminal asks before sending. The refusal stays in the kernel.

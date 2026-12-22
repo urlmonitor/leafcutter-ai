@@ -1,0 +1,49 @@
+id: DK-1000c-1-ii
+title: A decision run started from a worktree that has since been removed is still listed and can be answered
+  from the main checkout
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b was started from the worktree ac/kernel-answer-channel, which has
+    since been removed, and is waiting for a person on q-approve-7c7d,
+  When the person starts the terminal answer command in the main checkout of the same project,
+  Then q-approve-7c7d is listed with the run id run-7c7d6474612b438b and the run kind "decision",
+  And the person's answer "approve" for q-approve-7c7d continues run-7c7d6474612b438b as the same run,
+  And the run's question, its recorded answers and, once it ends, its report are read from the
+    same records as before the worktree was removed.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2-i.yaml
+  relationship: extends
+  status: exists
+  relevance: The same guarantee for graph runs; applied to decision runs here.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: Today a decision run's default run location is inside the checkout that started it.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Makes the "join the run list" choice of DK-1000c-1 observable: with the default run location
+  inside the starting checkout, removing the worktree today loses the waiting decision. ADR-084
+  5.3: a run outlives its workspace.
+  OPEN: an install that sets its own decision run location (LEAFCUTTER_KERNEL_RUN_ROOT or
+  paths.run_root outside the project) is not decided here; see the BA hand-off.

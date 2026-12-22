@@ -1,0 +1,56 @@
+id: DK-1000d-5
+title: 'How-to: the decision kernel answer guide is rewritten for answering in the terminal, with every
+  answer kind and what it does'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the how-to guide for answering the decision kernel's questions,
+  When a reader follows it with a decision waiting on them,
+  Then it shows them how to open the question in the terminal answer command and give each answer
+    kind: approve all, approve with a condition, approve some, reword or add a criterion, add an
+    option, pick a choice, pick a choice with a condition, answer in own words, and the split
+    gate's approve, reword a part, leave parts out and reject,
+  And for each it states what the decision does with the answer, as the guide states today,
+  And it no longer says that the /leafcutter skill asks the question or writes the answer file,
+    and states that the assistant only tells the person where to answer,
+  And every example shows the output of a real run,
+  And it is the one guide for answering a decision's question: it is rewritten in place, not
+    added next to the old one.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-1000d-2
+- DK-1000d-3
+- DK-1000d-4
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: docs/how-to/drive-a-graph-run.md
+  relationship: related
+  status: planned
+  relevance: DK-900f-3's guide links here for decision answer kinds (DK-1000c-4).
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to (DK-1000d). The DK-1000d notes ask for one guide, rewritten in
+  place. The guide's hand-written resume file (Step 4) is removed or reduced to the terminal
+  command; whether a by-hand path stays is the IT PO's call with DK-1000e.

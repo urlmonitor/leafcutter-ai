@@ -1,0 +1,41 @@
+id: DK-1000b-2-ii
+title: Instruction texts of routes still on the old pause store are listed as not yet moved, not passed
+  silently and not failed
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the fast-lane route has not been moved onto a graph and its instruction text starts it
+    through the old workflow engine,
+  When the instruction-text check runs,
+  Then the fast-lane instruction text appears in the check's output as "not yet a graph route",
+  And the check neither fails nor counts it as checked for that reason,
+  And once the fast-lane route is registered as a graph route, the same text is checked like any
+    other and fails until it waits and points to where to answer.
+depends_on:
+- DK-1000b-2
+doc_links:
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ADR-086 section 8: E2 routes keep their pause store until their cutover. Listing them keeps the gap visible instead of hiding it behind a green check.

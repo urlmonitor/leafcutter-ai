@@ -1,0 +1,54 @@
+id: DK-1000c-1-i
+title: Where to answer names the terminal answer command always and Atlas only when Atlas in that install
+  can take the answer
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And case A: in this install Atlas is not installed, or is installed but cannot take answers for
+    decision runs,
+  And case B: in this install Atlas can take answers for decision runs,
+  When, in each case, an agent session asks the run command for the status of run-7c7d6474612b438b, and the
+    person starts the terminal answer command,
+  Then in case A the only place named for answering q-approve-7c7d is the terminal answer
+    command, with the exact command to type, and Atlas is not mentioned,
+  And in case B the terminal answer command is named with the exact command to type, and Atlas is
+    named as a second place with how to open it,
+  And in neither case is an agent session named as a place to answer.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: '2.4: every run is answerable while Atlas is not running; Operational: Atlas is not yet shipped
+    to adopters.'
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-3.yaml
+  relationship: related
+  status: exists
+  relevance: The wake-up names where the person can answer; same rule.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the PO gate (2026-12-22, "Nur wenn Atlas kann"): the terminal command is always
+  the named place; Atlas only where Atlas in that install can take the answer. Atlas's run
+  endpoints are their own tree, so case B becomes reachable when those land; case A is today's
+  state for every install. The same rule applies to the pointer the installed skill gives
+  (DK-1000a); this L3 holds the run command's status answer and the answer command to it.

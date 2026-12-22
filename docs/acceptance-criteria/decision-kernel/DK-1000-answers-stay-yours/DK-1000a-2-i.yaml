@@ -1,0 +1,48 @@
+id: DK-1000a-2-i
+title: An answer the person types into the chat is not passed on; the session repeats where to answer
+  and the decision keeps waiting
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for the person on question
+    q-approve-7c7d and the /leafcutter session has told the person where to answer,
+  When the person types "approve" into the Claude Code chat,
+  Then the session submits nothing to the kernel,
+  And it replies that it cannot answer for them and repeats where to answer, naming the run id and
+    the question id,
+  And the decision stays waiting on q-approve-7c7d with no answer recorded,
+  And the session's wait on the decision is still open, or is started again, so that the person's
+    later answer in the terminal wakes it once.
+depends_on:
+- DK-1000a-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  The likeliest relapse into relaying: the person answers where they are used to answering. ADR-085 2.3.

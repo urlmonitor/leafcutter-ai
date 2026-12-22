@@ -1,0 +1,49 @@
+id: DK-1000b-3
+title: 'How-to: what your assistant tells you when a planning or build run needs you, added to the guide
+  for driving a run'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the guide for starting, following and answering a run (DK-900f-3),
+  When a reader follows its section on being told that a run waits for them,
+  Then it shows the message an assistant gives when a run waits, as printed by a real run, with
+    the run id, the gate or question, and where to answer,
+  And it states that the assistant follows the run without being woken at every step, cannot
+    answer or cancel for them, and carries on by itself once they have answered,
+  And it names the terminal answer command as the place to answer, and Atlas only where that
+    install's Atlas can take answers,
+  And no second guide is added for this.
+depends_on:
+- DK-1000b
+- DK-1000b-1
+- DK-900f-3
+doc_links:
+- path: docs/how-to/drive-a-graph-run.md
+  relationship: related
+  status: planned
+  relevance: DK-900f-3's guide (start, follow, answer a run); extended here, not forked.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to (DK-1000b). L1 notes: extend DK-900f-3's guide with 'what your assistant tells you', do not write a second guide.

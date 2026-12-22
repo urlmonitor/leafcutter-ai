@@ -1,0 +1,51 @@
+id: DK-1000d-2-i
+title: On a question that takes only its choices, the terminal offers no condition and no own words, and
+  takes nothing until one offered choice is named
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-2fbb4ef43b1345f6 waits on a question that does not allow free text and
+    offers two choices, reuse dec-ef8ddcb79d668a67 and decide anew (screen
+    decision-reuse-or-decide-anew),
+  When the person answers it in the terminal answer command,
+  Then the terminal offers the two choices and neither a condition nor an answer in own words,
+  And text the person types that names neither choice is not sent: the terminal names the two
+    choices and asks again,
+  And no answer is recorded until the person names one of the two choices,
+  And the run stays waiting on the question meanwhile.
+depends_on:
+- DK-1000d-2
+doc_links:
+- path: docs/product-truth/mockups/leafcutter/decision-reuse-or-decide-anew.mockup.json
+  relationship: specified-by
+  status: exists
+  relevance: 'The precedent question: reuse it or decide anew.'
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
+    the same in Codex.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Mirrors today's skill rule "offer free text only if free_text_allowed" and the Codex skill's
+  "if the reply does not clearly name one choice, ask once more". ASSUMPTION: the precedent
+  question is a choice-only question; if it allows free text, the IT PO swaps in any question
+  whose packet sets free text not allowed.

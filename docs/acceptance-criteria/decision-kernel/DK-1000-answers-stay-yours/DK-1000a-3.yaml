@@ -1,0 +1,78 @@
+id: DK-1000a-3
+title: In Codex, $leafcutter waits for your answer in the foreground with a time limit, waits again, and
+  at the limit tells you to come back once you have answered
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the person typed `$leafcutter Which rollout option should we pick for the CSV export?` in Codex,
+  When the decision pauses on question q-approve-7c7d addressed to the person,
+  Then the session tells the person in one message that a question waits, quoting the question
+    text "Approve the proposed criteria crit.reversible and crit.cli_unchanged for this decision?", the run id, the question id and where to answer exactly as the kernel named it,
+  And it does not ask the question with request_user_input or as a plain-text choice list, and
+    submits no answer for the person,
+  And it runs the run command's wait from that pause (DK-1000a-1) in the foreground as one command limited to 5 minutes,
+  And when a wait ends at its 5-minute limit with no new stop, it starts the same wait again
+    without writing anything to the person, up to 6 waits in all (30 minutes),
+  And when a wait ends with host work due, a second question for the person, or the decision
+    ended, it continues exactly as DK-1000a-2 describes for that stop,
+  And when the 6th wait ends at its limit, it tells the person once that the question still waits,
+    that they answer it with `leafcutter answer`, and that they come back afterwards and say
+    "continue", and it ends its turn without resuming, cancelling or answering the decision.
+depends_on:
+- DK-1000a
+- DK-1000a-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+- path: kernel/adapters/codex/rules.py
+  relationship: related
+  status: exists
+  relevance: Renders the Codex prefix rules that pre-approve run, resume and status only.
+- path: docs/how-to/run-the-decision-kernel-from-codex.md
+  relationship: related
+  status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-1000a-1
+  contract: The run command's wait anchored on the last seen revision, ending cleanly at a caller-given
+    time limit with 'no new stop'.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-1000a-3-i
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  USER DECISION (PO gate 2026-12-22, "Blockierend mit Limit"): Codex has no background
+  notifications, so $leafcutter waits blocking in the foreground with a time limit and re-waits; at
+  the limit it tells the person to come back after answering.
+
+  ASSUMPTION ON CODEX TIME LIMITS. The repository records no Codex command time limit
+  (kernel/adapters/codex/SKILL.md, rules.py, openai.yaml and run-the-decision-kernel-from-codex.md
+  say nothing about one). Assumed: Codex ends a foreground shell command after a per-command time
+  limit the session can set, with a short default. The 5-minute wait and 6-wait cap are example
+  values that must stay below whatever limit the Codex version in use enforces; the IT PO fixes the
+  real numbers (open question returned to the caller). Each re-wait costs one Codex model turn, so
+  the cap also caps the cost of a person who never answers.
+
+  The run command's wait needs its own limit argument so the command returns cleanly at the limit
+  instead of being cut off by Codex; that is part of this AC's contract with DK-1000a-1.

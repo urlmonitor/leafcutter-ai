@@ -1,0 +1,51 @@
+id: DK-1000d-4-i
+title: When the decision refuses an answer, the terminal shows the reason, records nothing and asks the
+  same question again with the person's entries kept
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d,
+  And the person, in the terminal answer command, approves opt.parent_with_subflows and adds an
+    option whose title is left empty,
+  When the answer is sent and the decision refuses it with the reason that an added option needs a
+    title,
+  Then the terminal shows that reason to the person,
+  And no answer is recorded for q-approve-7c7d and run-7c7d6474612b438b stays waiting on it,
+  And the terminal returns to q-approve-7c7d with the approval of opt.parent_with_subflows still
+    entered, so the person only gives the missing title,
+  And the answer the person then sends is recorded once.
+depends_on:
+- DK-1000d-4
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: AddedOption.title has minLength 1.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The rule for which answers are valid stays with the kernel (DK-1000d notes); the terminal does
+  not re-check it but must turn a refusal into a second try, not a dead end. Today the skill shows
+  a refused human answer and asks again (SKILL.md section 4); the same now happens where the
+  person answers.

@@ -1,0 +1,62 @@
+id: DK-1000c-3
+title: The person cancels a waiting decision from the terminal answer command, and the cancel is recorded
+  as theirs
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And the agent session that started it is waiting on the run command for the run's next change,
+  When the person chooses to cancel run-7c7d6474612b438b in the terminal answer command and confirms the
+    cancel,
+  Then the state of run-7c7d6474612b438b becomes "cancelled", recorded with the channel "terminal", the
+    person as the one who cancelled and the time,
+  And no decision record is staged for run-7c7d6474612b438b,
+  And q-approve-7c7d is no longer listed as waiting,
+  And the waiting agent session is woken exactly once, with the state "cancelled",
+  And when the person declines the confirmation instead, run-7c7d6474612b438b stays waiting on
+    q-approve-7c7d, unchanged.
+depends_on:
+- DK-1000c
+- DK-1000c-1
+- DK-900f-1-iv
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: 2.1 questions read from the run records; 2.4 the terminal answer command lists, prints the
+    full question, reads the answer and submits through the one entry point; 3 person channels atlas and
+    terminal; 5.1 a session may start and continue.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-1-iv.yaml
+  relationship: extends
+  status: exists
+  relevance: Cancel is the person's decision, for graph runs; applied to decision runs here.
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: context
+  status: exists
+  relevance: 'Today: cancel with python -m kernel cancel --actor human:<id>, a free-text flag.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Today a decision is cancelled with a command line whose actor is a free-text flag (ADR-085
+  Context). Here the cancel moves to the answer command and records its channel.
+  REUSED: an agent session's cancel being refused is DK-900f-1-iv's rule; for decision runs it is
+  switched on with the joint switch-over DK-1000e, not here.
+  ASSUMPTION: the confirmation step, because a cancel throws away the decision's work and keeps no
+  record (answer guide Step 5; ACD-2100c-5 "work is thrown away only when the person chooses").

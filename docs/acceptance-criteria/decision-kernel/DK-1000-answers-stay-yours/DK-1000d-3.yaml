@@ -1,0 +1,77 @@
+id: DK-1000d-3
+title: In the terminal the person approves all or only some proposals, or rewords and adds criteria, and
+  sees before sending which proposals the answer declines
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d with the options and
+    criteria of DK-1000d-1,
+  When the person, in the terminal answer command, approves only the options
+    opt.parent_with_subflows and opt.four_flows and only the criteria crit.end_to_end,
+    crit.schema_fit and crit.decision_points,
+  Then before sending, the terminal shows that the answer approves those five and declines
+    opt.single_flow_decision_points, crit.stage_actors_visible and crit.small_to_maintain,
+  And on the person's confirmation the answer recorded approves exactly those option and
+    criterion ids,
+  And when the person instead rewords crit.schema_fit to "Can it be expressed with the current
+    flow schema and validator unchanged?" and adds the supporting criterion "Does it keep the
+    Atlas flow view unchanged?", the terminal shows before sending every proposed criterion the
+    answer would decline because it is not listed, and lets the person keep any of them,
+  And the answer recorded then holds the reworded and the added criterion with their priorities,
+    word for word, and every criterion the person kept,
+  And when the person instead approves everything, with or without a condition, the answer
+    recorded is approve, with the condition word for word when one was given.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-1000c-2
+doc_links:
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: 'Flow node approve-proposals (screen decision-approve-proposals): the person''s approval
+    question.'
+- path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Record dec-5e7445182eaec1f2 (run-7c7d6474612b438b): question, options and criteria used
+    as fixtures.'
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
+    the same in Codex.
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: approved_option_ids, approved_criterion_ids, edited_criteria (CriterionEdit with priority).
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1000d-3-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Covers approve all, approve with a condition, approve a subset, reword a criterion and add a
+  criterion (answer guide Step 2). The answer guide's own rule is the reason for the preview: a
+  rewording answer replaces the whole proposed criteria set, so a criterion not listed is
+  declined; in the skill a person could see that only by reading the guide. The decline rule
+  itself stays with the kernel.

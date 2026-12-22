@@ -1,0 +1,41 @@
+id: DK-1000e-3-i
+title: An older skill copy that resubmits anyway is refused the same way and does not block the person's
+  own answer
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the old /leafcutter copy's answer "approve" for q-approve-7c7d was refused as in
+    DK-1000e-3,
+  When the same session submits it a second time,
+  Then it is refused with the same reason and message and nothing is recorded,
+  And run-7c7d6474612b438b stays waiting on q-approve-7c7d,
+  And the person's answer "approve" given afterwards with `leafcutter answer` is accepted as
+    the first answer to that question.
+depends_on:
+- DK-1000e-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  A refused relay must not count as the first answer (first recorded answer wins, DK-900f-1-iii), or the old copy could lock the person out of their own question.

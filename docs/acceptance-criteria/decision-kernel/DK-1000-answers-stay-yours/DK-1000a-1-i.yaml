@@ -1,0 +1,46 @@
+id: DK-1000a-1-i
+title: A wait started after the person has already answered returns at once with the decision's current
+  stop
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3,
+  And the person answered "approve" in the terminal and the answer command carried the decision on
+    to a host-work pause at revision 5 before the session started its wait,
+  When the session asks the run command to tell it when the run moves on from revision 3,
+  Then the wait returns at once with the state "waiting for a host node", the host operation
+    and revision 5,
+  And a wait from revision 3 on the same decision after it has completed returns at once with the
+    state "completed",
+  And neither wait stays open afterwards.
+depends_on:
+- DK-1000a-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Lost wake-up guard for the anchored wait: the person can answer between the session showing the pointer and the session starting its wait. Without this the session waits forever or falls back to polling.

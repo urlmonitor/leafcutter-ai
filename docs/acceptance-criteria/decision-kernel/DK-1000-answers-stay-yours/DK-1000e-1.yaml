@@ -1,0 +1,67 @@
+id: DK-1000e-1
+title: The kernel refuses a person's answer relayed by a session from the same update that sends the person
+  to the terminal, and never in a version without it
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the update that makes the installed kernel skills stop relaying (DK-1000a) and lets the
+    terminal answer command answer kernel decisions (DK-1000c),
+  And decision run run-7c7d6474612b438b is waiting for the person on question q-approve-7c7d,
+  When an agent session submits the answer "approve" for q-approve-7c7d marked as the
+    person's,
+  Then the kernel refuses it with the same refusal reason DK-900f-5 gives a route graph for an
+    answer from an agent session, and the decision keeps waiting with no answer recorded,
+  And the same answer given by the person with `leafcutter answer` is accepted and recorded with
+    the channel "terminal",
+  And the kernel-side check of DK-900f-5 runs in the test suite and is no longer skipped,
+  And the test suite fails for any version of the code in which this refusal is on while the
+    installed kernel skill texts still tell a session to submit a person's answer, or while the
+    terminal answer command does not list kernel decisions,
+  And it fails equally for a version in which the skills no longer relay and the terminal answers
+    kernel decisions but the refusal is still off.
+depends_on:
+- DK-1000e
+- DK-1000a-2
+- DK-1000a-3
+- DK-900f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-1000c-1
+  contract: The terminal answer command lists and answers kernel decision questions through the shared
+    answer check.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-1000e-1-i
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  DELIVERY CONSTRAINT (user decision 2026-12-21, "Zusammen ausliefern", recorded on DK-900f-5;
+  confirmed at the PO gate 2026-12-22). DK-900f-5's kernel-side test is guarded by
+  KERNEL_CHANNEL_ENFORCED = False; this AC switches that guard on in the same change as DK-1000a
+  and DK-1000c. The refusal rule itself is DK-900f-5 and DK-900f-1-i; nothing of it is restated.
+  The last two clauses make "one step" checkable: refusal, non-relaying skills and terminal answers
+  for kernel decisions are on together or not at all.

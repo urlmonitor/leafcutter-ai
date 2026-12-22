@@ -1,0 +1,40 @@
+id: DK-1000e-1-i
+title: Host work the session submits is still accepted after the switch, so decisions keep running
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the update of DK-1000e-1 is installed,
+  And decision run run-7c7d6474612b438b is waiting for host work "read the files named in the
+    packet" at revision 5,
+  When the /leafcutter session submits that host work as host work,
+  Then the kernel accepts it and the decision continues to its next stop,
+  And starting a decision, reading its status and waiting on it from the session are accepted as
+    before.
+depends_on:
+- DK-1000e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ADR-085 5.1: start and continue carry no decision. Regression guard: the refusal must hit only answers to a person's question and cancels, never host work, or every daily decision stops at its first host step.

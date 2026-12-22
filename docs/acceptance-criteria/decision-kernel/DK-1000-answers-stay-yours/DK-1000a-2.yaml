@@ -1,0 +1,69 @@
+id: DK-1000a-2
+title: In Claude Code, /leafcutter tells you which question waits and where to answer, waits in the background,
+  and carries on once you have answered
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the person typed `/leafcutter Which rollout option should we pick for the CSV export?` in a Claude Code
+    session,
+  When the decision pauses on question q-approve-7c7d addressed to the person,
+  Then the session tells the person in one message that a question waits for them, quoting the
+    question text "Approve the proposed criteria crit.reversible and crit.cli_unchanged for this decision?", the run id run-7c7d6474612b438b, the question id, and where to answer
+    exactly as the kernel named it,
+  And it does not put the question to the person with a question tool, offers no choices to pick
+    in the chat, and submits no answer for the person,
+  And it starts the run command's wait from that pause (DK-1000a-1) as one background call and ends its turn,
+  And when that wait ends with host work due, it does only that host work and resumes the decision
+    as it does today,
+  And when the wait ends with a second question for the person, it tells the person about that
+    question in the same way and waits again,
+  And when the wait ends with the decision ended, it shows the result as it does today: the
+    report, limitations, open questions, gaps, and a staged decision record's publish command
+    shown and not run,
+  And the session takes exactly one turn between telling the person where to answer and the
+    decision's next stop.
+depends_on:
+- DK-1000a
+- DK-1000a-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: related
+  status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-1000a-1
+  contract: The run command's wait anchored on the last seen revision; where-to-answer from DK-1000c-1-i.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-1000a-2-i
+- DK-1000a-2-ii
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  Installed text: kernel/adapters/claude_code/SKILL.md (installed as /leafcutter). ADR-085 5.3.
+  What the person sees where they answer, and every answer shape, is DK-1000d. Refusing a relayed
+  answer is DK-1000e / DK-900f-5. The installed tool permissions and settings are DK-1000e-4.
+  Turn count is checkable from the session transcript (tool calls between the pointer message and
+  the wake-up).

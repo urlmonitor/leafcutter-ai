@@ -1,0 +1,52 @@
+id: DK-1000c-2-ii
+title: If the terminal answer command stops while carrying a decision on, the recorded answer is kept
+  and continuing the run does not ask the question again
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the person answered "approve" for q-approve-7c7d of decision run run-7c7d6474612b438b in the
+    terminal answer command and the answer was recorded with the channel "terminal",
+  When the terminal answer command is stopped (the person presses Ctrl-C or closes the terminal)
+    before run-7c7d6474612b438b reaches its next stop,
+  Then the answer stays recorded once for q-approve-7c7d with the channel "terminal",
+  And the run list no longer shows run-7c7d6474612b438b as waiting on q-approve-7c7d,
+  And continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from
+    an agent session, carries the run on from the recorded answer,
+  And q-approve-7c7d is not asked again and no second answer entry is written for it.
+depends_on:
+- DK-1000c-2
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5-v.yaml
+  relationship: related
+  status: exists
+  relevance: An answer recorded just before a graph run's process stops is kept; same rule for decision
+    runs.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: '5.1: continue carries no decision, so a session may continue.'
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Because the answer command now does the continuing (DK-1000c-2), the person's terminal holds a
+  running decision. Stopping it must lose neither the answer nor the run. Which state the list
+  shows for a run whose process stopped without a pending question is DK-900's (continue
+  operation, DK-900e-4); this AC only requires that it is not shown as waiting on the answered
+  question.

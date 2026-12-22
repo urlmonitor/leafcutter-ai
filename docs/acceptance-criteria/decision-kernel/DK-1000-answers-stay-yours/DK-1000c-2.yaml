@@ -1,0 +1,68 @@
+id: DK-1000c-2
+title: After the person answers a decision's question, the terminal answer command itself carries the
+  decision on until it needs host work, asks again or ends, and the waiting session wakes once
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And the agent session that started it is waiting on the run command for the run's next change
+    (DK-900e-3),
+  When the person answers "approve" for q-approve-7c7d in the terminal answer command,
+  Then the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person
+    as the one who answered, as DK-900f-1 records a graph run's answer,
+  And the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session
+    sending a resume,
+  And it continues until the run next waits for host work, waits for the person again, or ends,
+    and then prints which of the three happened, with the run id and, for host work, the host
+    operation the run names,
+  And the waiting agent session is woken exactly once, with that new state,
+  And between the answer and that wake-up no model is called on the agent session's behalf.
+depends_on:
+- DK-1000c
+- DK-1000c-1
+- DK-900f-1
+- DK-900f-5
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: 2.1 questions read from the run records; 2.4 the terminal answer command lists, prints the
+    full question, reads the answer and submits through the one entry point; 3 person channels atlas and
+    terminal; 5.1 a session may start and continue.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-3.yaml
+  relationship: related
+  status: exists
+  relevance: One wake per change for the waiting session; reused, not restated.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5.yaml
+  relationship: related
+  status: exists
+  relevance: The one answer check and ledger the decision run already uses.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1000c-2-i
+  - DK-1000c-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the PO gate (2026-12-22, "Der Antwort-Befehl"): after the person answers, the
+  answer command itself continues the run until it needs host work, asks again or ends; the
+  waiting session wakes once. Today the session that relayed the answer runs resume and drives
+  the continuation (kernel/adapters/claude_code/SKILL.md section 3).
+  The wake count per answered question (target exactly one) is DK-1000a's proof from the session's
+  side; this AC holds the answer command to doing the continuing. Host work stays the session's
+  job (DK-1000a WHAT STAYS): the answer command never does host work, it stops there.

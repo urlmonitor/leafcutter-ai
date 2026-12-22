@@ -1,0 +1,49 @@
+id: DK-1000a-3-i
+title: When the person comes back after the limit and says continue, $leafcutter picks the same decision
+  up where it stands
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the $leafcutter session told the person, after its 6th wait, that question
+    q-approve-7c7d of run-7c7d6474612b438b still waits,
+  And the person then answered "approve" with `leafcutter answer`, which carried the decision on to
+    a host-work pause,
+  When the person writes "continue" in the same Codex session,
+  Then the session reads the status of run-7c7d6474612b438b once and does the pending host work,
+    then resumes the decision as before,
+  And it does not start a new decision run for the goal,
+  And when the person writes "continue" while the question is still unanswered, the session repeats
+    where to answer and starts a new round of up to 6 waits.
+depends_on:
+- DK-1000a-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  The come-back path the user chose; without it a decision answered after the limit would be orphaned or started twice.

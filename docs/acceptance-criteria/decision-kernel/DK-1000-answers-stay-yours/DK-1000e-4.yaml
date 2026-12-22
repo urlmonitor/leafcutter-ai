@@ -1,0 +1,75 @@
+id: DK-1000e-4
+title: Reinstalling the kernel skill after the update gives both hosts the non-relaying skill, and the
+  session is kept from the answer command and its key
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a workspace with /leafcutter (Claude Code) and $leafcutter (Codex) copies from before the
+    update,
+  When the person reinstalls the kernel skill for Claude Code and for Codex with the install
+    command,
+  Then each installed skill text points the person to where to answer and waits (DK-1000a-2,
+    DK-1000a-3) and contains no instruction to ask the person's question or submit their answer,
+  And the Claude Code skill's pre-approved tools include no question tool for the person's
+    question and no way to run the terminal answer command,
+  And the installed Claude Code settings deny reading the answer key and running
+    `leafcutter answer`,
+  And the installed Codex rules pre-approve no answer command and refuse `leafcutter answer`,
+  And a session in either host that tries to run `leafcutter answer` is stopped by the host before
+    the command runs,
+  And the install reports, for each host, every file it replaced.
+depends_on:
+- DK-1000e
+- DK-1000a-2
+- DK-1000a-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+- path: kernel/adapters/codex/rules.py
+  relationship: related
+  status: exists
+  relevance: Renders the Codex prefix rules that pre-approve run, resume and status only.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: related
+  status: exists
+- path: docs/how-to/run-the-decision-kernel-from-codex.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-1000e-4-i
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Gap 3 of the L1; ADR-085 5.3 ("installed settings MUST deny the key path and the answer
+  command") and 3.6 (the same denial for host-CLI nodes, which the node launcher owns, not this AC).
+  OPEN QUESTION (returned to the caller): Codex rules govern commands, not file reads; whether the
+  Codex install can deny reading the answer key, or records that gap in the reference as part of
+  ADR-085 3.7's residual risk, is undecided. The criteria require only what Codex rules can do.

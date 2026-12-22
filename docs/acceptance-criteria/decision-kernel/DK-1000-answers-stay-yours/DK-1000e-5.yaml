@@ -1,0 +1,54 @@
+id: DK-1000e-5
+title: 'Reference: refusal of answers not given by the person, and what changes for an existing install
+  at the switch-over'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the reference for the one way in (DK-900e-4),
+  When a reader looks up how kernel decisions take answers,
+  Then it lists the refusal a person's answer from an agent session gets, for kernel decisions and
+    graph runs alike, with its stable reason, its message naming where to answer, and its mark that
+    resubmitting cannot fix it,
+  And it has a switch-over note for an existing install: decisions already waiting stay
+    answerable with `leafcutter answer`; an older skill copy is refused with where to answer;
+    reinstall the kernel skill for Claude Code and for Codex; what the installed settings and rules
+    deny in each host,
+  And it states the limit: this makes answering for the person a visible breach of explicit deny
+    rules and records the channel of every answer, but does not stop a same-user agent determined
+    to defeat it (ADR-085 3.7).
+depends_on:
+- DK-1000e
+- DK-1000e-1
+- DK-1000e-3
+- DK-1000e-4
+- DK-900e-4
+doc_links:
+- path: docs/reference/graph-run-control.md
+  relationship: related
+  status: planned
+  relevance: DK-900e-4's reference (the one way in); extended here, not forked.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: reference-doc (DK-1000e). L1 notes: extend DK-900e-4's reference, not fork it.

@@ -1,0 +1,51 @@
+id: DK-1000e-2
+title: A decision already waiting on you when the update arrives can be answered from the terminal without
+  restarting it
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3
+    before the update was installed, started by a session using the old relaying skill,
+  And the decision recorded an earlier answer "approve" to question q-scope-7c7d, relayed by that
+    session before the update,
+  When the person runs `leafcutter answer` after the update,
+  Then the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text
+    exactly as recorded before the update,
+  And the person's answer "approve" is accepted, recorded with the channel "terminal", and the
+    decision continues as the same run from revision 3 without repeating research it had finished,
+  And the earlier relayed answer to q-scope-7c7d stays as it was recorded, is not asked again and does
+    not stop the decision.
+depends_on:
+- DK-1000e
+- DK-1000e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-1000c-1
+  contract: The terminal answer command lists kernel decision questions from the kernel's run store.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Gap 1 of the L1. Runs are durable (resumable kernel decision runs); an update must not strand them. Rewriting or re-checking answers recorded before the update is out of scope: they keep their recorded provenance.

@@ -1,0 +1,42 @@
+id: DK-1000e-4-i
+title: The key denial is installed even before the answer key exists
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the person has never run `leafcutter answer` or `leafcutter atlas` on this machine, so no
+    answer key exists,
+  When the person reinstalls the kernel skill for Claude Code,
+  Then the installed settings already deny reading the answer key's path,
+  And when the person then runs `leafcutter answer` for the first time, the key is created in the
+    person's user configuration folder, outside the repository, every workspace, the durable log
+    root and the run root,
+  And a session that tries to read the key afterwards is stopped by the denial installed before
+    the key existed.
+depends_on:
+- DK-1000e-4
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ADR-085 3.3 creates the key on first use; a denial written only when the key exists would leave the first answers unprotected.

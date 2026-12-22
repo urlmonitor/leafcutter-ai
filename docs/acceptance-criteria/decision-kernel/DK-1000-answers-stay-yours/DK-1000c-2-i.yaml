@@ -1,0 +1,44 @@
+id: DK-1000c-2-i
+title: When no agent session is waiting, the person's answer is still carried on to the next host work
+  and a later session picks it up without asking again
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
+  And the agent session that started it has ended and no agent session waits on the run,
+  When the person answers "approve" for q-approve-7c7d in the terminal answer command,
+  Then the terminal answer command continues run-7c7d6474612b438b until it waits for host work,
+  And the run list shows run-7c7d6474612b438b as "waiting for a host node" with the host operation it
+    waits for,
+  And a new agent session that asks for the status of run-7c7d6474612b438b reads the recorded answer and
+    the pending host operation, does that host work, and the run continues from there,
+  And q-approve-7c7d is not asked again.
+depends_on:
+- DK-1000c-2
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2.yaml
+  relationship: related
+  status: exists
+  relevance: The state 'waiting for a host node' in the one run list.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  The person may answer hours after the session that started the decision has gone. Nothing of
+  the answer may depend on that session still being there.

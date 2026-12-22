@@ -1,0 +1,42 @@
+id: DK-1000b-2-i
+title: A route moved onto a graph whose instruction text still asks the person in the chat fails the check,
+  naming the text and the line
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the finalize route has been moved onto a graph,
+  And its installed instruction text still tells the session to ask the person "merge now?" with a
+    question tool and to submit the person's choice to the run,
+  When the instruction-text check runs,
+  Then it fails, naming the finalize instruction text and the line that asks the person,
+  And it names the missing wait and pointer if they are absent,
+  And after the text is changed to wait and point the person to where to answer, the check passes
+    for that text.
+depends_on:
+- DK-1000b-2
+doc_links:
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Holds every later cutover (ADR-086 tiers 2-4) to DK-1000b without a new AC per route.

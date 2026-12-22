@@ -1,0 +1,73 @@
+id: DK-1000b-2
+title: 'A check of every installed instruction text: each one that starts a run also waits and points
+  to where to answer, and none names a way to answer or cancel for the person'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the instruction texts a Leafcutter install deploys for Claude Code and Codex (skills,
+    agent definitions, commands and workflow scripts, and the installed kernel skills),
+  When the instruction-text check runs in the test suite,
+  Then it lists every installed text that starts a graph run through the one run command or
+    starts a kernel decision,
+  And it fails for each such text that does not also run the wait and tell the person where to
+    answer, naming the text and the missing part,
+  And it fails for any installed text that tells a session to submit an answer to a person's
+    question, to mark an answer as given by a person, to run the terminal answer command or to
+    cancel a run, naming the text and the line,
+  And a line that names an answer path only to forbid it, such as "never run `leafcutter answer`",
+    is not reported.
+depends_on:
+- DK-1000b
+- DK-1000a-2
+- DK-1000a-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+- path: kernel/adapters/codex/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed $leafcutter text; asks the person in plain text or request_user_input and
+    relays the answer.
+- path: templates/skills/plan-feature/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Installed /plan-feature instructions; today relay plan-feature gates through the session.
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-1000a-2
+  contract: Non-relaying installed kernel skill texts the check passes.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+- DK-1000b-2-i
+- DK-1000b-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  L1 notes ask for "a check that no installed instruction text names an answer path for a
+  person's question". This check also covers the kernel skills, so it fails until DK-1000a-2 and
+  DK-1000a-3 land; it ships with them (DK-1000e's joint change). Which phrases count as "submit a
+  person's answer" is the IT PO's to pin (today's relay markers: a human actor kind in a
+  submission, relayed_by, AskUserQuestion / request_user_input on a person's question).

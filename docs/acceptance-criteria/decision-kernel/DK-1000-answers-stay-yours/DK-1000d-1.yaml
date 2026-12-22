@@ -1,0 +1,86 @@
+id: DK-1000d-1
+title: 'Where the person answers, a decision''s question is shown whole: the question, every proposal
+  with its id, every choice with its consequences, why research cannot settle it and the answers it accepts'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d for the decision
+    "Decide how to model the Leafcutter decision lifecycle in the product-truth store (docs/product-truth/flows/leafcutter/) so it shows end to end how a decision is formed, staged as a record, published into docs/decisions, and retrieved as precedent by a later run."
+    with the options opt.single_flow_decision_points (proposed), opt.parent_with_subflows and
+    opt.four_flows (from the request), the required criteria crit.end_to_end,
+    crit.stage_actors_visible and crit.schema_fit, and the supporting criteria
+    crit.decision_points and crit.small_to_maintain (mock record dec-5e7445182eaec1f2),
+  When the person selects q-approve-7c7d in the terminal answer command,
+  Then it shows the question text exactly as the run recorded it,
+  And every option with its id and title and where it came from, and every criterion with its id,
+    its question and whether it is required or supporting,
+  And each offered choice with its label and its consequences, and the reason research cannot
+    settle the question,
+  And the answers this question accepts, here: approve all, approve some, reword or add a
+    criterion, add an option, and approve with a condition,
+  And when run-7c7d6474612b438b later waits on its ranked-choice question, the terminal shows each option
+    with its rank, how many of the three required criteria it likely meets, its required-criteria
+    mean, one line per criterion with the evidence it cites, and that the ranking is evidence and
+    not the decision.
+depends_on:
+- DK-1000d
+- DK-1000c-1
+doc_links:
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: 'Flow node approve-proposals (screen decision-approve-proposals): the person''s approval
+    question.'
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: 'Flow node choose (screen decision-ranked-choice): the person''s ranked choice.'
+- path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Record dec-5e7445182eaec1f2 (run-7c7d6474612b438b): question, options and criteria used
+    as fixtures.'
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
+    the same in Codex.
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: docs/product-truth/mockups/leafcutter/decision-approve-proposals.mockup.json
+  relationship: specified-by
+  status: exists
+  relevance: What the approval question shows.
+- path: docs/product-truth/mockups/leafcutter/decision-ranked-choice.mockup.json
+  relationship: specified-by
+  status: exists
+  relevance: What the ranked-choice question shows.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1000d-1-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Today the /leafcutter skill turns the waiting question into what the person reads: question,
+  choices[].label with consequences, why_research_cannot_settle, free text only when allowed,
+  approve or edit when structured answers are allowed (SKILL.md section 2). All of it moves to
+  where the person answers, or the change is a regression (DK-1000d notes).
+  The terminal shows what the run recorded; it adds no wording of its own to the question and
+  drops nothing. The split gate's display is DK-400d-1-ii, amended by DK-1000d.

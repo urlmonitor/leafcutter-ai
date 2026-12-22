@@ -1,0 +1,66 @@
+id: DK-1000d-4
+title: The terminal offers the answers of the kind each question declares, and a question of a kind it
+  does not know is shown but not answered in the wrong shape
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on q-approve-7c7d, which declares the standard answer kind,
+  And the decision-records split waits at its split gate (mock record
+    dcp-decision-records-seven-parts), which declares the split answer kind (DK-400d-1),
+  And a third run waits on question q-future-01, which declares an answer kind this version of the
+    terminal answer command does not know,
+  When the person opens each of the three questions in the terminal answer command,
+  Then for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3,
+  And for the split gate it offers approve, reword a part, leave parts out and reject, each with a
+    note, as DK-400d-1-ii requires,
+  And for q-future-01 it shows the question in full, tells the person that this question cannot be
+    answered with this version and names the answer kind it declares, and sends nothing,
+  And q-future-01 stays waiting and is still listed.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-400d-1-ii
+doc_links:
+- path: docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md
+  relationship: describes
+  status: exists
+  relevance: The split gate declares leafcutter.split_answer.v1 as its answer kind.
+- path: docs/acceptance-criteria/decision-kernel/DK-400-split-compound-requests/DK-400d-1-ii.yaml
+  relationship: related
+  status: exists
+  relevance: The split gate shown and answered where the person answers (amended by DK-1000d).
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: Flow node split-approve (screen decision-split-approve).
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
+    the same in Codex.
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1000d-4-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Today each skill is told to take response_schema_id from the pending question's declared answer
+  kind (DK-400d-1-ii it_requirements) instead of assuming the standard one. The terminal must do
+  the same, and an older terminal meeting a newer question kind must not send an answer in the
+  wrong shape. The split gate's display and answers are specified once, in the amended
+  DK-400d-1-ii; this AC only routes to them.

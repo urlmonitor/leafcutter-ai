@@ -41,7 +41,12 @@ origin_agent: product-owner
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-1000a-1
+  - DK-1000a-2
+  - DK-1000a-3
+  - DK-1000a-4
+  - DK-1000a-5
 implemented_by: []
 change_target: code
 risk_surface: auth

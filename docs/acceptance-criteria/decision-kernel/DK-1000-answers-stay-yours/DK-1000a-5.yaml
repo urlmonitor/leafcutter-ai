@@ -1,0 +1,56 @@
+id: DK-1000a-5
+title: 'Sequence diagram: a kernel decision that needs the person, from start to result, with no question
+  or answer passing through the session'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the sequence diagram for a kernel decision that needs the person,
+  When a reader follows it,
+  Then it shows, in order: the session starts the decision; the decision researches and pauses on
+    a question for the person; the session tells the person where to answer and starts its wait;
+    the person answers with the terminal answer command; the shared answer check records the
+    answer with the channel "terminal"; the answer command carries the decision on to host work;
+    the session's wait ends once; the session does the host work and resumes; the decision ends
+    and the session shows the result,
+  And no arrow carries the question text or the answer between the session and the person,
+  And the Codex foreground wait with its limit and re-wait is shown as an alternative to the
+    background wait,
+  And Atlas appears only as an alternative place to answer, marked "where the install's Atlas can
+    take answers".
+depends_on:
+- DK-1000a
+- DK-1000a-1
+- DK-1000a-2
+- DK-1000a-3
+doc_links:
+- path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: sequence-diagram (DK-1000a). c3-019 (host, worker, human context) is the nearest existing diagram; whether this is a new sequence diagram or an update is the author's call under write-c4-diagram.
