@@ -59,6 +59,15 @@ def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
 _Dumper.add_representer(str, _represent_str)
 
 
+def load_record(text: str) -> Any:
+    """Load *text* with the safe loader; a construction error (bad date, huge int) is a YAMLError."""
+    try:
+        return yaml.load(text, Loader=yaml.SafeLoader)
+    except (ValueError, TypeError, OverflowError) as exc:
+        message = f"a value cannot be constructed: {exc}"
+        raise yaml.YAMLError(message) from exc
+
+
 def load_mapping(text: str) -> yaml.MappingNode:
     """Compose *text* and return its top-level mapping node (Refusal if it is not one)."""
     node = yaml.compose(text, Loader=yaml.SafeLoader)
@@ -246,7 +255,7 @@ def append_item(text: str, mapping: yaml.MappingNode, field: str, item: Any) -> 
     idx = _find_pair(mapping, field)
     if idx is None:
         return _append_key(text, field, [item])
-    current = yaml.load(text, Loader=yaml.SafeLoader).get(field)
+    current = load_record(text).get(field)
     if current is None:
         return replace_field(text, mapping, field, [item])
     if not isinstance(current, list):
@@ -262,9 +271,9 @@ def append_item(text: str, mapping: yaml.MappingNode, field: str, item: Any) -> 
 
 def check_candidate(old_text: str, new_text: str, field: str, expected: Any) -> None:
     """Load both texts; Refusal unless only *field* changed and it reads back as *expected*."""
-    old = yaml.load(old_text, Loader=yaml.SafeLoader)
+    old = load_record(old_text)
     try:
-        new = yaml.load(new_text, Loader=yaml.SafeLoader)
+        new = load_record(new_text)
     except yaml.YAMLError as exc:
         raise Refusal("refused_candidate_check",
                       f"the change to {field} did not read back as a valid record: {exc}",
