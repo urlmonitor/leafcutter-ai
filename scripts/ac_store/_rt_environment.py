@@ -105,6 +105,20 @@ def anchor(test_root: Path, selected: list[str]) -> tuple[Path, list[str]]:
                       for item in selected]
 
 
+def strict_verdict(results: dict | None) -> tuple[bool, str | None]:
+    """``(strict, warning)`` from the AC_ENFORCE_STRICT values the tests' own process saw.
+
+    strict is true only when every observed value is exactly "1"; the step's own setting and the
+    command text are never consulted (TQ-700c-1-i). Results without observations leave strict true.
+    """
+    seen = (results or {}).get("strict_values")
+    if not seen or seen == ["1"]:  # nothing observed (e.g. collection aborted): nothing to contradict
+        return True, None
+    shown = ", ".join("unset" if v is None else repr(v) for v in seen)
+    return False, (f"AC_ENFORCE_STRICT was observed as {shown} inside the test session, "
+                   "not '1'; the run was not strict")
+
+
 def unusable_refusal(judge: ProjectPython) -> tuple[str, str] | None:
     """``(reason, cause)`` when *judge* cannot import pytest itself, else None (TQ-700d-2)."""
     if not pytest_unusable(judge):

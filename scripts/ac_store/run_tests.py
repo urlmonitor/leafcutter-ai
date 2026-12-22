@@ -156,8 +156,10 @@ def _read_stream(path: Path) -> dict | None:
             logger.warning("ignoring an unreadable stream line: %s", exc)
     if not events:
         return None
-    return build_results(*replay_events(events), include_unreported=True,
-                         exc_types=replay_exc_types(events))
+    results = build_results(*replay_events(events), include_unreported=True,
+                            exc_types=replay_exc_types(events))
+    results["strict_values"] = [e.get("value") for e in events if e.get("k") == "strict"]
+    return results
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
@@ -266,6 +268,12 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     answer["collected"] = results["collected"] if results else 0
     if results:
         answer["scope"] = rq.scope_of(request, results.get("nodeids", []))
+    strict, strict_warning = env.strict_verdict(results)
+    answer["strict"] = strict
+    if not strict:  # the tests saw something other than "1": never report a strict verdict (TQ-700c-1-i)
+        answer["warnings"].append(strict_warning)
+        answer["outcome"], answer["reason"] = "error", "strict_not_observed"
+        return
     if completed and results is None and exit_code in (0, 1):
         answer["outcome"], answer["reason"] = "error", "results_unavailable"
         return

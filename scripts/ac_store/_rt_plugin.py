@@ -34,6 +34,7 @@ _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
 _EXC_TYPES: dict[str, str] = {}
 _EXC_PROPERTY = "rt_exc_type"
+_STRICT_SEEN: list[str | None] = []
 
 
 def pytest_configure(config):
@@ -53,6 +54,28 @@ def pytest_configure(config):
         _STREAM = open(path + ".stream", "w", encoding="utf-8")  # noqa: SIM115 - closed at unconfigure
     except OSError as exc:
         _LOG.warning("could not open the result stream %s.stream: %s", path, exc)
+
+
+def _note_strict() -> None:
+    """Remember the AC_ENFORCE_STRICT value present in this process right now (TQ-700c-1-i).
+
+    Adds no test and no report, so no reported count changes; the value is what the session's
+    own code sees, never the step's setting.
+    """
+    value = os.environ.get("AC_ENFORCE_STRICT")
+    if value not in _STRICT_SEEN:
+        _STRICT_SEEN.append(value)
+        _emit({"k": "strict", "value": value})
+
+
+def pytest_collection_finish(session):  # noqa: ARG001 - pytest hook signature
+    """Observe the strict value after the project's own configuration has been imported."""
+    _note_strict()
+
+
+def pytest_runtest_logstart(nodeid, location):  # noqa: ARG001 - pytest hook signature
+    """Observe the strict value again before each test, so a mid-session reset is seen."""
+    _note_strict()
 
 
 def pytest_unconfigure(config):
@@ -177,6 +200,7 @@ def pytest_sessionfinish(session, exitstatus):
     if not path or hasattr(session.config, "workerinput"):
         return
     results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES)
+    results["strict_values"] = list(_STRICT_SEEN)
     try:
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(results, handle)
