@@ -72,8 +72,8 @@ doc_links:
 - path: docs/architecture/adrs/ADR-066-kernel-resolves-named-terms-and-finds-its-own-root.md
   relationship: constrains
   status: exists
-  relevance: 'Section 3: a run records the repository root it chose, and worktrees with the same git common directory
-    are one repository; the take-over compares projects by that recorded root.'
+  relevance: 'Section 3: the kernel chooses one repository root per run, and worktrees with the same git common directory
+    are one repository; the take-over compares projects by the root read from run.json or the stored task input.'
 - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
   relationship: describes
   status: exists
@@ -85,16 +85,20 @@ declared_files:
   state: to_be_created
 - path: kernel/config.py
   state: existing
+- path: kernel/persistence/checkpointer.py
+  state: existing
 - path: kernel/persistence/gap_store.py
   state: existing
 it_requirements:
 - The retired custom run location (LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root, DK-1000c-1-iii) is read only to
   find runs and the gap list to take over; it never decides where a run is written.
-- 'Project of a run (decided, open point (a)): a run names its project by the repository root it recorded at start
-  (ADR-066 section 3 rule 7), and, for a run that recorded none, by scope.repository_root of its stored task input.
-  No new run-record field is added for this: runs written after the update go to the project''s store, so a new field
-  could never appear on a run found in the custom location. A run with neither value is never guessed: it is left in
-  the custom location and named in the take-over output as "project unknown" with its run id.'
+- 'Project of a run (decided, open point (a), corrected 2026-12-22 after the test-design file findings): the
+  repository root is read first from run.json (the repository root and its git common directory that DK-1000c-1 makes
+  every new run record at start); when run.json carries none, which is the case for every run written before the
+  update, it is read from scope.repository_root of the run''s stored task input in its checkpoint. Only the take-over
+  may open a run''s checkpoint, and only to read that task input; list and status never open it (DK-900e-2). A run with
+  neither value, or whose checkpoint cannot be read, is never guessed: it is left in the custom location and named in
+  the take-over output as "project unknown" with its run id.'
 - 'Comparison (decided, open point (b)): the recorded root is resolved to its git common directory and compared with
   the git common directory of the checkout the kernel runs in, so the main checkout and every worktree of this project
   count as this project. When the recorded root no longer exists, it counts as this project only if its normalised path
@@ -181,8 +185,8 @@ test_intent:
     take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is
     offered to take it over by hand'
   needs_test: true
-  reason: A run with no recorded project must be left and reported rather than guessed into this project, which a run
-    record without a root and a check of the list and the output catches.
+  reason: A run with no root in run.json and none in its stored task input must be left and reported rather than
+    guessed into this project, which such a run and a check of the list and the output catches.
 - clause: the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its recorded content
     unchanged
   needs_test: true
@@ -236,6 +240,9 @@ amended_by:
     from example_run_ids of each gap observation, judged by that run''s recorded root; filter by origin before the
     merge, merge unit is the observation; old gap list only read; gap store module declared); it_requirements and
     test_intent cover all thirteen outcome clauses.'
+  date: '2026-12-22'
+  by: it-po
+- reason: 'IT PO third pass after the test-design file findings: answer (a) corrected; the take-over reads the root from run.json first, otherwise from the stored task input in the checkpoint (only the take-over may open it); ADR-066 relevance and the unknown-run test_intent reason adjusted.'
   date: '2026-12-22'
   by: it-po
 superseded_by: null
@@ -345,6 +352,19 @@ notes: |
   read of an arbitrary root and an atomic append, or already has both; if neither change is
   needed, report it as a file finding so the declared file can be dropped. The mock gap records
   for the Given (gap-kr-01, gap-kr-02, gap-other-01, gap-unk-01, gap-proj-01) do not exist yet.
+  IT PO CORRECTION (2026-12-22, third pass, after the test-design file findings), replacing answer
+  (a) above: the test designer found that RunRecord (run.json) and TraceState carry no project or
+  repository root field; scope.repository_root exists only in TaskInput (kernel/contracts/task.py,
+  Scope) and so only in the checkpoint (checkpoints.sqlite). The claims "a run names its project by
+  the repository root it recorded at start" and "No new field" are withdrawn. Now: DK-1000c-1 makes
+  every new decision and graph run write its repository root and git common directory into run.json
+  at start. The take-over reads the root from run.json first, otherwise from the stored task input
+  in the run's checkpoint. Only the take-over may open the checkpoint; list and status never do
+  (DK-900e-2). Pre-update runs in the custom location have no root in run.json, so for them the
+  checkpoint is the source; a run with neither is "project unknown" as before. CAVEAT for the test
+  designer: the checkpoint read path (which module reads the stored task input of one run from
+  checkpoints.sqlite without starting the service) is not declared yet; add it to declared_files
+  through a file finding if run_takeover.py cannot do it alone.
 test_spec:
 - name: test_waiting_decision_of_the_custom_location_is_listed_with_its_recorded_text
   target_dir: tests/kernel/persistence/
@@ -414,7 +434,7 @@ test_spec:
   framework: pytest
   type: integration
   angle: discrimination
-  description: 'run-3c4d5e6f7a8b9c0d records neither root nor scope: not copied, not listed, output names run id, location and "project unknown"; no command, flag or option for hand take-over exists in the output or CLI help.'
+  description: 'run-3c4d5e6f7a8b9c0d has no root in run.json and no scope.repository_root in its stored task input (checkpoint present without it): not copied, not listed, output names run id, location and "project unknown"; no command, flag or option for hand take-over exists in the output or CLI help.'
   proves_clause: 'run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not listed, and the take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is offered to take it over by hand'
   code_file: kernel/persistence/run_takeover.py
   to_be_created: true
@@ -511,6 +531,34 @@ test_spec:
   description: main(["status", "--run-id", "run-9a8b7c6d5e4f3a2b"]) in process with the retired setting naming the custom folder; the run is found through the durable root and the marker exists.
   proves_clause: q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and its question text exactly as recorded before the update
   code_file: kernel/adapters/cli.py
+- name: test_project_of_a_run_is_read_from_run_json_before_the_checkpoint
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Run in the custom location whose run.json carries this project''s repository root and git common directory while its checkpoint task input names another project''s root: the run is taken over (run.json wins) and the checkpoint is not opened (no sqlite connection to checkpoints.sqlite, patched guard). A run whose run.json names another project is left even when its checkpoint names this one.'
+  proves_clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose record names this project is in the run list afterwards, with its records unchanged'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_project_of_a_pre_update_run_is_read_from_the_stored_task_input_in_the_checkpoint
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Run written before the update (run.json without repository root and git common directory, a run.json of the old shape) whose checkpoints.sqlite holds a task input with scope.repository_root of this project (written with the kernel serializer, thread id = run id): the take-over reads the root without a service, a scheduler or a Jev key and takes the run over. Hash of checkpoints.sqlite and its folder before and after is equal apart from the marker: the read is read-only (no -wal or -shm file, no setup call).'
+  proves_clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose record names this project is in the run list afterwards, with its records unchanged'
+  code_file: kernel/persistence/checkpointer.py
+- name: test_run_with_unreadable_checkpoint_and_no_root_in_run_json_is_project_unknown
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Three pre-update runs without a root in run.json: no checkpoints.sqlite at all, a corrupt checkpoints.sqlite, and a checkpoint with no entry for the run id. Each is left in the custom location, absent from the run list and named in the take-over output with its run id and the reason "project unknown"; none aborts the take-over of the other runs.'
+  proves_clause: 'run-3c4d5e6f7a8b9c0d is not taken over: it is not in the run list, q-unknown-3c4d is not listed, and the take-over output names run-3c4d5e6f7a8b9c0d and D:/kernel-runs with the reason "project unknown"; no command is offered to take it over by hand'
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-22'
@@ -518,7 +566,10 @@ test_design_opened_files:
 - docs/product-truth/mock-data/leafcutter/decisions.mock.json
 - kernel/adapters/cli.py
 - kernel/config.py
+- kernel/contracts/task.py
+- kernel/persistence/checkpointer.py
 - kernel/persistence/gap_store.py
+- kernel/service_session.py
 - tests/kernel/adapters/test_install_skill.py
 - tests/kernel/integration/test_cancel.py
 - tests/kernel/persistence/test_gap_and_artifact_stores.py
@@ -536,6 +587,15 @@ file_findings:
   found_in: null
   reason: FileGapStore binds to <run_root>/gaps/observations.jsonl and already appends with fsync (append_line) and tolerates torn lines, but its raw reader _observations is private, load_gaps aggregates (losing the original lines) and record() re-serialises and dedupes by id, so a public raw read of a foreign root and an append of the original line are still needed; each observation written by nodes_gaps carries exactly one run id in example_run_ids, the field is optional (default empty, up to five), so a mixed line is possible.
   decision: null
+- file: kernel/persistence/checkpointer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It owns checkpoint_path and build_serializer, so the stored task input (Scope.repository_root in TaskInput, graph state key task_input, thread id = run id) can be read from a custom run root without the service, but only through a new read-only function (read-only sqlite3 connection plus the strict serializer), because open_checkpointer creates the folder, switches to WAL and calls setup in the old location.
+  decision: null
 file_findings_opened_files:
+- kernel/persistence/checkpointer.py
+- kernel/service_session.py
+- kernel/contracts/task.py
 - kernel/config.py
 - kernel/persistence/gap_store.py

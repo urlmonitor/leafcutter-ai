@@ -74,12 +74,20 @@ declared_files:
   state: existing
 - path: kernel/persistence/base.py
   state: existing
+- path: kernel/service.py
+  state: existing
 it_requirements:
 - 'Store location (IT PO decision, ADR-084 section 5.2, ADR-069 section 6): a kernel decision run''s directory is <operational_log_root>/runs/<run-id>/, the same directory set graph runs use, with the root read through the ADR-069 location query (scripts/knowledge/sink_resolution.py, key root) from whichever checkout the kernel runs in. The kernel''s layout inside the run directory (run.json, interactions/, submissions/, artifacts/) stays as it is.'
 - One root resolver is used by the kernel service, run control and the terminal answer command; there is no second way to find the run root.
 - Kernel files that are not per run (the client scratch folder for host submissions, the telemetry spool, the gap store) live under <operational_log_root>/kernel/, so the log root's top level gains only runs/ and kernel/. Scratch file names carry the run id, because the folder is shared by every worktree.
 - When the location query refuses (no ADR-069 declaration), the kernel refuses to start or resume with a stable reason code naming the expected declaration path; it never falls back to a location inside the checkout.
 - 'Run kind: every run in list and status carries run_kind. The kinds of graph routes (planning, build) are declared per route in kernel/graphs/routes.py; a run the kernel decision service writes is ''decision''. The kind is read from recorded data (an optional run_kind field on RunRecord where needed), never guessed from the run-id shape.'
+- 'Project of a run (IT PO decision 2026-12-22, after the test-design file findings): every new decision run and graph
+  run writes, at start, the repository root of the checkout that started it and that root''s git common directory into
+  run.json, as optional RunRecord fields under the run-store port rule below, so an older run.json still loads. List,
+  status and the DK-1000e-2-i take-over read the project of a run from these fields; list and status never open a
+  checkpoint (DK-900e-2), and only the take-over of pre-update runs may fall back to the stored task input in the
+  checkpoint.'
 - DK-900e-1's one run-id pattern also accepts the kernel's run ids (run-<hex>); no second pattern.
 - Kernel run statuses map onto the six run states only through kernel/graphs/run_states.json (DK-900e-2); no second mapping.
 - List and status of a decision run read its interaction files through list_interactions (DK-900e-2) and show the first line of the question text from the stored HumanQuestion packet; no checkpoint is opened, no kernel service is started and no Jev key is needed.
@@ -101,7 +109,9 @@ test_intent:
   reason: The status must name the pending question and the terminal command, or the person does not know where to answer.
 - clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
   needs_test: true
-  reason: A decision run stored in the worktree is lost with the worktree, which a test with two checkouts shows.
+  reason: A decision run stored in the worktree is lost with the worktree, which a test with two checkouts shows; the
+    stored run.json must also record the starting checkout's repository root and git common directory, or a later
+    take-over cannot tell which project the run belongs to.
 - clause: the person needs no second list and no second command to see every question waiting on them
   needs_test: true
   reason: A second list or command for decisions would show up as an extra command or field in the run command's output.
@@ -147,6 +157,9 @@ amended_by:
 - reason: it-po-technical-enrichment
   date: '2026-12-22'
   by: it-po
+- reason: 'IT PO third pass after the test-design file findings: new decision and graph runs write the repository root and its git common directory into run.json at start (it_requirement added; test_intent reason of the storage clause extended).'
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by:
   - DK-1000c-1-i
@@ -178,6 +191,12 @@ notes: |
   Runs already waiting in the old location when the update lands: DK-1000e-2 and DK-1000e-2-i, not
   here.
 
+  IT PO (2026-12-22, third pass): the test designer found that RunRecord (run.json) and TraceState carry
+  no project or repository root; scope.repository_root is only in the task input inside the checkpoint,
+  which list and status must not open (DK-900e-2). Decided: new decision and graph runs write the
+  repository root and its git common directory into run.json at start (it_requirements). CAVEAT for the
+  test designer: the graph-run start path that writes run.json is not among the declared files; add it
+  through a file finding if it is not kernel/persistence/run_store.py or kernel/graphs/run_control.py.
   IT PO (2026-12-22): store move decided as above: runs/ shared with graph runs directly under the durable log root, the kernel's other files under <operational_log_root>/kernel/. Moving the gap store and telemetry spool means a stored gap list at an old run root is not carried over by DK-1000e-2-i (which takes over runs only); flagged to the caller.
 test_spec:
 - name: test_pending_question_listing_shows_decision_and_planning_runs_with_kind_and_first_line
@@ -252,11 +271,38 @@ test_spec:
   description: bin/leafcutter `list` subprocess from two cwds; both outputs list run-7c7d6474612b438b (decision, waiting for a person) and gr-plan-0203.
   proves_clause: when an agent session in a third worktree and the same terminal each ask the run command for the run list (DK-900e-2), both receive run-7c7d6474612b438b with the state "waiting for a person" and the run kind "decision", next to gr-plan-0203
   code_file: kernel/standalone_agent/cli.py
+- name: test_run_json_records_the_starting_checkouts_repository_root_and_git_common_dir
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Start a scripted decision run (service.start_run) from a temporary linked worktree of a temporary git repository; read run.json back from <operational_log_root>/runs/<id>/ and assert it carries the worktree''s repository root and the git common directory of the main checkout, and that a run.json written before the update (without both fields) still loads.'
+  proves_clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
+  code_file: kernel/service.py
+- name: test_graph_run_start_writes_repository_root_and_git_common_dir_into_run_json
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Start a graph run (planning) from a temporary linked worktree; run.json under <operational_log_root>/runs/<id>/ carries the repository root and git common directory of the starting checkout; list and status of the run read them without opening checkpoints.sqlite (no such file is created or opened).'
+  proves_clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_run_record_project_fields_are_optional_and_round_trip_in_both_stores
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'Contract mixin over FileRunStore and MemoryRunStore: the repository root and git common directory fields on RunRecord default to None so an old run.json loads, round-trip when set, and extra=forbid still rejects unknown keys.'
+  proves_clause: run-7c7d6474612b438b is stored under the project's durable run location, the same one the run list reads (DK-900e-2), and not inside the worktree ac/kernel-answer-channel that started it
+  code_file: kernel/persistence/base.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-22'
 test_design_opened_files:
 - kernel/bootstrap.py
+- kernel/service.py
 - kernel/persistence/base.py
 - kernel/persistence/run_store.py
 - kernel/standalone_agent/cli.py
@@ -281,7 +327,14 @@ file_findings:
   found_in: null
   reason: It declares RunStorePort, RunRecord and CancelInfo (only by and at, no channel) and has no list_interactions, so the run kind, the cancel channel and the new port method belong here.
   decision: null
+- file: kernel/service.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: KernelService.start_run builds the RunRecord and calls run_store.create_run, so it is where a decision run's run.json is written at start; RunRecord has no repository root or git common directory field and kernel/config.py has no git-common-dir resolver, so the field pair, the resolver and this call are new work, and kernel/graphs/ does not exist in this worktree, so the graph-run start path is left to the to_be_created run_control.py.
+  decision: null
 file_findings_opened_files:
+- kernel/service.py
 - kernel/bootstrap.py
 - kernel/persistence/run_store.py
 - kernel/persistence/base.py

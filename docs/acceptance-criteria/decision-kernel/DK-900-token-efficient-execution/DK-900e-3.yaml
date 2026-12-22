@@ -114,6 +114,9 @@ amended_by:
       test designer.'
     date: '2026-12-22'
     by: it-po
+  - reason: 'IT PO third pass: the OPEN note marked done; the ADR-085 5.3 note and the llm-expert follow-up brought to the rule Atlas only when the install says Atlas can take the answer (block from DK-1000c-1-i).'
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
 - DK-900e-3-i
@@ -126,7 +129,9 @@ notes: |
   of state that needs someone (waiting for a person, waiting for a host node) or ends the run.
   Run as one background call, it produces one notification per such change instead of one per
   step or per poll; gr-baseline-0300 measured 107 wake-ups at about 635,514 tokens each.
-  ADR-085 5.3: on waiting for a person the session points the person to Atlas or the terminal.
+  ADR-085 5.3: on waiting for a person the session points the person to the terminal answer
+  command, and to Atlas only when the install says Atlas can take the answer (block from
+  DK-1000c-1-i; see the user decision below).
   NOT REUSED: BO-1000c-1b (a launcher session polls a progress journal and relays it into the
   chat) is the pattern this AC replaces for graph runs.
 
@@ -135,12 +140,12 @@ notes: |
   `leafcutter answer`. The answer place comes from the one function DK-1000c-1-i defines (same
   rule as DK-900e-2). This narrows the ADR-085 5.3 line above and the recommended follow-up below:
   the session points the person to Atlas only when Atlas can take the answer.
-  OPEN FOR THE IT PO / test-designer: it_requirements (wake-up object "names Atlas and the
-  terminal answer command"; companion constraint), the test_intent clause and the test_spec
-  wake-up test still name Atlas unconditionally and quote the old clause; they need the two cases
-  (Atlas can / cannot take the answer).
+  DONE (formerly OPEN FOR THE IT PO / test-designer; closed by the IT PO re-review and the test
+  design of 2026-12-22): the wake-up it_requirement, the companion constraint, test_intent and
+  test_spec take the where-to-answer block from DK-1000c-1-i and cover both cases (Atlas can /
+  cannot take the answer).
 
-  IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to Atlas or leafcutter answer, and lists no answer path (ADR-085 section 5.3).
+  IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to the places the wake-up's where-to-answer block names (always leafcutter answer; Atlas only when the install says Atlas can take the answer, block from DK-1000c-1-i), and lists no answer path (ADR-085 section 5.3). Updated 2026-12-22 (IT PO, third pass) to the "Nur wenn Atlas kann" rule; for the /leafcutter and $leafcutter skills the pointer part is covered by DK-1000a-2/a-3; whether they also cover running the wait in the background is not confirmed here.
 test_spec:
 - name: test_agent_session_is_woken_exactly_once_at_the_pause
   target_dir: unit_tests/standalone_agent/

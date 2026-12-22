@@ -150,6 +150,9 @@ amended_by:
       test designer.'
     date: '2026-12-22'
     by: it-po
+  - reason: 'IT PO third pass: the OPEN note on Atlas as an answer place marked done; remaining Atlas mentions are read-only access only.'
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
 - DK-900e-2-i
@@ -173,9 +176,11 @@ notes: |
   USER DECISION (2026-12-22, "Nur wenn Atlas kann"): Atlas is named as an answer place only when
   Atlas in this install can take the answer for the run; otherwise only `leafcutter answer`.
   The answer place comes from the one function DK-1000c-1-i defines, not a second rule here.
-  OPEN FOR THE IT PO / test-designer: it_requirement "answer places atlas and the terminal answer
-  command", the test_intent clause and test_spec test_status_of_a_waiting_run_... still name
-  Atlas unconditionally and quote the old clause; they need the two cases (Atlas can / cannot).
+  DONE (formerly OPEN FOR THE IT PO / test-designer; closed by the IT PO re-review and the test
+  design of 2026-12-22): it_requirement, test_intent and test_spec now take the where-to-answer
+  block from DK-1000c-1-i (terminal answer command always, Atlas only when the install says Atlas
+  can take the answer) and cover both cases. Every remaining mention of Atlas in this record is
+  about Atlas reading the run files read-only (ADR-085 2.1), never about Atlas as an answer place.
 
   IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.
 test_spec:
