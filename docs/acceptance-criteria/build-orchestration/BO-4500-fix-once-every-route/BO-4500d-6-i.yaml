@@ -1,0 +1,121 @@
+id: BO-4500d-6-i
+title: "finalize tests and merges only a branch that holds main's latest work: a stale ref no longer passes for up to date, and a refused, garbled or unrecognised answer halts Step 2"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+change_target: [code, prompt]
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml"
+criteria: |
+  Given a real repository with a local bare origin where feature/x was cut from origin's main at
+    commit A, origin's main has since gained commit B adding tests/test_new_guard.py, and the
+    workspace's origin/main ref still points at A, so that A is an ancestor of the branch head,
+  When finalize-feature runs Step 2,
+  Then Step 2 is not recorded as skipped for being already up to date,
+  And the step's answer is merged with judged_against equal to B,
+  And Step 3's tests run on a tree that contains tests/test_new_guard.py,
+  And the branch head that finalize sends to origin before Step 4 has B as an ancestor.
+
+  Given origin's main at B and feature/x already containing B,
+  When finalize-feature runs Step 2,
+  Then the step's answer is up_to_date with judged_against equal to B,
+  And Step 2 is recorded as skipped, already up to date with origin/main, and the branch gains no
+    commit.
+
+  Given the step's reply at Step 2 is each of, in turn: empty standard output; the text "merge
+    done" (not JSON); {"status": "already_up_to_date"}; a refused answer with reason_code
+    step_fetch_failed; a refused answer with reason_code policy_checks_not_installed,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 with reason step_refused for each refused answer and
+    unrecognised_step_status for each unrecognised reply, and the halt carries the reader's
+    reason,
+  And Step 3's tests do not run, the pull request is not merged and origin's copy of feature/x is
+    unchanged.
+
+  Given the step answers conflict with reason_code conflict_unmerged_paths naming src/app.py and
+    docs/guide.md,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 with reason merge_conflict, naming src/app.py and docs/guide.md,
+  And afterwards the merge is still in progress with both files still on git's unmerged list:
+    finalize has not aborted it and has not reached Step 3.5's merge reset,
+  And once a person has resolved and staged both files, running finalize-feature again reaches
+    Step 2 and the step's second call records the merge and answers merged.
+
+  Given the step answers deletions_found naming templates/workflows-js/finalize-feature.js with 12
+    deleted lines,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 naming that file and the count 12,
+  And Step 3's tests do not run and the pull request is not merged.
+depends_on: [BO-4500d-6]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml
+    relationship: parent
+    status: exists
+    relevance: "Route-common criteria and the ADR-086 §7.2 limits this leaf works within."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "Step 2 (:780-882) is replaced by the call. Defects removed: ancestry check (:800-804) before the fetch (:806-807); fail-open default to already_up_to_date (:827-828, and the || default at :830 and :882); abort on conflict (:817-819). Kept: FIN-100h halt (:845-867) with its reasons step_refused and unrecognised_step_status; merge_conflict halt (:832-843). Neighbours: Step 3.5 sub-step A merge reset (:1210-1226); pre-merge push check (:1326-1375)."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "up_to_date, merged, conflict and deletions_found: what each leaves behind; a second call continues the step's own merge."
+  - path: unit_tests/workflows/test_finalize_pre_merge_safety_gate.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100b-1/-2/-3 JS-body tests. FIN-100b-2 and -3 are superseded (BO-4500d-5 fourth scenario); replaced here by behavioural tests."
+  - path: unit_tests/workflows/test_fin_100h_refusal_not_success.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100h JS-body tests; the behaviour survives and is re-proved by running Step 2 (third scenario)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1-ii
+    contract: "Answer reader decision; only continue lets Step 2 succeed."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  REGRESSION OF THE TWO STEP 2 DEFECTS, run against the route. First scenario: the old Step 2 ran
+  merge-base --is-ancestor origin/main HEAD before fetching, so a stale ref read as
+  already_up_to_date and Step 3's tests and Step 4's merge judged an unintegrated branch. Third
+  scenario: a malformed reply defaulted to already_up_to_date (fail open). Both are proved by
+  running Step 2 in real repositories (workflow-engine harness, real step, real reader), never by
+  reading finalize-feature.js.
+
+  FIN-100h SURVIVES. A refused or unrecognised status never reaches success; the two halt reasons
+  finalize already reports (step_refused, unrecognised_step_status) stay, and the decision comes
+  from the reader rather than finalize's own status list. "already_up_to_date" is finalize's old
+  status word: the reader treats it as unrecognised, so a half-migrated finalize cannot pass it.
+
+  BEHAVIOUR CHANGE THE L1 FLAGGED (BO-4500d notes CONSUMERS, review S1). The old Step 2 made a
+  throw-away --no-commit --no-ff merge that Step 3.5 sub-step A later aborted. The step always
+  records a merge commit, so after this change Step 2 leaves a recorded merge commit on feature/x,
+  Step 3.5's merge reset normally finds no merge in progress, and finalize's existing pre-merge
+  push check (:1326-1375) sends the merge commit to origin, so the pull request merged at Step 4
+  holds main's latest work. On any Step 2 halt the route stops before Step 3.5, so the reset never
+  aborts a merge the step left for a person (fourth scenario).
+
+  DECISION (a) as written: halt naming the files and leave the merge for a person; re-running
+  finalize resumes through the step's continuation. Alternative: dispatch conflict-resolver on
+  hand_off_resolver and call the step a second time within the same run. The fourth scenario's
+  last clause assumes finalize's pre-flight lets a re-run reach Step 2 with a merge in progress;
+  the IT PO checks that against the pre-flight before the record is approved.
+
+  DECISION (b) consequence for finalize: the old Step 2 made no commit, so a workspace without
+  commit checks installed went through; the step refuses it (policy_checks_not_installed) and
+  finalize halts at Step 2 (third scenario). Remedy named in the reference doc: ask the workspace
+  maker for the workspace again.

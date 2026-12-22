@@ -1,0 +1,100 @@
+id: BO-4500d-6-iii
+title: "quick-fix catches up before it pushes, and a refusal from the step -- a dirty tree or missing commit checks included -- stops the push instead of sending stale work"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+change_target: [code, prompt]
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml"
+criteria: |
+  Given a real repository with a local bare origin, a workspace on fix/x cut from origin's main at
+    commit A, origin's main moved on to commit B adding scripts/new_check.py, and the workspace's
+    origin/main ref still pointing at A,
+  When quick-fix has committed its fix and its changelog entry and reaches its close phase,
+  Then the step runs exactly once, after the changelog commit and before the push,
+  And the branch sent to origin has B as an ancestor and holds scripts/new_check.py,
+  And the pull-request confirmation that follows the push behaves as before.
+
+  Given the same workspace also holds a tracked file notes/todo.md modified before quick-fix
+    started (a path its dirty-path snapshot listed), outside the fix,
+  When quick-fix reaches its close phase,
+  Then it stops before the push with a blocked result carrying the step's policy_dirty_tree reason
+    and naming the fix commit,
+  And nothing is sent to origin,
+  And notes/todo.md is byte for byte as it was: not stashed, restored or committed.
+
+  Given a workspace whose commit checks are not installed,
+  When quick-fix reaches its close phase,
+  Then it stops before the push with a blocked result carrying the step's
+    policy_checks_not_installed reason, which tells the person to ask the workspace maker for the
+    workspace again,
+  And nothing is sent to origin.
+
+  Given the step's reply at the close phase is, in turn: conflict with reason_code
+    conflict_unmerged_paths naming scripts/run_hook.py; deletions_found; hook_failed; empty
+    standard output; and {"status": "already_up_to_date"},
+  When quick-fix reads it,
+  Then it stops before the push with a blocked result carrying the reader's reason (and
+    scripts/run_hook.py for the conflict),
+  And nothing is sent to origin and the person is not asked whether to open a pull request.
+depends_on: [BO-4500d-6]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml
+    relationship: parent
+    status: exists
+    relevance: "Route-common criteria and the ADR-086 §7.2 limits this leaf works within."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "Phase 7 Close (:898-947): push at :911 with no catch-up, then the PR confirmation. Phase 6 changelog commit (:878-896) precedes it. The baseline dirty-path snapshot (:563) shows quick-fix may run in a workspace that was already dirty."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Names quick-fix Phase 7.1 as a path that pushes stale work; occurrence a (fix/ge-127a-1-ordinary-commit-gap, 233 lines) was a fix branch."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml
+    relationship: related
+    status: exists
+    relevance: "QUICK-FIX (BA GATE Q3, option B): quick-fix's delivery criteria moved to the tier-3 quick-fix graph node (BO-4500c-5-iv); the JS route keeps its own push recipe until retired. See notes."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "policy_dirty_tree and policy_checks_not_installed: no opt-out, no stash."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1-ii
+    contract: "Answer reader decision; only continue lets quick-fix push."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  DECISION (b) as written: accept the stop. quick-fix runs in place and its own baseline snapshot
+  shows it expects workspaces that were already dirty; before this change such a workspace pushed
+  without catching up. The step refuses a dirty tree and never stashes (BO-4500d-2-ii), and
+  refuses a workspace with no commit checks (BO-4500d-2-iv, no opt-out). Recommendation: accept
+  both stops; a push of stale work is the KI-BO-20260909 loss, and the halt names the remedy.
+  Alternative: skip the catch-up when the step refuses for a dirty tree or missing checks and push
+  anyway with a warning -- that is fail-open and is not recommended.
+
+  BO-4500c-5-iv INTERPLAY (flag for the gate). BrainCandy's BA GATE Q3 for BO-4500c moved
+  quick-fix's delivery criteria to the tier-3 graph node and left the JS route's push recipe in
+  place until it is retired. This record adds a catch-up before that remaining JS push under
+  ADR-086 §7.2; the same behaviour must also hold on the tier-3 quick-fix graph node (route L1).
+  If the gate prefers to keep quick-fix's JS route untouched, this leaf's criteria move to that
+  graph node and the record is amended.
+
+  The push and the pull-request confirmation themselves are unchanged here (BO-4500c owns
+  delivery). Proof is behavioural only: the close phase run under the workflow-engine harness
+  against real repositories with a local bare origin; reading quick-fix.js proves nothing.

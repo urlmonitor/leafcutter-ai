@@ -1,0 +1,195 @@
+id: BO-4500d-6
+title: "The three routes that push a branch catch up through the shared step, carry no catch-up logic of their own, and go on only when the answer reader says continue"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+change_target: [code, prompt]
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given a real git repository with a local bare origin, a branch feature/x cut from origin's main
+    at commit A, origin's main since moved on to commit B, which adds the file shared/new_rule.py,
+    and the workspace's own origin/main ref still pointing at A,
+  When each of the three routes that push a branch reaches its catch-up point -- finalize-feature
+    at Step 2, fast-lane-ship after its commit phase and before its pull-request phase, quick-fix
+    after its changelog commit and before its push --
+  Then the route runs the shared catch-up step exactly once in that workspace and gives the step's
+    standard output, unchanged, to the published answer reader,
+  And afterwards the branch carries one merge commit whose second parent is B and whose tree holds
+    shared/new_rule.py,
+  And the route goes on to its next step (finalize's post-merge tests, the fast lane's pull
+    request, quick-fix's push) only after the reader has answered continue.
+
+  Given the same three catch-up points, each run with a recording stand-in for git placed ahead of
+    the real git,
+  When the catch-up point runs,
+  Then every fetch, merge, merge-base check, merge abort and merge commit recorded during it was
+    issued by the step's own process,
+  And the route itself issues none of them,
+  And the route keeps no list of status words, no fallback answer and no default decision of its
+    own for the step's reply.
+
+  Given each of these replies from the step in turn: refused with reason_code policy_dirty_tree;
+    deletions_found; conflict with conflict_unmerged_paths; conflict with conflict_markers_remain;
+    hook_failed; empty standard output; text that is not JSON; a JSON object whose status is
+    already_up_to_date; and a dispatch of the step that brought back no usable result,
+  When each route reaches its catch-up point and gets that reply,
+  Then the route stops before its next step,
+  And its halt carries the reader's reason, plus every conflicted file for a conflict and every
+    path with its deleted-line count for deletions_found,
+  And origin's refs are the same after the halt as before the route started its catch-up point, no
+    pull request is opened and none is merged,
+  And no reply that the reader maps to anything other than continue -- a hand-off to the conflict
+    resolver or a hand-off of a check failure included -- lets the route go on.
+
+  Given a route that has stopped at its catch-up point on conflict, deletions_found or hook_failed,
+  When the workspace is read after the halt,
+  Then any merge the step left in progress is still in progress, with the index and working tree
+    exactly as the step left them,
+  And the route has not aborted the merge, restored, reset, checked out or stashed any path, and
+    has not dispatched the conflict resolver.
+
+  Given the three route files before and after the change,
+  When their catch-up handling is compared at review,
+  Then finalize-feature's Step 2 no longer holds a git recipe, an ancestry check, a fallback answer
+    or a status-word mapping of its own, and Step 2 counts fewer lines than before the change,
+  And in fast-lane-ship and quick-fix the catch-up consists of the one call of the step, the one
+    reading of the reader's decision and one halt.
+depends_on: [BO-4500d, BO-4500d-1, BO-4500d-1-ii, BO-4500d-2, BO-4500d-3, BO-4500d-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "CONSUMERS (finalize, fast-lane-ship close step, quick-fix Phase 7.1) and ADOPTION SPLIT. This record is the adoption the L1 deferred, limited to the three JS routes KI-BO-20260909 names."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "Invocation (one JSON object on stdout; branch on the JSON, never on the exit code), the six statuses, what each leaves behind (merge_in_progress), and the caller action per reason code."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-1-ii.yaml
+    relationship: describes
+    status: exists
+    relevance: "The answer reader: continue | hand_off_resolver | hand_off_check | stop, fail closed. The routes act on continue only; every other decision stops the route."
+  - path: templates/scripts/sync_with_main.py
+    relationship: related
+    status: exists
+    relevance: "The shared step the routes call."
+  - path: templates/scripts/sync_with_main_answer.py
+    relationship: related
+    status: exists
+    relevance: "The published answer reader. Reads the raw reply on standard input (see notes OPEN POINT FOR THE IT PO)."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "Step 2 (:780-882): prose git recipe run by a general-purpose agent; ancestry checked (:800-804) before the fetch (:806-807); fail-open default (:827-828); FIN-100h halt (:845-867) to keep. BO-4500d-6-i."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: modifies
+    status: exists
+    relevance: "Phase 5 commit (:1767-1845), Phase 6 push and PR (:1847-1907): no fetch, merge or audit anywhere in the file. BO-4500d-6-ii."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "Phase 7 Close: push at :911 with no catch-up. BO-4500d-6-iii."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Open high KI naming exactly these three paths (quick-fix Phase 7.1, the fast lane's close step, finalize-feature). The ADR-086 §7.2 qualification of this record."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: exists
+    relevance: "§7.1 freeze on E2-only mechanisms; §7.2 blocker-fix exception (must not give an E2 block a second consumer); §5.2 grep-only tests do not count; §5.3 the JS routes stay installed until their graph routes pass a real run."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260930-fast-lane-ship-is-649-lines-over-and-cannot-grow.md
+    relationship: constrains
+    status: exists
+    relevance: "fast-lane-ship.js is over its size limit and the ratchet refuses growth; the fast-lane call adds lines (BO-4500d-6-ii notes)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling adoption for the review step. Its ADR-086 §7 outcome is the precedent followed here; BO-4500c-5-iv moved quick-fix's delivery criteria to the tier-3 graph node (see BO-4500d-6-iii notes). The pull-request agent stays with BO-4500c."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1
+    contract: "The one-answer contract of templates/scripts/sync_with_main.py: exactly one JSON object on standard output, statuses and reason codes from config/sync_step.json."
+  - ac_id: BO-4500d-1-ii
+    contract: "templates/scripts/sync_with_main_answer.py: raw reply text in, {decision, reason, reason_code, payload} out; only continue lets a caller go on; anything unrecognised is stop."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: [BO-4500d-6-i, BO-4500d-6-ii, BO-4500d-6-iii]
+implemented_by: []
+notes: |
+  ORIGIN. BrainCandy, 2026-12-22: the three JS routes that push a branch stop carrying their own
+  catch-up logic (finalize) or none (fast lane, quick-fix) and call the shared step built under
+  BO-4500d, acting only on the answer reader's continue/stop decision. Good = routes get shorter
+  where they carried logic; a stale ref can no longer make a route judge or push a branch lacking
+  main's latest work; a garbled, refused or unrecognised answer always stops the route. One L3 per
+  route. OUT OF SCOPE: the pull-request agent's own pre-push conflict path (BO-4500c, open_pr.py).
+
+  ADR-086 §7 -- WHY THIS E2 WORK IS ALLOWED, AND ITS LIMITS.
+    - §7.1 freezes new work in E2-only mechanisms. This record qualifies only under §7.2: (a)
+      KI-BO-20260909 is an open high KI that loses a person's merged work and names exactly these
+      three paths; (b) the three JS routes stay installed and in use until their graph routes pass
+      a real run (§5.3).
+    - It MUST NOT give any E2 _shared block a second consumer. All three routes already inline
+      _shared/workspace-answer.js (the block holding the shell-step dispatch and reply helpers);
+      the call reuses only blocks each route already inlines. No route newly adopts COMMIT-ANSWER,
+      pause-store, prerequisite-gate or wrong-version-steps for this, and no new _shared block is
+      created. A build that cannot stay within that moves the route's criteria to its graph node
+      and amends this record (BO-4500c-5's precedent).
+    - Dispatching the step is one more command routed through the shell-runner or the
+      command-step-runner, which §7.1 lists; it is allowed here only under the §7.2 exception
+      above, and must not be read as a precedent for other steps.
+    - The graph routes (ADR-086 tiers 2 and 3) must reach the same behaviour by calling the step
+      from a Python node and importing the reader; that adoption belongs to the route L1s, not
+      here.
+
+  BEHAVIOURAL PROOF ONLY (repo CLAUDE.md "Verify Behaviorally, Not by Grep"; ADR-086 §5.2). Each
+  scenario is proved by running the route's catch-up point (under the workflow-engine harness
+  named in BO-4500c-5, unit_tests/_workflow_engine_harness.py) against real git repositories with
+  a local bare origin and the real step and reader. A test that reads a .js file proves nothing
+  and is not counted. The second scenario's "issued by the step's own process" is observed with a
+  recording git stand-in that logs the parent process of each call.
+
+  EXISTING JS-BODY TESTS. unit_tests/workflows/test_finalize_pre_merge_safety_gate.py pins
+  FIN-100b-2 (abort on conflict) and FIN-100b-3 (ancestry decides up to date); BO-4500d-5 lists
+  both as superseded (by BO-4500d-4 and BO-4500d-3-i/-3-iii). Changing finalize Step 2 here is the
+  point where those JS-body tests stop describing the route: they are replaced by the behavioural
+  tests of BO-4500d-6-i, keeping any "# covers:" tag a done AC still needs.
+  unit_tests/workflows/test_fin_100h_refusal_not_success.py's behaviour (refused or unrecognised
+  never reaches success) is re-proved behaviourally by BO-4500d-6-i.
+
+  OPEN POINT FOR THE IT PO (anomaly, not a criterion). The reader's CLI reads the raw reply on
+  standard input only (verified 2026-12-22: run with no input it answers stop, "empty reply").
+  The shell-runner and command-step-runner run one command with no pipe. How a JS route gets the
+  step's stdout into the reader without a pipe (a reply-file argument on the reader, or the route
+  dispatching a single command that is not compound) is the IT PO's design choice; the criteria
+  only require that the reader, not the route, makes the decision, from the step's unchanged
+  output.
+
+  DECISIONS (approved by the user at the BA gate, 2026-12-22).
+    (a) Conflict: route halts naming the files and leaves the merge in progress for a person; it
+        does not dispatch the conflict resolver (fourth scenario). The resolver alternative was
+        rejected.
+    (b) The step's refusals of a dirty tree and of a workspace with no commit checks installed
+        stop fast lane and quick-fix where they used to push. Accepted (BO-4500d-6-iii).
+    (c) Fast lane catches up after its commit and before its pull-request phase only
+        (BO-4500d-6-ii).
+    (d) fast-lane-ship.js size limit: the fast-lane change takes a recorded file-size exception
+        for the lines it adds; no equal shrink, no move to the graph node (BO-4500d-6-ii).
+    (e) quick-fix stays in this tree (BO-4500d-6-iii), despite BO-4500c-5-iv moving its later
+        delivery to a graph node; the graph node will call the same step.
+
+  DOCUMENTATION. BO-4500d's documentation_triggers are served by BO-4500d's existing
+  documentation records (reference doc docs/reference/sync-with-main-step.md and its siblings).
+  No new documentation record is authored here; whether the reference doc should list the three
+  routes as callers is left to the documentation owner.

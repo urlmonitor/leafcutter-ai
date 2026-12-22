@@ -5,9 +5,10 @@ components:
   - build_orchestration
   - git_vcs_operations
 level: L1
+child_limit_override: 6
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -112,8 +113,16 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: business-analyst
+  date: '2026-12-22'
+  reason: >-
+    Added child BO-4500d-6 (with L3s -i finalize, -ii fast lane, -iii quick-fix): the three JS
+    routes that push a branch call the shared step and act only on the answer reader's continue.
+    work_status set back from done to todo, since a done parent with an unfinished child is a
+    falsely-done composite.
 superseded_by: null
-covered_by: [BO-4500d-1, BO-4500d-2, BO-4500d-3, BO-4500d-4, BO-4500d-5]
+covered_by: [BO-4500d-1, BO-4500d-2, BO-4500d-3, BO-4500d-4, BO-4500d-5, BO-4500d-6]
 implemented_by: []
 documentation_triggers:
   - component-diagram
@@ -122,6 +131,9 @@ documentation_triggers:
   - reference-doc
   - how-to
 notes: |
+  CHILD LIMIT. child_limit_override 6 raises the L1 child cap from 5 to 6 for one extra child,
+  BO-4500d-6 (2026-12-22). Splitting BO-4500d into sibling L1s instead would re-id the five done
+  children and their 26 done descendants; the override keeps their ids and proofs stable.
   ORIGIN. BrainCandy, 2026-12-21, via /plan-feature (strategic route): author ONE new L1,
   BO-4500d, in the slot BO-4500.yaml:94-102 reserves for "catching up with the shared line
   safely". Ids BO-4500c, TQ-700 and ACS-1800 belong to parallel sessions and are not used.
